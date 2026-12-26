@@ -438,6 +438,8 @@
     <string name="settings_frozen_glass_summary">Na mrozie przyciski pokrywają się lodem. Pociągnij mocno, aby go skruszyć.</string>
     <string name="settings_gravity_title">Efekty grawitacji</string>
     <string name="settings_gravity_summary">Deszcz i śnieg padają w stronę, w którą przechylasz telefon. Unieś go nad siebie, a spadną na ekran.</string>
+    <string name="settings_compass_title">Efekty kompasu</string>
+    <string name="settings_compass_summary">Deszcz, śnieg i mgła są wokół ciebie, a telefon jest twoim oknem. Obróć się, stań twarzą do wiatru albo idź pod wiatr.</string>
     <string name="settings_section_appearance">Wygląd</string>
     <string name="settings_preview_cd">Podgląd szkła</string>
     <string name="settings_preview_title">Podgląd</string>

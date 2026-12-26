@@ -426,6 +426,8 @@
     <string name="settings_frozen_glass_summary">Кнопки вкриваються льодом на морозі. Сильно потягніть, щоб розбити лід.</string>
     <string name="settings_gravity_title">Ефекти гравітації</string>
     <string name="settings_gravity_summary">Дощ і сніг летять у бік нахилу телефона. Підніміть його над собою — краплі впадуть на екран.</string>
+    <string name="settings_compass_title">Ефекти компаса</string>
+    <string name="settings_compass_summary">Дощ, сніг і туман навколо вас, а телефон — ваше вікно. Поверніться, станьте обличчям до вітру або йдіть йому назустріч.</string>
     <string name="settings_section_appearance">Вигляд</string>
     <string name="settings_preview_cd">Перегляд скла</string>
     <string name="settings_preview_title">Перегляд</string>

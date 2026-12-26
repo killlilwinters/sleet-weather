@@ -14,6 +14,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.PI
+import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.min
@@ -187,6 +189,25 @@ class ScreenGravity internal constructor(
         down.y += (heardY - down.y) * near
         down.z += (heardZ - down.z) * near
         return down
+    }
+
+    /**
+     * What the sensors say, in the degrees of a [Pose], for the Display Lab to show. Without a compass
+     * there is no [heading]; [northTrust] is how sure it is, 0..1.
+     */
+    class Reading internal constructor(val lean: Float, val pitch: Float, val heading: Float?, val walk: Float, val northTrust: Float)
+
+    /** Null while nobody listens or nothing was heard. Makes an object, so not for every frame. */
+    fun reading(): Reading? {
+        if (override != null || !hasHeard) return null
+        val view = attitude.view
+        return Reading(
+            lean = asin(down.x.coerceIn(-1f, 1f)) * DEGREES,
+            pitch = atan2(down.z, down.y) * DEGREES,
+            heading = if (isCompassTurnedOn && attitude.isKnown) (atan2(view.aheadE, view.aheadN) * DEGREES + 360f) % 360f else null,
+            walk = walkingSpeed,
+            northTrust = northTrust
+        )
     }
 
     /** One word of the sensor, in the axes of [Down]. The first counts at once, with nothing to turn from. */

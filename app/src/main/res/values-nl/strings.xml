@@ -436,6 +436,8 @@
     <string name="settings_frozen_glass_summary">Knoppen bevriezen als het koud is. Trek er hard aan om het ijs te breken.</string>
     <string name="settings_gravity_title">Zwaartekracht</string>
     <string name="settings_gravity_summary">Regen en sneeuw vallen in de richting waarin je de telefoon kantelt. Houd hem boven je en ze landen op het scherm.</string>
+    <string name="settings_compass_title">Kompaseffecten</string>
+    <string name="settings_compass_summary">Regen, sneeuw en mist zijn overal om je heen en de telefoon is je venster. Draai je om, ga in de wind staan of loop ertegenin.</string>
     <string name="settings_section_appearance">Weergave</string>
     <string name="settings_preview_cd">Voorbeeld van het glas</string>
     <string name="settings_preview_title">Voorbeeld</string>

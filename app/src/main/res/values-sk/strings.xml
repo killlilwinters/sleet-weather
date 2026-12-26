@@ -438,6 +438,8 @@
     <string name="settings_frozen_glass_summary">Tlačidlá sa v mraze pokryjú ľadom. Silným potiahnutím ho rozbijete.</string>
     <string name="settings_gravity_title">Efekty gravitácie</string>
     <string name="settings_gravity_summary">Dážď a sneh padajú tam, kam nakloníte telefón. Podržte ho nad sebou a dopadnú na obrazovku.</string>
+    <string name="settings_compass_title">Efekty kompasu</string>
+    <string name="settings_compass_summary">Dážď, sneh a hmla sú všade okolo vás a telefón je vaše okno. Otočte sa, postavte sa proti vetru alebo kráčajte proti nemu.</string>
     <string name="settings_section_appearance">Vzhľad</string>
     <string name="settings_preview_cd">Ukážka skla</string>
     <string name="settings_preview_title">Ukážka</string>

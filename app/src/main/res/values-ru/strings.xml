@@ -438,6 +438,8 @@
     <string name="settings_frozen_glass_summary">На морозе кнопки покрываются льдом. Потяните кнопку посильнее, чтобы его разбить.</string>
     <string name="settings_gravity_title">Эффекты гравитации</string>
     <string name="settings_gravity_summary">Дождь и снег летят туда, куда вы наклоняете телефон. Поднимите его над собой, и они будут падать на экран.</string>
+    <string name="settings_compass_title">Эффекты компаса</string>
+    <string name="settings_compass_summary">Дождь, снег и туман вокруг вас, а телефон — ваше окно. Повернитесь, встаньте лицом к ветру или идите ему навстречу.</string>
     <string name="settings_section_appearance">Оформление</string>
     <string name="settings_preview_cd">Предпросмотр стекла</string>
     <string name="settings_preview_title">Предпросмотр</string>
