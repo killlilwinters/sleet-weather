@@ -134,6 +134,7 @@ import com.sparkweather.core.model.WeatherSceneState
 import com.sparkweather.core.model.WeatherSnapshot
 import com.sparkweather.core.model.formatTemp
 import com.sparkweather.core.shaders.CitySkies
+import com.sparkweather.core.shaders.CitySkyFlight
 import com.sparkweather.core.shaders.CitySkyPicture
 import com.sparkweather.core.shaders.GlassTouchState
 import com.sparkweather.core.shaders.PixelLiquidGlassCapsule
@@ -157,6 +158,8 @@ import kotlinx.coroutines.flow.drop
 internal val CityCardHeight = 121.dp
 internal val CityCardCorner = 24.dp
 internal val CityCardSidePadding = 16.dp
+internal val CityCardBorder = 1.dp
+internal val CityCardBorderColor = Color(0x38FFFFFF)
 private val CardSpacing = 12.dp
 
 /**
@@ -175,7 +178,7 @@ internal object CityListPart {
 
 /**
  * Saved cities + search. Stays composed underneath the detail view, so anything that changes per
- * frame ([searchBarMorphProvider], [hiddenLocationId]) comes in as a lambda that is only read while
+ * frame ([searchBarMorphProvider], [isAway]) comes in as a lambda that is only read while
  * drawing.
  */
 @Composable
@@ -188,7 +191,8 @@ internal fun WeatherLocationsScreen(
     pixelSizePx: Float = 2f,
     tintAmount: Float = 0.5f,
     isActive: () -> Boolean,
-    hiddenLocationId: () -> String?,
+    /** True for a city whose card is in the air: its place in the list is empty then. */
+    isAway: (String) -> Boolean,
     searchBarMorphProvider: () -> Float,
     skies: ListSkies,
     onCardBoundsChanged: (String, Rect?) -> Unit,
@@ -231,17 +235,16 @@ internal fun WeatherLocationsScreen(
     // recomposes them and nothing else; morph and pinch frames leave it untouched.
     val currentLocations by rememberUpdatedState(locations)
     val currentFahrenheit by rememberUpdatedState(useFahrenheit)
-    val backdropRevision = remember(listState, snapshots, hiddenLocationId, epochMinute) {
+    val backdropRevision = remember(listState, snapshots, isAway, epochMinute) {
         {
             var key = listState.firstVisibleItemIndex.toLong()
             key = key * 31L + listState.firstVisibleItemScrollOffset
-            key = key * 31L + (hiddenLocationId()?.hashCode() ?: 0)
             key = key * 31L + epochMinute.value
             key = key * 31L + if (currentFahrenheit) 1L else 0L
             key = key * 31L + (editMotion.shown * 1000f).toInt()
             currentLocations.fold(key) { acc, loc ->
                 // By instance: a stored forecast reads anew as time passes, without a new fetch
-                (acc * 31L + loc.id.hashCode()) * 31L + System.identityHashCode(snapshots[loc.id])
+                ((acc * 31L + loc.id.hashCode()) * 31L + if (isAway(loc.id)) 1L else 0L) * 31L + System.identityHashCode(snapshots[loc.id])
             }
         }
     }
@@ -253,7 +256,7 @@ internal fun WeatherLocationsScreen(
             useFahrenheit = useFahrenheit,
             epochMinute = epochMinute,
             listState = listState,
-            hiddenLocationId = hiddenLocationId,
+            isAway = isAway,
             skies = skies,
             onCardBoundsChanged = onCardBoundsChanged,
             onSelectLocation = onSelectLocation,
@@ -373,7 +376,7 @@ private fun LocationsScene(
     useFahrenheit: Boolean,
     epochMinute: State<Long>,
     listState: LazyListState,
-    hiddenLocationId: () -> String?,
+    isAway: (String) -> Boolean,
     skies: ListSkies,
     onCardBoundsChanged: (String, Rect?) -> Unit,
     onSelectLocation: (Int, String) -> Unit,
@@ -485,7 +488,7 @@ private fun LocationsScene(
                                 )
                             }
                             .graphicsLayer {
-                                alpha = if (hiddenLocationId() == location.id) 0f else 1f
+                                alpha = if (isAway(location.id)) 0f else 1f
                                 shape = CityCardShape
                                 clip = true
                             }
@@ -931,11 +934,61 @@ internal fun CityCardSummaryContent(
     /** Without them the card has a still picture of its weather, as the widget it stands for does. */
     skies: ListSkies? = null
 ) {
-    val typo = PixelTheme.typography
-    val strings = rememberAppStrings()
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .clip(CityCardShape)
+            .border(CityCardBorder, CityCardBorderColor, CityCardShape)
+    ) {
+        val whole = if (isCutShort) {
+            Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(CityCardHeight)
+        } else {
+            Modifier.fillMaxSize()
+        }
+        CityCardSky(location, snapshot, pixelSizePx, skies, whole)
+        CityCardText(location, snapshot, useFahrenheit, epochMinute, pixelSizePx, whole)
+    }
+}
+
+/** What a city's card has behind its text. The flying card shows the two apart, see [WeatherMorphHost]. */
+@Composable
+internal fun CityCardSky(
+    location: SavedLocation,
+    snapshot: WeatherSnapshot?,
+    pixelSizePx: Float,
+    skies: ListSkies?,
+    modifier: Modifier,
+    flight: CitySkyFlight? = null
+) {
+    if (skies != null) {
+        val scene = remember(skies, location, snapshot) { skies.sceneOf(location, snapshot) }
+        CitySkyPicture(skies.skies, location.id, scene, pixelSizePx, modifier.asWideAsAFullCard(), flight)
+        return
+    }
     val condition = snapshot?.current?.condition ?: WeatherCondition.PARTLY_CLOUDY_NIGHT
     val isDaylight = snapshot?.current?.isDay ?: !condition.isNight
-    val citySeed = location.id.hashCode()
+    MiniPixelSky(
+        condition = condition,
+        isDaylight = isDaylight,
+        citySeed = location.id.hashCode(),
+        modifier = modifier
+    )
+    // Subtle readability veil (lighter in daylight so daytime cities pop). The living skies are
+    // dark enough by themselves, and their sun must stay white
+    Box(modifier = modifier.background(if (isDaylight) Color(0x1C08131E) else Color(0x28060B12)))
+}
+
+@Composable
+internal fun CityCardText(
+    location: SavedLocation,
+    snapshot: WeatherSnapshot?,
+    useFahrenheit: Boolean,
+    epochMinute: State<Long>,
+    pixelSizePx: Float,
+    modifier: Modifier
+) {
+    val typo = PixelTheme.typography
+    val strings = rememberAppStrings()
     val known = snapshot?.takeIf { it.isLive }
     val tempStr = HeaderText.temperature(known?.current?.tempC, useFahrenheit)
     val highStr = HeaderText.temperature(known?.current?.highC, useFahrenheit)
@@ -953,92 +1006,59 @@ internal fun CityCardSummaryContent(
         if (location.airportCode.isEmpty()) time else "${location.airportCode} · $time"
     }
 
-    Box(
+    // The iPhone's lines: name and place at the left, the temperature large and thin at the right
+    Row(
         modifier = modifier
-            .fillMaxSize()
-            .clip(CityCardShape)
-            .border(1.dp, Color(0x38FFFFFF), CityCardShape)
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        val whole = if (isCutShort) {
-            Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(CityCardHeight)
-        } else {
-            Modifier.fillMaxSize()
-        }
-        if (skies != null) {
-            val scene = remember(skies, location, snapshot) { skies.sceneOf(location, snapshot) }
-            CitySkyPicture(skies.skies, location.id, scene, pixelSizePx, whole.asWideAsAFullCard())
-        } else {
-            MiniPixelSky(
-                condition = condition,
-                isDaylight = isDaylight,
-                citySeed = citySeed,
-                modifier = whole
-            )
-        }
-
-        // Subtle readability veil (lighter in daylight so daytime cities pop). The living skies are
-        // dark enough by themselves, and their sun must stay white
-        if (skies == null) {
-            Box(
-                modifier = whole
-                    .background(if (isDaylight) Color(0x1C08131E) else Color(0x28060B12))
-            )
-        }
-
-        // The iPhone's lines: name and place at the left, the temperature large and thin at the right
-        Row(
-            modifier = whole
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .padding(top = 9.dp, bottom = 13.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .padding(top = 9.dp, bottom = 13.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(
-                        text = strings.displayLocationName(location),
-                        style = typo.metricValueLarge.copy(fontSize = 23.sp, lineHeight = 26.sp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = withSmallPeriod(subLine),
-                        style = typo.body.copy(lineHeight = 18.sp, color = Color(0xDDE0EAF5)),
-                        maxLines = 1
-                    )
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
-                    text = label,
-                    style = typo.body.copy(lineHeight = 18.sp, color = Color(0xFFEAF2FA)),
+                    text = strings.displayLocationName(location),
+                    style = typo.metricValueLarge.copy(fontSize = 23.sp, lineHeight = 26.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-
-            Column(
-                modifier = Modifier.fillMaxHeight().padding(top = 5.dp, bottom = 13.dp),
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                PixelQuantizedBox(cell = pixelSizePx) {
-                    Text(
-                        text = tempStr,
-                        style = typo.heroTemp.copy(fontSize = 53.sp, lineHeight = 58.sp, letterSpacing = (-1.5).sp),
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
                 Text(
-                    text = stringResource(R.string.header_high_low, highStr, lowStr),
-                    style = typo.body.copy(lineHeight = 18.sp, color = Color(0xFFEAF2FA)),
+                    text = withSmallPeriod(subLine),
+                    style = typo.body.copy(lineHeight = 18.sp, color = Color(0xDDE0EAF5)),
+                    maxLines = 1
+                )
+            }
+            Text(
+                text = label,
+                style = typo.body.copy(lineHeight = 18.sp, color = Color(0xFFEAF2FA)),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Column(
+            modifier = Modifier.fillMaxHeight().padding(top = 5.dp, bottom = 13.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            PixelQuantizedBox(cell = pixelSizePx) {
+                Text(
+                    text = tempStr,
+                    style = typo.heroTemp.copy(fontSize = 53.sp, lineHeight = 58.sp, letterSpacing = (-1.5).sp),
                     maxLines = 1,
                     softWrap = false
                 )
             }
+            Text(
+                text = stringResource(R.string.header_high_low, highStr, lowStr),
+                style = typo.body.copy(lineHeight = 18.sp, color = Color(0xFFEAF2FA)),
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }
