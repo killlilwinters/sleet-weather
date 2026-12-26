@@ -198,7 +198,6 @@ internal fun CityPage(
                             PageCard.WAVES -> WaveHeightCard(
                                 waves = snapshot.waves,
                                 state = content.waveCard,
-                                zone = remember(snapshot.location.timezoneId) { zoneOf(snapshot.location.timezoneId) },
                                 units = units,
                                 onSwitch = onShowWaves.takeIf { board.isEditing },
                                 onOpen = { onOpenDetail(DetailRequest(DetailMetric.WAVES)) }
