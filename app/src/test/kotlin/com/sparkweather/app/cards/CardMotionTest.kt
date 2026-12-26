@@ -193,6 +193,31 @@ class CardMotionTest {
     }
 
     @Test
+    fun `cards that change columns take their handles to the other corner, with and without motion`() = withBoard { board, _, frames ->
+        for (isCalm in listOf(false, true)) {
+            board.reduceMotion = isCalm
+            board.startEditing()
+            frames(30)
+            val (left, right) = board.rows.first { it.right != null }.let { board[it.left.card] to board[it.right!!.card] }
+            assertFalse(left.isHandleOnLeft)
+            assertTrue(right.isHandleOnLeft)
+            val at = Offset(left.x.value + 50f, left.y.value + 50f)
+            board.lift(left, at, at)
+            for (step in 1..40) {
+                board.follow(at + Offset(step * 4.6f, 0f))
+                frames(1)
+            }
+            // The neighbor has its place while the hand still holds the other
+            frames(100)
+            assertFalse(right.isHandleOnLeft)
+            board.letGo()
+            frames(300)
+            assertTrue(left.isHandleOnLeft)
+            board.assertAtRest()
+        }
+    }
+
+    @Test
     fun `a gesture that is taken away leaves the cards as they were`() = withBoard { board, _, frames ->
         val before = board.rows
         var isArranged = false

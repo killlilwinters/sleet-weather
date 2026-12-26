@@ -182,7 +182,7 @@ private fun CardHandle(board: CardBoard, item: BoardCard) {
         Modifier
             .size(CardGrip.Size)
             .graphicsLayer {
-                val isLeft = board.hasHandleOnLeft(item)
+                val isLeft = item.isHandleOnLeft
                 val over = CardGrip.Over.toPx()
                 translationX = if (isLeft) -over else item.frame.widthPx - size.width + over
                 translationY = item.frame.heightPx - size.height + over

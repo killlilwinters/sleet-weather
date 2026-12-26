@@ -50,6 +50,9 @@ internal class BoardCard(val card: PageCard, size: CardSize, private val board: 
     var top by mutableFloatStateOf(0f)
     var alpha by mutableFloatStateOf(1f)
 
+    /** The corner its handle is on. */
+    var isHandleOnLeft by mutableStateOf(false)
+
     /** The card in hand lies on the others, and stays there until it has landed. */
     var isOnTop by mutableStateOf(false)
 
@@ -378,7 +381,7 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
         val reach = HANDLE_TARGET / 2f * density
         return present.map { this[it] }.filter { it.card.isResizable && !it.isLeaving }.map { card ->
             val inside = HANDLE_INSIDE * density
-            val x = if (hasHandleOnLeft(card)) card.x.value + inside else card.x.value + card.width.value - inside
+            val x = if (card.isHandleOnLeft) card.x.value + inside else card.x.value + card.width.value - inside
             card to maxOf(abs(at.x - x), abs(at.y - (card.y.value + card.height.value - inside)))
         }.filter { it.second <= reach }.minByOrNull { it.second }?.first
     }
@@ -387,7 +390,7 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
      * A small card in the right column has its handle on the left: there is no room for a finger on
      * its other side, and that way the glass follows the finger too.
      */
-    fun hasHandleOnLeft(card: BoardCard): Boolean {
+    private fun hasHandleOnLeft(card: BoardCard): Boolean {
         val grid = sizes ?: return false
         return (hand?.takeIf { it.card === card }?.isFromLeft) ?: (card.goal.width < grid.width && card.goal.left > 0f)
     }
@@ -403,7 +406,7 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
 
     /** Takes [card] by its handle. */
     fun grab(card: BoardCard, at: Offset, seen: Offset) {
-        val isFromLeft = hasHandleOnLeft(card)
+        val isFromLeft = card.isHandleOnLeft
         val corner = Offset(if (isFromLeft) card.x.value else card.x.value + card.width.value, card.y.value + card.height.value)
         take(Hand(card, rows, at - corner, seen, null, isFromLeft, card.goal.right, Proposal(rows, rows.places(sizes ?: return), 0f)))
         card.hasRoom = true
@@ -692,6 +695,7 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
         card.left = left
         card.top = top
         card.alpha = (card.fade * card.presence.value).coerceIn(0f, 1f)
+        card.isHandleOnLeft = hasHandleOnLeft(card)
         card.frame.lift = card.lift.value.coerceIn(0f, 1.2f)
         card.frame.moveTo(
             corner = origin + Offset(left, top),
