@@ -43,6 +43,7 @@ uniform float uTime;
 uniform float uSolarElev;
 uniform float uCloudCover;
 uniform float uPrecip;
+uniform float uFalls;         // 0 = the rain and snow are PrecipitationField's, and none is drawn here
 uniform float uIsSnow;
 uniform float uIsStorm;
 uniform float uIsFog;
@@ -400,7 +401,7 @@ half4 main(float2 fragCoord) {
     float2 fallAt = cell * uUnit;
 
     // 8. Fast, sparse far-distance rain mist (foreground rain is PixelPrecipitationOverlay)
-    if (uPrecip > 0.04 && uIsSnow < 0.5) {
+    if (uFalls > 0.5 && uPrecip > 0.04 && uIsSnow < 0.5) {
         float rFar = rainLayer(fallAt, 0.85, float2(46.0, 120.0), 0.14 * uPrecip, 0.18, 0.34, 1.0);
         float rMid = rainLayer(fallAt, 1.10, float2(58.0, 148.0), 0.15 * uPrecip, 0.22, 0.40, 2.0);
         float3 rainTint = float3(0.86, 0.93, 0.98);
@@ -408,7 +409,7 @@ half4 main(float2 fragCoord) {
     }
 
     // 9. Crisp drifting pixel snowflakes
-    if (uIsSnow > 0.5 && uPrecip > 0.04) {
+    if (uFalls > 0.5 && uIsSnow > 0.5 && uPrecip > 0.04) {
         float snowHit = 0.0;
         for (int i = 0; i < 3; i++) {
             float layer = float(i) + 1.0;
@@ -701,7 +702,9 @@ class WeatherSkyShaderHolder internal constructor(
         /** Straight down without it. */
         lean: FallLean? = null,
         /** The share of the fall that comes out of the picture, see [DropTilt]. */
-        towards: Float = 0f
+        towards: Float = 0f,
+        /** False where the rain and snow are those around the viewer, see [FallAround], and not the sky's own. */
+        falls: Boolean = true
     ) {
         val field = starField(gridW.toInt(), gridH.toInt())
         events.advance(timeSeconds, field, isStill)
@@ -725,10 +728,10 @@ class WeatherSkyShaderHolder internal constructor(
                 headroom,
                 LightLevel.atIntensity(if (frame.discIsSun) LightLevel.BRIGHT_HEADROOM else LightLevel.NIGHT_HEADROOM, intensity)
             )
-        fill(sky, gridW, gridH, timeSeconds, calm, headroom, pixelSizePx, lean, towards)
+        fill(sky, gridW, gridH, timeSeconds, calm, headroom, pixelSizePx, lean, towards, falls)
         if (lightning != null && programs.needsWarmStrikes(isHdr)) {
             toWarm = programs.of(isHdr, withStrikes = true).takeIf { it !== sky }
-                ?.also { fill(it, gridW, gridH, timeSeconds, calm, headroom, pixelSizePx, lean, towards) }
+                ?.also { fill(it, gridW, gridH, timeSeconds, calm, headroom, pixelSizePx, lean, towards, falls) }
         }
         prepared = sky
     }
@@ -743,7 +746,8 @@ class WeatherSkyShaderHolder internal constructor(
         headroom: Float,
         pixelSizePx: Float,
         lean: FallLean?,
-        towards: Float
+        towards: Float,
+        falls: Boolean
     ) {
         val frame = preparedFrame
         val (flareA, flareB) = events.flares
@@ -776,6 +780,7 @@ class WeatherSkyShaderHolder internal constructor(
         shader.setFloatUniform("uSolarElev", frame.solarElevationDeg)
         shader.setFloatUniform("uCloudCover", frame.cloudCover)
         shader.setFloatUniform("uPrecip", frame.precip)
+        shader.setFloatUniform("uFalls", if (falls) 1f else 0f)
         shader.setFloatUniform("uIsSnow", frame.snow)
         shader.setFloatUniform("uIsStorm", frame.storm)
         shader.setFloatUniform("uIsFog", frame.fog)

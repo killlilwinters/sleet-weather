@@ -233,6 +233,11 @@ fun HoistedBackdropHost(
      * with the screen turned to the ground they land on the inside of the glass, see [GlassDrops].
      */
     gravityEffects: Boolean = true,
+    /**
+     * Rain, snow and fog stand in the world around the viewer and the screen looks into them, see
+     * [FallAround]. Only with [gravityEffects].
+     */
+    compassEffects: Boolean = false,
     /** How the scrollable content stretches at its ends, so that rain and snow stay on its cards. */
     stretch: SceneStretch? = null,
     /** Whether a bolt may be felt and what then happens, and strikes asked for by hand. */
@@ -296,7 +301,13 @@ fun HoistedBackdropHost(
     // Switched off or under Reduce Motion there is no such thing: nothing comes towards the glass
     val drops = if (gravityEffects && !isStill) rememberGlassDrops() else null
     val currentDrops by rememberUpdatedState(drops)
-    SideEffect { gravity.isEnabled = gravityEffects }
+    val around = if (compassEffects && drops != null) remember { FallAround() } else null
+    val currentAround by rememberUpdatedState(around)
+    SideEffect {
+        gravity.isEnabled = gravityEffects
+        gravity.isCompassOn = around != null
+        drops?.around = around
+    }
     val view = LocalView.current
     LaunchedEffect(isPaused, isStill, bands, gravity) {
         if (isPaused) return@LaunchedEffect
@@ -358,7 +369,7 @@ fun HoistedBackdropHost(
                     }
                     if (parts > 1) {
                         skyHolder.intensity = hdr.intensity
-                        skyHolder.prepare(grid.width.toFloat(), grid.height.toFloat(), director.frame, now, currentState.pixelSizePx, headroom = hdr.headroom, lean = lean, towards = currentDrops?.towards ?: 0f)
+                        skyHolder.prepare(grid.width.toFloat(), grid.height.toFloat(), director.frame, now, currentState.pixelSizePx, headroom = hdr.headroom, lean = lean, towards = currentDrops?.towards ?: 0f, falls = currentAround == null)
                         bands.begin(grid.width, grid.height, parts, tick)
                         paintBand()
                     } else {
@@ -463,7 +474,8 @@ fun HoistedBackdropHost(
                                         isStill = isStill,
                                         headroom = hdr.headroom,
                                         lean = lean.takeUnless { isStill },
-                                        towards = drops?.towards ?: 0f
+                                        towards = drops?.towards ?: 0f,
+                                        falls = around == null
                                     )
                                 }
                                 grid.width = gridW
@@ -536,7 +548,9 @@ fun HoistedBackdropHost(
                     gravity = gravity,
                     isPaused = isPaused,
                     modifier = Modifier.matchParentSize().stretchesWithPages(stretch),
-                    hits = drops
+                    hits = drops,
+                    around = around,
+                    landing = drops
                 )
             }
 

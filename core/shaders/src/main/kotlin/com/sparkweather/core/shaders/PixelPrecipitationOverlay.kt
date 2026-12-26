@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import com.sparkweather.core.model.FallRate
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.abs
 import kotlin.math.exp
@@ -45,6 +46,9 @@ import kotlin.math.sqrt
  *
  * With the screen turned to the ground, what falls comes out of the picture and reaches the glass:
  * [hits] says how much of the fall goes that way, and is told where it arrives.
+ *
+ * All of that is the picture's own rain, which knows only where down is. With [around] there is rain
+ * in the world instead, and this draws what of it is seen through the screen, see [PrecipitationField].
  */
 @Composable
 internal fun PixelPrecipitationOverlay(
@@ -55,7 +59,9 @@ internal fun PixelPrecipitationOverlay(
     gravity: ScreenGravity,
     isPaused: Boolean,
     modifier: Modifier = Modifier,
-    hits: GlassHits? = null
+    hits: GlassHits? = null,
+    around: FallAround? = null,
+    landing: GlassLanding? = null
 ) {
     val simulation = remember(registry) { PrecipitationSimulation(registry) }
     val batch = remember { PixelQuadBatch() }
@@ -81,7 +87,10 @@ internal fun PixelPrecipitationOverlay(
     Canvas(modifier = modifier.graphicsLayer { }) {
         val frameNanos = tick.longValue
         val origin = backdrop.rootOrigin
-        if (frameNanos != 0L) lean.advance(frameNanos, gravity.read(frameNanos))
+        if (frameNanos != 0L) {
+            lean.advance(frameNanos, gravity.read(frameNanos))
+            around?.advance(frameNanos, sky.frame, gravity)
+        }
         simulation.step(
             frameNanos = frameNanos,
             precip = sky.frame.precip,
@@ -101,7 +110,9 @@ internal fun PixelPrecipitationOverlay(
             snowLeanX = lean.snowX,
             snowLeanY = lean.snowY,
             towards = hits?.towards ?: 0f,
-            hits = hits
+            hits = hits,
+            around = around,
+            landing = landing
         )
         drawIntoCanvas { canvas ->
             batch.begin(canvas.nativeCanvas)
@@ -206,7 +217,7 @@ private const val RAIN_TRANSIT_NEAR_S = 0.45f
 /** How much dimmer a drop or flake is at the back of the picture than on the glass, coming towards it. */
 private const val FAR_DIMMER = 0.6f
 private const val RAIN_MAX_RUN_CELLS = 6
-private const val RAIN_RGB = 0xDCEDFA
+internal const val RAIN_RGB = 0xDCEDFA
 
 // --- Splashes ---------------------------------------------------------------------------------
 private const val SPLASH_CAPACITY = 384
@@ -220,15 +231,29 @@ private const val SPLASH_RGB = 0xE8F7FF
 /** Fraction of the corner radius at each end of a card top that cannot be landed on. */
 private const val LANDING_CORNER_INSET = 0.45f
 
+/** Of what comes down on a card's edge, the share that is as far away as the card and ends there. */
+private const val LANDS_ON_CARD = 0.62f
+
 // --- Snow -------------------------------------------------------------------------------------
 private const val FLAKE_CAPACITY = 176
-private const val FLAKE_RGB = 0xF5FAFF
+internal const val FLAKE_RGB = 0xF5FAFF
 private const val SNOW_CREST_RGB = 0xF7FBFF
 private const val SNOW_BODY_RGB = 0xD4E4F2
 private const val SNOW_RIM_RGB = 0x9BB2C7
 private const val SNOW_SEED_FRACTION = 0.30f
 private const val SNOW_SEED_SECONDS = 0.8f
 private const val SNOW_AMBIENT_DP_PER_S = 0.06f
+
+/**
+ * How many drops and flakes the picture has for [FallRate]'s share of rain or snow: 75 and 102 in
+ * weather of medium strength, and a few in what hardly wets the ground.
+ */
+internal fun rainCount(share: Float): Int = (8f + 106f * share + 56f * share * share).toInt().coerceIn(0, RAIN_CAPACITY)
+internal fun flakeCount(share: Float): Int = (-4f + 243f * share - 63f * share * share).toInt().coerceIn(6, FLAKE_CAPACITY)
+
+/** Speed of the drops that bring most of the water at that share, m/s. */
+private fun dropSpeedAt(share: Float): Float =
+    FallPhysics.rainFallSpeed(4f / FallPhysics.rainSlope(FallRate.mmPerHour(share, isSnow = false)))
 
 private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
 
@@ -238,7 +263,7 @@ private fun smooth01(t: Float): Float {
 }
 
 /** Packs color with alpha quantized to 1/16 steps so fades read as discrete pixel-art levels. */
-private fun argb(rgb: Int, alpha: Float): Int {
+internal fun argb(rgb: Int, alpha: Float): Int {
     val a = (alpha.coerceIn(0f, 1f) * 16f).roundToInt() * 255 / 16
     return (a shl 24) or rgb
 }
@@ -284,7 +309,7 @@ internal class FastRandom(private var state: Int) {
  * Pooled structure-of-arrays particle simulation. [step] and [draw] never allocate; storage is
  * created only when cards are registered / unregistered or change width or pixel size.
  */
-internal class PrecipitationSimulation(private val registry: WeatherCardBoundsRegistry) {
+internal class PrecipitationSimulation(private val registry: WeatherCardBoundsRegistry) : FieldGround {
     var isActive = true
         private set
 
@@ -385,7 +410,10 @@ internal class PrecipitationSimulation(private val registry: WeatherCardBoundsRe
         snowLeanX: Float = 0f,
         snowLeanY: Float = 1f,
         towards: Float = 0f,
-        hits: GlassHits? = null
+        hits: GlassHits? = null,
+        /** The world's own rain and snow, in place of the picture's, and where it lands. */
+        around: FallAround? = null,
+        landing: GlassLanding? = null
     ) {
         if (viewportW < 2f || viewportH < 2f) return
         w = viewportW
@@ -416,8 +444,21 @@ internal class PrecipitationSimulation(private val registry: WeatherCardBoundsRe
         val snowing = precip > SkyDirector.PRECIP_SEEN && isSnow
 
         var busy = raining || snowing
-        busy = stepRain(dt, raining, precip) or busy
-        busy = stepFlakes(dt, snowing, precip) or busy
+        if (around != null) {
+            val field = field ?: PrecipitationField().also { field = it }
+            if (!isAround) {
+                rainLive.fill(false)
+                flakeLive.fill(false)
+                flakeVisibility = 0f
+            }
+            field.step(around, w, h, px, density, ground = this, glass = landing)
+            busy = field.isBusy or busy
+        } else {
+            if (isAround) field?.clear()
+            busy = stepRain(dt, raining, precip) or busy
+            busy = stepFlakes(dt, snowing, precip) or busy
+        }
+        isAround = around != null
         isFalling = busy
         busy = stepSplashes(dt) or busy
         for (i in 0 until cards.size) {
@@ -436,9 +477,40 @@ internal class PrecipitationSimulation(private val registry: WeatherCardBoundsRe
             if (!card.visible || !card.bounds.collidesWithWeather) continue
             card.drawSnow(out, px)
         }
+        if (isAround) {
+            field?.draw(out, ground = this)
+            drawSplashes(out)
+            return
+        }
         drawRain(out)
         drawSplashes(out)
         drawFlakes(out)
+    }
+
+    // -------------------------------------------------------------------- The world's own weather
+
+    /** Made when it is first asked for: without Compass Effects there is none. */
+    internal var field: PrecipitationField? = null
+        private set
+    private var isAround = false
+
+    override fun isHidden(x: Float, y: Float): Boolean = occluded(x, y)
+
+    override fun lands(x: Float, fromY: Float, toY: Float, slope: Float, size: Float): Boolean {
+        for (c in 0 until cards.size) {
+            val card = cards[c]
+            if (!card.bounds.collidesWithWeather || !card.topVisible) continue
+            val isSnow = size >= 0f
+            if (isSnow && !card.isInSnow) continue
+            val top = if (isSnow) card.top - card.snowHeightAt(x) else card.top
+            if (fromY >= top || toY < top) continue
+            val at = x - (toY - top) * slope
+            // As with the picture's own: some pass behind, so that there is weather below the card too
+            if (!card.canLandAt(at) || rng.next() > LANDS_ON_CARD) continue
+            if (isSnow) card.depositSnow(at, (1.2f + 1.8f * size) * unit) else spawnSplash(c, at - card.left)
+            return true
+        }
+        return false
     }
 
     // ----------------------------------------------------------------------------------- Cards
@@ -503,7 +575,8 @@ internal class PrecipitationSimulation(private val registry: WeatherCardBoundsRe
     private fun stepRain(dt: Float, raining: Boolean, precip: Float): Boolean {
         // Leaning, drops come in over two edges and leave by the others, so none is ever beside the screen
         val target = if (raining) {
-            (40f + 70f * precip).toInt().coerceAtMost(RAIN_CAPACITY)
+            becomes(precip)
+            rainCount(precip)
         } else {
             0
         }
@@ -608,16 +681,29 @@ internal class PrecipitationSimulation(private val registry: WeatherCardBoundsRe
         rainWait[i] *= w / throughBoth
     }
 
+    /** How hard it falls, 0..1, and what that makes of a drop's speed and light: at a half, 1. */
+    private var heaviness = 0.5f
+    private var rainPace = 1f
+    private var rainLight = 1f
+
+    /** Drizzle is small and slow, a cloudburst large and fast. */
+    private fun becomes(share: Float) {
+        if (share == heaviness) return
+        heaviness = share
+        rainPace = dropSpeedAt(share) / dropSpeedAt(0.5f)
+        rainLight = 0.8f + 0.4f * share
+    }
+
     private fun spawnRain(i: Int) {
         val r = rng.next()
         val depth = r * sqrt(r)
         val transit = (lerp(RAIN_TRANSIT_FAR_S, RAIN_TRANSIT_NEAR_S, depth) * rng.range(0.90f, 1.10f))
             .coerceIn(RAIN_TRANSIT_NEAR_S, RAIN_TRANSIT_FAR_S)
-        val vy = h / transit
+        val vy = h / transit * rainPace
         rainLive[i] = true
         rainVy[i] = vy
         rainLen[i] = vy * rng.range(0.014f, 0.026f)
-        rainAlpha[i] = lerp(0.20f, 0.50f, depth) * rng.range(0.75f, 1.25f)
+        rainAlpha[i] = lerp(0.20f, 0.50f, depth) * rng.range(0.75f, 1.25f) * rainLight
         rainX[i] = rng.next() * w
         rainY[i] = 0f
         rainWait[i] = rng.next() * 0.34f
@@ -789,7 +875,8 @@ internal class PrecipitationSimulation(private val registry: WeatherCardBoundsRe
             flakeLive.fill(false)
             return false
         }
-        val target = if (snowing) (44f + 116f * precip).toInt().coerceAtMost(FLAKE_CAPACITY) else 0
+        val target = if (snowing) flakeCount(precip) else 0
+        if (snowing) heaviness = precip
         val drift = -(12f + 34f * wind) * density
         var any = false
         for (i in 0 until FLAKE_CAPACITY) {
@@ -828,7 +915,9 @@ internal class PrecipitationSimulation(private val registry: WeatherCardBoundsRe
 
     private fun spawnFlake(i: Int) {
         val r = rng.next()
-        val tier = if (r < 0.46f) 0 else if (r < 0.82f) 1 else 2
+        // Heavier snow has larger flakes
+        val more = heaviness - 0.5f
+        val tier = if (r < 0.46f - 0.30f * more) 0 else if (r < 0.82f - 0.24f * more) 1 else 2
         flakeLive[i] = true
         flakeTier[i] = tier
         flakeX[i] = rng.next() * w
