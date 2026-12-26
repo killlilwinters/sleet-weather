@@ -19,15 +19,18 @@ class RefreshPolicyTest {
     private val refusal = OpenMeteoHttpException(429, "Open-Meteo rate limit reached (HTTP 429, host)")
     private val offline = IOException("Unable to resolve host")
 
-    private fun hour(wmoCode: Int?) =
-        HourlyForecastItem("Now", 10, 0, "", 2, 3, 0f, HourlyIconKind.CLOUDY, wmoCode = wmoCode)
+    private fun hour(wmoCode: Int?, feltC: Float?) =
+        HourlyForecastItem("Now", 10, 0, "", 2, 3, 0f, HourlyIconKind.CLOUDY, wmoCode = wmoCode, feelsLikeC = feltC)
 
-    private fun fetchedAgo(ageMs: Long, wmoCode: Int? = 3): WeatherSnapshot =
-        DefaultLocations.fallbackSnapshot(place).copy(
-            fetchedAtEpochMs = now - ageMs,
-            isLive = true,
-            hourly = listOf(hour(wmoCode))
-        )
+    private fun fetchedAgo(ageMs: Long, wmoCode: Int? = 3, feltC: Float? = 8f, feltNowC: Int? = 8): WeatherSnapshot =
+        DefaultLocations.fallbackSnapshot(place).let { snapshot ->
+            snapshot.copy(
+                fetchedAtEpochMs = now - ageMs,
+                isLive = true,
+                current = snapshot.current.copy(feelsLikeC = feltNowC),
+                hourly = listOf(hour(wmoCode, feltC))
+            )
+        }
 
     private fun dueIn(stored: WeatherSnapshot?, heldUntil: Long = 0L) =
         millisUntilRefresh(place, stored, heldUntil, now)
@@ -61,6 +64,9 @@ class RefreshPolicyTest {
     @Test
     fun aForecastWithoutTheNewHourlyFiguresCountsAsOld() {
         assertEquals(0L, dueIn(fetchedAgo(MINUTE, wmoCode = null)))
+        assertEquals(0L, dueIn(fetchedAgo(MINUTE, feltC = null)))
+        // A server that gives none is not asked over and over
+        assertEquals(14 * MINUTE, dueIn(fetchedAgo(MINUTE, feltC = null, feltNowC = null)))
     }
 
     @Test
