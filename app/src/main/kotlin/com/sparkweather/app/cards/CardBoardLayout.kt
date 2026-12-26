@@ -18,9 +18,11 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.ParentDataModifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.sparkweather.app.CardGap
 import com.sparkweather.app.CellPicture
@@ -64,11 +66,7 @@ internal fun CardBoardLayout(
             for (card in shown) key(card) {
                 val item = board[card]
                 CompositionLocalProvider(LocalBoardCard provides item, LocalGlassCardFrame provides item.frame) {
-                    Box {
-                        if (item.isOnTop) CardShadow(item)
-                        content(card)
-                        if (board.isEditing || board.isLive) CardHandle(board, item)
-                    }
+                    CardSlotOnBoard(board, item, content)
                 }
             }
         },
@@ -84,12 +82,13 @@ internal fun CardBoardLayout(
         board.measured(width, cell, gap, density)
         val room = width + (CardMotion.STRETCH.dp * 2).roundToPx()
         val placeables = measurables.mapIndexed { index, measurable ->
-            val item = board[shown[index]]
-            val size = item.size
+            val card = shown[index]
+            val form = measurable.parentData as CardForm
+            val size = form.size
             when {
-                item.hasRoom -> measurable.measure(Constraints.fixed(room, room))
-                size == CardSize.WIDE && item.card.standardSize == CardSize.WIDE ->
-                    measurable.measure(Constraints(minWidth = width, maxWidth = width)).also { board.ownHeight(item.card, it.height.toFloat()) }
+                form.hasRoom -> measurable.measure(Constraints.fixed(room, room))
+                size == CardSize.WIDE && card.standardSize == CardSize.WIDE ->
+                    measurable.measure(Constraints(minWidth = width, maxWidth = width)).also { board.ownHeight(card, it.height.toFloat()) }
                 else -> measurable.measure(
                     Constraints.fixed(if (size.columns == 2) width else cell, if (size == CardSize.LARGE) width else cell)
                 )
@@ -119,9 +118,29 @@ internal fun CardBoardLayout(
     }
 }
 
+/** What a card is laid out as. It comes from the composition, so content is never measured for a size it does not have yet. */
+private data class CardForm(val size: CardSize, val hasRoom: Boolean)
+
+private data class CardFormModifier(val form: CardForm) : ParentDataModifier {
+    override fun Density.modifyParentData(parentData: Any?): Any = form
+}
+
+/** One card with what belongs to it while the cards are arranged. A new size composes only this. */
+@Composable
+private fun CardSlotOnBoard(board: CardBoard, item: BoardCard, content: @Composable (PageCard) -> Unit) {
+    Box(CardFormModifier(CardForm(item.size, item.hasRoom))) {
+        if (item.isOnTop) CardShadow(board, item)
+        content(item.card)
+        if (board.isEditing || board.isLive) CardHandle(board, item)
+    }
+}
+
+/** How much of the card's upper end is under the page's pinned header, in px. Read it only where it is drawn. */
+private fun CardBoard.cutOf(item: BoardCard): Float = (viewTop() - (inPage.y + item.top - scrolled)).coerceAtLeast(0f)
+
 /** What a card in hand throws on those below: a few steps of shade on the pixel grid, seen only around the card. */
 @Composable
-private fun CardShadow(item: BoardCard) {
+private fun CardShadow(board: CardBoard, item: BoardCard) {
     val cell = LocalGlassBackdrop.current?.pixelSizePx ?: 2f
     Spacer(
         Modifier
@@ -130,10 +149,12 @@ private fun CardShadow(item: BoardCard) {
                 val steps = ShadowSteps.map { grown -> grown.dp.toPx() to cornerInsets((CardCorner.SQUARE + grown).dp.toPx(), cell) }
                 val drop = ShadowDrop.toPx()
                 onDrawBehind {
+                    val cut = board.cutOf(item)
+                    if (item.frame.heightPx - cut < 2 * CardCorner.SQUARE.dp.toPx()) return@onDrawBehind
                     for ((grown, insets) in steps) {
                         val width = item.frame.widthPx + 2 * grown
-                        val height = item.frame.heightPx + 2 * grown
-                        translate(-grown, -grown + drop) {
+                        val height = item.frame.heightPx - cut + 2 * grown
+                        translate(-grown, cut - grown + drop) {
                             insets.forEachIndexed { row, inset ->
                                 val line = Size(width - 2 * inset, cell)
                                 drawRect(ShadowStep, Offset(inset, row * cell), line)
@@ -166,7 +187,9 @@ private fun CardHandle(board: CardBoard, item: BoardCard) {
                 translationX = if (isLeft) -over else item.frame.widthPx - size.width + over
                 translationY = item.frame.heightPx - size.height + over
                 scaleX = if (isLeft) -1f else 1f
-                alpha = board.marks
+                // It goes with the last of a card that slides under the header
+                val left = item.frame.heightPx - board.cutOf(item)
+                alpha = board.marks * ((left - size.height) / size.height).coerceIn(0f, 1f)
             }
     ) { grip() }
 }

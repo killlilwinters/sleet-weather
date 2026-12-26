@@ -87,7 +87,7 @@ private fun Modifier.formOf(item: BoardCard?, isWide: Boolean): Modifier = if (i
 private fun Modifier.asHighAsItIs(item: BoardCard?): Modifier = if (item == null) this else layout { measurable, constraints ->
     val placeable = measurable.measure(Constraints(minWidth = item.fullPx, maxWidth = item.fullPx))
     item.hasOwnHeight(placeable.height)
-    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
+    layout(constraints.maxWidth, if (constraints.hasBoundedHeight) constraints.maxHeight else placeable.height) { placeable.place(0, 0) }
 }
 
 @Composable
@@ -168,7 +168,7 @@ private fun SquareAirQuality(aqi: AirQualityInfo, units: UnitFormat) {
         BoxWithConstraints(MetricCardStyle.Inset) {
             Text(category, style = MetricText.second.fittedTo(category, maxWidth), maxLines = 1, softWrap = false, modifier = Modifier.snug(MetricText.second))
         }
-        Spacer(Modifier.height(MetricCardStyle.gap(20.dp)))
+        Spacer(Modifier.height(MetricCardStyle.gap(10.dp)))
         SpectrumBar(fraction = aqi.europeanAqi / 100f, colors = AqiGradientColors, modifier = MetricCardStyle.Inset)
         Spacer(Modifier.weight(1f))
         CardNote(particles(aqi, units))

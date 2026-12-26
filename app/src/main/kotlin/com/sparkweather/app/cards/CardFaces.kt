@@ -131,7 +131,7 @@ internal fun SquareCardColumn(
 internal fun Modifier.asSmallCard(item: BoardCard?): Modifier = layout { measurable, constraints ->
     val side = item?.cellPx ?: constraints.maxWidth
     val placeable = measurable.measure(if (item == null) constraints else Constraints.fixed(side, side))
-    layout(constraints.maxWidth, if (item == null) placeable.height else constraints.maxHeight) { placeable.place(0, 0) }
+    layout(constraints.maxWidth, if (item == null || !constraints.hasBoundedHeight) placeable.height else constraints.maxHeight) { placeable.place(0, 0) }
 }
 
 /** Puts something on its [area] of the card, from inside the small card's body, which fills what [padding] and header leave. */

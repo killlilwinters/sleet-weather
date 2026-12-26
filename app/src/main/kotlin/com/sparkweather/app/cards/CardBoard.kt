@@ -443,14 +443,20 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
         while (true) {
             wake.receive()
             var last = 0L
-            while (isLive && isMoving) {
+            var moves = isLive
+            while (moves) {
                 withFrameNanos { now ->
-                    val seconds = if (last == 0L) FIRST_STEP else ((now - last) / 1e9f).coerceAtMost(CardMotion.LONGEST_STEP)
-                    last = now
-                    step(seconds)
+                    if (isLive && isMoving) {
+                        val seconds = if (last == 0L) FIRST_STEP else ((now - last) / 1e9f).coerceAtMost(CardMotion.LONGEST_STEP)
+                        last = now
+                        step(seconds)
+                    } else {
+                        // Inside the frame, so that the cards are composed anew before they are laid out for it
+                        if (isLive) settleDown()
+                        moves = false
+                    }
                 }
             }
-            if (isLive) settleDown()
         }
     }
 

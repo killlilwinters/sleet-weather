@@ -211,14 +211,7 @@ internal fun FeelsLikeBentoCard(
     val strings = rememberAppStrings()
     val feels = metrics.feelsLikeC?.toFloat()
     val actual = metrics.tempC?.toFloat()
-    val faces = hourFaces(hours, NextHours::feltChart) { next ->
-        listOf(
-            highest(units.temp(next.felt?.high)),
-            lowest(units.temp(next.felt?.low)),
-            CardFigure(stringResource(R.string.detail_metric_wind), units.speed(metrics.windSpeedMs)),
-            CardFigure(stringResource(R.string.detail_metric_humidity), metrics.humidityPct?.let(strings::percent) ?: NO_VALUE)
-        )
-    }
+    val faces = hourFaces(hours, NextHours::feltChart) { next -> spanFigures(next.felt, units::temp) }
     MetricCard(icon = "thermo", title = stringResource(R.string.card_feels_like_title), modifier = modifier, faces = faces) {
         CardNumber(units.temp(feels))
         Text(
@@ -311,7 +304,7 @@ internal fun UvIndexBentoCard(
     val strings = rememberAppStrings()
     val is24Hour = rememberIs24Hour()
     val uv = metrics.uvIndex?.roundToInt()
-    val faces = hourFaces(hours, NextHours::uvChart) { next ->
+    val faces = hourFaces(hours, NextHours::uvChart, isAllOfNextHours = false) { next ->
         val today = listOfNotNull(metrics.uvIndex, metrics.uvMaxToday).maxOrNull()
         val protection = next.sunProtection?.let { (from, to) ->
             stringResource(R.string.visibility_range_value, hourLabel(from, zone, is24Hour), hourLabel(to, zone, is24Hour))

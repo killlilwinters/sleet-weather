@@ -80,9 +80,10 @@ class CardMotionTest {
     /** 120 frames a second, as fast as they are asked for. */
     private class Frames : MonotonicFrameClock {
         var count = 0
+        var onDone: () -> Unit = {}
         override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
             yield()
-            return onFrame(++count * 8_333_333L)
+            return onFrame(++count * 8_333_333L).also { onDone() }
         }
     }
 
@@ -113,13 +114,21 @@ class CardMotionTest {
         board.ownHeight(PageCard.MAP, 330f)
         val loop = launch(clock, start = CoroutineStart.UNDISPATCHED) { board.run() }
         val seen = Seen(board)
+        fun forms() = board.isLive to board.present.map { listOf(it, board[it].size, board[it].hasRoom, board[it].faces) }
+        var atEndOfFrame = forms()
+        clock.onDone = { atEndOfFrame = forms() }
         act(board, seen) { frames ->
             val until = clock.count + frames
             var idle = 0
             while (clock.count < until && idle < 50) {
                 val at = clock.count
                 yield()
-                if (clock.count == at) idle++ else { idle = 0; seen.look() }
+                if (clock.count == at) idle++ else {
+                    idle = 0
+                    seen.look()
+                    // What comes later is laid out in this frame and only composed in the next, which has crashed
+                    assertEquals(atEndOfFrame, forms())
+                }
             }
         }
         loop.cancelAndJoin()

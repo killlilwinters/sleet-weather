@@ -144,10 +144,12 @@ internal fun CardChart(spec: ChartSpec, modifier: Modifier = Modifier) {
                 labels += measure(level.label) to Offset(0f, stripPx + raster.rowOf(level.at) * cell + 2.dp.toPx())
             }
             val ticks = spec.xTicks.map { it to raster.columnOf(it.at) * cell }
+            // Beside a scale they end with the plot, or the last one would run into the lowest figure
+            val end = if (spec.yTicks.isEmpty()) size.width else plotWidth + 2.dp.toPx()
             for ((tick, x) in ticks) if (tick.label.isNotEmpty()) {
                 val text = measure(tick.label)
                 val left = x + 4.dp.toPx()
-                if (left + text.size.width <= size.width) {
+                if (left + text.size.width <= end) {
                     labels += text to Offset(left, plotBottom + (size.height - plotBottom - text.size.height) / 2f)
                 }
             }
