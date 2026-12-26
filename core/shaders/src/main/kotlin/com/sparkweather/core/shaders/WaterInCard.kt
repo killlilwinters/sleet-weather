@@ -145,9 +145,10 @@ internal class WaterView(private val seed: Int) {
     var isThere by mutableStateOf(false)
         private set
 
-    /** Some of the card is in the window, or at least it is on the page that is. */
+    /** Some of the card is in the window, or at least it is on the page that is, or will be once that page comes. */
     private var isSeen by mutableStateOf(false)
     private var isOnPage by mutableStateOf(false)
+    private var isBeside by mutableStateOf(false)
     private var left = 0f
     private var screenWidth = 1f
 
@@ -174,13 +175,21 @@ internal class WaterView(private val seed: Int) {
         screenWidth = window.width.toFloat().coerceAtLeast(1f)
         isSeen = coordinates.isOnScreen(at)
         isOnPage = at.x < window.width && at.x + size.width > 0f
+        isBeside = !isOnPage && at.y < window.height && at.y + size.height > 0f
     }
 
     suspend fun run(stage: WaterStage) {
-        snapshotFlow { if (!stage.mayMove()) REST else if (isSeen) MOVE else if (isOnPage) AHEAD else REST }.collectLatest { now ->
+        snapshotFlow {
+            if (!stage.mayMove()) REST else if (isSeen) MOVE else if (isOnPage) AHEAD else if (isBeside) BESIDE else REST
+        }.collectLatest { now ->
             when (now) {
                 MOVE -> move(stage.gravity)
                 AHEAD -> goAhead()
+                // The page beside this one comes in with a sea on it and not with empty glass
+                BESIDE -> if (picture == null) {
+                    goAhead()
+                    standStill()
+                }
             }
         }
     }
@@ -288,6 +297,7 @@ internal class WaterView(private val seed: Int) {
         const val REST = 0
         const val AHEAD = 1
         const val MOVE = 2
+        const val BESIDE = 3
         const val STEP_NS = WaterTank.STEP_S.toDouble() * 1e9
         const val LONGEST_FRAME_S = 0.05f
 
@@ -394,7 +404,8 @@ internal class WaterMaker(private val seed: Int) {
         val goal = checkNotNull(to)
         val start = from
         val t = (seconds - turnedAt) / LIGHT_TURNS_S
-        if (start == null || t >= 1f || order.steps == 0) {
+        // A new tank begins its time anew
+        if (start == null || t !in 0f..1f || order.steps == 0) {
             from = null
             light = goal
         } else if (start != goal) {
