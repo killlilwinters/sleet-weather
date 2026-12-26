@@ -164,13 +164,13 @@ private fun WaveCard(waves: WaveForecast?, zone: ZoneId, units: UnitFormat, swit
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(units.waveOnCard(height), style = typo.metricValueLarge.copy(fontSize = 26.sp), maxLines = 1, modifier = Modifier.weight(1f))
+                Text(units.waveHeight(height), style = typo.metricValueLarge.copy(fontSize = 26.sp), maxLines = 1, modifier = Modifier.weight(1f))
                 if (switch != null) {
                     Text(stringResource(R.string.waves_switch), style = MetricText.note.copy(textAlign = TextAlign.End), maxLines = 2, modifier = Modifier.weight(1.4f))
                     switch()
                 } else if (hours != null) {
                     Text(
-                        "${stringResource(R.string.card_figure_highest)}  ${units.waveOnCard(hours.highestM)}",
+                        "${stringResource(R.string.card_figure_highest)}  ${units.waveHeight(hours.highestM)}",
                         style = MetricText.note.copy(color = PixelWeatherPalette.TextSecondary), maxLines = 1
                     )
                 }

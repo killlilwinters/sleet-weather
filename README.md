@@ -107,6 +107,7 @@ Tap the map card to morph into a full-screen interactive map rendered from OpenF
 - **Moon:** An analytic ray-sphere Moon with real near-side maria, craters, Tycho and Copernicus ejecta rays, and Earthshine, tilted for your location. Spin the haptic dial or pick any date in the calendar to inspect phases, illumination, and rise/set times across the year.
 - **Your own page:** Hold a card to pick it up, drag it anywhere, and pull its corner to make it wide or large. The others make room, the glass stretches with your finger, and larger cards show more: hourly charts, the arc of the sun, a bigger Moon.
 - **Detail sheets:** Tap any metric card—Air Quality, Feels Like / Conditions, Wind, Sun Path, UV Index, Averages (compared against 1970–present ERA5 climate normals), Precipitation, Visibility, Humidity, or Pressure—for hourly charts, day strips, and comparisons.
+- **Waves:** Cities by the sea, or by a big lake, get a Wave Height card with a five-day forecast behind it, and small wave badges on the maps and widgets. It appears only where and when there is a real wave forecast.
 
 <p align="center">
   <img src="docs/screenshots/hero-moon.png" width="265" alt="3D pixelated Moon detail sheet with phase dial and lunar data" />
@@ -116,7 +117,16 @@ Tap the map card to morph into a full-screen interactive map rendered from OpenF
 
 ### Home-Screen Widgets
 
-Three resizable pixel-art home-screen widgets—**Weather · Small**, **Weather · Hourly**, and **Weather · Forecast**—rendered cleanly to bitmaps from your cached forecasts and refreshed in the background.
+Eight pixel-art widgets, drawn from the forecasts Spark has already stored:
+
+- **Weather · Small, Hourly and Forecast:** the forecast in three sizes. They keep the look they have always had until you choose another.
+- **Weather · Days:** the coming days at a glance.
+- **Weather · Your Details:** a city with the measurements you pick, in your order.
+- **Weather · Single Card:** any card of the app as a widget of its own, from a round gauge on a single cell to a wide card with the coming hours.
+- **Moon:** its phase as it hangs in your sky, with the next moonrise or moonset.
+- **Waves:** a window onto a moving sea, with waves as high as the forecast says and lit by the real sun or moon.
+
+Touch and hold a widget to edit it: its city, its look (**Sky**, **Glass** or **Tinted** in the colors of your wallpaper), how clear the glass is, and its pixel size. Android gives widgets no way to blur or bend the wallpaper, so their glass is a simpler one than the app's. On Android 15 and later the widget picker shows your own city.
 
 ### Settings & Accessibility
 

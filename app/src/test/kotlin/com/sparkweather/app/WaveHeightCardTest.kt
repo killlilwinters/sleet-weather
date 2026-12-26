@@ -58,14 +58,6 @@ class WaveHeightCardTest {
     }
 
     @Test
-    fun `heights have one decimal in both units`() {
-        assertEquals("0.6 m", units.waveOnCard(0.64f))
-        assertEquals("1.0 m", units.waveOnCard(1f))
-        assertEquals("2.1 ft", UnitFormat(TestAppStrings.english(), distance = DistanceUnit.MI).waveOnCard(0.64f))
-        assertEquals("--", units.waveOnCard(null))
-    }
-
-    @Test
     fun `an absent card says why`() {
         val sea = WaveForecast(0L, start, listOf(1f, 1f))
         assertEquals(WaveCardState.SHOWN, WaveCardState.of(sea, hasReading = true, isWanted = true))

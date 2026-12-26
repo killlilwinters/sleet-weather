@@ -558,7 +558,7 @@ internal object MetricNotes {
     }
 }
 
-private val UvGradientColors = listOf(
+internal val UvGradientColors = listOf(
     Color(0xFF4CE07A),
     Color(0xFFFFE055),
     Color(0xFFFF9640),
