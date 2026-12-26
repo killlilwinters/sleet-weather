@@ -86,4 +86,22 @@ class PageCardsTest {
         assertEquals(atEnd.indexOf(PageCard.DAYS) + 1, atEnd.indexOf(PageCard.WAVES))
         assertEquals(PageCard.MAP, atEnd.last())
     }
+
+    @Test
+    fun `the water keeps its size and old layouts are read as before`() {
+        // Before the water had sizes nothing was stored, or a size that the card could not have
+        assertEquals(CardSize.WIDE, CardLayout.of("hours,days,map,waves,uv:large").sizeOf(PageCard.WAVES))
+        assertEquals(CardSize.WIDE, CardLayout.of(null).sizeOf(PageCard.WAVES))
+        assertEquals(CardSize.WIDE, CardLayout.of("waves:huge").sizeOf(PageCard.WAVES))
+        assertEquals(WaveForm.ORIGINAL, CardLayout.of("hours,waves").waveForm)
+        for (size in CardSize.entries) {
+            val stored = CardLayout(CardLayout.Standard.map { if (it.card == PageCard.WAVES) it.copy(size = size) else it }, waveForm = WaveForm.WATER)
+            val read = CardLayout.of(stored.text(), waveForm = WaveForm.of(stored.waveForm.id))
+            assertEquals(stored, read)
+            // Going to the simple form and back does not lose it
+            assertEquals(size, read.copy(waveForm = WaveForm.ORIGINAL).copy(waveForm = WaveForm.WATER).sizeOf(PageCard.WAVES))
+        }
+        assertTrue(CardLayout().isStandard)
+        assertEquals(CardSize.WIDE, CardLayout().sizeOf(PageCard.WAVES))
+    }
 }

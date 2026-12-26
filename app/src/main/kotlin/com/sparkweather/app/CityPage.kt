@@ -106,10 +106,11 @@ internal fun CityPage(
     val board = remember(scroll) { CardBoard(content.rows, scroll) }
     val view = LocalView.current
     val dockTop = with(LocalDensity.current) { windowHeight - Dock.cover(navigationBar).toPx() }
-    val arranged by rememberUpdatedState(onArrange)
+    val arranged by rememberUpdatedState { cards: List<SizedCard>, moved: PageCard -> onArrange(content.toStore(cards), moved) }
     SideEffect {
         board.viewTop = { pinLine.linePx }
         board.viewBottom = { dockTop }
+        board[PageCard.WAVES].sizes = if (content.hasWater) PageCard.WAVES.sizes else listOf(PageCard.WAVES.standardSize)
         // Somebody sees it only on a page in view that is not still being put together
         board.update(if (board.isEditing) content.rowsToArrange else content.rows, moves = assembly.isComplete && assembly.isSeen)
     }

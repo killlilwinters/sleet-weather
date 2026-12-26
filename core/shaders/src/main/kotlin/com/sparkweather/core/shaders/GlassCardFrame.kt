@@ -41,6 +41,10 @@ class GlassCardFrame {
     var contentY by mutableFloatStateOf(0f)
         private set
 
+    /** Its corner among the other cards, px: what the page does with all of them alike does not change it. */
+    var onBoard = Offset.Zero
+        private set
+
     private var corner = Offset.Zero
     private var topInPage = 0f
     private val followers = ArrayList<(corner: Offset, topInPage: Float, size: Size) -> Unit>(2)
@@ -57,9 +61,18 @@ class GlassCardFrame {
 
     /**
      * The card has its [corner] here in the root now, its top edge at [topInPage] of the page that
-     * scrolls (see [CardPinLine.content]), and this size.
+     * scrolls (see [CardPinLine.content]), and this size. Among the other cards it is [onBoard].
      */
-    fun moveTo(corner: Offset, topInPage: Float, width: Float, height: Float, contentX: Float = 0f, contentY: Float = 0f) {
+    fun moveTo(
+        corner: Offset,
+        topInPage: Float,
+        width: Float,
+        height: Float,
+        contentX: Float = 0f,
+        contentY: Float = 0f,
+        onBoard: Offset = Offset.Zero
+    ) {
+        this.onBoard = onBoard
         widthPx = width
         heightPx = height
         this.contentX = contentX

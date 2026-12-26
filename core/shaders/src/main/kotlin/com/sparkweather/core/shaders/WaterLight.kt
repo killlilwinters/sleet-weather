@@ -12,13 +12,11 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * What a city's sky does to the water in a [WaterTank]: the colors that water has under it, and where
- * its sun or moon stands. Water takes red from the light first and then green, so what is near the
+ * What a city's sky does to the water in a [WaterTank]: the colors that water has under it, and how
+ * strong its sun or moon is. Water takes red from the light first and then green, so what is near the
  * surface is turquoise and what is deep is dark blue; under a red or a gray sky it is neither.
- *
- * [sunX] is where the sun or moon stands, as a share of the tank's width; it can be outside.
  */
-class WaterLight private constructor(val sunX: Float) {
+class WaterLight private constructor() {
     /** From the deepest water to the brightest. */
     internal val deep = IntArray(DEPTHS)
 
@@ -49,7 +47,7 @@ class WaterLight private constructor(val sunX: Float) {
         private set
 
     /** Something between [from] and [to]: the weather of a city changes, and its water with it. */
-    constructor(from: WaterLight, to: WaterLight, t: Float) : this(mix(from.sunX, to.sunX, t)) {
+    constructor(from: WaterLight, to: WaterLight, t: Float) : this() {
         for (i in deep.indices) deep[i] = blend(from.deep[i], to.deep[i], t)
         for (i in mirror.indices) {
             mirror[i] = blend(from.mirror[i], to.mirror[i], t)
@@ -64,7 +62,7 @@ class WaterLight private constructor(val sunX: Float) {
         lowAlong = cosOf(height * 0.6f)
     }
 
-    constructor(scene: WeatherSceneState, sunX: Float) : this(sunX) {
+    constructor(scene: WeatherSceneState) : this() {
         val day = smoothstep(-7f, 14f, scene.solarElevationDeg)
         val sky = StillSky.paint(scene, StillSkyView(columns = SKY_WIDE, rows = SKY_HIGH, hasDisc = false))
         val top = average(sky, 0, SKY_HIGH / 3)

@@ -17,7 +17,9 @@ enum class PageCard(val id: String, val standardSize: CardSize, val sizes: List<
     HOURS("hours", CardSize.WIDE, listOf(CardSize.WIDE)),
     DAYS("days", CardSize.WIDE, listOf(CardSize.WIDE)),
     MAP("map", CardSize.WIDE, listOf(CardSize.WIDE)),
-    WAVES("waves", CardSize.WIDE, listOf(CardSize.WIDE)),
+
+    /** Its sizes are those of the water. The simple form has one height, see [WaveForm]. */
+    WAVES("waves", CardSize.WIDE, CardSize.entries),
     AIR_QUALITY("air_quality", CardSize.WIDE, CardSize.entries),
     FEELS_LIKE("feels_like", CardSize.SMALL, CardSize.entries),
     WIND("wind", CardSize.SMALL, CardSize.entries),
@@ -40,10 +42,10 @@ enum class PageCard(val id: String, val standardSize: CardSize, val sizes: List<
 /** What the wave card looks like. [id] is stored. */
 @Serializable
 enum class WaveForm(val id: String) {
-    /** One line with a small crest. */
+    /** One line with a small crest, always as wide as the page and as high as it is. */
     ORIGINAL("original"),
 
-    /** A sea that moves with the phone. */
+    /** A sea that moves with the phone, in every [CardSize]. */
     WATER("water");
 
     companion object {
@@ -70,6 +72,9 @@ data class CardLayout(
     private val unknown: List<Pair<String, String?>> = emptyList()
 ) {
     val isStandard: Boolean get() = hasStandardCards && showsWaves && waveForm == WaveForm.ORIGINAL
+
+    /** The size of [card], which the wave card also keeps while its form has no sizes. */
+    fun sizeOf(card: PageCard): CardSize = cards.firstOrNull { it.card == card }?.size ?: card.standardSize
 
     /** Order and sizes alone, which is what [text] says. */
     val hasStandardCards: Boolean get() = cards == Standard

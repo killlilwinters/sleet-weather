@@ -47,6 +47,7 @@ class WaterFroth(private val tank: WaterTank, private val surface: WaterSurface,
     /** How far the skin of the water has drifted at each place across, and with it the holes in the foam. */
     private val drift = FloatArray(nx)
     private val wasDrift = FloatArray(nx)
+    private var drifts = nx
 
     fun clear() {
         count = 0
@@ -59,8 +60,14 @@ class WaterFroth(private val tank: WaterTank, private val surface: WaterSurface,
         val pull = WaterTank.GRAVITY
         val gx = tank.pullX
         val gy = tank.pullY
+        val right = tank.width - 0.5f
+        val ceiling = tank.top + 0.5f
+        val ground = tank.floor - 0.5f
+        val shifted = tank.shifted
         var i = 0
         while (i < count) {
+            // The wall from which all is counted may have gone on
+            x[i] -= shifted
             val depth = surface.at(x[i], y[i])
             val wx = tank.across(x[i], y[i])
             val wy = tank.along(x[i], y[i])
@@ -99,10 +106,11 @@ class WaterFroth(private val tank: WaterTank, private val surface: WaterSurface,
             x[i] += vx[i] * dt
             y[i] += vy[i] * dt
             left[i] -= spent
+            if (tank.isRunOver(x[i])) left[i] = 0f
             if (x[i] < 0.5f) { x[i] = 0.5f; vx[i] = abs(vx[i]) * 0.2f }
-            if (x[i] > tank.width - 0.5f) { x[i] = tank.width - 0.5f; vx[i] = -abs(vx[i]) * 0.2f }
-            if (y[i] < 0.5f) { y[i] = 0.5f; vy[i] = abs(vy[i]) * 0.2f }
-            if (y[i] > tank.height - 0.5f) { y[i] = tank.height - 0.5f; vy[i] = -abs(vy[i]) * 0.2f }
+            if (x[i] > right) { x[i] = right; vx[i] = -abs(vx[i]) * 0.2f }
+            if (y[i] < ceiling) { y[i] = ceiling; vy[i] = abs(vy[i]) * 0.2f }
+            if (y[i] > ground) { y[i] = ground; vy[i] = -abs(vy[i]) * 0.2f }
             if (left[i] <= 0f) {
                 count--
                 x[i] = x[count]; y[i] = y[count]; z[i] = z[count]
@@ -116,12 +124,16 @@ class WaterFroth(private val tank: WaterTank, private val surface: WaterSurface,
 
     private fun carry(dt: Float) {
         drift.copyInto(wasDrift)
-        for (i in 0 until nx) {
-            var j = 0
+        val columns = tank.columns
+        // Water comes into new columns with the drift of the last one before them
+        if (columns > drifts) for (i in drifts until columns) wasDrift[i] = wasDrift[drifts - 1]
+        drifts = columns
+        for (i in 0 until columns) {
+            var j = tank.topRow
             while (j < ny - 1 && !tank.wet[tank.at(i, j)]) j++
             val x = (i + 0.5f) * tank.h
             val moved = tank.across(x, (j + 0.5f) * tank.h) * dt
-            val from = ((x - moved) / tank.h - 0.5f).coerceIn(0f, nx - 1.001f)
+            val from = clamp((x - moved + tank.shifted) / tank.h - 0.5f, 0f, columns - 1.001f)
             val k = from.toInt()
             val before = wasDrift[k] + (wasDrift[k + 1] - wasDrift[k]) * (from - k)
             // Slowly back, or a whirl would wind it up without end
@@ -129,7 +141,7 @@ class WaterFroth(private val tank: WaterTank, private val surface: WaterSurface,
         }
         // Water that is pressed together does not press the holes into stripes
         var before = drift[0]
-        for (i in 1 until nx - 1) {
+        for (i in 1 until columns - 1) {
             val here = drift[i]
             drift[i] = here + (before - 2f * here + drift[i + 1]) * 0.15f
             before = here
@@ -138,30 +150,50 @@ class WaterFroth(private val tank: WaterTank, private val surface: WaterSurface,
 
     /** Where the water that is now at [x] had been, for a pattern that floats with it. */
     fun origin(x: Float): Float {
-        val at = (x / tank.h - 0.5f).coerceIn(0f, nx - 1.001f)
+        val at = clamp(x / tank.h - 0.5f, 0f, seenColumns - 1.001f)
         val i = at.toInt()
-        return x + drift[i] + (drift[i + 1] - drift[i]) * (at - i)
+        return x + seenTravelled + seenDrift[i] + (seenDrift[i + 1] - seenDrift[i]) * (at - i)
     }
 
-    /** Adds up the flecks for a picture. */
+    // All of the picture is of one moment, also if the water has moved on
+    private val seenDrift = FloatArray(nx)
+    private var seenTravelled = 0f
+    private var seenColumns = nx
+
+    // Where there is any at all
+    private val foamIn = BooleanArray(nx + 1)
+    private val airIn = BooleanArray(ny + 1)
+
+    /** False where no foam is near, whatever the height. */
+    fun hasFoamAt(x: Float): Boolean = foamIn[clamp((x / tank.h).toInt(), 0, nx)]
+    fun hasAirAt(y: Float): Boolean = airIn[clamp((y / tank.h).toInt(), 0, ny)]
+
+    /** Adds up the flecks for a picture. Until the next time all that is asked about places is of now. */
     fun gather() {
+        drift.copyInto(seenDrift)
+        seenTravelled = tank.travelled
+        seenColumns = tank.columns
         foam.fill(0f)
         air.fill(0f)
+        foamIn.fill(false)
+        airIn.fill(false)
         for (n in 0 until count) {
             val fresh = min(1f, left[n] / whole[n] * 1.8f)
-            val gx = (x[n] / tank.h - 0.5f).coerceIn(0f, nx - 1.001f)
-            val gy = (y[n] / tank.h - 0.5f).coerceIn(0f, ny - 1.001f)
+            val gx = clamp(x[n] / tank.h - 0.5f, 0f, tank.columns - 1.001f)
+            val gy = clamp(y[n] / tank.h - 0.5f, 0f, ny - 1.001f)
             val i = gx.toInt()
             val j = gy.toInt()
             val tx = gx - i
             val ty = gy - j
             if (kind[n] == FOAM) {
+                for (near in max(0, i - FRAYS)..min(nx, i + FRAYS + 1)) foamIn[near] = true
                 val gz = z[n] * (SLICES - 1.001f)
                 val k = gz.toInt()
                 val tz = gz - k
                 add(foam, k * nx * ny + j * nx + i, tx, ty, fresh * (1f - tz))
                 add(foam, (k + 1) * nx * ny + j * nx + i, tx, ty, fresh * tz)
             } else if (kind[n] == BUBBLE) {
+                for (near in max(0, j - 1)..min(ny, j + 2)) airIn[near] = true
                 add(air, j * nx + i, tx, ty, fresh * (1f - 0.7f * z[n]))
             }
         }
@@ -185,8 +217,8 @@ class WaterFroth(private val tank: WaterTank, private val surface: WaterSurface,
     fun airAt(x: Float, y: Float): Float = sample(air, 0, x, y) / HAZE
 
     private fun sample(of: FloatArray, start: Int, x: Float, y: Float): Float {
-        val gx = (x / tank.h - 0.5f).coerceIn(0f, nx - 1.001f)
-        val gy = (y / tank.h - 0.5f).coerceIn(0f, ny - 1.001f)
+        val gx = clamp(x / tank.h - 0.5f, 0f, seenColumns - 1.001f)
+        val gy = clamp(y / tank.h - 0.5f, 0f, ny - 1.001f)
         val i = gx.toInt()
         val j = gy.toInt()
         val tx = gx - i
@@ -199,8 +231,7 @@ class WaterFroth(private val tank: WaterTank, private val surface: WaterSurface,
     /** New flecks where the water has just been torn or thrown together. */
     private fun born(dt: Float) {
         wander += dt * 0.05f
-        val nx = tank.nx
-        for (j in 0 until tank.ny) for (i in 0 until nx) {
+        for (j in tank.topRow until tank.ny) for (i in 0 until tank.columns) {
             val c = tank.at(i, j)
             // Only near the air: deep down water rubs against the bed, and that makes no foam
             if (!tank.wet[c] || surface.awayFromAir(c) > TAKES_AIR) continue
@@ -218,12 +249,12 @@ class WaterFroth(private val tank: WaterTank, private val surface: WaterSurface,
 
     private fun add(i: Int, j: Int, force: Float) {
         val n = count++
-        x[n] = (i + random.next()) * tank.h
+        x[n] = min((i + random.next()) * tank.h, tank.width)
         y[n] = (j + random.next()) * tank.h
         // Not all along a crest breaks at once: of two places the one where it does more
         val a = random.next()
         val b = random.next()
-        val along = x[n] * 0.011f
+        val along = (x[n] + tank.travelled) * 0.011f
         z[n] = if (WaterRipples.at(along, a * 0.55f + wander) > WaterRipples.at(along, b * 0.55f + wander)) a else b
         val angle = random.next() * 6.2832f
         val scatter = min(force, 260f) * 0.45f * random.next()
@@ -239,6 +270,9 @@ class WaterFroth(private val tank: WaterTank, private val surface: WaterSurface,
     companion object {
         const val MOST = 2600
         private const val SLICES = 7
+
+        /** Cells from where foam is seen to where its flecks are, at the most: its patches are ragged. */
+        private const val FRAYS = 8
 
         /** So many flecks to a cell and a slice cover it, and so many bubbles make it milky. */
         private const val COVERS = 4.5f

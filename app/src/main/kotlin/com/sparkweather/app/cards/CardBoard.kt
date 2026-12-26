@@ -36,6 +36,9 @@ internal class BoardCard(val card: PageCard, size: CardSize, private val board: 
     /** Tells the glass where it is. */
     val frame = GlassCardFrame()
 
+    /** The sizes it can have now. With only one there is nothing to resize. */
+    var sizes by mutableStateOf(card.sizes)
+
     /** What the card is once everything has come to rest. */
     var size by mutableStateOf(size)
 
@@ -56,8 +59,8 @@ internal class BoardCard(val card: PageCard, size: CardSize, private val board: 
     /** The card in hand lies on the others, and stays there until it has landed. */
     var isOnTop by mutableStateOf(false)
 
-    /** A part of the card that keeps its touches for itself, see [keepsTouches]. */
-    var control: LayoutCoordinates? = null
+    /** The parts of the card that keep their touches for themselves, see [keepsTouches]. */
+    val controls = mutableMapOf<Any, LayoutCoordinates>()
 
     // Everything from here on is plain: only the frame loop and the finger use it
     val x = SpringValue(0f)
@@ -382,7 +385,7 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
     fun handleAt(at: Offset): BoardCard? {
         if (!isEditing) return null
         val reach = HANDLE_TARGET / 2f * density
-        return present.map { this[it] }.filter { it.card.isResizable && !it.isLeaving }.map { card ->
+        return present.map { this[it] }.filter { it.sizes.size > 1 && !it.isLeaving }.map { card ->
             val inside = HANDLE_INSIDE * density
             val x = if (card.isHandleOnLeft) card.x.value + inside else card.x.value + card.width.value - inside
             card to maxOf(abs(at.x - x), abs(at.y - (card.y.value + card.height.value - inside)))
@@ -453,7 +456,7 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
 
     /** Gives [card] the next size there is, for a tap on its handle. */
     fun nextSize(card: BoardCard) {
-        val sizes = card.card.sizes
+        val sizes = card.sizes
         val now = rows.inOrder().first { it.card == card.card }.size
         resize(card.card, sizes[(sizes.indexOf(now) + 1) % sizes.size])
     }
@@ -630,9 +633,9 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
         }
 
         // Each size the card can take has its contents ready, one of them a frame
-        if (hand.hasMoved) card.card.sizes.firstOrNull { it !in card.faces }?.let { card.faces += it }
+        if (hand.hasMoved) card.sizes.firstOrNull { it !in card.faces }?.let { card.faces += it }
         val sized = hand.base.inOrder().first { it.card == card.card }
-        val lowest = card.card.sizes.minOf { grid.heightOf(sized.copy(size = it)) }
+        val lowest = card.sizes.minOf { grid.heightOf(sized.copy(size = it)) }
         val rawWidth = if (hand.isFromLeft) hand.right - at.x else at.x - card.x.value
         val rawHeight = at.y - card.y.value
         val width = CardMotion.elastic(rawWidth, grid.cell, grid.width, most)
@@ -709,7 +712,8 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
             width = (right - left).coerceAtLeast(1f),
             height = (bottom - top).coerceAtLeast(1f),
             contentX = (right - left - card.width.value) / 2f,
-            contentY = (bottom - top - card.height.value) / 2f
+            contentY = (bottom - top - card.height.value) / 2f,
+            onBoard = Offset(left, top)
         )
         // The one card that can be resized and is rounder in the form it has always had
         if (card.card == PageCard.AIR_QUALITY) {
