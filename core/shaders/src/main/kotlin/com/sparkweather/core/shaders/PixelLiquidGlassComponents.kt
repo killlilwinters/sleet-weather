@@ -143,6 +143,13 @@ private class SkyGrid {
     var frost: GraphicsLayer? = null
     var frostRevision = -1L
 
+    /** True from a jump in mid-flight until the next frame, which paints the frost of the new sky. */
+    var isFrostDue = false
+    var frostTurn = 0
+
+    /** When the sky was last ticked. */
+    var tick = -1L
+
     /** True while the sky ticks. Behind a sheet or the city list it does not. */
     var isTicking = false
 
@@ -222,6 +229,13 @@ fun HoistedBackdropHost(
      */
     isFading: () -> Boolean = { false },
     /**
+     * True while all of this flies between the city list and the full screen by itself. The sky behind
+     * the frost stands still for that third of a second, and after a jump it is painted one frame later
+     * than the sky itself: both at once took the GPU two frames. Nothing may show the cards in the frame
+     * of the jump.
+     */
+    isFlying: () -> Boolean = { false },
+    /**
      * Says on every tick which sky to show, so that the weather can change with the pages as they
      * move, see [SkyAim]. Without it the sky is [scene]'s, and changes to a new one in its own time.
      */
@@ -280,11 +294,13 @@ fun HoistedBackdropHost(
 
     val timeSecondsState = remember { mutableStateOf(0f) }
     val skyRevisionState = remember { mutableLongStateOf(0L) }
+    val frostTurn = remember { mutableIntStateOf(0) }
     val isStill = LocalAccessibilityStyle.current.reduceMotion
     val currentState by rememberUpdatedState(state)
     val currentScene by rememberUpdatedState(scene)
     val currentlyMoving by rememberUpdatedState(isMoving)
     val currentlyFading by rememberUpdatedState(isFading)
+    val currentlyFlying by rememberUpdatedState(isFlying)
     val currentAim by rememberUpdatedState(skyAim)
     val graphics = LocalGraphicsContext.current
     val bands = remember(graphics, layerEpoch) { SkyBands(graphics) }
@@ -349,6 +365,8 @@ fun HoistedBackdropHost(
                     if (startNanos < 0L) startNanos = frameNanos - (timeSecondsState.value * 1e9).toLong()
                     now = (frameNanos - startNanos) / 1_000_000_000f
                     tick = frameNanos
+                    grid.tick = frameNanos
+                    if (grid.isFrostDue) frostTurn.intValue++
                     lean.advance(frameNanos, gravity.read(frameNanos))
                     // The weather of this tick. Read here and not in composition, which a pager's
                     // position would otherwise run on every frame of a swipe.
@@ -442,22 +460,22 @@ fun HoistedBackdropHost(
                             val skyRev = skyRevisionState.longValue
                             // Behind a sheet or the city list nothing ticks. A city opened from
                             // there is a jump: its first picture has its own sky.
-                            if (!grid.isTicking && !director.isAt(scene)) {
+                            val isJump = !grid.isTicking && !director.isAt(scene)
+                            if (isJump) {
                                 director.snapTo(scene)
                                 grid.snaps++
                             }
+                            val turn = frostTurn.intValue
                             val key = "$skyRev|${grid.snaps}|$safePx|${size.width}|${size.height}|$isStill|$layerEpoch|${hdr.headroom}|${hdr.intensity}"
+                            var paintsFrost = false
                             if (key != lastRecordedKey[0]) {
                                 lastRecordedKey[0] = key
                                 // Time zero has no lightning, so a still sky never freezes mid-flash
                                 val t = if (isStill) 0f else timeSecondsState.value
                                 val gridW = ceil(size.width / safePx).toInt().coerceAtLeast(1)
                                 val gridH = ceil(size.height / safePx).toInt().coerceAtLeast(1)
-                                val blurW = SKY_BLUR_W
-                                val blurH = SKY_BLUR_H
-                                val wholeSize = size
-                                state.blurScaleX = size.width / blurW.toFloat()
-                                state.blurScaleY = size.height / blurH.toFloat()
+                                state.blurScaleX = size.width / SKY_BLUR_W.toFloat()
+                                state.blurScaleY = size.height / SKY_BLUR_H.toFloat()
 
                                 // The sky of this tick is in the bands, with the weather it had
                                 // when they were begun; otherwise it is painted here in one go
@@ -491,41 +509,50 @@ fun HoistedBackdropHost(
                                     if (isInBands) bands.draw(this) else skyHolder.drawPrepared(this)
                                 }
 
-                                // Never for long, so it is never an old sky, and not in a storm: a
-                                // flash shows through the frost at once
-                                val holdsFrost = grid.frost === skyBlurLayer && skyHolder.lights.lightning.level == 0f &&
-                                    skyRev - grid.frostRevision in 0 until FROST_HELD_NS &&
-                                    Snapshot.withoutReadObservation { currentlyFading() }
-                                if (!holdsFrost) {
-                                    grid.frost = skyBlurLayer
-                                    grid.frostRevision = skyRev
-                                    // The same sky again, small, for the blur that all cards share: it
-                                    // changes in the same frame as the sky itself
-                                    skyBlurSource.record(
-                                        density = this,
-                                        layoutDirection = layoutDirection,
-                                        size = IntSize(blurW, blurH)
+                                val isStormy = skyHolder.lights.lightning.level > 0f
+                                val isFlight = !isStill && !isStormy && Snapshot.withoutReadObservation { currentlyFlying() }
+                                if (isJump && isFlight) {
+                                    grid.isFrostDue = true
+                                    grid.frostTurn = turn
+                                } else {
+                                    // Never for long, so it is never an old sky, and not in a storm: a
+                                    // flash shows through the frost at once
+                                    val holdsFrost = !isJump && grid.frost === skyBlurLayer && !isStormy &&
+                                        skyRev - grid.frostRevision < FROST_HELD_NS &&
+                                        (isFlight || Snapshot.withoutReadObservation { currentlyFading() })
+                                    paintsFrost = !holdsFrost
+                                }
+                            }
+                            if (paintsFrost || grid.isFrostDue && turn != grid.frostTurn) {
+                                val whole = size
+                                grid.frost = skyBlurLayer
+                                grid.frostRevision = maxOf(skyRev, grid.tick)
+                                grid.isFrostDue = false
+                                // The same sky again, small, for the blur that all cards share
+                                skyBlurSource.record(
+                                    density = this,
+                                    layoutDirection = layoutDirection,
+                                    size = IntSize(SKY_BLUR_W, SKY_BLUR_H)
+                                ) {
+                                    scale(
+                                        scaleX = SKY_BLUR_W.toFloat() / grid.width.toFloat(),
+                                        scaleY = SKY_BLUR_H.toFloat() / grid.height.toFloat(),
+                                        pivot = Offset.Zero
                                     ) {
-                                        scale(
-                                            scaleX = blurW.toFloat() / gridW.toFloat(),
-                                            scaleY = blurH.toFloat() / gridH.toFloat(),
-                                            pivot = Offset.Zero
-                                        ) {
-                                            // Not from the bands: scaling a texture would smooth its cells
-                                            skyHolder.drawPrepared(this, size = Size(gridW.toFloat(), gridH.toFloat()))
-                                        }
-                                        // Water that runs on behind the cards shows through their frost
-                                        if (drops != null) {
-                                            drawWaterBehindFrost(drops.simulation, wholeSize.width / density, wholeSize.height / density)
-                                        }
+                                        // Not from the bands: scaling a texture would smooth its cells
+                                        skyHolder.drawPrepared(this, size = Size(grid.width.toFloat(), grid.height.toFloat()))
                                     }
-                                    skyBlurLayer.record(
-                                        density = this,
-                                        layoutDirection = layoutDirection,
-                                        size = IntSize(blurW, blurH)
-                                    ) {
-                                        drawLayer(skyBlurSource)
+                                    // Water that runs on behind the cards shows through their frost
+                                    if (drops != null) {
+                                        drawWaterBehindFrost(drops.simulation, whole.width / density, whole.height / density)
                                     }
+                                }
+                                skyBlurLayer.record(
+                                    density = this,
+                                    layoutDirection = layoutDirection,
+                                    size = IntSize(SKY_BLUR_W, SKY_BLUR_H)
+                                ) {
+                                    drawLayer(skyBlurSource)
                                 }
                             }
 
@@ -1033,6 +1060,7 @@ fun PixelLiquidGlassCard(
                 Spacer(
                     modifier = Modifier.matchParentSize().graphicsLayer { }.drawBehind {
                         val origin = originInRoot
+                        skyLight.warmUp(this, cornerRadiusPx)
                         if (size.width <= 2f || size.height <= 2f || origin.isUnspecified || !backdrop.lights.isAnyOn) return@drawBehind
                         skyLight.draw(this, backdrop, origin - backdrop.rootOrigin, cornerRadiusPx, pin.cut)
                     }

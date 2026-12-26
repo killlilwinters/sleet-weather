@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -190,6 +191,24 @@ class PixelQuadBatch {
 
     companion object {
         const val MAX_QUADS = 8191
+    }
+}
+
+/**
+ * Rain and snow under whatever clip is set now, for a screen on which nothing falls yet: the GPU's
+ * program for them is compiled before it is needed. Only where something opaque lies on top.
+ */
+class PrecipitationWarmUp {
+    private val batch = PixelQuadBatch()
+
+    fun draw(scope: DrawScope) = scope.drawIntoCanvas { canvas ->
+        batch.begin(canvas.nativeCanvas)
+        batch.quad(0f, 0f, scope.size.width, scope.size.height, FAINTEST)
+        batch.end()
+    }
+
+    private companion object {
+        const val FAINTEST = 0x01000000
     }
 }
 

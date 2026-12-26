@@ -52,6 +52,7 @@ class CitySkies internal constructor(private val graphics: GraphicsContext) : Re
     /** Seconds the skies have been seen for. Stands still while they are not. */
     internal var time = 0f
         private set
+
     private val turns = ArrayList<CitySky>()
     private var isTouched = false
     private var touchedAtMs = Long.MIN_VALUE / 2
@@ -118,6 +119,28 @@ class CitySkies internal constructor(private val graphics: GraphicsContext) : Re
     }
 }
 
+/**
+ * How the card of a city becomes its page. The page's sun or moon is somewhere else than the card's, and
+ * while one sky gives way to the other there would be two. So in flight the card's goes to where the
+ * page's is just then.
+ */
+fun interface CitySkyFlight {
+    /** Asked while drawing the sky of the city [id], so that each frame of its flight draws it anew. */
+    fun aim(id: String, card: Size, into: DiscAim)
+}
+
+/** The page's sky as it lies on a card in flight. */
+class DiscAim {
+    /** 0 leaves the sun or moon in its place in the card, 1 puts it on the page's. */
+    var share = 0f
+
+    /** The page's width, in widths of the card. */
+    var across = 1f
+
+    /** The page's height, in pixels of the card. */
+    var down = 1f
+}
+
 /** The sky of one city, and its picture at one pixel per cell. Two places may show it: a list card and its flying twin. */
 internal class CitySky(val id: String, programs: SkyPrograms, private val graphics: GraphicsContext) {
     val tick = mutableLongStateOf(0L)
@@ -135,51 +158,82 @@ internal class CitySky(val id: String, programs: SkyPrograms, private val graphi
     private val director = SkyDirector()
     private val aim = SkyAim()
     private val frame = SkyFrame()
-    private var picture: GraphicsLayer? = null
-    private var isPainted = false
-    private var paintedTick = 0L
-    private var paintedEpoch = -1
-    private var paintedAt = 0f
-    private var paintedPx = 0f
-    private var paintedSize = Size.Zero
-    private var paintedHeadroom = 0f
-    private var paintedIntensity = 0f
+    private val discAim = DiscAim()
 
-    fun DrawScope.draw(scene: WeatherSceneState, time: Float, pixelSizePx: Float, skyHeightPx: Float, isStill: Boolean, hdr: HdrLight) {
+    /** What the card in the list shows, and what the flying one does while its sun or moon is on the move. */
+    private val resting = Picture()
+    private val flying = Picture()
+
+    // When the weather was last looked at, and how often the sky has changed since
+    private var isDirected = false
+    private var directedTick = 0L
+    private var directedAt = 0f
+    private var revision = 0
+
+    /** A picture of this sky, and what it was painted for. */
+    private class Picture {
+        var layer: GraphicsLayer? = null
+        var revision = -1
+        var epoch = -1
+        var pixelSizePx = 0f
+        var size = Size.Zero
+        var headroom = 0f
+        var intensity = 0f
+        var share = 0f
+        var down = 0f
+    }
+
+    /** [flight] only for the card that flies: the one in the list is hidden then, and must cost nothing. */
+    fun DrawScope.draw(scene: WeatherSceneState, time: Float, pixelSizePx: Float, skyHeightPx: Float, isStill: Boolean, hdr: HdrLight, flight: CitySkyFlight?) {
         val tickNow = tick.longValue
-        val epoch = hdr.layerEpoch
-        val isOther = !isPainted || epoch != paintedEpoch || pixelSizePx != paintedPx || size != paintedSize ||
-            hdr.headroom != paintedHeadroom || hdr.intensity != paintedIntensity
-        val isNextTick = tickNow != paintedTick
-        if (isOther || isNextTick || !isNextTick && !director.isAt(scene) && !director.isChanging) {
+        val isNextTick = !isDirected || tickNow != directedTick
+        if (isNextTick || !director.isAt(scene) && !director.isChanging) {
             // Weather that changes in sight goes through the same stages as on the main screen.
             // Anything else, such as a city that has just come into view, is simply there.
-            if (isPainted && isNextTick && !isStill && time - paintedAt < LONGEST_STEP_S) {
+            if (isDirected && isNextTick && !isStill && time - directedAt < LONGEST_STEP_S) {
                 aim.rest(scene, place = this@CitySky)
                 director.advance(aim, time)
             } else if (!director.isAt(scene)) {
                 director.snapTo(scene, place = this@CitySky)
             }
-            paint(time, pixelSizePx, skyHeightPx, isStill, hdr, epoch)
-            paintedTick = tickNow
-            paintedAt = time
+            isDirected = true
+            directedTick = tickNow
+            directedAt = time
+            revision++
         }
-        picture?.let { drawLayer(it) }
+        discAim.share = 0f
+        flight?.aim(id, size, discAim)
+        val picture = if (discAim.share > 0f) flying else resting
+        if (picture.revision != revision || hdr.layerEpoch != picture.epoch || pixelSizePx != picture.pixelSizePx ||
+            size != picture.size || hdr.headroom != picture.headroom || hdr.intensity != picture.intensity ||
+            discAim.share > 0f && (discAim.share != picture.share || discAim.down != picture.down)
+        ) {
+            paint(picture, directedAt, pixelSizePx, skyHeightPx, isStill, hdr)
+        }
+        picture.layer?.let { drawLayer(it) }
     }
 
-    private fun DrawScope.paint(time: Float, pixelSizePx: Float, skyHeightPx: Float, isStill: Boolean, hdr: HdrLight, epoch: Int) {
-        if (epoch != paintedEpoch) release()
-        val layer = picture ?: graphics.createGraphicsLayer().also { picture = it }
-        isPainted = true
-        paintedEpoch = epoch
-        paintedPx = pixelSizePx
-        paintedSize = size
-        paintedHeadroom = hdr.headroom
-        paintedIntensity = hdr.intensity
+    private fun DrawScope.paint(picture: Picture, time: Float, pixelSizePx: Float, skyHeightPx: Float, isStill: Boolean, hdr: HdrLight) {
+        if (hdr.layerEpoch != picture.epoch) release(picture)
+        val layer = picture.layer ?: graphics.createGraphicsLayer().also { picture.layer = it }
+        picture.revision = revision
+        picture.epoch = hdr.layerEpoch
+        picture.pixelSizePx = pixelSizePx
+        picture.size = size
+        picture.headroom = hdr.headroom
+        picture.intensity = hdr.intensity
+        picture.share = discAim.share
+        picture.down = discAim.down
         val columns = ceil(size.width / pixelSizePx).toInt().coerceAtLeast(1)
         val rows = ceil(size.height / pixelSizePx).toInt().coerceAtLeast(1)
         frame.copyFrom(director.frame)
+        val pageX = frame.discX
+        val pageY = frame.discY
         CardSky.fit(frame, chance)
+        if (discAim.share > 0f) {
+            frame.discX = SkyMath.mix(frame.discX, 0.5f + (pageX - 0.5f) * discAim.across, discAim.share)
+            frame.discY = SkyMath.mix(frame.discY, pageY * discAim.down / skyHeightPx, discAim.share)
+        }
         holder.intensity = hdr.intensity
         holder.prepare(
             gridW = columns.toFloat(),
@@ -203,9 +257,15 @@ internal class CitySky(val id: String, programs: SkyPrograms, private val graphi
     }
 
     fun release() {
-        picture?.let(graphics::releaseGraphicsLayer)
-        picture = null
-        isPainted = false
+        release(resting)
+        release(flying)
+        isDirected = false
+    }
+
+    private fun release(picture: Picture) {
+        picture.layer?.let(graphics::releaseGraphicsLayer)
+        picture.layer = null
+        picture.revision = -1
     }
 
     private companion object {
@@ -296,7 +356,7 @@ fun rememberCitySkies(isRunning: () -> Boolean, isMoving: () -> Boolean): CitySk
 
 /** The sky of the city [id] with the weather [scene]. Its ticks redraw this one node and nothing else. */
 @Composable
-fun CitySkyPicture(skies: CitySkies, id: String, scene: WeatherSceneState, pixelSizePx: Float, modifier: Modifier = Modifier) {
+fun CitySkyPicture(skies: CitySkies, id: String, scene: WeatherSceneState, pixelSizePx: Float, modifier: Modifier = Modifier, flight: CitySkyFlight? = null) {
     val sky = remember(skies, id) { skies.of(id) }
     DisposableEffect(sky) {
         sky.places++
@@ -319,7 +379,7 @@ fun CitySkyPicture(skies: CitySkies, id: String, scene: WeatherSceneState, pixel
                     )
                     clip = true
                 }
-                .drawBehind { with(sky) { draw(scene, skies.time, cell, skyHeightPx, isStill, hdr) } }
+                .drawBehind { with(sky) { draw(scene, skies.time, cell, skyHeightPx, isStill, hdr, flight) } }
         )
     }
 }
