@@ -193,6 +193,21 @@ class CardMotionTest {
     }
 
     @Test
+    fun `going through all sizes of a card brings its neighbors back`() = withBoard { board, _, frames ->
+        val before = board.rows
+        board.startEditing()
+        for (key in PageCard.entries.filter { it.isResizable && it in board.present }) {
+            val card = board[key]
+            repeat(key.sizes.size) {
+                board.nextSize(card)
+                frames(200)
+                board.assertAtRest()
+            }
+            assertEquals("$key", before, board.rows)
+        }
+    }
+
+    @Test
     fun `cards that change columns take their handles to the other corner, with and without motion`() = withBoard { board, _, frames ->
         for (isCalm in listOf(false, true)) {
             board.reduceMotion = isCalm

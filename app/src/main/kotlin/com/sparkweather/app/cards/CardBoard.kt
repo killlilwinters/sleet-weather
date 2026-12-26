@@ -201,6 +201,9 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
     /** The layout has found another size for something. */
     private var isOutdated = false
 
+    /** The last size given without a drag. */
+    private var resized: Resized? = null
+
     /** What came while a card was in hand. */
     private var later: List<CardRow>? = null
     private val wake = Channel<Unit>(Channel.CONFLATED)
@@ -457,8 +460,11 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
 
     fun resize(card: PageCard, size: CardSize) {
         val grid = sizes ?: return
-        val new = rows.resized(card, size, grid).rows
+        // From one size to the next and back again the others return to where they were
+        val base = resized?.takeIf { it.card == card && it.rows == rows }?.base ?: rows
+        val new = base.resized(card, size, grid).rows
         if (new == rows) return
+        resized = Resized(card, base, new)
         goTo(new, this[card])
         onStep()
         onArranged(new.inOrder(), card)
@@ -741,6 +747,9 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
             }
         var size = base.inOrder().first { it.card == card.card }.size
     }
+
+    /** [card] got another size, which made [rows] of [base]. */
+    private class Resized(val card: PageCard, val base: List<CardRow>, val rows: List<CardRow>)
 
     companion object {
         /** Dp across the area that takes hold of a handle, whose middle is this far inside the card's corner. */
