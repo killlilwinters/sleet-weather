@@ -46,6 +46,18 @@ class WaveHeightCardTest {
     }
 
     @Test
+    fun `a height is named only where the water leaves room for it`() {
+        val rising = hours(List(20) { 0.8f } + listOf(1.2f, 1.8f, 2.6f, 3.2f, 3.2f), hour = 3f)!!
+        assertEquals(listOf("2 m", "4 m"), rising.levels.map { it.second })
+        assertFalse(rising.isBelow(2f, from = 21f))
+        assertTrue(rising.isBelow(4f, from = 21f))
+        val falling = hours(listOf(3.2f, 3.2f, 3f) + List(20) { 0.8f }, hour = 2f)!!
+        assertTrue(falling.isBelow(2f, from = 18f))
+        // The highest wave may reach the topmost line
+        assertTrue(hours(List(10) { 4f }, hour = 3f)!!.let { it.isBelow(it.axis.max, from = 0f) })
+    }
+
+    @Test
     fun `heights have one decimal in both units`() {
         assertEquals("0.6 m", units.waveOnCard(0.64f))
         assertEquals("1.0 m", units.waveOnCard(1f))

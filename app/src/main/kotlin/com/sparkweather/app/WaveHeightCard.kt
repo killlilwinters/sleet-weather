@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -165,7 +166,7 @@ private fun WaveCard(waves: WaveForecast?, zone: ZoneId, units: UnitFormat, swit
             ) {
                 Text(units.waveOnCard(height), style = typo.metricValueLarge.copy(fontSize = 26.sp), maxLines = 1, modifier = Modifier.weight(1f))
                 if (switch != null) {
-                    Text(stringResource(R.string.waves_switch), style = MetricText.note, maxLines = 2, modifier = Modifier.weight(1.4f, fill = false))
+                    Text(stringResource(R.string.waves_switch), style = MetricText.note.copy(textAlign = TextAlign.End), maxLines = 2, modifier = Modifier.weight(1.4f))
                     switch()
                 } else if (hours != null) {
                     Text(
@@ -213,7 +214,7 @@ private fun WavePlace(state: WaveCardState, switch: @Composable () -> Unit) {
                     translationX = frame?.contentX ?: 0f
                     translationY = frame?.contentY ?: 0f
                 }
-                .fillMaxWidth().padding(start = WaveStyle.Side, end = 12.dp, top = 14.dp, bottom = 14.dp),
+                .fillMaxWidth().padding(horizontal = WaveStyle.Side, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -298,6 +299,19 @@ internal class WaveHours(
     /** Heights to be named beside the water. */
     val levels: List<Pair<Float, String>>
 ) {
+    /** Whether the water stays at or below [level] from the hour [from] to the end, so that its name can stand there. */
+    fun isBelow(level: Float, from: Float): Boolean {
+        val last = values.lastIndex.toFloat()
+        // The curve may swing a hair beyond the figures it goes through
+        val most = level + (axis.max - axis.min) * 0.02f
+        var at = from.coerceIn(0f, last)
+        while (at < last) {
+            if (curveAt(values, at) > most) return false
+            at += 0.25f
+        }
+        return values.last() <= most
+    }
+
     companion object {
         /** So that the present hour stands inside the picture with something to compare it to. */
         private const val BEFORE = 3
@@ -356,7 +370,9 @@ private fun WaterChart(hours: WaveHours, now: String) {
             }
             for ((level, label) in hours.levels) {
                 val text = measure(label)
-                texts += text to Offset(size.width - text.size.width - 14.dp.toPx(), raster.rowOf(hours, level) * cell - text.size.height)
+                val left = size.width - text.size.width - 14.dp.toPx()
+                if (!hours.isBelow(level, left / size.width * (hours.values.size - 1))) continue
+                texts += text to Offset(left, raster.rowOf(hours, level) * cell - text.size.height)
             }
             onDrawBehind {
                 drawImage(image, dstSize = shown, filterQuality = FilterQuality.None)
