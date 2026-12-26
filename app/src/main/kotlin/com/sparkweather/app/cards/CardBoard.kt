@@ -195,6 +195,9 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
     private val marksValue = SpringValue(0f)
     private val height = SpringValue(0f)
 
+    /** The layout has found another size for something. */
+    private var isOutdated = false
+
     /** What came while a card was in hand. */
     private var later: List<CardRow>? = null
     private val wake = Channel<Unit>(Channel.CONFLATED)
@@ -212,13 +215,20 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
         val now = sizes
         if (now != null && now.cell == cell.toFloat() && now.gap == gap.toFloat()) return
         sizes = GridSizes(cell.toFloat(), gap.toFloat()) { card -> ownHeights[card] }
-        if (isLive) redirect(Snapshot.withoutReadObservation { rows })
+        remeasured()
     }
 
     /** The height a card has by itself, for those that are as high as what is on them. */
     fun ownHeight(card: PageCard, px: Float) {
         if (ownHeights.put(card, px) == px) return
-        if (isLive) redirect(Snapshot.withoutReadObservation { rows })
+        remeasured()
+    }
+
+    /** The cards take it up in the next frame: here, in the middle of a layout, the page can no longer scroll along. */
+    private fun remeasured() {
+        if (!Snapshot.withoutReadObservation { isLive }) return
+        isOutdated = true
+        wake.trySend(Unit)
     }
 
     fun placed(inRoot: Offset, inPage: Offset) {
@@ -245,7 +255,35 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
             if (isLive) settleDown()
             return
         }
+        goLive()
+        keepInView(new)
         goTo(new, from = null)
+    }
+
+    /**
+     * When cards come or go above what the window shows, the page is scrolled by as much, and nothing
+     * moves on the screen.
+     */
+    private fun keepInView(new: List<CardRow>) {
+        val grid = sizes ?: return
+        val line = viewTop() + scroll.value - inPage.y
+        val first = present.map { this[it] }.filter { it.goal.bottom > line }.minByOrNull { it.goal.top } ?: return
+        // Whatever changes in the window itself is to be seen
+        if (first.goal.top - grid.gap > line) return
+        val place = new.places(grid)[first.card] ?: return
+        val from = first.goal.top
+        // At the end of the page it may be less, and the cards go the rest of the way
+        val by = scroll.dispatchRawDelta(place.top - from)
+        if (by == 0f) return
+        for (key in present) {
+            val card = this[key]
+            if (card.goal.top < from) continue
+            card.goal = card.goal.copy(top = card.goal.top + by)
+            card.y.value += by
+            publish(card)
+        }
+        height.value += by
+        heightPx = height.value.roundToInt()
     }
 
     /** Sends every card to its place in [new], with a card in hand from there outwards. */
@@ -273,11 +311,6 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
         present = order.map { it.card } + gone
         rows = new
         send(places, from)
-        wake.trySend(Unit)
-    }
-
-    private fun redirect(new: List<CardRow>) {
-        send(new.places(sizes ?: return), hand?.card)
         wake.trySend(Unit)
     }
 
@@ -461,7 +494,7 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
     }
 
     private val isMoving: Boolean
-        get() = hand != null || !marksValue.isAt(if (isEditing) 1f else 0f) || !height.isAt(goalHeight, 0.4f) ||
+        get() = hand != null || isOutdated || !marksValue.isAt(if (isEditing) 1f else 0f) || !height.isAt(goalHeight, 0.4f) ||
             present.any { key -> this[key].let { !it.isAtRest || !it.lift.isAt(0f) || !it.loose.isAt(looseGoal) } }
 
     private val looseGoal: Float get() = if (isEditing && !reduceMotion) 1f else 0f
@@ -513,6 +546,11 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
 
     private fun step(seconds: Float) {
         val grid = sizes ?: return
+        if (isOutdated) {
+            isOutdated = false
+            if (hand == null) keepInView(rows)
+            send(rows.places(grid), hand?.card)
+        }
         hand?.let { carry(it, grid, seconds) }
         val held = hand?.card
         for (key in present) {

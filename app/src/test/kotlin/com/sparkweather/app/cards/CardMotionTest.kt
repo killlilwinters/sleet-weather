@@ -104,9 +104,9 @@ class CardMotionTest {
         }
     }
 
-    private fun withBoard(act: suspend (CardBoard, Seen, suspend (Int) -> Unit) -> Unit) = runBlocking {
+    private fun withBoard(scrolled: Int = 0, act: suspend (CardBoard, Seen, suspend (Int) -> Unit) -> Unit) = runBlocking {
         val clock = Frames()
-        val board = CardBoard(CardLayout().cards.filter { it.card != PageCard.WAVES }.inRows(), ScrollState(0))
+        val board = CardBoard(CardLayout().cards.filter { it.card != PageCard.WAVES }.inRows(), ScrollState(scrolled))
         board.measured(360, 175, 10, 1f)
         board.ownHeight(PageCard.AIR_QUALITY, 150f)
         board.ownHeight(PageCard.HOURS, 200f)
@@ -227,6 +227,26 @@ class CardMotionTest {
         assertFalse(PageCard.WAVES in board.present)
         assertFalse(board.isLive)
         assertTrue(seen.largestStep in 0.5f..60f)
+    }
+
+    @Test
+    fun `cards that come and go above the window move nothing in it`() = withBoard(scrolled = 1400) { board, _, frames ->
+        val seen = board.present.filter { board.rows.places(board.sizes!!).getValue(it).bottom > 1400f }
+        fun onScreen() = seen.map { board[it].y.value - board.scrolled }
+        val without = board.rows
+        val before = without.places(board.sizes!!).let { places -> seen.map { places.getValue(it).top - 1400f } }
+        for (rows in listOf(CardLayout().cards.inRows(), without)) {
+            board.update(rows, moves = true)
+            repeat(60) { frame ->
+                // The layout tells how high the card is once it is there
+                if (frame == 2) board.ownHeight(PageCard.WAVES, 96f)
+                onScreen().zip(before).forEach { (now, then) -> assertEquals(then, now, 0.6f) }
+                frames(1)
+            }
+            frames(300)
+            assertFalse(board.isLive)
+        }
+        assertEquals(1400, board.scrolled)
     }
 
     @Test
