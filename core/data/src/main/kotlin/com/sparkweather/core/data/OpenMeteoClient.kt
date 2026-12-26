@@ -57,7 +57,7 @@ class OpenMeteoClient(
                     "hourly",
                     "temperature_2m,precipitation_probability,precipitation,rain,snowfall,weather_code," +
                         "wind_speed_10m,wind_gusts_10m,wind_direction_10m,is_day,uv_index," +
-                        "relative_humidity_2m,pressure_msl"
+                        "relative_humidity_2m,pressure_msl,apparent_temperature,visibility"
                 )
                 .addQueryParameter(
                     "daily",
@@ -221,7 +221,9 @@ class OpenMeteoClient(
                     tempExactC = if (isNow) cur.temperature else hourlyDto.temperature.getOrNull(i),
                     humidityPct = hourlyDto.humidity.getOrNull(i)?.roundToInt()?.coerceIn(0, 100),
                     pressureHpa = hourlyDto.pressure.getOrNull(i),
-                    uvIndex = hourlyDto.uvIndex.getOrNull(i)
+                    uvIndex = hourlyDto.uvIndex.getOrNull(i),
+                    feelsLikeC = hourlyDto.apparentTemperature.getOrNull(i),
+                    visibilityKm = hourlyDto.visibility.getOrNull(i)?.let { (it / 1000f).coerceAtLeast(0.1f) }
                 )
             )
         }
@@ -402,6 +404,9 @@ data class OpenMeteoHourlyDto(
     @SerialName("is_day") val isDay: List<Int> = emptyList(),
     @SerialName("uv_index") val uvIndex: List<Float> = emptyList(),
     @SerialName("relative_humidity_2m") val humidity: List<Float> = emptyList(),
+    @SerialName("apparent_temperature") val apparentTemperature: List<Float?> = emptyList(),
+    /** In meters. Not every model looks as far ahead with it. */
+    val visibility: List<Float?> = emptyList(),
     @SerialName("pressure_msl") val pressure: List<Float> = emptyList()
 )
 

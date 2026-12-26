@@ -20,6 +20,9 @@ data class MonthSunTimes(
     val polarNightCount: Int
 )
 
+/** Today's light: the twilight before sunrise and after sunset, null where there is none, and how long the sun is up. */
+data class SunLight(val firstEpochSec: Long?, val lastEpochSec: Long?, val daylightSec: Long)
+
 /**
  * Sun data for one local [date]. Events belong to the solar day around [solarNoonEpochSec], so near
  * the polar circle [sunsetEpochSec] can fall after midnight, on the next calendar date.

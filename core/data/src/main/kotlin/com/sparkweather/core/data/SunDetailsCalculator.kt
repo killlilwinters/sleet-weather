@@ -5,6 +5,7 @@ import com.sparkweather.core.model.SavedLocation
 import com.sparkweather.core.model.SunDayState
 import com.sparkweather.core.model.SunDetails
 import com.sparkweather.core.model.SunElevationPoint
+import com.sparkweather.core.model.SunLight
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -26,6 +27,14 @@ class SunDetailsCalculator(private val clock: () -> Long = System::currentTimeMi
         val zone = zoneOrUtc(location.timezoneId)
         val today = Instant.ofEpochMilli(clock()).atZone(zone).toLocalDate()
         compute(location.latitude, location.longitude, zone, today) { ensureActive() }
+    }
+
+    /** Only today's light, in a few milliseconds, for a card. */
+    suspend fun light(location: SavedLocation): SunLight = withContext(Dispatchers.Default) {
+        val zone = zoneOrUtc(location.timezoneId)
+        val day = solarDay(location.latitude, location.longitude, zone, Instant.ofEpochMilli(clock()).atZone(zone).toLocalDate())
+        val (first, last) = crossings(location.latitude, location.longitude, day.noon, SunTimes.Twilight.CIVIL)
+        SunLight(first?.toEpochSecond(), last?.toEpochSecond(), day.daylightSec)
     }
 
     /** Blocking; takes a noticeable fraction of a second because it walks the whole year. */

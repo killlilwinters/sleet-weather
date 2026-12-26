@@ -1,5 +1,6 @@
 package com.sparkweather.core.data
 
+import com.sparkweather.core.model.DefaultLocations
 import com.sparkweather.core.model.SunDayState
 import com.sparkweather.core.model.SunDetails
 import org.junit.Assert.assertEquals
@@ -43,6 +44,19 @@ class SunDetailsCalculatorTest {
         assertTrue(sun.months[5].avgDaylightSec > sun.months[11].avgDaylightSec)
         assertTrue(sun.longestDaylightDate.startsWith("2026-06-"))
         assertTrue(sun.longestDaylightSec in 16 * 3600L..17 * 3600L)
+    }
+
+    @Test
+    fun todaysLightAloneIsTheSameAsInTheFullDetails() {
+        for ((place, at) in listOf(DefaultLocations.tokyo to "2026-12-25T03:00:00Z", DefaultLocations.tokyo to "2026-06-21T03:00:00Z")) {
+            val calculator = SunDetailsCalculator { Instant.parse(at).toEpochMilli() }
+            val zone = ZoneId.of(place.timezoneId)
+            val all = calculator.compute(place.latitude, place.longitude, zone, Instant.parse(at).atZone(zone).toLocalDate())
+            val light = kotlinx.coroutines.runBlocking { calculator.light(place) }
+            assertEquals(all.firstLightEpochSec, light.firstEpochSec)
+            assertEquals(all.lastLightEpochSec, light.lastEpochSec)
+            assertEquals(all.daylightSec, light.daylightSec)
+        }
     }
 
     @Test
