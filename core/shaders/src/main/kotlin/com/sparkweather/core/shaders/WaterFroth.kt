@@ -149,10 +149,12 @@ class WaterFroth(private val tank: WaterTank, private val surface: WaterSurface,
     }
 
     /** Where the water that is now at [x] had been, for a pattern that floats with it. */
-    fun origin(x: Float): Float {
+    fun origin(x: Float): Float = x + seenTravelled + driftAt(x)
+
+    internal fun driftAt(x: Float): Float {
         val at = clamp(x / tank.h - 0.5f, 0f, seenColumns - 1.001f)
         val i = at.toInt()
-        return x + seenTravelled + seenDrift[i] + (seenDrift[i + 1] - seenDrift[i]) * (at - i)
+        return seenDrift[i] + (seenDrift[i + 1] - seenDrift[i]) * (at - i)
     }
 
     // All of the picture is of one moment, also if the water has moved on
@@ -228,6 +230,24 @@ class WaterFroth(private val tank: WaterTank, private val surface: WaterSurface,
         return a + (b - a) * (gy - j)
     }
 
+    /** Lays the foam into a [WaterAtlas] from its row [row] on, 1 where it covers the water. */
+    internal fun write(to: ShortArray, columns: Int, row: Int, points: Int) {
+        val across = min(seenColumns, points)
+        val share = SLICES / COVERS
+        val slice = nx * ny
+        for (j in tank.topRow until ny) {
+            var at = (row + j - tank.topRow) * columns * 4
+            to.fill(0, at, at + columns * 4)
+            for (i in 0 until across) {
+                if (foamIn[i]) for (k in 0 until SLICES) {
+                    val much = foam[k * slice + j * nx + i]
+                    if (much > 0f) to[at + (k shr 2) * nx * 4 + (k and 3)] = WaterAtlas.half(much * share)
+                }
+                at += 4
+            }
+        }
+    }
+
     /** New flecks where the water has just been torn or thrown together. */
     private fun born(dt: Float) {
         wander += dt * 0.05f
@@ -269,7 +289,7 @@ class WaterFroth(private val tank: WaterTank, private val surface: WaterSurface,
 
     companion object {
         const val MOST = 2600
-        private const val SLICES = 7
+        internal const val SLICES = 7
 
         /** Cells from where foam is seen to where its flecks are, at the most: its patches are ragged. */
         private const val FRAYS = 8

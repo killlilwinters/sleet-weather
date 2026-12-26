@@ -131,6 +131,7 @@ import com.sparkweather.core.data.shortAirportName
 import com.sparkweather.core.model.LocationList
 import com.sparkweather.core.model.PixelScale
 import com.sparkweather.core.model.SamePlace
+import com.sparkweather.core.model.WaveForm
 import com.sparkweather.core.model.WindUnit
 import com.sparkweather.core.model.formatTemp
 import com.sparkweather.core.shaders.HoistedBackdropHost
@@ -155,6 +156,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import com.sparkweather.core.shaders.LocalAccessibilityStyle
 import com.sparkweather.core.shaders.LocalHdrLight
 import com.sparkweather.core.shaders.LocalWaterStage
+import com.sparkweather.core.shaders.WaterRehearsal
 import com.sparkweather.core.shaders.WaterStage
 import com.sparkweather.core.shaders.PinnedCardColumn
 import com.sparkweather.core.shaders.PixelLiquidGlassCard
@@ -608,6 +610,9 @@ internal fun Phase1ShowcaseScreen(
                         if (accessibility.increaseContrast) {
                             Box(Modifier.fillMaxSize().background(Color(0xA6060B12)))
                         }
+                        // The first frame is where a shader may take its time to compile, and the one in
+                        // which the cards begin to be arranged, with the choice of this one before the user
+                        if (cardLayout.waveForm == WaveForm.WATER || editing.isActive) WaterRehearsal(Modifier.size(1.dp))
                         HorizontalPager(
                             state = pagerState,
                             // While cards are arranged a finger to the side belongs to them

@@ -4,7 +4,7 @@ import kotlin.math.roundToInt
 
 /**
  * The sea behind the glass of the wave card: [WaterTank] with its bank of sand, the [WaterWaves] that
- * come in, the [WaterFroth] on them and the [WaterSurface] over all. Its [painter] makes the picture.
+ * come in, the [WaterFroth] on them, the [WaterSurface] over all and the light in it, a [WaterField].
  *
  * The card can become as large as [mostWidth] and [mostHeight], dp, and everything is made for that
  * once. Where the card is and how large, [walls] is told.
@@ -21,6 +21,7 @@ class WaveTank(width: Float, height: Float, seed: Int = 5, mostWidth: Float = wi
     internal val surface = WaterSurface(tank)
     internal val froth = WaterFroth(tank, surface, seed)
     internal val waves = WaterWaves(tank, seed)
+    internal val field = WaterField(tank, surface, froth)
     val walls: WaterWalls
 
     /** Seconds this water has been moving. */
@@ -57,9 +58,6 @@ class WaveTank(width: Float, height: Float, seed: Int = 5, mostWidth: Float = wi
             seconds += WaterTank.STEP_S
         }
     }
-
-    /** What draws this water in cells of [cellDp], in pictures of up to so many. */
-    fun painter(mostColumns: Int, mostRows: Int, cellDp: Float) = WaterPainter(tank, surface, froth, mostColumns, mostRows, cellDp)
 
     companion object {
         /** Where still water stands, as a share of the height from the top: words have room above it. */

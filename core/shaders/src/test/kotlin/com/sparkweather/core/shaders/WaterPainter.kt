@@ -2,35 +2,55 @@ package com.sparkweather.core.shaders
 
 import com.sparkweather.core.shaders.SkyMath.mix
 import com.sparkweather.core.shaders.SkyMath.smoothstep
+import com.sparkweather.core.shaders.WaterOptics.BRIGHT
+import com.sparkweather.core.shaders.WaterOptics.EYE_AWAY
+import com.sparkweather.core.shaders.WaterOptics.FLECK_DP
+import com.sparkweather.core.shaders.WaterOptics.FOAM_DEEP_DP
+import com.sparkweather.core.shaders.WaterOptics.GLITTERS
+import com.sparkweather.core.shaders.WaterOptics.GRAIN_COLUMNS
+import com.sparkweather.core.shaders.WaterOptics.GRAIN_ROWS
+import com.sparkweather.core.shaders.WaterOptics.HOLE_DP
+import com.sparkweather.core.shaders.WaterOptics.KEEPS_DP
+import com.sparkweather.core.shaders.WaterOptics.LARGE_FROM
+import com.sparkweather.core.shaders.WaterOptics.LONG_DP
+import com.sparkweather.core.shaders.WaterOptics.LONG_X
+import com.sparkweather.core.shaders.WaterOptics.LONG_Z
+import com.sparkweather.core.shaders.WaterOptics.LOOKS
+import com.sparkweather.core.shaders.WaterOptics.MIRRORS
+import com.sparkweather.core.shaders.WaterOptics.PATCHY
+import com.sparkweather.core.shaders.WaterOptics.PATCH_X
+import com.sparkweather.core.shaders.WaterOptics.PATCH_Z
+import com.sparkweather.core.shaders.WaterOptics.QUIET_EDGE_DP
+import com.sparkweather.core.shaders.WaterOptics.RAGGED_DP
+import com.sparkweather.core.shaders.WaterOptics.SHORT_DP
+import com.sparkweather.core.shaders.WaterOptics.SHORT_X
+import com.sparkweather.core.shaders.WaterOptics.SHORT_Z
+import com.sparkweather.core.shaders.WaterOptics.SKEW
+import com.sparkweather.core.shaders.WaterOptics.THICK
+import com.sparkweather.core.shaders.WaterOptics.THIN_DP
+import com.sparkweather.core.shaders.WaterOptics.TORN_DP
+import com.sparkweather.core.shaders.WaterOptics.TORN_OVER_DP
+import com.sparkweather.core.shaders.WaterOptics.WETS_DP
+import com.sparkweather.core.shaders.WaterOptics.WET_DP
 import kotlin.math.abs
-import kotlin.math.asin
-import kotlin.math.atan
 import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlin.math.sqrt
-import kotlin.math.tan
 
 /**
- * One picture of the water in a [WaterTank], a color for each cell of the pixel grid and 0 where there
- * is none. Seen through the front glass from a little above, so behind the edge of the water there is
- * its surface as far as the back of the tank, and below it one looks into the water.
+ * The picture that [WATER_AGSL] makes of the water, made without a GPU: a color for each cell of the pixel
+ * grid, and 0 where there is none. For previews and tests, and to compare the shader with. The two follow
+ * each other: change one and you change the other.
  *
- * Into the water light goes as it really does: each ray of the sun is bent where it meets the surface
- * (Snell), so under a crest they come together and under a trough apart, and on its way down the water
- * takes from it (Beer and Lambert). On the surface it is Fresnel who says how much of the sky it mirrors.
- *
- * First [frame] says what is to be seen, then [prepare] works out the light, and [paint] makes some of
- * the rows, which several threads may do at once, each with [Lines] of its own. The water must not move
- * during the first two, but may during the last.
+ * How light goes into the water is in [WaterField]. First [frame] says what is to be seen, then [prepare]
+ * works out the light, and [paint] makes some of the rows with [Lines] to work in.
  */
 class WaterPainter(
     private val tank: WaterTank,
-    private val surface: WaterSurface,
-    private val froth: WaterFroth,
+    private val field: WaterField,
     /** The largest picture there will be. */
     val mostColumns: Int,
     val mostRows: Int,
@@ -42,29 +62,24 @@ class WaterPainter(
     var rows = 0
         private set
 
-    // The points of the surface's grid: so many in a row, of which only some are in the tank now
-    private val wide = surface.columns
-    private val high = surface.rows
-    private val pitch = surface.pitch
-    private var points = wide
-    private var topPoint = 0
-
-    /** The surface as it was at [prepare]: the water itself may move on while it is painted. */
-    private val skin = FloatArray(wide * high)
-    private var width = tank.width
-    private var middle = 0f
-    private var travelled = 0f
-
-    /** How much water light from all of the sky has come through at each point of the surface's grid, dp. */
-    private val under = FloatArray(wide * high)
-
-    /** The rays of the sun there, 1 below a level surface. */
-    private val beam = FloatArray(wide * high)
-
-    /** How bright the water is there. */
-    private val lit = FloatArray(wide * high)
-    private val tops = FloatArray(wide)
-    private val softTops = FloatArray(wide)
+    private val froth = field.froth
+    private val wide = field.wide
+    private val high = field.high
+    private val pitch = field.pitch
+    private val points get() = field.points
+    private val skin = field.skin
+    private val under = field.under
+    private val beam = field.beam
+    private val lit = field.lit
+    private val sea = field.sea
+    private val crowns = field.crowns
+    private val width get() = field.width
+    private val middle get() = field.middle
+    private val travelled get() = field.travelled
+    private val eyeX get() = field.eyeX
+    private val eyeY get() = field.eyeY
+    private val sunAt get() = field.sunAt
+    private val seconds get() = field.seconds
 
     private val bubbles = FloatArray(mostColumns * mostRows)
     private val spray = FloatArray(mostColumns * mostRows)
@@ -76,8 +91,6 @@ class WaterPainter(
     /** Where the picture begins, dp in the tank: it can begin beyond a wall. */
     private var fromX = 0f
     private var fromY = 0f
-    private var eyeX = 0f
-    private var eyeY = 0f
     private var shape = -1
     private val shrink = FloatArray(LOOKS + 1) { 1f / (1f + it / LOOKS.toFloat() * THICK / EYE_AWAY) }
 
@@ -106,17 +119,9 @@ class WaterPainter(
     }
     private var grainAt = 0
 
-    /** What water leaves of the light, by how much of it there is. */
-    private val fades = FloatArray(FADES + 1) { exp(-it / FADES.toFloat() * MOST_WATER_DP / DIFFUSE_DP) }
-
-    /** The top of the sea itself, dp: what is far above it has been thrown there. */
-    private val sea = FloatArray(wide)
-
-    /** The highest water at each point, thrown or not, and in each column the row over which there is none to be seen. */
-    private val crowns = FloatArray(wide)
+    /** In each column the row over which there is no water to be seen. */
     private val firstRows = IntArray(mostColumns)
     private var firstRow = 0
-    private var seconds = 0f
     private var light: WaterLight? = null
 
     /** Rows of the grid between which a row of the picture lies, put together once for all of its cells. */
@@ -128,45 +133,33 @@ class WaterPainter(
         internal var looks = 0
     }
 
-    /**
-     * What the next picture shows: a card [height] dp high whose left side is at [left] in the tank, with
-     * [margin] more cells to each side for one that will have grown until it is shown.
-     */
-    fun frame(left: Float, height: Float, columns: Int, rows: Int, margin: Int = 0) {
-        val x = left - margin * cell
+    /** What the next picture shows: a card [height] dp high whose left side is at [left] in the tank. */
+    fun frame(left: Float, height: Float, columns: Int, rows: Int) {
         val y = tank.floor - height
-        if (shape == tank.shape && x == fromX && y == fromY && columns == this.columns && rows == this.rows) return
+        if (shape == tank.shape && left == fromX && y == fromY && columns == this.columns && rows == this.rows) return
         shape = tank.shape
-        fromX = x
+        fromX = left
         fromY = y
         this.columns = min(columns, mostColumns)
         this.rows = min(rows, mostRows)
-        points = surface.points
-        topPoint = surface.top
-        width = tank.width
-        middle = tank.top + tank.height * 0.4f
-        eyeX = tank.width / 2f
-        eyeY = tank.top + tank.height * EYE_AT
+        field.frame()
         for (column in 0 until this.columns) {
             val across = fromX + (column + 0.5f) * cell
             val at = column * (LOOKS + 1)
             for (k in 0..LOOKS) {
                 val there = eyeX + (across - eyeX) / shrink[k] + k / LOOKS.toFloat() * SKEW
                 lookX[at + k] = there
-                val g = clamp(mirrored(there) / pitch, 0f, points - 1.001f)
+                val g = clamp(field.mirrored(there) / pitch, 0f, points - 1.001f)
                 lookAt[at + k] = g.toInt()
                 lookPart[at + k] = g - g.toInt()
             }
-            val inTank = mirrored(across)
-            val place = inTank + tank.travelled
-            val marks = abs(((place / MARKS_DP + 0.8f * WaterRipples.at(place * 0.004f, 0.3f)) % 1f + 1f) % 1f - 0.4f) * 2.6f
-            val sand = tank.groundAt(inTank) - LEAST_SAND_DP + marks + 1.6f * WaterRipples.at(place * 0.0031f, 0.7f)
+            val sand = field.sandAt(across)
             sandTop[column] = sand
             sandBehind[column] = sand - (sand - eyeY) * (1f - shrink[LOOKS])
             frontAt[column] = lookAt[at]
             frontPart[column] = lookPart[at]
         }
-        quietColumns = min(margin + ceil(quietRight / cell).toInt(), this.columns)
+        quietColumns = min(ceil(quietRight / cell).toInt(), this.columns)
         quietRows = min(ceil(quietBottom / cell).toInt(), this.rows)
         grainAt = ((fromX + tank.travelled) / cell).roundToInt() and (GRAIN_COLUMNS - 1)
     }
@@ -174,18 +167,10 @@ class WaterPainter(
     /** The sun or moon stands at [sunX], as a share of the tank's width; it can be outside. */
     fun prepare(light: WaterLight, sunX: Float, seconds: Float) {
         this.light = light
-        sunAt = sunX * tank.width
-        this.seconds = seconds
-        travelled = tank.travelled
-        surface.distance.copyInto(skin, topPoint * wide, topPoint * wide)
-        closeGaps()
-        findSea()
-        shine(light)
-        froth.gather()
-        glow()
+        field.prepare(light, sunX, seconds)
         scatter()
         val moved = travelled
-        for (at in 0 until columns * (LOOKS + 1)) ripples[at] = ripple(lookX[at] + moved, at % (LOOKS + 1) * (THICK / LOOKS))
+        for (at in 0 until columns * (LOOKS + 1)) ripples[at] = field.ripple(lookX[at] + moved, at % (LOOKS + 1) * (THICK / LOOKS))
         findFirstRows()
     }
 
@@ -269,7 +254,7 @@ class WaterPainter(
     private fun inside(column: Int, y: Float, d: Float, at: Int, shine: Float, light: WaterLight, grain: Float): Int {
         // Foam at the front glass, with its lower side in the water
         if (d > -FOAM_DEEP_DP) {
-            val x = mirrored(lookX[column * (LOOKS + 1)])
+            val x = field.mirrored(lookX[column * (LOOKS + 1)])
             val white = foam(x, y, 0f, 0f, ripples[column * (LOOKS + 1)], 1f + d / FOAM_DEEP_DP * 0.8f)
             if (white > 0.15f + 0.6f * grain) return if (white > 0.65f + 0.4f * grain) light.foam else light.foamShade
         }
@@ -282,7 +267,7 @@ class WaterPainter(
         if (up < back) {
             val near = 1f - up / back
             if (near * near * min(0.25f + 1.4f * l, 0.85f) > 1f - grain) {
-                val sun = sample(beam, mirrored(lookX[column * (LOOKS + 1)]), top - pitch)
+                val sun = field.sample(beam, field.mirrored(lookX[column * (LOOKS + 1)]), top - pitch)
                 val tone = (clamp(l * 0.55f + 0.14f + light.strength * 0.16f * min(sun, 2.4f), 0f, 0.999f) * (WaterLight.SANDS - 1) + grain * near).toInt()
                 return light.sand[min(tone, WaterLight.SANDS - 1)]
             }
@@ -291,22 +276,22 @@ class WaterPainter(
     }
 
     private fun grainOf(column: Int, row: Int): Float =
-        grains[row % GRAIN_ROWS * GRAIN_COLUMNS + (column + grainAt and (GRAIN_COLUMNS - 1))]
+        grains[(rows - 1 - row) % GRAIN_ROWS * GRAIN_COLUMNS + (column + grainAt and (GRAIN_COLUMNS - 1))]
 
     /** The sand at the front glass, lit through the water over it. */
     private fun ground(column: Int, row: Int, y: Float, light: WaterLight, grain: Float): Int {
         val top = sandTop[column]
         val deep = y - top
-        val x = mirrored(lookX[column * (LOOKS + 1)])
-        val water = sample(under, x, top - pitch)
-        val dark = fade(water)
-        val sun = sample(beam, x, top - pitch)
+        val x = field.mirrored(lookX[column * (LOOKS + 1)])
+        val water = field.sample(under, x, top - pitch)
+        val dark = field.fade(water)
+        val sun = field.sample(beam, x, top - pitch)
         // Its upper edge catches the light
         val edge = if (deep < 2.2f) 0.16f else 0f
         val l = (0.40f + 0.46f * dark + light.strength * 0.34f * min(sun, 2.2f)) * exp(-deep / 30f) + grainOf(column, row) + edge
         val tone = min((clamp(l, 0f, 0.999f) * (WaterLight.SANDS - 1) + grain).toInt(), WaterLight.SANDS - 1)
         // Beside the water the sand is still wet for some way
-        val around = (water + sample(under, x - WETS_DP, top - pitch) + sample(under, x + WETS_DP, top - pitch)) / 3f
+        val around = (water + field.sample(under, x - WETS_DP, top - pitch) + field.sample(under, x + WETS_DP, top - pitch)) / 3f
         return if (around > WET_DP * grain) light.sand[tone] else light.drySand[tone]
     }
 
@@ -398,7 +383,7 @@ class WaterPainter(
 
     /** The surface of the water at a place, as it is seen from the eye. */
     private fun shade(x: Float, y: Float, deep: Float, small: Float, light: WaterLight, grain: Float): Int {
-        val inTank = mirrored(x)
+        val inTank = field.mirrored(x)
         // How the surface lies there: the large waves and the small ones on them
         val distance = skin
         val gx = clamp(inTank / pitch, 1f, points - 2.001f)
@@ -426,18 +411,14 @@ class WaterPainter(
         val falls = smoothstep(0.9f, 1.8f, abs(steepX) * away) * (y - middle)
         val white = foam(inTank, y, deep, falls, small, 1f)
         val there = x + travelled
-        var sx = 0f
-        var sz = 0f
-        WaterRipples.steepAt(there * LONG_X - seconds * 0.055f, deep * LONG_Z + seconds * 0.012f) { across, along ->
-            sx = across * (LONG_DP * LONG_X)
-            sz = along * (LONG_DP * LONG_Z)
-        }
-        WaterRipples.steepAt(there * SHORT_X + seconds * 0.043f + 0.4f, deep * SHORT_Z - seconds * 0.031f) { across, along ->
-            sx += across * (SHORT_DP * SHORT_X)
-            sz += along * (SHORT_DP * SHORT_Z)
-        }
-        sx = -rise + 2f * sx
-        sz *= 2.5f
+        val slowX = there * LONG_X - seconds * 0.055f
+        val slowZ = deep * LONG_Z + seconds * 0.012f
+        val quickX = there * SHORT_X + seconds * 0.043f + 0.4f
+        val quickZ = deep * SHORT_Z - seconds * 0.031f
+        val sx = -rise + 2f * (WaterRipples.read(WaterRipples.across, slowX, slowZ) * (LONG_DP * LONG_X) +
+            WaterRipples.read(WaterRipples.across, quickX, quickZ) * (SHORT_DP * SHORT_X))
+        val sz = 2.5f * (WaterRipples.read(WaterRipples.along, slowX, slowZ) * (LONG_DP * LONG_Z) +
+            WaterRipples.read(WaterRipples.along, quickX, quickZ) * (SHORT_DP * SHORT_Z))
         val sunAt = sunAt
         if (white > 0.15f + 0.6f * grain) {
             // The side towards the light is white, the other one takes the color of the sky
@@ -470,9 +451,6 @@ class WaterPainter(
         return if (t > 0.1f + 0.8f * grain) light.mirror[k + 1] else light.mirror[k]
     }
 
-    /** Where the sun or moon stands, dp in the tank. */
-    private var sunAt = 0f
-
     /**
      * Towards the sides two looks are further apart than the water that runs down a wall is thick. It would
      * be seen by some of them and missed by the next, in even bars. How far from the look before [look] to
@@ -483,8 +461,8 @@ class WaterPainter(
         for (i in 1 until parts) {
             val t = i / parts.toFloat()
             val there = min(eyeY + (y - eyeY) * (1f + (look - 1 + t) / LOOKS * THICK / EYE_AWAY), high * pitch)
-            val x = mirrored(lookX[at - 1] + (lookX[at] - lookX[at - 1]) * t)
-            var d = sample(skin, x, there)
+            val x = field.mirrored(lookX[at - 1] + (lookX[at] - lookX[at - 1]) * t)
+            var d = field.sample(skin, x, there)
             d += ripples[at - 1] + (ripples[at] - ripples[at - 1]) * t
             if (d < 0f) d += tatters(look - 1 + t, there, min((x / pitch).toInt(), points - 1))
             if (d < 0f) return t
@@ -499,47 +477,6 @@ class WaterPainter(
         val deep = look / LOOKS * THICK
         return min(above / TORN_OVER_DP, 1f) * TORN_DP *
             (0.55f + WaterRipples.at(deep * 0.0135f + seconds * 0.05f, y * 0.0105f - seconds * 0.35f))
-    }
-
-    /**
-     * The sand sinks and rises with the size of the card, and for a moment the water does not lie on all
-     * of it. No eye would find air there, but it would find foam.
-     */
-    private fun closeGaps() {
-        for (i in 0 until points) {
-            val ground = min((tank.groundAt(i * pitch) / pitch).toInt(), high - 1)
-            if (skin[ground * wide + i] < 0f && skin[max(ground - 1, 0) * wide + i] < 0f) continue
-            var j = ground
-            val until = max(ground - GAP_POINTS, topPoint)
-            while (j > until && skin[j * wide + i] >= 0f) j--
-            if (skin[j * wide + i] >= 0f) continue
-            for (k in j..ground) skin[k * wide + i] = min(skin[k * wide + i], -FOAM_DEEP_DP - 1f)
-        }
-    }
-
-    /** From the bottom up to the first air, and what is as narrow as a jet does not count. */
-    private fun findSea() {
-        val distance = skin
-        val top = topPoint
-        for (i in 0 until points) {
-            var j = high - 1
-            // Below the sand there is no water
-            val sand = tank.groundAt(i * pitch) - LEAST_SAND_DP
-            while (j > top && distance[j * wide + i] >= 0f && j * pitch > sand) j--
-            while (j > top && distance[j * wide + i] < 0f) j--
-            tops[i] = j * pitch
-            j = top
-            while (j < high - 1 && distance[j * wide + i] > RIPPLES_DP) j++
-            crowns[i] = (j - 1) * pitch
-        }
-        val beside = min(JET_COLUMNS, (points - 1) / 2)
-        for (i in 0 until points) {
-            // At a wall it looks inward, or a jet that climbs it would count twice
-            val middle = clamp(i, beside, points - 1 - beside)
-            var sum = 0f
-            for (k in middle - beside..middle + beside) sum += tops[k]
-            sea[i] = sum / (2 * beside + 1)
-        }
     }
 
     /** Over which row no look through a column can meet water, nor sand without any. */
@@ -566,9 +503,6 @@ class WaterPainter(
         }
     }
 
-    /** The side walls of a full tank are mirrors to whoever looks through its front. */
-    private fun mirrored(x: Float): Float = if (x < 0f) min(-x, width) else if (x > width) max(2f * width - x, 0f) else x
-
     /** As in [StillSea]: how near the slope is to the one that mirrors the sun or moon. */
     private fun glitter(side: Float, light: WaterLight, vy: Float, vz: Float, sx: Float, sz: Float): Float {
         val low = light.height * 0.6f
@@ -578,128 +512,6 @@ class WaterPainter(
         val dz = sz + (along + vz) / hy
         val off = (dx * dx + dz * dz) / (2f * GLITTERS)
         return if (off > 2.2f) 0f else exp(-off) * light.strength * 1.6f
-    }
-
-    /** Small waves on the large ones, dp. */
-    private fun ripple(x: Float, deep: Float): Float {
-        val a = WaterRipples.at(x * LONG_X - seconds * 0.055f, deep * LONG_Z + seconds * 0.012f)
-        val b = WaterRipples.at(x * SHORT_X + seconds * 0.043f + 0.4f, deep * SHORT_Z - seconds * 0.031f)
-        return a * LONG_DP + b * SHORT_DP
-    }
-
-    private fun sample(of: FloatArray, x: Float, y: Float): Float {
-        val gx = clamp(x / pitch, 0f, points - 1.001f)
-        val gy = clamp(y / pitch, 0f, high - 1.001f)
-        val i = gx.toInt()
-        val j = gy.toInt()
-        val tx = gx - i
-        val at = j * wide + i
-        val a = of[at] + (of[at + 1] - of[at]) * tx
-        val b = of[at + wide] + (of[at + wide + 1] - of[at + wide]) * tx
-        return a + (b - a) * (gy - j)
-    }
-
-    private fun fade(water: Float): Float = fades[min((water * (FADES / MOST_WATER_DP)).toInt(), FADES)]
-
-    /** Sends the light of the sky and the rays of the sun down into the water. */
-    private fun shine(light: WaterLight) {
-        val distance = skin
-        val under = under
-        val points = points
-        val first = topPoint * wide
-        for (i in 0 until points) under[first + i] = if (distance[first + i] < 0f) pitch else 0f
-        for (j in topPoint + 1 until high) for (i in 0 until points) {
-            val at = j * wide + i
-            // It comes from all of the sky, so from the sides too
-            val l = under[at - wide - min(i, 3)]
-            val r = under[at - wide + min(points - 1 - i, 3)]
-            val above = (l + under[at - wide] + r) * (1f / 3f)
-            under[at] = if (distance[at] < 0f) above + pitch else above * 0.9f
-        }
-        beam.fill(0f, first)
-        if (light.strength > 0f) {
-            shed(light)
-            soften()
-        }
-        for (j in topPoint until high) for (at in j * wide until j * wide + points) {
-            lit[at] = 0.14f + 0.52f * fade(under[at]) + light.strength * 0.24f * min(beam[at], 1.9f)
-        }
-    }
-
-    /** Bubbles throw the light back before the water can take from it. */
-    private fun glow() {
-        for (j in topPoint until high) {
-            if (!froth.hasAirAt(j * pitch)) continue
-            for (i in 0 until points) {
-                val air = froth.airAt(min(i * pitch, width), j * pitch)
-                if (air > 0f) {
-                    val at = j * wide + i
-                    lit[at] += (0.16f + 0.5f * lit[at]) * min(1f, air)
-                }
-            }
-        }
-    }
-
-    private fun shed(light: WaterLight) {
-        val distance = skin
-        val points = points
-        // The first water from above, without single drops, and smooth: only waves gather light
-        for (i in 0 until points) {
-            var j = topPoint
-            while (j < high - 1 && distance[j * wide + i] > -1.5f) j++
-            tops[i] = j * pitch
-        }
-        for (round in 0 until 6) {
-            for (i in 0 until points) {
-                var sum = 0f
-                for (k in -2..2) sum += tops[clamp(i + k, 0, points - 1)]
-                softTops[i] = sum / 5f
-            }
-            softTops.copyInto(tops, 0, 0, points)
-        }
-        val sideways = clamp((eyeX - sunAt) / width, -1f, 1f) * WaterLight.cosOf(light.height)
-        val inAir = asin(clamp(sideways, -0.95f, 0.95f))
-        val keeps = exp(-pitch / BEAM_DP)
-        val spare = ((high - topPoint) * 0.7f).toInt()
-        for (ray in -spare until points + spare) {
-            val i = clamp(ray, 1, points - 2)
-            val turned = atan((tops[i + 1] - tops[i - 1]) / (2f * pitch))
-            // From the surface's own upright
-            val inWater = turned + asin(clamp(sin(inAir - turned) / 1.333f, -0.75f, 0.75f))
-            val shift = tan(clamp(inWater, -1.2f, 1.2f))
-            var at = ray.toFloat()
-            var power = 1f
-            for (j in clamp((tops[i] / pitch).toInt(), 0, high - 1) until high) {
-                if (at >= 0f && at < points - 1f) {
-                    val column = at.toInt()
-                    val t = at - column
-                    beam[j * wide + column] += power * (1f - t)
-                    beam[j * wide + column + 1] += power * t
-                }
-                power *= keeps
-                at += shift
-            }
-        }
-    }
-
-    /** The deeper, the softer: water scatters the rays on their way. */
-    private fun soften() {
-        for (j in topPoint until high) {
-            val radius = 1 + (((j - topPoint) * pitch) / SOFTER_DP).toInt()
-            repeat(2) { soften(j * wide, radius) }
-        }
-    }
-
-    private fun soften(row: Int, radius: Int) {
-        val last = points - 1
-        for (i in 0..last) softTops[i] = beam[row + i]
-        var sum = softTops[0] * radius
-        for (i in 0..radius) sum += softTops[min(i, last)]
-        val per = 1f / (2 * radius + 1)
-        for (i in 0..last) {
-            beam[row + i] = sum * per
-            sum += softTops[min(i + radius + 1, last)] - softTops[max(i - radius, 0)]
-        }
     }
 
     /** Lays single drops, and now and then a larger bubble, on the cells they are seen in. */
@@ -740,154 +552,7 @@ class WaterPainter(
     }
 
     private companion object {
-        /** Looks into the depth of the tank, its thickness and the distance of the eye, dp. */
-        const val LOOKS = 8
-        const val THICK = 80f
-        const val EYE_AWAY = 300f
-
-        /** So many points of the surface's grid between water and sand are no air. */
-        const val GAP_POINTS = 4
-
-        /** Water can be as thin as this, dp. */
-        const val THIN_DP = 2.2f
-
-        /** How high the eye is, from the top of the tank. */
-        const val EYE_AT = 0.08f
-
-        /** The waves come a little askew: at the back they are this much ahead, dp. */
-        const val SKEW = 14f
-        const val DIFFUSE_DP = 46f
-        const val BEAM_DP = 60f
-        const val MOST_WATER_DP = 256f
-        const val FADES = 256
-
-        /** Every so many dp further down the rays are spread by one more point to each side. */
-        const val SOFTER_DP = 43f
-
-        /** The small waves: how high, dp, and how many of their sheets there are to a dp. */
-        const val LONG_DP = 1.9f
-        const val LONG_X = 0.0040f
-        const val LONG_Z = 0.0085f
-        const val SHORT_DP = 0.9f
-        const val SHORT_X = 0.0091f
-        const val SHORT_Z = 0.0170f
-        const val RIPPLES_DP = LONG_DP + SHORT_DP
-
-        /** How far slopes may be off the one that mirrors the sun and still do, squared. */
-        const val GLITTERS = 0.012f
-
-        /** The share of the sky's light that is left after the front glass, twice. */
-        const val MIRRORS = 0.86f
-        const val FLECK_DP = 1.0f
-
-        /** Bubbles that last so many seconds are large enough to be seen one by one. */
-        const val LARGE_FROM = 3.2f
-
-        /** How deep foam hangs into the water, and how wide its holes are. */
-        const val FOAM_DEEP_DP = 5f
-        const val HOLE_DP = 13f
-
-        /** The lobes of a patch: how many sheets of them to a dp, how far they reach out of it and how uneven it is. */
-        const val PATCH_X = 0.0052f
-        const val PATCH_Z = 0.0061f
-        const val RAGGED_DP = 16f
-        const val PATCHY = 1.25f
-
-        /** From this much green on a color is too bright behind white words, and how soft the edge of theirs is. */
-        const val BRIGHT = 176
         const val OPAQUE = 0xFF000000.toInt()
-        const val QUIET_EDGE_DP = 18f
-
-        /** Of what is thrown up so much is lost at the most to the gaps, and over how much of its way, dp. */
-        const val TORN_DP = 15f
-        const val TORN_OVER_DP = 34f
-
-        /** A breaking crest stands so far above the sea around it and is whole, dp, and a jet is narrower than so many columns to each side. */
-        const val KEEPS_DP = 9f
-        const val JET_COLUMNS = 9
-
-        /** Sand lies on the bottom everywhere, and waves have left marks in it so far apart. */
-        const val LEAST_SAND_DP = 4f
-        const val MARKS_DP = 19f
-
-        /** Under this much water sand looks wet all over, and so far beside it still somewhat, dp. */
-        const val WET_DP = 16f
-        const val WETS_DP = 9f
-        const val GRAIN_ROWS = 64
-        const val GRAIN_COLUMNS = 256
         val BAYER = FloatArray(64) { bayer8(it % 8, it / 8) }
     }
-}
-
-/** A sheet of small waves that is the same again after every whole number, about -1 to 1. */
-internal object WaterRipples {
-    const val SIZE = 64
-    const val LAST = SIZE - 1
-    private const val KNOTS = 8
-    private val sheet = FloatArray(SIZE * SIZE)
-
-    /** How steep the sheet is, for a step of 1. */
-    @JvmField val across: FloatArray
-    @JvmField val along: FloatArray
-
-    init {
-        val random = SeaRandom(23)
-        for ((knots, part) in listOf(KNOTS to 0.65f, KNOTS * 2 to 0.35f)) {
-            val lots = FloatArray(knots * knots) { random.next() * 2f - 1f }
-            for (y in 0 until SIZE) for (x in 0 until SIZE) {
-                val u = x * knots / SIZE.toFloat()
-                val v = y * knots / SIZE.toFloat()
-                val i = u.toInt()
-                val j = v.toInt()
-                val tx = smoothstep(0f, 1f, u - i)
-                val ty = smoothstep(0f, 1f, v - j)
-                fun lot(a: Int, b: Int) = lots[(b % knots) * knots + a % knots]
-                sheet[y * SIZE + x] += part * mix(mix(lot(i, j), lot(i + 1, j), tx), mix(lot(i, j + 1), lot(i + 1, j + 1), tx), ty)
-            }
-        }
-        fun place(x: Int, y: Int) = sheet[(y and LAST) * SIZE + (x and LAST)]
-        across = FloatArray(SIZE * SIZE) { (place(it % SIZE + 1, it / SIZE) - place(it % SIZE - 1, it / SIZE)) * SIZE / 2f }
-        along = FloatArray(SIZE * SIZE) { (place(it % SIZE, it / SIZE + 1) - place(it % SIZE, it / SIZE - 1)) * SIZE / 2f }
-    }
-
-    fun at(x: Float, y: Float): Float = read(sheet, x, y)
-
-    /** How steep it is there, across and along. */
-    inline fun steepAt(x: Float, y: Float, use: (across: Float, along: Float) -> Unit) {
-        val u = (x + FAR) * SIZE
-        val v = (y + FAR) * SIZE
-        val i = u.toInt()
-        val j = v.toInt()
-        val tx = u - i
-        val ty = v - j
-        val a = (j and LAST) * SIZE
-        val b = (j + 1 and LAST) * SIZE
-        val i0 = i and LAST
-        val i1 = i + 1 and LAST
-        val p = (1f - tx) * (1f - ty)
-        val q = tx * (1f - ty)
-        val r = (1f - tx) * ty
-        val s = tx * ty
-        use(
-            across[a + i0] * p + across[a + i1] * q + across[b + i0] * r + across[b + i1] * s,
-            along[a + i0] * p + along[a + i1] * q + along[b + i0] * r + along[b + i1] * s
-        )
-    }
-
-    private fun read(of: FloatArray, x: Float, y: Float): Float {
-        // Not floor(): it is far away from being one instruction on a phone
-        val u = (x + FAR) * SIZE
-        val v = (y + FAR) * SIZE
-        val i = u.toInt()
-        val j = v.toInt()
-        val tx = u - i
-        val ty = v - j
-        val a = (j and LAST) * SIZE
-        val b = (j + 1 and LAST) * SIZE
-        val upper = of[a + (i and LAST)] * (1f - tx) + of[a + (i + 1 and LAST)] * tx
-        val lower = of[b + (i and LAST)] * (1f - tx) + of[b + (i + 1 and LAST)] * tx
-        return upper + (lower - upper) * ty
-    }
-
-    const val FAR = 64f
 }

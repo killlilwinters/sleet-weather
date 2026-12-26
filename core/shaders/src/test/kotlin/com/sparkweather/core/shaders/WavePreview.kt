@@ -17,9 +17,9 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
- * The water of the wave card without a phone: [WaveTank] and [WaterPainter] as they run in the app, in
- * a card of each size and in one that is being resized, over the average color of its frost. As on a
- * phone, a picture is shown a moment after it was ordered, on a card that has gone on meanwhile.
+ * The water of the wave card without a phone: [WaveTank] as it runs in the app and [WaterPainter] in
+ * place of its shader, in a card of each size and in one that is being resized, over the average color of
+ * its frost. As on a phone, the water was ordered a frame before the card is where it is shown.
  *
  * Skipped unless WAVE_PREVIEW_OUT names a folder. It gets a sheet of pictures for each [Shot], or for
  * those whose name contains WAVE_PREVIEW_ONLY. WAVE_PREVIEW_PX is the Pixel Size in screen pixels.
@@ -103,8 +103,9 @@ class WavePreview {
         private val cell = px / DENSITY
         private val card = Card().also { shot.card(it, 0f) }
         private val water = WaveTank(card.width, card.height, mostWidth = FULL_DP, mostHeight = FULL_DP).also { it.meters = shot.meters }
-        private val painter = water.painter(cells(FULL_DP) + 2 * MARGIN, cells(FULL_DP), cell).also { it.keepQuiet(176f, 84f) }
+        private val painter = WaterPainter(water.tank, water.field, cells(FULL_DP) + MORE, cells(FULL_DP) + MORE, cell).also { it.keepQuiet(176f, 84f) }
         private val lines = painter.Lines()
+        private val colors = IntArray(painter.mostColumns * painter.mostRows)
         private val light = WaterLight(shot.scene)
         private val disc = SkyFrame().apply { set(shot.scene) }.discX
         private val frost = frostOf(shot.scene)
@@ -115,62 +116,53 @@ class WavePreview {
         private val ahead = WaterPlace()
         private var frames = 0
 
-        /** The last pictures: what is shown is some frames old. */
-        private val made = List(LATE + 1) { Made(IntArray(painter.mostColumns * painter.mostRows)) }
-
         /** The paper is as large as the card ever gets. */
         private val high = (0..100).maxOf { t -> Card().also { shot.card(it, t / 10f) }.height }
 
         private fun cells(dp: Float) = ceil(dp / cell - 0.01f).toInt()
 
+        init {
+            follow()
+        }
+
+        private fun follow() {
+            place.follow(card.left, 0f, card.width, card.height)
+            place.advance(1f / 60f)
+            ahead.foresee(place, 1f / 60f)
+        }
+
         fun run(seconds: Float) = repeat((seconds * 60f + 0.5f).toInt()) {
             val t = frames++ / 60f
             shot.hold(t, down, push)
-            shot.card(card, t)
             pull.advance(1f / 60f, down, push)
-            place.follow(card.left, 0f, card.width, card.height)
-            place.advance(1f / 60f)
-            ahead.foresee(place, LATE / 60f)
             water.walls.aim(ahead, 2)
             water.advance(2, pull.x, pull.y)
-            made[frames % made.size].let { it.left = ahead.left; it.width = ahead.width; it.height = ahead.height; it.paint() }
+            shot.card(card, t)
+            ordered = ahead.left
+            follow()
         }
 
-        private inner class Made(val colors: IntArray) {
-            var left = 0f
-            var width = 0f
-            var height = 0f
-            var columns = 0
-            var rows = 0
-            var margin = 0
-
-            fun paint() {
-                margin = if (place.isResizing) MARGIN else 0
-                columns = minOf(cells(width) + 2 * margin, painter.mostColumns)
-                rows = minOf(cells(height), painter.mostRows)
-                painter.frame(water.walls.cardLeft, height, columns, rows, margin)
-                painter.prepare(light, (disc * SCREEN_DP - card.left) / width, water.seconds)
-                painter.paint(colors, lines)
-            }
-        }
+        private var ordered = card.left
 
         fun picture(): BufferedImage {
-            val shown = made[(frames + 1) % made.size]
+            val columns = minOf(cells(card.width), painter.mostColumns)
+            val rows = minOf(cells(card.height), painter.mostRows)
+            painter.frame(water.walls.cardLeft + card.left - ordered, card.height, columns, rows)
+            painter.prepare(light, (disc * SCREEN_DP - card.left) / card.width, water.seconds)
+            painter.paint(colors, lines)
             val image = BufferedImage(cells(FULL_DP) * px, cells(high) * px, BufferedImage.TYPE_INT_RGB)
             val left = (card.left * DENSITY).toInt()
             val wide = card.width * DENSITY
             val tall = card.height * DENSITY
             val radius = 26f * DENSITY
-            val x0 = ((shown.left - place.left) * DENSITY).toInt() - shown.margin * px
-            val y0 = (tall - shown.height * DENSITY).toInt()
             for (y in 0 until image.height) for (x in 0 until image.width) {
                 val i = x - left
                 val ex = max(radius - minOf(i + 0.5f, wide - i - 0.5f), 0f)
                 val ey = max(radius - minOf(y + 0.5f, tall - y - 0.5f), 0f)
                 val isInside = ex * ex + ey * ey <= radius * radius
-                val column = Math.floorDiv(i - x0, px)
-                val row = Math.floorDiv(y - y0, px)
-                val color = if (column in 0 until shown.columns && row in 0 until shown.rows) shown.colors[row * painter.mostColumns + column] else 0
+                val column = Math.floorDiv(i, px)
+                val row = y / px
+                val color = if (column in 0 until columns && row < rows) colors[row * painter.mostColumns + column] else 0
                 image.setRGB(x, y, if (!isInside) 0x141C26 else if (color == 0) frost else color)
             }
             return image
@@ -226,9 +218,8 @@ class WavePreview {
         const val SCREEN_DP = 392f
         const val GAP = 10
 
-        /** Frames from an order to its picture, and the cells more at each side of a card that is pulled. */
-        const val LATE = 2
-        const val MARGIN = 6
+        /** Cells that a card can be pulled further than its largest size. */
+        const val MORE = 12
 
         fun Float.to(other: Float, share: Float) = this + (other - this) * share
 

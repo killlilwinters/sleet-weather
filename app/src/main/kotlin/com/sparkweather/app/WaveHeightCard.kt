@@ -52,7 +52,6 @@ import com.sparkweather.app.cards.CardCorner
 import com.sparkweather.app.cards.CardFace
 import com.sparkweather.app.cards.CardFaces
 import com.sparkweather.app.cards.CardFigures
-import com.sparkweather.app.cards.CardMotion
 import com.sparkweather.app.cards.FaceArea
 import com.sparkweather.app.cards.HourSpan
 import com.sparkweather.app.cards.LocalBoardCard
@@ -310,8 +309,6 @@ private fun WaterCard(
                 cornerRadius = CardCorner.SQUARE.dp,
                 words = remember(item) { WaterWords(item) },
                 largestPx = { item?.fullPx ?: 0 },
-                isRoomy = controls != null || item?.hasRoom == true,
-                stretch = (CardMotion.STRETCH + CardMotion.LIFT).dp * 2,
                 modifier = Modifier.matchParentSize(),
                 seed = seed
             )

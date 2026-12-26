@@ -19,16 +19,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import com.sparkweather.core.model.WeatherSceneState
@@ -56,12 +55,12 @@ val LocalWaterStage = staticCompositionLocalOf<WaterStage?> { null }
  * Lay it over the glass of a card, as large as the card is. It leaves the rim free and is cut by the
  * card itself. Behind the [words] in its upper left corner foam is not as bright.
  *
- * The largest card there can be is a square of [largestPx], known once it is laid out, and while [isRoomy] this one can become
- * that large, or be pulled [stretch] further: everything it takes is made beforehand.
+ * The largest card there can be is a square of [largestPx], known once it is laid out: the tank is made for
+ * that one, so a card that is pulled needs nothing new.
  *
- * It moves only while it is seen and [WaterStage.mayMove] says so. All of its work is done on threads
- * of its own: for a frame the main thread hands over how the phone is held and where the card is, and
- * takes the last picture that has been made. Under Reduce Motion there are only still pictures.
+ * It moves only while it is seen and [WaterStage.mayMove] says so. The water is moved on a thread of its
+ * own and painted by the GPU: for a frame the main thread hands over how the phone is held and where the
+ * card is, and shows the last water there is. Under Reduce Motion there are only still pictures.
  */
 @Composable
 fun WaterInCard(
@@ -70,8 +69,6 @@ fun WaterInCard(
     cornerRadius: Dp,
     words: WordsOverWater,
     largestPx: () -> Int,
-    isRoomy: Boolean,
-    stretch: Dp,
     modifier: Modifier = Modifier,
     seed: Int = 5
 ) {
@@ -82,21 +79,18 @@ fun WaterInCard(
     val frame = LocalGlassCardFrame.current
     val pin = LocalCardPin.current
     val isStill = style.reduceMotion || stage == null
+    val graphics = LocalGraphicsContext.current
     val water = remember(seed, isStill, frame) { WaterView(seed, frame) }
+    val drawing = remember(graphics) { WaterDrawing(graphics) }
     water.meters = meters
     water.scene = scene
     // Reading this first composes it anew once the layout knows
     val laidOut = water.size
-    val tankPx = max(largestPx(), if (frame == null) max(laidOut.width, laidOut.height) else 0)
-    val most = if (isRoomy) (tankPx + stretch.value * density).toInt() else 0
-    water.look = WaterLook(
-        tankPx = tankPx,
-        mostWidth = max(most, laidOut.width),
-        mostHeight = max(most, laidOut.height),
-        density = density,
-        cellPx = (backdrop?.pixelSizePx ?: 2f).coerceAtLeast(1f),
-        radiusPx = cornerRadius.value * density
-    )
+    water.tankPx = max(largestPx(), if (frame == null) max(laidOut.width, laidOut.height) else 0)
+    water.density = density
+    // The rim of the glass is one cell wide, and the water is inside of it
+    water.cellPx = (backdrop?.pixelSizePx ?: 2f).coerceAtLeast(1f)
+    water.radiusPx = cornerRadius.value * density
     water.words = if (style.increaseContrast) Everywhere else words
     if (frame != null) {
         DisposableEffect(water, frame) {
@@ -106,7 +100,7 @@ fun WaterInCard(
         }
     }
     if (isStill) {
-        LaunchedEffect(water, water.look, meters, scene, words, style) { water.runStill() }
+        LaunchedEffect(water, water.tankPx, density, meters, scene) { water.runStill() }
     } else {
         LaunchedEffect(water, stage) { water.run(checkNotNull(stage)) }
     }
@@ -115,13 +109,13 @@ fun WaterInCard(
         modifier
             .onGloballyPositioned { water.place(it) }
             .graphicsLayer { alpha = shown.value }
-            .drawBehind { water.draw(this, pin) }
+            .drawBehind { water.draw(this, drawing, pin) }
     )
 }
 
 private const val COMES_MS = 260
 
-/** How far words reach over the water now, dp from the upper left corner of the card. Asked for every picture. */
+/** How far words reach over the water now, dp from the upper left corner of the card. Asked while drawing. */
 interface WordsOverWater {
     val right: Float
     val bottom: Float
@@ -144,12 +138,19 @@ internal class WaterView(seed: Int, private val frame: GlassCardFrame?) {
     var meters = 0f
     var scene: WeatherSceneState? = null
     var words: WordsOverWater = Everywhere
-    var look = WaterLook.None
+    var tankPx = 0
+    var radiusPx = 0f
+    var density = 1f
         set(value) {
-            val isOther = value.cellPx != field.cellPx || value.density != field.density
+            if (value == field) return
             field = value
-            // The rim is as wide as a cell
-            if (isOther && place.isKnown) follow()
+            if (place.isKnown) follow()
+        }
+    var cellPx = 1f
+        set(value) {
+            if (value == field) return
+            field = value
+            if (place.isKnown) follow()
         }
 
     /** What the card was last laid out as while nothing moved it. */
@@ -183,8 +184,10 @@ internal class WaterView(seed: Int, private val frame: GlassCardFrame?) {
 
     @Volatile
     private var isBusy = false
-    private val prepared = { isBusy = false }
-    private val work = Runnable { WaterThread.run(maker, order, prepared) }
+    private val work = Runnable {
+        maker.make(order)
+        isBusy = false
+    }
 
     fun place(coordinates: LayoutCoordinates) {
         window = coordinates.findRootCoordinates().size
@@ -195,8 +198,7 @@ internal class WaterView(seed: Int, private val frame: GlassCardFrame?) {
     }
 
     private fun follow() {
-        val cell = look.cellPx
-        val density = look.density
+        val cell = cellPx
         val onBoard = frame?.onBoard ?: Offset.Zero
         val card = Snapshot.withoutReadObservation { shape }
         place.follow(
@@ -290,22 +292,22 @@ internal class WaterView(seed: Int, private val frame: GlassCardFrame?) {
     }
 
     private suspend fun awaitDone() {
-        while (isBusy || maker.isPainting) delay(POLL_MS)
+        while (isBusy) delay(POLL_MS)
     }
 
     private fun ask(steps: Int, x: Float, y: Float, isPictured: Boolean): Boolean {
         val scene = scene
-        if (scene == null || !look.isReady || !place.isKnown) return false
+        if (scene == null || tankPx <= 0 || !place.isKnown) return false
         order.steps = steps
         order.pullX = x
         order.pullY = y
         order.meters = meters
-        order.look = look
-        order.quietRight = words.right
-        order.quietBottom = words.bottom
+        order.tankPx = tankPx
+        order.density = density
         order.scene = scene
         order.place.foresee(place, SHOWN_AFTER_S)
         order.screenLeft = left
+        order.cardWidth = Snapshot.withoutReadObservation { shape.width }.coerceAtLeast(1f)
         order.screenWidth = window.width.toFloat().coerceAtLeast(1f)
         order.isPictured = isPictured
         isBusy = true
@@ -320,26 +322,17 @@ internal class WaterView(seed: Int, private val frame: GlassCardFrame?) {
         isThere = true
     }
 
-    fun draw(scope: DrawScope, pin: CardPinState?) = with(scope) {
+    fun draw(scope: DrawScope, drawing: WaterDrawing, pin: CardPinState?) = with(scope) {
         val picture = picture ?: return@with
-        val cell = picture.cellPx
+        val cell = cellPx
         val card = frame.sizeOr(size)
-        // It was made for a moment that is not quite this one. Water stays where it is: on the floor of
-        // the card, and at the wall that did not move
-        val x = cell + ((picture.left - place.left) * density).roundToInt() - picture.margin * cell
-        val y = card.height - cell - (picture.height * density).roundToInt()
         // Below the title of a card that slides under the page's header, as whatever else is on a card
         val padding = pin?.headerPadding?.toPx() ?: 0f
         val shift = pin?.headerShift(padding) ?: 0f
         val from = if (shift > 0f) shift + padding / 2f + pin!!.headerHeightPx else cell
         if (from >= card.height - cell) return@with
         clipRect(cell, from, max(cell, card.width - cell), card.height - cell) {
-            withTransform({
-                translate(x, y)
-                scale(cell, cell, Offset.Zero)
-            }) {
-                drawImage(picture.image, dstSize = IntSize(picture.columns, picture.rows), filterQuality = FilterQuality.None)
-            }
+            drawing.draw(this, picture, card, cell, radiusPx, place.left - picture.left, words)
         }
     }
 
@@ -354,8 +347,8 @@ internal class WaterView(seed: Int, private val frame: GlassCardFrame?) {
         /** More time than this is not made up for after a frame that was late. */
         const val MOST_STEPS = 6
 
-        /** From the order to the frame that shows the picture. */
-        const val SHOWN_AFTER_S = 0.030f
+        /** From the order to the frame that shows the picture: the next one. */
+        const val SHOWN_AFTER_S = 0.017f
 
         /** A page has other things to do at first. */
         const val AHEAD_AFTER_MS = 1200L
