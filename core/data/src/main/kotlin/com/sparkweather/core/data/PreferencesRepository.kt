@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sparkweather.core.model.AppPreferences
+import com.sparkweather.core.model.CardLayout
 import com.sparkweather.core.model.DefaultLocations
 import com.sparkweather.core.model.DistanceUnit
 import com.sparkweather.core.model.HdrIntensity
@@ -43,6 +44,8 @@ class PreferencesRepository(private val context: Context) {
     private val keyVibrations = booleanPreferencesKey("vibrations")
     private val keyFrozenGlass = booleanPreferencesKey("frozen_glass")
     private val keyGravityEffects = booleanPreferencesKey("gravity_effects")
+    private val keyCards = stringPreferencesKey("cards")
+    private val keyWaveCard = booleanPreferencesKey("wave_card")
 
     val preferences: Flow<AppPreferences> = context.applicationContext.weatherPrefsStore.data.map { p ->
         val typo = p[keyTypography]
@@ -72,7 +75,8 @@ class PreferencesRepository(private val context: Context) {
             hdrIntensity = HdrIntensity.clean(p[keyHdrIntensity] ?: HdrIntensity.DEFAULT),
             vibrations = p[keyVibrations] ?: true,
             frozenGlass = p[keyFrozenGlass] ?: true,
-            gravityEffects = p[keyGravityEffects] ?: true
+            gravityEffects = p[keyGravityEffects] ?: true,
+            cardLayout = CardLayout.of(p[keyCards], showsWaves = p[keyWaveCard] ?: true)
         )
     }
 
@@ -157,6 +161,14 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setGravityEffects(enabled: Boolean) {
         context.applicationContext.weatherPrefsStore.edit { it[keyGravityEffects] = enabled }
+    }
+
+    /** The standard layout is not stored, so whoever never changed theirs gets a better one of a later version. */
+    suspend fun setCardLayout(layout: CardLayout) {
+        context.applicationContext.weatherPrefsStore.edit {
+            if (layout.copy(showsWaves = true).isStandard) it.remove(keyCards) else it[keyCards] = layout.text()
+            it[keyWaveCard] = layout.showsWaves
+        }
     }
 
     suspend fun setSelectedLocationId(id: String) {
