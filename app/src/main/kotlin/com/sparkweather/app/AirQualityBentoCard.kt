@@ -231,7 +231,7 @@ private fun PollutantRow(pollutant: Pollutant, amount: Float, units: UnitFormat)
     }
 }
 
-private val AqiGradientColors = listOf(
+internal val AqiGradientColors = listOf(
     Color(0xFF4CE07A),
     Color(0xFFFFE055),
     Color(0xFFFF9640),
