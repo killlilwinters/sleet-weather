@@ -126,7 +126,9 @@ data class CurrentWeatherMetrics(
     val conditionLabel: String,
     val condition: WeatherCondition,
     val cloudCoverFraction: Float,
+    /** mm of water an hour, snow as water too. */
     val precipMmHr: Float,
+    /** The same as a share from 0 to 1, see [FallRate]. */
     val precipIntensityNorm: Float,
     val precip24hMm: Float?,
     val windSpeedMs: Float?,
@@ -172,7 +174,12 @@ data class WeatherSnapshot(
         windSpeed = ((current.windSpeedMs ?: 0f) / 10f).coerceIn(0.12f, 1.5f),
         lightningFlash = lightningFlash,
         moonPhase = astronomy.moonPhase,
-        dayProgress = WeatherSceneState.dayProgress(astronomy.sunriseEpochSec, astronomy.sunsetEpochSec, astronomy.nowEpochSec)
+        dayProgress = WeatherSceneState.dayProgress(astronomy.sunriseEpochSec, astronomy.sunsetEpochSec, astronomy.nowEpochSec),
+        windMs = current.windSpeedMs,
+        gustMs = current.windGustMs,
+        windFromDeg = current.windDirDeg,
+        tempC = current.tempExactC ?: current.tempC?.toFloat(),
+        humidityPct = current.humidityPct
     )
 }
 
@@ -236,7 +243,9 @@ data class AppPreferences(
     /** Rain and snow lean with the phone, and land on the glass once the screen faces the ground. */
     val gravityEffects: Boolean = true,
     /** Order and sizes of the cards on every city's page. */
-    val cardLayout: CardLayout = CardLayout()
+    val cardLayout: CardLayout = CardLayout(),
+    /** Rain, snow and fog stand around the viewer, and the phone looks into them. Only with [gravityEffects]. */
+    val compassEffects: Boolean = false
 )
 
 object DefaultLocations {

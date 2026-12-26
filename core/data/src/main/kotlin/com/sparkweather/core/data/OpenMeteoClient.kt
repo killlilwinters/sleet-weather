@@ -5,6 +5,7 @@ import com.sparkweather.core.model.AstronomyInfo
 import com.sparkweather.core.model.CurrentWeatherMetrics
 import com.sparkweather.core.model.DailyForecastItem
 import com.sparkweather.core.model.DayHours
+import com.sparkweather.core.model.FallRate
 import com.sparkweather.core.model.GeocodingResult
 import com.sparkweather.core.model.HourlyForecastItem
 import com.sparkweather.core.model.SavedLocation
@@ -174,12 +175,12 @@ class OpenMeteoClient(
         val curHourPrefix = cur.time.take(13)
         val startIdx = hourlyDto.time.indexOfFirst { it.startsWith(curHourPrefix) }.coerceAtLeast(0)
 
-        val currentPrecip = max(cur.precipitation, cur.rain + cur.showers + cur.snowfall)
+        val currentPrecip = cur.precipMmPerHour()
         val mappedCur = WmoCodeMapper.map(
             wmoCode = cur.weatherCode,
             isDay = cur.isDay == 1,
             solarElevationDeg = astronomy.solarElevationDeg,
-            precipMmHr = currentPrecip,
+            precipMmHr = currentPrecip ?: 0f,
             // Azimuth runs clockwise from north, so the sun climbs while it is in the east
             sunIsRising = astronomy.solarAzimuthDeg < 180f
         )
@@ -280,7 +281,11 @@ class OpenMeteoClient(
             "Steady"
         }
 
-        val precipNorm = WmoCodeMapper.precipIntensityNorm(currentPrecip, mappedCur.condition.isSnow)
+        val precipNorm = if (currentPrecip != null) {
+            FallRate.share(currentPrecip, mappedCur.condition.isSnow)
+        } else {
+            WmoCodeMapper.typicalIntensity(cur.weatherCode)
+        }
 
         val resolvedLocation = location.copy(
             timezoneId = forecast.timezone?.ifBlank { location.timezoneId } ?: location.timezoneId
@@ -304,7 +309,7 @@ class OpenMeteoClient(
                 conditionLabel = mappedCur.label,
                 condition = mappedCur.condition,
                 cloudCoverFraction = (cur.cloudCover / 100f).coerceIn(0f, 1f),
-                precipMmHr = currentPrecip,
+                precipMmHr = currentPrecip ?: 0f,
                 precipIntensityNorm = precipNorm,
                 precip24hMm = precip24h,
                 windSpeedMs = cur.windSpeed,
@@ -371,14 +376,18 @@ data class OpenMeteoForecastDto(
 @Serializable
 data class OpenMeteoCurrentDto(
     val time: String = "",
+    /** Seconds that the sums below, such as [precipitation], are over. They end at [time]. */
+    val interval: Int = 900,
     @SerialName("temperature_2m") val temperature: Float = 0f,
     @SerialName("apparent_temperature") val apparentTemperature: Float = 0f,
     @SerialName("relative_humidity_2m") val humidity: Float = 0f,
     @SerialName("dew_point_2m") val dewPoint: Float = 0f,
     @SerialName("is_day") val isDay: Int = 1,
-    val precipitation: Float = 0f,
+    /** Rain, showers and snow together as mm of water, or null if the answer has none. */
+    val precipitation: Float? = null,
     val rain: Float = 0f,
     val showers: Float = 0f,
+    /** Centimeters of snow, not of water. */
     val snowfall: Float = 0f,
     @SerialName("weather_code") val weatherCode: Int = 3,
     @SerialName("cloud_cover") val cloudCover: Float = 50f,
@@ -388,7 +397,17 @@ data class OpenMeteoCurrentDto(
     @SerialName("wind_gusts_10m") val windGusts: Float = 0f,
     val visibility: Float = 10000f,
     @SerialName("uv_index") val uvIndex: Float = 0f
-)
+) {
+    /** The rate behind the sum of the last [interval], in mm of water an hour. Null if nobody measured it. */
+    internal fun precipMmPerHour(): Float? {
+        val parts = rain + showers + snowfall * WATER_MM_PER_SNOW_CM
+        val sum = precipitation ?: parts.takeIf { it > 0f } ?: return null
+        return sum * (3600f / interval.coerceAtLeast(1))
+    }
+}
+
+/** Open-Meteo makes 7 cm of snow from 10 mm of water. */
+private const val WATER_MM_PER_SNOW_CM = 10f / 7f
 
 @Serializable
 data class OpenMeteoHourlyDto(

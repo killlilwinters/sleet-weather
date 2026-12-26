@@ -462,6 +462,8 @@
     <string name="settings_frozen_glass_summary">寒くなるとボタンが凍ります。強く引っ張ると氷が割れます。</string>
     <string name="settings_gravity_title">重力の効果</string>
     <string name="settings_gravity_summary">スマートフォンを傾けた方向に雨や雪が降ります。頭上にかざすと画面に落ちてきます。</string>
+    <string name="settings_compass_title">コンパスの効果</string>
+    <string name="settings_compass_summary">雨や雪、霧に囲まれ、スマートフォンがその窓になります。向きを変えたり、風に向かって歩いたりしてみてください。</string>
     <string name="settings_section_appearance">外観</string>
     <string name="settings_preview_cd">ガラスのプレビュー</string>
     <string name="settings_preview_title">プレビュー</string>

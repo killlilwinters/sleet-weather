@@ -471,6 +471,8 @@
     <string name="settings_frozen_glass_summary">Buttons ice over in the cold. Pull one hard to break the ice.</string>
     <string name="settings_gravity_title">Gravity Effects</string>
     <string name="settings_gravity_summary">Rain and snow fall the way you tilt the phone. Hold it above you and they land on the screen.</string>
+    <string name="settings_compass_title">Compass Effects</string>
+    <string name="settings_compass_summary">Rain, snow, and fog are all around you, and the phone is your window. Turn, face the wind, or walk into it.</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_preview_cd">Glass preview</string>
     <string name="settings_preview_title">Preview</string>

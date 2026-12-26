@@ -463,6 +463,8 @@
     <string name="settings_frozen_glass_summary">Bei Kälte vereisen die Tasten. Zieh kräftig an einer, um das Eis zu brechen.</string>
     <string name="settings_gravity_title">Schwerkrafteffekte</string>
     <string name="settings_gravity_summary">Regen und Schnee fallen dorthin, wohin du das Handy neigst. Halte es über dich, dann landen sie auf dem Display.</string>
+    <string name="settings_compass_title">Kompasseffekte</string>
+    <string name="settings_compass_summary">Regen, Schnee und Nebel sind rings um dich, und das Handy ist dein Fenster. Dreh dich, stell dich in den Wind oder geh ihm entgegen.</string>
     <string name="settings_section_appearance">Darstellung</string>
     <string name="settings_preview_cd">Glasvorschau</string>
     <string name="settings_preview_title">Vorschau</string>

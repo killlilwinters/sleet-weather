@@ -464,6 +464,8 @@
     <string name="settings_frozen_glass_summary">Os botões cobrem-se de gelo com o frio. Puxe um com força para quebrar o gelo.</string>
     <string name="settings_gravity_title">Efeitos de gravidade</string>
     <string name="settings_gravity_summary">A chuva e a neve caem para o lado para onde inclina o telefone. Segure-o por cima de si e elas caem no ecrã.</string>
+    <string name="settings_compass_title">Efeitos de bússola</string>
+    <string name="settings_compass_summary">A chuva, a neve e o nevoeiro estão à sua volta, e o telefone é a sua janela. Rode, fique de frente para o vento ou caminhe contra ele.</string>
     <string name="settings_section_appearance">Aspeto</string>
     <string name="settings_preview_cd">Exemplo do vidro</string>
     <string name="settings_preview_title">Exemplo</string>

@@ -20,6 +20,18 @@ internal class SkyFrame {
     var precip = 0f
     var wind = 0f
 
+    /**
+     * Where the air goes, m/s to the east and to the north, and how much faster it gets in gusts. For
+     * [FallAround] alone: the clouds go by [wind]. All 0 where nobody knows the wind.
+     */
+    var airE = 0f
+    var airN = 0f
+    var gustsAbove = 0f
+
+    /** What kind of snow it is, see [FallPhysics.wetness] and [FallPhysics.clumping]. */
+    var snowWetness = 0f
+    var snowClumping = 1f
+
     /** How much the sky looks like snow, a storm and fog. */
     var snow = 0f
     var storm = 0f
@@ -59,6 +71,7 @@ internal class SkyFrame {
         cloudCover = scene.cloudCover
         precip = scene.precipIntensity
         wind = scene.windSpeed
+        setFall(scene)
         snow = if (condition.isSnow) 1f else 0f
         storm = if (condition.isStorm) 1f else 0f
         fog = if (condition.isFog) 1f else 0f
@@ -93,11 +106,34 @@ internal class SkyFrame {
         }
     }
 
+    /** The wind and the kind of snow of [scene]. */
+    private fun setFall(scene: WeatherSceneState) {
+        airE = airEastOf(scene)
+        airN = airNorthOf(scene)
+        gustsAbove = gustsAboveOf(scene)
+        snowWetness = wetnessOf(scene)
+        snowClumping = clumpingOf(scene)
+    }
+
+    /** The same between two scenes, [k] of the way. */
+    fun setFallBetween(a: WeatherSceneState, b: WeatherSceneState, k: Float) {
+        airE = mix(airEastOf(a), airEastOf(b), k)
+        airN = mix(airNorthOf(a), airNorthOf(b), k)
+        gustsAbove = mix(gustsAboveOf(a), gustsAboveOf(b), k)
+        snowWetness = mix(wetnessOf(a), wetnessOf(b), k)
+        snowClumping = mix(clumpingOf(a), clumpingOf(b), k)
+    }
+
     fun copyFrom(other: SkyFrame) {
         solarElevationDeg = other.solarElevationDeg
         cloudCover = other.cloudCover
         precip = other.precip
         wind = other.wind
+        airE = other.airE
+        airN = other.airN
+        gustsAbove = other.gustsAbove
+        snowWetness = other.snowWetness
+        snowClumping = other.snowClumping
         snow = other.snow
         storm = other.storm
         fog = other.fog
@@ -129,6 +165,11 @@ internal class SkyFrame {
         solarElevationDeg = mix(from.solarElevationDeg, to.solarElevationDeg, k)
         cloudCover = mix(from.cloudCover, to.cloudCover, k)
         wind = mix(from.wind, to.wind, k)
+        airE = mix(from.airE, to.airE, k)
+        airN = mix(from.airN, to.airN, k)
+        gustsAbove = mix(from.gustsAbove, to.gustsAbove, k)
+        snowWetness = mix(from.snowWetness, to.snowWetness, k)
+        snowClumping = mix(from.snowClumping, to.snowClumping, k)
         storm = mix(from.storm, to.storm, k)
         fog = mix(from.fog, to.fog, k)
         moonPhase = mix(from.moonPhase, to.moonPhase, k)
@@ -176,6 +217,22 @@ internal class SkyFrame {
     private companion object {
         /** Closer than this, a disc is moved; further, it fades out and in. Fractions of the window. */
         const val SAME_PLACE = 0.03f
+
+        // Without a direction there is no wind to turn into, and without a temperature snow is dry
+        fun speedOf(scene: WeatherSceneState): Float =
+            if (scene.windFromDeg == null) 0f else (scene.windMs ?: 0f).coerceIn(0f, FallScales.MOST_WIND)
+
+        fun airEastOf(scene: WeatherSceneState): Float = FallPhysics.airEast(speedOf(scene), scene.windFromDeg ?: 0f)
+        fun airNorthOf(scene: WeatherSceneState): Float = FallPhysics.airNorth(speedOf(scene), scene.windFromDeg ?: 0f)
+        fun gustsAboveOf(scene: WeatherSceneState): Float {
+            val speed = speedOf(scene)
+            return scene.gustMs?.let { (it - speed).coerceAtLeast(0f) } ?: (speed * FallScales.GUSTS_ABOVE)
+        }
+
+        fun wetnessOf(scene: WeatherSceneState): Float =
+            scene.tempC?.let { FallPhysics.wetness(it, scene.humidityPct?.toFloat()) } ?: 0f
+
+        fun clumpingOf(scene: WeatherSceneState): Float = scene.tempC?.let(FallPhysics::clumping) ?: 1f
     }
 }
 

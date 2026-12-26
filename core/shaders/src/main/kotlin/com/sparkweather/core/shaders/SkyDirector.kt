@@ -83,6 +83,11 @@ internal class SkyDirector {
         private set
     private var wasFalling = false
 
+    /** The same for fog, which settles on the glass. */
+    var fogStarts by mutableIntStateOf(0)
+        private set
+    private var wasFoggy = false
+
     /** True while the sky is not simply that of one scene. */
     val isChanging: Boolean get() = from != to || !settleStart.isNaN()
 
@@ -231,6 +236,9 @@ internal class SkyDirector {
         val isFalling = frame.precip > PRECIP_SEEN
         if (isFalling && !wasFalling) precipStarts++
         wasFalling = isFalling
+        val isFoggy = frame.fog > FOG_SEEN
+        if (isFoggy && !wasFoggy) fogStarts++
+        wasFoggy = isFoggy
     }
 
     private fun snows(scene: WeatherSceneState): Boolean = scene.condition.isSnow && scene.precipIntensity > PRECIP_SEEN
@@ -238,6 +246,9 @@ internal class SkyDirector {
     companion object {
         /** Less than this does not fall, as in [PrecipitationSimulation]. */
         const val PRECIP_SEEN = 0.05f
+
+        /** Halfway to a foggy city it is fog. */
+        const val FOG_SEEN = 0.5f
 
         /** Time for a change that began in the middle of another, and for one under Reduce Motion. */
         const val SETTLE_S = 0.6f

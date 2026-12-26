@@ -1,5 +1,6 @@
 package com.sparkweather.core.data
 
+import com.sparkweather.core.model.FallRate
 import com.sparkweather.core.model.HourlyIconKind
 import com.sparkweather.core.model.WeatherCondition
 
@@ -114,11 +115,17 @@ object WmoCodeMapper {
         }
     }
 
-    /** How strongly the sky rains or snows for a rate in mm/h, 0 to 1. */
-    fun precipIntensityNorm(mmHr: Float, isSnow: Boolean): Float = when {
-        mmHr <= 0.02f -> 0f
-        isSnow -> (mmHr / 2.0f).coerceIn(0.28f, 1.0f)
-        else -> (mmHr / 5.0f).coerceIn(0.22f, 1.0f)
+    /**
+     * How strongly it rains or snows, 0 to 1 as in [FallRate], where only the code is known: light,
+     * moderate or heavy, in the middle of what the code stands for.
+     */
+    fun typicalIntensity(wmoCode: Int): Float = when (wmoCode) {
+        51, 56, 71, 77 -> 0.25f
+        53, 55, 57, 61, 80, 85 -> 0.35f
+        63, 66, 73, 81 -> 0.55f
+        65, 67, 75, 82, 86, 95 -> 0.75f
+        96, 99 -> 0.85f
+        else -> 0f
     }
 
     fun windCardinal(deg: Float): String {

@@ -462,6 +462,8 @@
     <string name="settings_frozen_glass_summary">天冷时按钮会结冰。用力拉动按钮，就能把冰拉碎。</string>
     <string name="settings_gravity_title">重力效果</string>
     <string name="settings_gravity_summary">雨雪会朝手机倾斜的方向飘落。把手机举过头顶，雨雪会落在屏幕上。</string>
+    <string name="settings_compass_title">指南针效果</string>
+    <string name="settings_compass_summary">雨、雪和雾环绕在你周围，手机就是你的窗口。转过身，迎着风站立，或向前走去。</string>
     <string name="settings_section_appearance">外观</string>
     <string name="settings_preview_cd">玻璃预览</string>
     <string name="settings_preview_title">预览</string>

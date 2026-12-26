@@ -81,6 +81,7 @@ Thunderstorms mostly flash inside the clouds, with roughly one in five strikes b
 ### Tilt, Water on the Glass & Frozen Buttons
 
 - **Gravity Effects:** Rain and snow fall along the sideways tilt of your phone. Hold the phone above you with the screen facing down and drops land on the inside of the glass—splashing, pinning until they grow heavy enough to slide, refracting the scene behind them, and tapping lightly through haptics. Snowflakes melt from their tips into small droplets. The cards are glass too: they keep their content dry, and the water runs on behind their frost as a soft blur.
+- **Compass Effects** (off by default): Rain, snow, and fog stand in the world around you, with the real wind and millimeters of the forecast, and the phone is the window into them. Face the wind and drops hit the glass; turn your back to it and they fly away from you.
 - **Frozen Glass:** When a city is below 0 °C, the glass buttons in its dock ice over. Pull a button firmly past a normal tap to crack the frost for the rest of the session.
 
 <p align="center">
@@ -132,7 +133,7 @@ Touch and hold a widget to edit it: its city, its look (**Sky**, **Glass** or **
 
 **Languages:** English, Ukrainian, Belarusian, Chinese (Simplified), Czech, Dutch, Estonian, French, German, Italian, Japanese, Kazakh, Korean, Latvian, Lithuanian, Norwegian, Polish, Portuguese, Slovak, Spanish (Spain and Latin America), Swedish and Turkish. Spark follows the phone's language, or the one chosen for it in Android's app settings. Corrections by native speakers are welcome.
 
-Open **Settings** from the city list's `•••` menu to adjust **Easier-to-Read Text** (switches smaller labels from DotGothic16 to Inter while keeping pixelated headings), **Glass Opacity** (from clear to frosted), **Pixel Size** (1×–4×), **Vibrations**, **Frozen Glass**, **Gravity Effects**, and **HDR (Experimental)**.
+Open **Settings** from the city list's `•••` menu to adjust **Easier-to-Read Text** (switches smaller labels from DotGothic16 to Inter while keeping pixelated headings), **Glass Opacity** (from clear to frosted), **Pixel Size** (1×–4×), **Vibrations**, **Frozen Glass**, **Gravity Effects**, **Compass Effects**, and **HDR (Experimental)**.
 
 Spark Weather follows Android's **Remove animations** setting (replacing morphs, stretches, lightning flashes, tilt/water-on-glass, and animated map overlays with calm fades) and includes TalkBack descriptions, roles, state announcements, and 48 dp touch targets across controls and widgets.
 

@@ -463,6 +463,8 @@
     <string name="settings_frozen_glass_summary">Düğmeler soğukta buz tutar. Buzu kırmak için birini kuvvetlice çekin.</string>
     <string name="settings_gravity_title">Yerçekimi efektleri</string>
     <string name="settings_gravity_summary">Yağmur ve kar, telefonu eğdiğiniz yöne düşer. Telefonu başınızın üzerinde tutarsanız ekrana düşerler.</string>
+    <string name="settings_compass_title">Pusula efektleri</string>
+    <string name="settings_compass_summary">Yağmur, kar ve sis çevrenizi sarar, telefon da pencereniz olur. Dönün, rüzgâra karşı durun ya da ona doğru yürüyün.</string>
     <string name="settings_section_appearance">Görünüm</string>
     <string name="settings_preview_cd">Cam önizlemesi</string>
     <string name="settings_preview_title">Önizleme</string>

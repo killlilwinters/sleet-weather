@@ -465,6 +465,8 @@
     <string name="settings_frozen_glass_summary">Per šalčius mygtukai apledėja. Stipriai patraukite mygtuką, kad ledas skiltų.</string>
     <string name="settings_gravity_title">Gravitacijos efektai</string>
     <string name="settings_gravity_summary">Lietus ir sniegas krinta ten, kur pakreipiate telefoną. Iškelkite jį virš savęs, ir jie kris ant ekrano.</string>
+    <string name="settings_compass_title">Kompaso efektai</string>
+    <string name="settings_compass_summary">Lietus, sniegas ir rūkas supa jus, o telefonas yra jūsų langas. Pasisukite, atsistokite prieš vėją arba eikite prieš jį.</string>
     <string name="settings_section_appearance">Išvaizda</string>
     <string name="settings_preview_cd">Stiklo peržiūra</string>
     <string name="settings_preview_title">Peržiūra</string>
