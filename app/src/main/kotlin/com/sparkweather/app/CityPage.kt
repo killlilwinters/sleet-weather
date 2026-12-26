@@ -46,8 +46,10 @@ import com.sparkweather.core.model.PageCard
 import com.sparkweather.core.model.SampleWeatherData
 import com.sparkweather.core.model.SavedLocation
 import com.sparkweather.core.model.SizedCard
+import com.sparkweather.core.model.WaveForm
 import com.sparkweather.core.model.WeatherCondition
 import com.sparkweather.core.model.WeatherMapLayer
+import com.sparkweather.core.model.WeatherSceneState
 import com.sparkweather.core.model.WeatherSnapshot
 import com.sparkweather.core.shaders.CardPinLine
 import com.sparkweather.core.shaders.LocalCardPinLine
@@ -81,6 +83,8 @@ internal fun CityPage(
     overscroll: OverscrollEffect?,
     onArrange: (cards: List<SizedCard>, moved: PageCard) -> Unit,
     onShowWaves: (Boolean) -> Unit,
+    onWaveForm: (WaveForm) -> Unit,
+    sceneOf: (WeatherSnapshot) -> WeatherSceneState,
     onSelectTab: (ForecastTab) -> Unit,
     onOpenDetail: (DetailRequest) -> Unit,
     onOpenMap: (MapOrigin, WeatherMapLayer) -> Unit
@@ -198,8 +202,11 @@ internal fun CityPage(
                             PageCard.WAVES -> WaveHeightCard(
                                 waves = snapshot.waves,
                                 state = content.waveCard,
+                                form = content.cards.waveForm,
                                 units = units,
-                                onSwitch = onShowWaves.takeIf { board.isEditing },
+                                scene = { remember(snapshot, sceneOf) { sceneOf(snapshot) } },
+                                seed = location.id.hashCode(),
+                                switches = if (board.isEditing) WaveCardSwitches(onShowWaves, onWaveForm) else null,
                                 onOpen = { onOpenDetail(DetailRequest(DetailMetric.WAVES)) }
                             )
                             else -> MetricPageCard(

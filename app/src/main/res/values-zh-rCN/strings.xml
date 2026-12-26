@@ -385,6 +385,9 @@
 
     <string name="card_wave_height">浪高</string>
     <string name="waves_switch">在海边显示</string>
+    <string name="waves_form">卡片样式</string>
+    <string name="waves_form_original">简洁</string>
+    <string name="waves_form_water">水波</string>
     <string name="waves_place_off">已在所有城市关闭。</string>
     <string name="waves_place_inland">这座城市附近没有海。卡片会在沿海城市显示。</string>
     <string name="waves_place_no_reading">目前没有浪高数据。卡片会自动恢复。</string>

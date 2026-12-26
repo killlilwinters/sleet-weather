@@ -17,6 +17,25 @@ class PageCardsTest {
     }
 
     @Test
+    fun theWaveCardHasItsOriginalFormUntilTheUserChoosesTheOther() {
+        // What was stored before there were two, and what nobody knows
+        assertEquals(WaveForm.ORIGINAL, WaveForm.of(null))
+        assertEquals(WaveForm.ORIGINAL, WaveForm.of("something newer"))
+        assertEquals(WaveForm.ORIGINAL, CardLayout.of("uv,sun:large,hours,days").waveForm)
+        assertEquals(WaveForm.ORIGINAL, CardLayout().waveForm)
+        for (form in WaveForm.entries) assertEquals(form, WaveForm.of(form.id))
+        val water = CardLayout.of("uv,sun:large", showsWaves = true, waveForm = WaveForm.WATER)
+        assertEquals(WaveForm.WATER, water.waveForm)
+        assertEquals(WaveForm.WATER, CardLayout.of(null, waveForm = WaveForm.WATER).waveForm)
+        // Moving a card keeps it, and restoring the standard layout does not
+        assertEquals(WaveForm.WATER, water.with(water.cards.reversed()).waveForm)
+        assertFalse(CardLayout(waveForm = WaveForm.WATER).isStandard)
+        assertTrue(CardLayout(waveForm = WaveForm.WATER).hasStandardCards)
+        // It is no part of the text, so an older version of the app reads the order all the same
+        assertEquals(CardLayout().text(), CardLayout(waveForm = WaveForm.WATER).text())
+    }
+
+    @Test
     fun everyLayoutComesBackFromItsText() {
         val turned = CardLayout(CardLayout.Standard.reversed().mapIndexed { i, it -> it.copy(size = it.card.sizes[i % it.card.sizes.size]) })
         assertEquals(turned.cards, CardLayout.of(turned.text()).cards)

@@ -388,6 +388,9 @@
 
     <string name="card_wave_height">VÝŠKA VĹN</string>
     <string name="waves_switch">Zobraziť pri mori</string>
+    <string name="waves_form">Vzhľad karty</string>
+    <string name="waves_form_original">Jednoduchá</string>
+    <string name="waves_form_water">Voda</string>
     <string name="waves_place_off">Vypnuté vo všetkých mestách.</string>
     <string name="waves_place_inland">Blízko tohto mesta nie je more. Karta sa zobrazuje na pobreží.</string>
     <string name="waves_place_no_reading">Výška vĺn teraz nie je k dispozícii. Karta sa sama vráti.</string>

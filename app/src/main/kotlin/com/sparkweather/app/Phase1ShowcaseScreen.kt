@@ -154,6 +154,8 @@ import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import com.sparkweather.core.shaders.LocalAccessibilityStyle
 import com.sparkweather.core.shaders.LocalHdrLight
+import com.sparkweather.core.shaders.LocalWaterStage
+import com.sparkweather.core.shaders.WaterStage
 import com.sparkweather.core.shaders.PinnedCardColumn
 import com.sparkweather.core.shaders.PixelLiquidGlassCard
 import com.sparkweather.core.shaders.FreezableGlassCircleButton
@@ -203,6 +205,8 @@ internal fun Phase1ShowcaseScreen(
     var demoOverride by remember { mutableStateOf<WeatherCondition?>(null) }
     // The rain, snow or fog of the lab, in place of the demo sky's own. Its kind is always demoOverride
     var labFall by remember { mutableStateOf<LabFall?>(null) }
+    // From the lab, waves of so many meters in all cities, to see their card anywhere
+    var labWaves by remember { mutableStateOf<Float?>(null) }
     // From the lab, for the ice on the glass only: no figure on screen is made up from it
     var labCold by remember { mutableStateOf<LabCold?>(null) }
     var forecastTab by remember { mutableStateOf(ForecastTab.CONDITIONS) }
@@ -404,6 +408,7 @@ internal fun Phase1ShowcaseScreen(
         return labFall?.scene(moonPhase) ?: demoOverride?.toSceneState(moonPhase = moonPhase) ?: forecast.toSceneState()
     }
     val scene = remember(demoOverride, labFall, activeSnapshot) { sceneOf(activeSnapshot) }
+    val pageScene = remember(demoOverride, labFall) { { forecast: WeatherSnapshot -> sceneOf(forecast) } }
 
     val accessibility = accessibilityStyle(prefs, rememberAnimatorDurationScale())
 
@@ -460,6 +465,16 @@ internal fun Phase1ShowcaseScreen(
     // between two cities, or while the window is behind something
     val thunder = rememberThunderHaptics()
     val isInFront by rememberUpdatedState(LocalWindowInfo.current.isWindowFocused)
+    // The water of a card moves only on a page that is seen and stands still
+    val waterStage = remember(gravity, pagerState) {
+        WaterStage(gravity).apply {
+            mayMove = {
+                !detailCovering && !mapCovering && openDetail == null && !showMap && !showUnits && !showSettings &&
+                    !transitionState.isShowingLocations && !transitionState.inMotion && !mapMorph.isOnItsWay &&
+                    !pagerState.isScrollInProgress
+            }
+        }
+    }
     val lightning = remember(pagerState, thunder) {
         LightningControl().apply {
             mayBeFelt = {
@@ -501,7 +516,8 @@ internal fun Phase1ShowcaseScreen(
         CompositionLocalProvider(
             LocalAccessibilityStyle provides accessibility,
             LocalHdrLight provides hdrLight,
-            LocalOverscrollFactory provides overscroll
+            LocalOverscrollFactory provides overscroll,
+            LocalWaterStage provides waterStage
         ) {
         Box(modifier = Modifier.fillMaxSize()) {
             WeatherMorphHost(
@@ -604,7 +620,8 @@ internal fun Phase1ShowcaseScreen(
                             // Reads nothing of the current page: a swipe past the middle must not
                             // recompose the cards that are moving
                             val loc = savedLocations.getOrNull(pageIdx) ?: savedLocations.lastOrNull() ?: DefaultLocations.losAngeles
-                            val snap = snapshotsById[loc.id] ?: remember(loc) { repository.clearSky(loc) }
+                            val known = snapshotsById[loc.id] ?: remember(loc) { repository.clearSky(loc) }
+                            val snap = remember(known, labWaves) { labWaves?.let { known.copy(waves = labSea(it)) } ?: known }
                             val is24Hour = rememberIs24Hour()
                             val latest = PageContent(
                                 location = loc,
@@ -653,6 +670,8 @@ internal fun Phase1ShowcaseScreen(
                                 overscroll = remember(stretch) { stretch?.ofPage() },
                                 onArrange = { cards, moved -> arrange(cardLayout.with(cards, moved)) },
                                 onShowWaves = { arrange(cardLayout.copy(showsWaves = it)) },
+                                onWaveForm = { arrange(cardLayout.copy(waveForm = it)) },
+                                sceneOf = pageScene,
                                 onSelectTab = { forecastTab = it },
                                 onOpenDetail = { openDetail = it },
                                 onOpenMap = { origin, layer ->
@@ -911,6 +930,8 @@ internal fun Phase1ShowcaseScreen(
                         labPose = it
                         gravity.override = it
                     },
+                    waves = labWaves,
+                    onWaves = { labWaves = it },
                     onStrikeBolt = lightning::strikeBolt,
                     onFlashCloud = lightning::flashCloud,
                     onPixelSizeChange = { px ->

@@ -387,6 +387,9 @@
 
     <string name="card_wave_height">ALTURA DE LAS OLAS</string>
     <string name="waves_switch">Mostrar junto al mar</string>
+    <string name="waves_form">Estilo de la tarjeta</string>
+    <string name="waves_form_original">Simple</string>
+    <string name="waves_form_water">Agua</string>
     <string name="waves_place_off">Desactivada en todas las ciudades.</string>
     <string name="waves_place_inland">No hay mar cerca de esta ciudad. La tarjeta aparece en la costa.</string>
     <string name="waves_place_no_reading">Ahora no hay altura de olas. La tarjeta volverá sola.</string>

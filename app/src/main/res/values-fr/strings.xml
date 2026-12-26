@@ -387,6 +387,9 @@
 
     <string name="card_wave_height">HAUTEUR DES VAGUES</string>
     <string name="waves_switch">Afficher en bord de mer</string>
+    <string name="waves_form">Style de la carte</string>
+    <string name="waves_form_original">Simple</string>
+    <string name="waves_form_water">Eau</string>
     <string name="waves_place_off">Désactivée dans toutes les villes.</string>
     <string name="waves_place_inland">Pas de mer près de cette ville. La carte apparaît sur la côte.</string>
     <string name="waves_place_no_reading">Pas de hauteur de vagues pour l’instant. La carte reviendra d’elle-même.</string>

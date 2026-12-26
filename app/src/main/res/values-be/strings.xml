@@ -388,6 +388,9 @@
 
     <string name="card_wave_height">ВЫШЫНЯ ХВАЛЬ</string>
     <string name="waves_switch">Паказваць ля мора</string>
+    <string name="waves_form">Выгляд карткі</string>
+    <string name="waves_form_original">Простая</string>
+    <string name="waves_form_water">Вада</string>
     <string name="waves_place_off">Выключана ва ўсіх гарадах.</string>
     <string name="waves_place_inland">Каля гэтага горада няма мора. Картка зʼяўляецца на ўзбярэжжы.</string>
     <string name="waves_place_no_reading">Зараз няма вышыні хваль. Картка вернецца сама.</string>

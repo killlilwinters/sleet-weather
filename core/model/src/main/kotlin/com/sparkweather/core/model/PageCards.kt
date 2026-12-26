@@ -37,6 +37,21 @@ enum class PageCard(val id: String, val standardSize: CardSize, val sizes: List<
     }
 }
 
+/** What the wave card looks like. [id] is stored. */
+@Serializable
+enum class WaveForm(val id: String) {
+    /** One line with a small crest. */
+    ORIGINAL("original"),
+
+    /** A sea that moves with the phone. */
+    WATER("water");
+
+    companion object {
+        /** Whatever is not known, as from before there were two of them, is the original. */
+        fun of(id: String?): WaveForm = entries.firstOrNull { it.id == id } ?: ORIGINAL
+    }
+}
+
 /** A card in the size the user gave it. */
 @Serializable
 data class SizedCard(val card: PageCard, val size: CardSize = card.standardSize)
@@ -50,10 +65,14 @@ data class CardLayout(
     val cards: List<SizedCard> = Standard,
     /** Off hides the wave card for good. On shows it wherever there is a reading. */
     val showsWaves: Boolean = true,
+    val waveForm: WaveForm = WaveForm.ORIGINAL,
     /** Cards of a later version of the app and what they stand behind, so that going back to it loses nothing. */
     private val unknown: List<Pair<String, String?>> = emptyList()
 ) {
-    val isStandard: Boolean get() = cards == Standard && showsWaves
+    val isStandard: Boolean get() = hasStandardCards && showsWaves && waveForm == WaveForm.ORIGINAL
+
+    /** Order and sizes alone, which is what [text] says. */
+    val hasStandardCards: Boolean get() = cards == Standard
 
     /**
      * This layout after a page showed only some of its cards and [shown] is what became of those. A
@@ -84,8 +103,8 @@ data class CardLayout(
          * Reads [text]. A card that is missing in it, because it is newer than the stored layout,
          * comes behind the card it stands behind in the standard order.
          */
-        fun of(text: String?, showsWaves: Boolean = true): CardLayout {
-            if (text.isNullOrBlank()) return CardLayout(showsWaves = showsWaves)
+        fun of(text: String?, showsWaves: Boolean = true, waveForm: WaveForm = WaveForm.ORIGINAL): CardLayout {
+            if (text.isNullOrBlank()) return CardLayout(showsWaves = showsWaves, waveForm = waveForm)
             val cards = mutableListOf<SizedCard>()
             val unknown = mutableListOf<Pair<String, String?>>()
             var before: String? = null
@@ -104,7 +123,7 @@ data class CardLayout(
                 val previous = PageCard.entries.getOrNull(index - 1)
                 cards.add(cards.indexOfFirst { it.card == previous } + 1, SizedCard(card))
             }
-            return CardLayout(cards, showsWaves, unknown)
+            return CardLayout(cards, showsWaves, waveForm, unknown)
         }
 
         private fun idOf(entry: String): String = entry.substringBefore(':')
