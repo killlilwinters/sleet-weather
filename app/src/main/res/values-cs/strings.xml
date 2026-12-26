@@ -286,10 +286,17 @@
 
     <string name="dock_weather_map_cd">Mapa počasí</string>
     <string name="dock_pages_cd">Město %1$d z %2$d, %3$s. Moje poloha a aktualizace</string>
+    <string name="cards_restore_cd">Obnovit výchozí karty</string>
+    <string name="cards_size_small">Malá velikost</string>
+    <string name="cards_size_wide">Široká velikost</string>
+    <string name="cards_size_large">Velká velikost</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d z %3$d</string>
     <string name="dock_your_cities_cd">Vaše města</string>
 
     <string name="footer_report_issue_title">Nahlásit problém</string>
     <string name="footer_report_issue_body">Něco v aplikaci nefunguje? Dejte nám vědět na našem GitHubu a pomozte Spark vylepšit.</string>
+    <string name="footer_arrange_cards">Uspořádat karty</string>
     <string name="footer_open_in_maps">Otevřít v Mapách</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Počasí:\u0020</string>
@@ -380,9 +387,21 @@
     <string name="card_pressure_trend_cd">Tlak %1$s, %2$s</string>
 
     <string name="card_wave_height">VÝŠKA VLN</string>
+    <string name="waves_switch">Zobrazit u moře</string>
+    <string name="waves_place_off">Vypnuto ve všech městech.</string>
+    <string name="waves_place_inland">Poblíž tohoto města není moře. Karta se objevuje na pobřeží.</string>
+    <string name="waves_place_no_reading">Výška vln teď není k dispozici. Karta se sama vrátí.</string>
     <string name="card_wind_map_title">MAPA VĚTRU</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Nejvyšší</string>
+    <string name="card_figure_lowest">Nejnižší</string>
+    <string name="card_figure_gust">Max. náraz</string>
+    <string name="card_figure_last_24h">Posledních 24 h</string>
+    <string name="card_figure_next_24h">Příštích 24 h</string>
+    <string name="card_figure_chance_today">Šance dnes</string>
+    <string name="card_figure_protection">Ochrana kůže</string>
+    <string name="card_figure_protection_none">není potřeba</string>
     <string name="note_not_saved">V uložené předpovědi chybí.</string>
     <string name="note_feels_wind_colder">Kvůli větru je pocitově chladněji.</string>
     <string name="note_feels_colder">Pocitově je chladněji.</string>

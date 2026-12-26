@@ -80,6 +80,7 @@ internal fun CityPage(
     /** Null where nothing stretches. Drawn around the whole pager, not here. */
     overscroll: OverscrollEffect?,
     onArrange: (cards: List<SizedCard>, moved: PageCard) -> Unit,
+    onShowWaves: (Boolean) -> Unit,
     onSelectTab: (ForecastTab) -> Unit,
     onOpenDetail: (DetailRequest) -> Unit,
     onOpenMap: (MapOrigin, WeatherMapLayer) -> Unit
@@ -106,7 +107,7 @@ internal fun CityPage(
         board.viewTop = { pinLine.linePx }
         board.viewBottom = { dockTop }
         // Somebody sees it only on a page in view that is not still being put together
-        board.update(content.rows, moves = assembly.isComplete && assembly.isSeen)
+        board.update(if (board.isEditing) content.rowsToArrange else content.rows, moves = assembly.isComplete && assembly.isSeen)
     }
     DisposableEffect(board, editing, view) {
         board.onLift = { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
@@ -194,7 +195,14 @@ internal fun CityPage(
                                     onOpen = { onOpenMap(it, WeatherMapLayer.PRECIPITATION) }
                                 )
                             }
-                            PageCard.WAVES -> WaveHeightCard(snapshot.waves, units) { onOpenDetail(DetailRequest(DetailMetric.WAVES)) }
+                            PageCard.WAVES -> WaveHeightCard(
+                                waves = snapshot.waves,
+                                state = content.waveCard,
+                                zone = remember(snapshot.location.timezoneId) { zoneOf(snapshot.location.timezoneId) },
+                                units = units,
+                                onSwitch = onShowWaves.takeIf { board.isEditing },
+                                onOpen = { onOpenDetail(DetailRequest(DetailMetric.WAVES)) }
+                            )
                             else -> MetricPageCard(
                                 card = card,
                                 snapshot = snapshot,
@@ -211,7 +219,10 @@ internal fun CityPage(
                     Spacer(modifier = Modifier.height(12.dp))
                     ReportIssueCard()
                     Spacer(modifier = Modifier.height(20.dp))
-                    OpenInMapsRow(location)
+                    FooterRows {
+                        ArrangeCardsRow { if (editing.mayStart()) editing.start(board) }
+                        OpenInMapsRow(location)
+                    }
                     Spacer(modifier = Modifier.height(20.dp))
                     DataCredits(note = note)
                 }

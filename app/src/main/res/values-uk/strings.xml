@@ -279,10 +279,17 @@
 
     <string name="dock_weather_map_cd">Мапа погоди</string>
     <string name="dock_pages_cd">Місто %1$d із %2$d, %3$s. Моє місце та оновлення</string>
+    <string name="cards_restore_cd">Повернути стандартні картки</string>
+    <string name="cards_size_small">Малий розмір</string>
+    <string name="cards_size_wide">Широкий розмір</string>
+    <string name="cards_size_large">Великий розмір</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d з %3$d</string>
     <string name="dock_your_cities_cd">Ваші міста</string>
 
     <string name="footer_report_issue_title">Повідомити про проблему</string>
     <string name="footer_report_issue_body">Виникла проблема? Відкрийте звернення на нашому GitHub, щоб допомогти покращити Spark.</string>
+    <string name="footer_arrange_cards">Упорядкувати картки</string>
     <string name="footer_open_in_maps">Відкрити на мапі</string>
     <string name="footer_credits_prefix">Погода:\u0020</string>
     <string name="footer_credits_middle">\u0020· Астрономія:\u0020</string>
@@ -368,9 +375,21 @@
     <string name="card_pressure_trend_cd">Тиск %1$s, %2$s</string>
 
     <string name="card_wave_height">ВИСОТА ХВИЛЬ</string>
+    <string name="waves_switch">Показувати біля моря</string>
+    <string name="waves_place_off">Вимкнено в усіх містах.</string>
+    <string name="waves_place_inland">Біля цього міста немає моря. Картка зʼявляється на узбережжі.</string>
+    <string name="waves_place_no_reading">Зараз немає висоти хвиль. Картка повернеться сама.</string>
     <string name="card_wind_map_title">МАПА ВІТРУ</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Найвище</string>
+    <string name="card_figure_lowest">Найнижче</string>
+    <string name="card_figure_gust">Макс. порив</string>
+    <string name="card_figure_last_24h">Останні 24 год</string>
+    <string name="card_figure_next_24h">Наступні 24 год</string>
+    <string name="card_figure_chance_today">Шанс сьогодні</string>
+    <string name="card_figure_protection">Захист шкіри</string>
+    <string name="card_figure_protection_none">не потрібен</string>
     <string name="note_not_saved">Немає в прогнозі.</string>
     <string name="note_feels_wind_colder">Через вітер холодніше.</string>
     <string name="note_feels_colder">Відчувається холодніше, ніж є.</string>

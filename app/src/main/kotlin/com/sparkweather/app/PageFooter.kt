@@ -82,33 +82,48 @@ internal fun ReportIssueCard(modifier: Modifier = Modifier) {
     }
 }
 
+/** Rows between thin lines. */
 @Composable
-internal fun OpenInMapsRow(location: SavedLocation, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
+internal fun FooterRows(modifier: Modifier = Modifier, rows: @Composable () -> Unit) {
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
-        HorizontalDivider(color = Color(0x4DFFFFFF), thickness = 1.dp)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 50.dp)
-                .semantics(mergeDescendants = true) { role = Role.Button }
-                .quietClickable { context.openInMaps(location.latitude, location.longitude, location.name) }
-        ) {
-            Text(
-                text = stringResource(R.string.footer_open_in_maps),
-                style = PixelTheme.typography.body.copy(color = PixelWeatherPalette.TextPrimary),
-                modifier = Modifier.weight(1f)
-            )
-            PixelTinyIcon(
-                type = "open_out",
-                tint = PixelWeatherPalette.TextSecondary,
-                modifier = Modifier.size(15.dp)
-            )
-        }
-        HorizontalDivider(color = Color(0x4DFFFFFF), thickness = 1.dp)
+        HorizontalDivider(color = FooterRule, thickness = 1.dp)
+        rows()
     }
 }
+
+/** Another way to arrange the cards than holding one, for whoever would not think of that. It stands where the cards end. */
+@Composable
+internal fun ArrangeCardsRow(onClick: () -> Unit) = FooterRow(stringResource(R.string.footer_arrange_cards), "pencil", onClick)
+
+@Composable
+internal fun OpenInMapsRow(location: SavedLocation) {
+    val context = LocalContext.current
+    FooterRow(stringResource(R.string.footer_open_in_maps), "open_out") {
+        context.openInMaps(location.latitude, location.longitude, location.name)
+    }
+}
+
+@Composable
+private fun FooterRow(text: String, icon: String, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 50.dp)
+            .semantics(mergeDescendants = true) { role = Role.Button }
+            .quietClickable(onClick)
+    ) {
+        Text(
+            text = text,
+            style = PixelTheme.typography.body.copy(color = PixelWeatherPalette.TextPrimary),
+            modifier = Modifier.weight(1f)
+        )
+        PixelTinyIcon(type = icon, tint = PixelWeatherPalette.TextSecondary, modifier = Modifier.size(15.dp))
+    }
+    HorizontalDivider(color = FooterRule, thickness = 1.dp)
+}
+
+private val FooterRule = Color(0x4DFFFFFF)
 
 /** Google Maps if installed, else any other maps app, else Google Maps on the web. */
 private fun Context.openInMaps(latitude: Double, longitude: Double, name: String) {

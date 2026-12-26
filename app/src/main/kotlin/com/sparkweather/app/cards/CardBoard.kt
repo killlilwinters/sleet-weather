@@ -24,6 +24,12 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** Corners of the glass in dp: of square cards at every size, and of those that are always as wide as the page. */
+internal object CardCorner {
+    const val SQUARE = 28f
+    const val WIDE = 30f
+}
+
 /** One card on the [CardBoard]: what it is laid out as, where it is and where it wants to be. */
 @Stable
 internal class BoardCard(val card: PageCard, size: CardSize, private val board: CardBoard) {
@@ -100,6 +106,24 @@ internal class BoardCard(val card: PageCard, size: CardSize, private val board: 
     /** The same for the height of a large card. */
     val tallness: Float
         get() = if (!frame.isLive) (if (size.rows == 2) 1f else 0f) else board.shareOf(frame.heightPx)
+
+    /** The side of a small card and the width of the page's column, in px. Known once the board is measured. */
+    val cellPx: Int get() = board.sizes?.cell?.roundToInt() ?: 0
+    val fullPx: Int get() = board.sizes?.width?.roundToInt() ?: 0
+
+    /** Not a small card that lies still: there is more to see, or soon will be. */
+    val isMoreThanSmall: Boolean get() = hasRoom || size != CardSize.SMALL
+
+    /** The width of the glass. Read it only where it is drawn. */
+    val widthNow: Float get() = if (frame.isLive) frame.widthPx else if (size.columns == 2) fullPx.toFloat() else cellPx.toFloat()
+
+    fun resizeTo(size: CardSize) = board.resize(card, size)
+
+    /** One step up (-1) or down (1). Gives the card's new place among how many, or null if there was no further to go. */
+    fun moveBy(by: Int): Pair<Int, Int>? = board.step(card, by)
+
+    /** For a card as high as what is on it, which has just been laid out at that height. */
+    fun hasOwnHeight(px: Int) = board.ownHeight(card, px.toFloat())
 
     private companion object {
         /** Px from the goal that nobody sees. */
@@ -404,6 +428,14 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
         onArranged(new.inOrder(), card)
     }
 
+    fun step(card: PageCard, by: Int): Pair<Int, Int>? {
+        val order = rows.inOrder().stepped(card, by) ?: return null
+        goTo(order.inRows(), this[card])
+        onStep()
+        onArranged(order, card)
+        return order.indexOfFirst { it.card == card } + 1 to order.size
+    }
+
     // --- The frame loop -----------------------------------------------------------------------------
 
     /** Moves the cards for as long as anything does. Runs with the page. */
@@ -625,6 +657,11 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
             contentX = (right - left - card.width.value) / 2f,
             contentY = (bottom - top - card.height.value) / 2f
         )
+        // The one card that can be resized and is rounder in the form it has always had
+        if (card.card == PageCard.AIR_QUALITY) {
+            val wide = CardFaces.shown(CardSize.WIDE, card.wideness, card.tallness)
+            card.frame.radiusPx = (CardCorner.SQUARE + (CardCorner.WIDE - CardCorner.SQUARE) * wide) * density
+        }
     }
 
     /** Is where the finger is, and has its speed for when it is let go. */

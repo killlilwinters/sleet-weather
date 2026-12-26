@@ -1,9 +1,9 @@
 package com.sparkweather.app
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,12 +21,20 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sparkweather.app.cards.CardChart
+import com.sparkweather.app.cards.CardFace
+import com.sparkweather.app.cards.CardFigure
+import com.sparkweather.app.cards.CardFigures
+import com.sparkweather.app.cards.FaceArea
+import com.sparkweather.app.cards.FaceTitle
+import com.sparkweather.app.cards.NextHours
+import com.sparkweather.app.cards.NoChart
 import com.sparkweather.app.detail.NO_VALUE
 import com.sparkweather.app.detail.UnitFormat
+import com.sparkweather.core.designsystem.PixelTheme
 import com.sparkweather.core.designsystem.PixelWeatherPalette
+import com.sparkweather.core.model.CardSize
 import com.sparkweather.core.model.ClimateNormals
-import com.sparkweather.core.shaders.PinnedCardColumn
-import com.sparkweather.core.shaders.PixelLiquidGlassCard
 import kotlin.math.abs
 
 /**
@@ -40,6 +48,7 @@ internal fun AveragesBentoCard(
     normals: ClimateNormals?,
     todayHighC: Float?,
     units: UnitFormat,
+    hours: Lazy<NextHours>,
     loading: Boolean,
     onShown: () -> Unit,
     refreshKey: Any,
@@ -56,7 +65,12 @@ internal fun AveragesBentoCard(
         if (!seen && bounds.width > 0f && bounds.height > 0f) seen = true
     }
     val sentence = MetricText.note.copy(lineHeight = 20.sp)
-    MetricCard(icon = "chart", title = stringResource(R.string.card_averages_title), modifier = visibility) {
+    MetricCard(
+        icon = "chart",
+        title = stringResource(R.string.card_averages_title),
+        modifier = visibility,
+        faces = averageFaces(normals, hours, units, loading)
+    ) {
         CardNumber(
             when {
                 delta == null -> NO_VALUE
@@ -100,4 +114,46 @@ private fun AverageRow(label: String, high: String) {
             modifier = Modifier.snug(MetricText.note)
         )
     }
+}
+
+/** The hours to come over the range that is normal for them, and on a large card how wet the last 30 days were. */
+@Composable
+private fun averageFaces(normals: ClimateNormals?, hours: Lazy<NextHours>, units: UnitFormat, loading: Boolean): List<CardFace> {
+    val chart: @Composable () -> Unit = {
+        val spec = remember(normals, hours) { normals?.let(hours.value::normalChart) }
+        if (spec != null) {
+            CardChart(spec)
+        } else {
+            NoChart(stringResource(if (loading) R.string.card_averages_loading else R.string.card_averages_none))
+        }
+    }
+    return listOf(
+        CardFace(CardSize.WIDE, FaceArea.BESIDE) {
+            Column {
+                FaceTitle(stringResource(R.string.precip_next_24h))
+                Spacer(Modifier.height(6.dp))
+                chart()
+            }
+        },
+        CardFace(CardSize.LARGE, FaceArea.BESIDE) {
+            CardFigures(
+                listOf(
+                    CardFigure(stringResource(R.string.averages_legend_last_30), units.precipAmount(normals?.last30DaysMm?.lastOrNull())),
+                    CardFigure(stringResource(R.string.averages_legend_average), units.precipAmount(normals?.average30DaysMm?.lastOrNull()))
+                ),
+                stringResource(R.string.card_precip_title)
+            )
+        },
+        CardFace(CardSize.LARGE, FaceArea.BELOW) {
+            Column {
+                Box(Modifier.weight(1f)) { chart() }
+                if (normals != null) {
+                    val legend = stringResource(
+                        R.string.averages_legend_normal_range, units.temp(normals.normalLowC), units.temp(normals.normalHighC)
+                    )
+                    Text(legend, style = PixelTheme.typography.caption, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+    )
 }

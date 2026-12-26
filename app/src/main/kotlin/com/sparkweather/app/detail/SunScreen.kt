@@ -264,7 +264,7 @@ private fun MonthRow(month: MonthSunTimes, earliest: Int, latest: Int, is24Hour:
     }
 }
 
-private fun duration(seconds: Long, strings: AppStrings): String {
+internal fun duration(seconds: Long, strings: AppStrings): String {
     val minutes = (seconds + 30) / 60
     return strings.get(R.string.sun_duration, minutes / 60, minutes % 60)
 }

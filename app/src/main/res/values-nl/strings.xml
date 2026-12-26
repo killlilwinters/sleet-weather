@@ -284,10 +284,17 @@
 
     <string name="dock_weather_map_cd">Weerkaart</string>
     <string name="dock_pages_cd">Stad %1$d van %2$d, %3$s. Mijn locatie en vernieuwen</string>
+    <string name="cards_restore_cd">Standaardkaarten herstellen</string>
+    <string name="cards_size_small">Klein formaat</string>
+    <string name="cards_size_wide">Breed formaat</string>
+    <string name="cards_size_large">Groot formaat</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d van %3$d</string>
     <string name="dock_your_cities_cd">Je steden</string>
 
     <string name="footer_report_issue_title">Meld een probleem</string>
     <string name="footer_report_issue_body">Werkt er iets niet goed in de app? Open een issue op onze GitHub en help ons Spark te verbeteren.</string>
+    <string name="footer_arrange_cards">Kaarten schikken</string>
     <string name="footer_open_in_maps">Open in Maps</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Weergegevens van\u0020</string>
@@ -378,9 +385,21 @@
     <string name="card_pressure_trend_cd">Luchtdruk %1$s, %2$s</string>
 
     <string name="card_wave_height">GOLFHOOGTE</string>
+    <string name="waves_switch">Tonen aan zee</string>
+    <string name="waves_place_off">Uitgeschakeld in alle steden.</string>
+    <string name="waves_place_inland">Geen zee in de buurt van deze stad. De kaart verschijnt aan de kust.</string>
+    <string name="waves_place_no_reading">Nu geen golfhoogte. De kaart komt vanzelf terug.</string>
     <string name="card_wind_map_title">WINDKAART</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Hoogste</string>
+    <string name="card_figure_lowest">Laagste</string>
+    <string name="card_figure_gust">Sterkste stoot</string>
+    <string name="card_figure_last_24h">Laatste 24 uur</string>
+    <string name="card_figure_next_24h">Volgende 24 uur</string>
+    <string name="card_figure_chance_today">Kans vandaag</string>
+    <string name="card_figure_protection">Huid beschermen</string>
+    <string name="card_figure_protection_none">niet nodig</string>
     <string name="note_not_saved">Niet opgeslagen.</string>
     <string name="note_feels_wind_colder">Voelt kouder door de wind.</string>
     <string name="note_feels_colder">Het voelt kouder dan het is.</string>

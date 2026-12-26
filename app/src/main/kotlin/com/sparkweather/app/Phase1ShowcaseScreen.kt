@@ -648,6 +648,7 @@ internal fun Phase1ShowcaseScreen(
                                 note = content.note,
                                 overscroll = remember(stretch) { stretch?.ofPage() },
                                 onArrange = { cards, moved -> arrange(cardLayout.with(cards, moved)) },
+                                onShowWaves = { arrange(cardLayout.copy(showsWaves = it)) },
                                 onSelectTab = { forecastTab = it },
                                 onOpenDetail = { openDetail = it },
                                 onOpenMap = { origin, layer ->
@@ -705,7 +706,7 @@ internal fun Phase1ShowcaseScreen(
                             val yourCitiesCd = stringResource(R.string.dock_your_cities_cd)
                             val isArranging = editing.isActive
                             val restoreCd = stringResource(R.string.cards_restore_cd)
-                            val doneCd = stringResource(R.string.cards_done_cd)
+                            val doneCd = stringResource(R.string.action_done)
                             // While cards are arranged the outer buttons are for that, and the pages stand still
                             val arranging by animateFloatAsState(if (isArranging) 1f else 0f, tween(DockTurnMs), label = "dock")
                             Box(

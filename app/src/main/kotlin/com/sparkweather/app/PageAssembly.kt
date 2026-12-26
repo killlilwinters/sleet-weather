@@ -117,6 +117,12 @@ internal data class PageContent(
 
     /** The cards this city has something to show on, as they lie. */
     val rows: List<CardRow> by lazy(LazyThreadSafetyMode.NONE) { cards.cards.filter { shows(it.card) }.inRows() }
+
+    /** The same while the cards are arranged: the waves have a place there even without a card, see [WaveHeightCard]. */
+    val rowsToArrange: List<CardRow> by lazy(LazyThreadSafetyMode.NONE) {
+        cards.cards.filter { it.card == PageCard.WAVES || shows(it.card) }.inRows()
+    }
+    val waveCard: WaveCardState get() = WaveCardState.of(snapshot.waves.takeIf { demoOverride == null }, hasWaves, cards.showsWaves)
     val plan: PagePlan by lazy(LazyThreadSafetyMode.NONE) { PagePlan(rows, windowHeightDp) }
 
     /**

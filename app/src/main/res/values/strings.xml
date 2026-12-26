@@ -285,12 +285,20 @@
 
     <string name="dock_weather_map_cd">Weather map</string>
     <string name="dock_pages_cd">City %1$d of %2$d, %3$s. My location and refresh</string>
-    <string name="cards_restore_cd">Restore the standard order of the cards</string>
-    <string name="cards_done_cd">Done</string>
+    <string name="cards_restore_cd">Restore the standard cards</string>
+    <!-- Sizes of a card, chosen from a screen reader's menu of actions and read aloud afterwards -->
+    <string name="cards_size_small">Small size</string>
+    <string name="cards_size_wide">Wide size</string>
+    <string name="cards_size_large">Large size</string>
+    <!-- Read aloud: "Humidity: Large size" and "Humidity: 3 of 14" -->
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d of %3$d</string>
     <string name="dock_your_cities_cd">Your cities</string>
 
     <string name="footer_report_issue_title">Report an Issue</string>
     <string name="footer_report_issue_body">Having trouble with the app? You can open an issue on our GitHub to help improve Spark.</string>
+    <!-- Starts moving and resizing the cards of the page -->
+    <string name="footer_arrange_cards">Arrange Cards</string>
     <string name="footer_open_in_maps">Open in Maps</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Weather data by\u0020</string>
@@ -381,8 +389,24 @@
     <string name="card_pressure_trend_cd">Pressure %1$s, %2$s</string>
 
     <string name="card_wave_height">WAVE HEIGHT</string>
+    <!-- Beside a switch, while the cards are arranged. The card is in every city that has waves just now -->
+    <string name="waves_switch">Show by the sea</string>
+    <!-- In the empty place of the wave card, while the cards are arranged -->
+    <string name="waves_place_off">Turned off in all cities.</string>
+    <string name="waves_place_inland">No sea near this city. The card appears by the coast.</string>
+    <string name="waves_place_no_reading">No wave height right now. The card comes back by itself.</string>
     <string name="card_wind_map_title">WIND MAP</string>
 
+    <!-- Names of figures on the larger cards, each on one line with its figure: keep them short -->
+    <string name="card_figure_highest">Highest</string>
+    <string name="card_figure_lowest">Lowest</string>
+    <string name="card_figure_gust">Top gust</string>
+    <string name="card_figure_last_24h">Last 24 hours</string>
+    <string name="card_figure_next_24h">Next 24 hours</string>
+    <string name="card_figure_chance_today">Chance today</string>
+    <!-- The hours in which skin needs protection from the sun -->
+    <string name="card_figure_protection">Protect skin</string>
+    <string name="card_figure_protection_none">not needed</string>
     <!-- Short sentences at the foot of the square metric cards -->
     <string name="note_not_saved">Not in the saved forecast.</string>
     <string name="note_feels_wind_colder">Wind is making it feel colder.</string>

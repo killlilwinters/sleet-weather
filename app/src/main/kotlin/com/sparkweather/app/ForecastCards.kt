@@ -10,8 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -30,20 +30,20 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -67,6 +67,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.sparkweather.app.cards.LocalBoardCard
+import com.sparkweather.app.cards.arrangedByActions
+import com.sparkweather.app.cards.keepsTouches
 import com.sparkweather.app.detail.UnitFormat
 import com.sparkweather.app.detail.temperatureColor
 import com.sparkweather.core.designsystem.PixelTheme
@@ -76,7 +79,6 @@ import com.sparkweather.core.designsystem.PixelWeatherPalette
 import com.sparkweather.core.model.DailyForecastItem
 import com.sparkweather.core.model.ForecastTab
 import com.sparkweather.core.model.HourlyForecastItem
-import com.sparkweather.core.model.HourlyIconKind
 import com.sparkweather.core.model.SunEvent
 import com.sparkweather.core.model.WindUnit
 import com.sparkweather.core.model.formatTemp
@@ -260,6 +262,7 @@ private fun HourlyHeader(
             modifier = Modifier
                 .weight(1f)
                 .padding(end = 8.dp)
+                .arrangedByActions()
                 .clearAndSetSemantics {
                     heading()
                     contentDescription = headerDescription
@@ -301,7 +304,8 @@ private fun HourlyHeader(
             onSelect = { onSelectTab(ForecastTab.entries[it]) },
             height = 34.dp,
             refractsSky = true,
-            modifier = Modifier.width(127.dp),
+            // Holding the bubble lifts it, not the card
+            modifier = Modifier.width(127.dp).keepsTouches(LocalBoardCard.current),
             itemLabel = { tabSpoken[it] }
         ) { index, isSelected ->
             val type = when (index) {
@@ -582,7 +586,7 @@ internal fun TenDayForecastCard(
     PixelLiquidGlassCard(cornerRadius = 30.dp, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // The iPhone shows no title here; a screen reader still gets one to jump to
-            Spacer(Modifier.fillMaxWidth().height(1.dp).semantics { heading(); contentDescription = tenDayHeading })
+            Spacer(Modifier.fillMaxWidth().height(1.dp).semantics { heading(); contentDescription = tenDayHeading }.arrangedByActions())
             items.forEachIndexed { index, day ->
                 if (index > 0) {
                     HorizontalDivider(

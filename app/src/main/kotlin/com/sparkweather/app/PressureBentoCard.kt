@@ -1,11 +1,11 @@
 package com.sparkweather.app
 
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -24,16 +24,18 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sparkweather.app.cards.NextHours
+import com.sparkweather.app.cards.SquareCardColumn
+import com.sparkweather.app.cards.hourFaces
+import com.sparkweather.app.cards.spanFigures
 import com.sparkweather.app.detail.UnitFormat
 import com.sparkweather.core.designsystem.PixelTheme
 import com.sparkweather.core.designsystem.PixelWeatherPalette
 import com.sparkweather.core.model.CurrentWeatherMetrics
 import com.sparkweather.core.shaders.FinePixels
 import com.sparkweather.core.shaders.LocalGlassBackdrop
-import com.sparkweather.core.shaders.PinnedCardColumn
 import com.sparkweather.core.shaders.PixelLiquidGlassCard
 import com.sparkweather.core.shaders.cellUpTo
-import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -72,6 +74,7 @@ internal object PressureGauge {
 internal fun PressureBentoCard(
     metrics: CurrentWeatherMetrics,
     units: UnitFormat,
+    hours: Lazy<NextHours>,
     modifier: Modifier = Modifier
 ) {
     val typo = PixelTheme.typography
@@ -91,14 +94,12 @@ internal fun PressureBentoCard(
         modifier = modifier
             .semantics(mergeDescendants = true) { contentDescription = spoken }
     ) {
-        PinnedCardColumn(
-            header = { BentoHeader(iconType = "pressure", title = stringResource(R.string.card_pressure_title)) },
-            modifier = Modifier
-                .fillMaxSize()
-                // The title at the height of the cards beside it; the gauge hangs from the lower edge
-                .padding(start = CardPadding, top = MetricCardStyle.Top, end = CardPadding, bottom = CardPadding),
-            fillBody = true,
-            headerPadding = MetricCardStyle.FoldedPadding
+        SquareCardColumn(
+            // The title at the height of the cards beside it; the gauge hangs from the lower edge
+            padding = PaddingValues(start = CardPadding, top = MetricCardStyle.Top, end = CardPadding, bottom = CardPadding),
+            headerPadding = MetricCardStyle.FoldedPadding,
+            faces = hourFaces(hours, NextHours::pressureChart) { next -> spanFigures(next.pressure, units::pressureText) },
+            header = { BentoHeader(iconType = "pressure", title = stringResource(R.string.card_pressure_title)) }
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 val card = maxWidth + CardPadding * 2

@@ -161,6 +161,10 @@ internal data class UnitFormat(
 
     fun waveHeight(m: Float?): String = m?.let { shownWave(waveValue(it)) } ?: NO_VALUE
 
+    /** With one decimal, as exact as a forecast of waves is. */
+    fun waveOnCard(m: Float?): String =
+        m?.let { strings.get(R.string.wave_height_value, decimals(waveValue(it), 1), waveLabel) } ?: NO_VALUE
+
     /** From the lowest to the highest, or one figure where the two read the same. */
     fun waveRange(lowM: Float, highM: Float): String {
         val low = waveNumber(waveValue(lowM))

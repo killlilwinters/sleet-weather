@@ -286,10 +286,17 @@
 
     <string name="dock_weather_map_cd">Orų žemėlapis</string>
     <string name="dock_pages_cd">Miestas %1$d iš %2$d, %3$s. Mano vieta ir atnaujinimas</string>
+    <string name="cards_restore_cd">Atkurti standartines korteles</string>
+    <string name="cards_size_small">Mažas dydis</string>
+    <string name="cards_size_wide">Platus dydis</string>
+    <string name="cards_size_large">Didelis dydis</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d iš %3$d</string>
     <string name="dock_your_cities_cd">Jūsų miestai</string>
 
     <string name="footer_report_issue_title">Pranešti apie problemą</string>
     <string name="footer_report_issue_body">Programa veikia ne taip, kaip turėtų? Praneškite apie tai mūsų „GitHub“ puslapyje ir padėkite tobulinti „Spark“.</string>
+    <string name="footer_arrange_cards">Išdėstyti korteles</string>
     <string name="footer_open_in_maps">Atverti žemėlapiuose</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Orų duomenys:\u0020</string>
@@ -380,9 +387,21 @@
     <string name="card_pressure_trend_cd">Slėgis %1$s, %2$s</string>
 
     <string name="card_wave_height">BANGŲ AUKŠTIS</string>
+    <string name="waves_switch">Rodyti prie jūros</string>
+    <string name="waves_place_off">Išjungta visuose miestuose.</string>
+    <string name="waves_place_inland">Prie šio miesto nėra jūros. Kortelė rodoma pakrantėje.</string>
+    <string name="waves_place_no_reading">Šiuo metu bangų aukščio nėra. Kortelė grįš pati.</string>
     <string name="card_wind_map_title">VĖJO ŽEMĖLAPIS</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Didžiausia</string>
+    <string name="card_figure_lowest">Mažiausia</string>
+    <string name="card_figure_gust">Stipriausias gūsis</string>
+    <string name="card_figure_last_24h">Pastarosios 24 val.</string>
+    <string name="card_figure_next_24h">Kitos 24 val.</string>
+    <string name="card_figure_chance_today">Tikimybė šiandien</string>
+    <string name="card_figure_protection">Odos apsauga</string>
+    <string name="card_figure_protection_none">nereikia</string>
     <string name="note_not_saved">Išsaugotoje prognozėje nėra.</string>
     <string name="note_feels_wind_colder">Dėl vėjo atrodo šalčiau.</string>
     <string name="note_feels_colder">Atrodo šalčiau, nei yra.</string>

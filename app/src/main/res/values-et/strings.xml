@@ -284,10 +284,17 @@
 
     <string name="dock_weather_map_cd">Ilmakaart</string>
     <string name="dock_pages_cd">Linn %1$d, kokku %2$d, %3$s. Minu asukoht ja uuendamine</string>
+    <string name="cards_restore_cd">Taasta vaikimisi kaardid</string>
+    <string name="cards_size_small">Väike suurus</string>
+    <string name="cards_size_wide">Lai suurus</string>
+    <string name="cards_size_large">Suur suurus</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
     <string name="dock_your_cities_cd">Sinu linnad</string>
 
     <string name="footer_report_issue_title">Teata probleemist</string>
     <string name="footer_report_issue_body">Kas rakendusega on probleeme? Anna sellest teada meie GitHubis ja aita Sparki paremaks teha.</string>
+    <string name="footer_arrange_cards">Korrasta kaarte</string>
     <string name="footer_open_in_maps">Ava kaardirakenduses</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Ilmaandmed:\u0020</string>
@@ -378,9 +385,21 @@
     <string name="card_pressure_trend_cd">Õhurõhk %1$s, %2$s</string>
 
     <string name="card_wave_height">LAINEKÕRGUS</string>
+    <string name="waves_switch">Näita mere ääres</string>
+    <string name="waves_place_off">Kõigis linnades välja lülitatud.</string>
+    <string name="waves_place_inland">Selle linna lähedal pole merd. Kaart ilmub rannikul.</string>
+    <string name="waves_place_no_reading">Lainekõrgust praegu pole. Kaart tuleb ise tagasi.</string>
     <string name="card_wind_map_title">TUULEKAART</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Kõrgeim</string>
+    <string name="card_figure_lowest">Madalaim</string>
+    <string name="card_figure_gust">Tugevaim puhang</string>
+    <string name="card_figure_last_24h">Viimased 24 h</string>
+    <string name="card_figure_next_24h">Järgmised 24 h</string>
+    <string name="card_figure_chance_today">Tõenäosus täna</string>
+    <string name="card_figure_protection">Naha kaitse</string>
+    <string name="card_figure_protection_none">pole vaja</string>
     <string name="note_not_saved">Salvestatud prognoosis pole.</string>
     <string name="note_feels_wind_colder">Tuule tõttu tundub külmem.</string>
     <string name="note_feels_colder">Tundub külmem kui tegelikult.</string>

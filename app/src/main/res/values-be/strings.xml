@@ -286,10 +286,17 @@
 
     <string name="dock_weather_map_cd">Карта надвор’я</string>
     <string name="dock_pages_cd">Горад %1$d з %2$d, %3$s. Маё месца і абнаўленне</string>
+    <string name="cards_restore_cd">Вярнуць стандартныя карткі</string>
+    <string name="cards_size_small">Малы памер</string>
+    <string name="cards_size_wide">Шырокі памер</string>
+    <string name="cards_size_large">Вялікі памер</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d з %3$d</string>
     <string name="dock_your_cities_cd">Вашы гарады</string>
 
     <string name="footer_report_issue_title">Паведаміць пра праблему</string>
     <string name="footer_report_issue_body">Нешта не працуе? Напішыце нам на GitHub і дапамажыце палепшыць Spark.</string>
+    <string name="footer_arrange_cards">Упарадкаваць карткі</string>
     <string name="footer_open_in_maps">Адкрыць на карце</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Надвор’е:\u0020</string>
@@ -380,9 +387,21 @@
     <string name="card_pressure_trend_cd">Ціск %1$s, %2$s</string>
 
     <string name="card_wave_height">ВЫШЫНЯ ХВАЛЬ</string>
+    <string name="waves_switch">Паказваць ля мора</string>
+    <string name="waves_place_off">Выключана ва ўсіх гарадах.</string>
+    <string name="waves_place_inland">Каля гэтага горада няма мора. Картка зʼяўляецца на ўзбярэжжы.</string>
+    <string name="waves_place_no_reading">Зараз няма вышыні хваль. Картка вернецца сама.</string>
     <string name="card_wind_map_title">КАРТА ВЕТРУ</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Найвышэй</string>
+    <string name="card_figure_lowest">Найніжэй</string>
+    <string name="card_figure_gust">Макс. парыў</string>
+    <string name="card_figure_last_24h">Апошнія 24 гадз</string>
+    <string name="card_figure_next_24h">Наступныя 24 гадз</string>
+    <string name="card_figure_chance_today">Шанец сёння</string>
+    <string name="card_figure_protection">Ахова скуры</string>
+    <string name="card_figure_protection_none">не патрэбна</string>
     <string name="note_not_saved">Няма ў захаваным прагнозе.</string>
     <string name="note_feels_wind_colder">Ад ветру здаецца халадней.</string>
     <string name="note_feels_colder">Здаецца халадней, чым ёсць.</string>

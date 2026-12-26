@@ -285,10 +285,17 @@
 
     <string name="dock_weather_map_cd">Mapa del tiempo</string>
     <string name="dock_pages_cd">Ciudad %1$d de %2$d, %3$s. Mi ubicación y actualizar</string>
+    <string name="cards_restore_cd">Restaurar las tarjetas estándar</string>
+    <string name="cards_size_small">Tamaño pequeño</string>
+    <string name="cards_size_wide">Tamaño ancho</string>
+    <string name="cards_size_large">Tamaño grande</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d de %3$d</string>
     <string name="dock_your_cities_cd">Tus ciudades</string>
 
     <string name="footer_report_issue_title">Informar de un problema</string>
     <string name="footer_report_issue_body">¿Algo no va bien en la app? Cuéntanoslo en nuestro GitHub y ayúdanos a mejorar Spark.</string>
+    <string name="footer_arrange_cards">Organizar tarjetas</string>
     <string name="footer_open_in_maps">Abrir en Mapas</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Datos del tiempo:\u0020</string>
@@ -379,9 +386,21 @@
     <string name="card_pressure_trend_cd">Presión %1$s, %2$s</string>
 
     <string name="card_wave_height">ALTURA DE LAS OLAS</string>
+    <string name="waves_switch">Mostrar junto al mar</string>
+    <string name="waves_place_off">Desactivada en todas las ciudades.</string>
+    <string name="waves_place_inland">No hay mar cerca de esta ciudad. La tarjeta aparece en la costa.</string>
+    <string name="waves_place_no_reading">Ahora no hay altura de olas. La tarjeta volverá sola.</string>
     <string name="card_wind_map_title">MAPA DE VIENTO</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Máximo</string>
+    <string name="card_figure_lowest">Mínimo</string>
+    <string name="card_figure_gust">Racha máx.</string>
+    <string name="card_figure_last_24h">Últimas 24 h</string>
+    <string name="card_figure_next_24h">Próximas 24 h</string>
+    <string name="card_figure_chance_today">Prob. hoy</string>
+    <string name="card_figure_protection">Proteger la piel</string>
+    <string name="card_figure_protection_none">no hace falta</string>
     <string name="note_not_saved">No está en la previsión guardada.</string>
     <string name="note_feels_wind_colder">Más frío por el viento.</string>
     <string name="note_feels_colder">Se siente más frío del que hace.</string>

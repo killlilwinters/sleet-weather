@@ -284,10 +284,17 @@
 
     <string name="dock_weather_map_cd">Ауа райы картасы</string>
     <string name="dock_pages_cd">Қала: %1$d, барлығы %2$d, %3$s. Менің орным және жаңарту</string>
+    <string name="cards_restore_cd">Стандартты карталарды қайтару</string>
+    <string name="cards_size_small">Шағын өлшем</string>
+    <string name="cards_size_wide">Кең өлшем</string>
+    <string name="cards_size_large">Үлкен өлшем</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
     <string name="dock_your_cities_cd">Қалаларыңыз</string>
 
     <string name="footer_report_issue_title">Ақау туралы хабарлау</string>
     <string name="footer_report_issue_body">Қолданбада ақау шықты ма? GitHub парақшамызға жазыңыз, сол арқылы Spark қолданбасын жақсартуға көмектесесіз.</string>
+    <string name="footer_arrange_cards">Карталарды реттеу</string>
     <string name="footer_open_in_maps">Картадан ашу</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Ауа райы:\u0020</string>
@@ -378,9 +385,21 @@
     <string name="card_pressure_trend_cd">Қысым %1$s, %2$s</string>
 
     <string name="card_wave_height">ТОЛҚЫН БИІКТІГІ</string>
+    <string name="waves_switch">Теңіз жағасында көрсету</string>
+    <string name="waves_place_off">Барлық қалада өшірілген.</string>
+    <string name="waves_place_inland">Бұл қаланың жанында теңіз жоқ. Карта жағалауда пайда болады.</string>
+    <string name="waves_place_no_reading">Қазір толқын биіктігі жоқ. Карта өзі қайта келеді.</string>
     <string name="card_wind_map_title">ЖЕЛ КАРТАСЫ</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Ең жоғары</string>
+    <string name="card_figure_lowest">Ең төмен</string>
+    <string name="card_figure_gust">Ең күшті екпін</string>
+    <string name="card_figure_last_24h">Соңғы 24 сағ</string>
+    <string name="card_figure_next_24h">Келесі 24 сағ</string>
+    <string name="card_figure_chance_today">Бүгін ықтималдық</string>
+    <string name="card_figure_protection">Теріні қорғау</string>
+    <string name="card_figure_protection_none">қажет емес</string>
     <string name="note_not_saved">Сақталған болжамда жоқ.</string>
     <string name="note_feels_wind_colder">Жел әсерінен суығырақ сезіледі.</string>
     <string name="note_feels_colder">Нақтысынан суығырақ сезіледі.</string>
