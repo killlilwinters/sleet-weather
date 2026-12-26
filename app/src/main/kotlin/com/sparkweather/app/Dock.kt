@@ -9,10 +9,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import com.sparkweather.core.designsystem.PixelTinyIcon
+import com.sparkweather.core.designsystem.PixelWeatherPalette
 import com.sparkweather.core.model.SavedLocation
 import com.sparkweather.core.shaders.LocalAccessibilityStyle
 
@@ -84,4 +86,18 @@ internal object Credits {
      * other are unreadable, so they fade as [bottom] nears [barTop] and are gone when they touch it.
      */
     fun alpha(bottom: Float, barTop: Float, fade: Float): Float = ((barTop - bottom) / fade).coerceIn(0f, 1f)
+}
+
+/** Ms for the dock's icons to give way to those for arranging the cards. */
+internal const val DockTurnMs = 180
+
+/** The icon of a dock button, [usual], and the one it has while cards are arranged, which [turned] fades between. */
+@Composable
+internal fun DockIcons(usual: String, arranging: String, isFaint: Boolean = false, turned: () -> Float) {
+    PixelTinyIcon(type = usual, modifier = Modifier.size(24.dp).graphicsLayer { alpha = (1f - 2f * turned()).coerceIn(0f, 1f) })
+    PixelTinyIcon(
+        type = arranging,
+        tint = if (isFaint) PixelWeatherPalette.TextFaint else PixelWeatherPalette.TextPrimary,
+        modifier = Modifier.size(24.dp).graphicsLayer { alpha = (2f * turned() - 1f).coerceIn(0f, 1f) }
+    )
 }

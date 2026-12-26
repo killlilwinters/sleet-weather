@@ -2,7 +2,6 @@ package com.sparkweather.app
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -90,7 +89,6 @@ internal fun PressureBentoCard(
     PixelLiquidGlassCard(
         cornerRadius = 28.dp,
         modifier = modifier
-            .aspectRatio(1f)
             .semantics(mergeDescendants = true) { contentDescription = spoken }
     ) {
         PinnedCardColumn(

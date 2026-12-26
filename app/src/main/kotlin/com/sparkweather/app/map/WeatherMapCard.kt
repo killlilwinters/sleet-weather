@@ -62,6 +62,7 @@ import com.sparkweather.core.model.WeatherMapLayer
 import com.sparkweather.core.model.WeatherSnapshot
 import com.sparkweather.core.model.WebMercator
 import com.sparkweather.core.shaders.CardWeatherBounds
+import com.sparkweather.core.shaders.LocalGlassCardFrame
 import com.sparkweather.core.shaders.LocalWeatherCardRegistry
 import com.sparkweather.core.shaders.WeatherMapShader
 import kotlinx.coroutines.Dispatchers
@@ -162,7 +163,8 @@ internal fun WeatherMapCard(
     } else {
         stringResource(R.string.map_card_waves_cd, layerName, mapName, reading.description, wave)
     }
-    val weatherRegistry = LocalWeatherCardRegistry.current
+    // A glass card it lies in keeps the rain off it already
+    val weatherRegistry = LocalWeatherCardRegistry.current.takeIf { LocalGlassCardFrame.current == null }
     val cornerRadiusPx = with(density) { 16.dp.toPx() }
     val occlusionKey = remember { Any() }
     val occlusionBounds = remember { CardWeatherBounds(Rect.Zero, cornerRadiusPx, collidesWithWeather = false) }

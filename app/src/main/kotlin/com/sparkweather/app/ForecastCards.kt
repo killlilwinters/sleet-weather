@@ -172,7 +172,7 @@ internal fun HourlyForecastCard(
     timezoneId: String,
     useFahrenheit: Boolean,
     windUnit: WindUnit,
-    /** False leaves out the hours beyond the card's edge, see [CityPagePart.HOURS]. Their room is there. */
+    /** False leaves out the hours beyond the card's edge, see [PagePlan]. Their room is there. */
     isWhole: Boolean = true
 ) {
     val scroll = rememberScrollState()
@@ -526,9 +526,9 @@ internal object FirstPicture {
     /** The strip runs from one side of the window to the other at the most. */
     fun hours(windowWidthDp: Float): Int = ceil(windowWidthDp / ForecastChartStyle.COLUMN).toInt()
 
-    /** The cards start no higher than [HeroGeometry.CardTop], and the hours come before the days. */
-    fun days(windowHeightDp: Float): Int {
-        val room = windowHeightDp * (1f - HeroGeometry.CardTop) - HourlyBodyHeight.value
+    /** The cards start no higher than [HeroGeometry.CardTop], and no card above the days is lower than the hours' strip. */
+    fun days(windowHeightDp: Float, isFirst: Boolean = false): Int {
+        val room = windowHeightDp * (1f - HeroGeometry.CardTop) - (if (isFirst) 0f else HourlyBodyHeight.value)
         return ceil(room / LowRow.value).toInt().coerceAtLeast(1)
     }
 }
@@ -550,12 +550,14 @@ internal fun TenDayForecastCard(
     useFahrenheit: Boolean,
     windUnit: WindUnit,
     units: UnitFormat,
-    /** False leaves the days below the window's edge empty, see [CityPagePart.DAYS]. Their room is there. */
-    isWhole: Boolean = true
+    /** False leaves the days below the window's edge empty, see [PagePlan]. Their room is there. */
+    isWhole: Boolean = true,
+    /** Whether no other card lies above it. */
+    isFirst: Boolean = false
 ) {
     val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val fade = rememberForecastFade(selectedTab, daily = true)
-    val shownDays = if (isWhole) Int.MAX_VALUE else FirstPicture.days(windowHeight.value)
+    val shownDays = if (isWhole) Int.MAX_VALUE else FirstPicture.days(windowHeight.value, isFirst)
     val isStill = LocalAccessibilityStyle.current.reduceMotion
     // Rows with an icon over its percentage are taller. Read in layout only
     val rowHeight = animateDpAsState(

@@ -26,14 +26,13 @@ import com.sparkweather.core.shaders.PinnedCardColumn
 import com.sparkweather.core.shaders.PixelLiquidGlassCard
 
 @Composable
-internal fun WaveHeightCard(waves: WaveForecast, units: UnitFormat, onOpen: () -> Unit) {
+internal fun WaveHeightCard(waves: WaveForecast?, units: UnitFormat, onOpen: () -> Unit) {
     val minute by rememberEpochMinute()
     // The page leaves the card out in an hour without a reading. "--" is only for the moment until it does
-    val height = waves.heightAt(minute * 60)
+    val height = waves?.heightAt(minute * 60)
     val value = remember(units, height) { units.waveHeight(height) }
     val typo = PixelTheme.typography
     val cell = LocalGlassBackdrop.current?.pixelSizePx ?: 2f
-    Spacer(Modifier.height(CardGap))
     PixelLiquidGlassCard(cornerRadius = 30.dp, modifier = Modifier.fillMaxWidth().quietClickable(onOpen)) {
         PinnedCardColumn(
             header = { BentoHeader("wave", stringResource(R.string.card_wave_height)) },

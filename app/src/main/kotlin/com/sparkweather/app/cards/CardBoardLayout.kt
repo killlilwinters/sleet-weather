@@ -1,0 +1,159 @@
+package com.sparkweather.app.cards
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import com.sparkweather.app.CardGap
+import com.sparkweather.app.CellPicture
+import com.sparkweather.app.CellRaster
+import com.sparkweather.core.model.CardSize
+import com.sparkweather.core.model.PageCard
+import com.sparkweather.core.shaders.LocalAccessibilityStyle
+import com.sparkweather.core.shaders.LocalGlassCardFrame
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** The card on the board that something is in. */
+internal val LocalBoardCard = staticCompositionLocalOf<BoardCard?> { null }
+
+/**
+ * Lays out the cards of [board], of which [isBuilt] says whether they are there yet (see
+ * [com.sparkweather.app.PageAssembly]). [page] is what scrolls. [content] is one element for each card.
+ */
+@Composable
+internal fun CardBoardLayout(
+    board: CardBoard,
+    isBuilt: (PageCard) -> Boolean,
+    page: () -> LayoutCoordinates?,
+    modifier: Modifier = Modifier,
+    content: @Composable (PageCard) -> Unit
+) {
+    val isCalm = LocalAccessibilityStyle.current.reduceMotion
+    SideEffect { board.reduceMotion = isCalm }
+    LaunchedEffect(board) { board.run() }
+
+    val shown = board.present.filter(isBuilt)
+    Layout(
+        content = {
+            for (card in shown) key(card) {
+                val item = board[card]
+                CompositionLocalProvider(LocalBoardCard provides item, LocalGlassCardFrame provides item.frame) {
+                    Box {
+                        content(card)
+                        if (board.isEditing || board.isLive) CardHandle(board, item)
+                    }
+                }
+            }
+        },
+        modifier = modifier.onGloballyPositioned { coordinates ->
+            board.coordinates = coordinates
+            val top = page()?.takeIf { it.isAttached } ?: return@onGloballyPositioned
+            board.placed(coordinates.positionInRoot(), top.localPositionOf(coordinates, Offset.Zero))
+        }
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val gap = CardGap.roundToPx()
+        val cell = (width - gap) / 2
+        board.measured(width, cell, gap, density)
+        val room = width + (CardMotion.STRETCH.dp * 2).roundToPx()
+        val placeables = measurables.mapIndexed { index, measurable ->
+            val item = board[shown[index]]
+            val size = item.size
+            when {
+                item.hasRoom -> measurable.measure(Constraints.fixed(room, room))
+                size == CardSize.WIDE && item.card.standardSize == CardSize.WIDE ->
+                    measurable.measure(Constraints(minWidth = width, maxWidth = width)).also { board.ownHeight(item.card, it.height.toFloat()) }
+                else -> measurable.measure(
+                    Constraints.fixed(if (size.columns == 2) width else cell, if (size == CardSize.LARGE) width else cell)
+                )
+            }
+        }
+        if (board.isLive) {
+            layout(width, board.heightPx) {
+                placeables.forEachIndexed { index, placeable ->
+                    val item = board[shown[index]]
+                    placeable.placeWithLayer(0, 0, zIndex = if (item.isOnTop) 1f else 0f) {
+                        translationX = item.left
+                        translationY = item.top
+                        alpha = item.alpha
+                    }
+                }
+            }
+        } else {
+            val places = board.rows.places(board.sizes!!)
+            val height = shown.maxOfOrNull { places[it]?.bottom ?: 0f } ?: 0f
+            layout(width, height.roundToInt()) {
+                placeables.forEachIndexed { index, placeable ->
+                    val place = places[shown[index]] ?: return@forEachIndexed
+                    placeable.place(place.left.roundToInt(), place.top.roundToInt())
+                }
+            }
+        }
+    }
+}
+
+/** The grip on the corner a card is resized by. It moves with the corner in a layer of its own. */
+@Composable
+private fun CardHandle(board: CardBoard, item: BoardCard) {
+    if (!item.card.isResizable) return
+    CellPicture(
+        Modifier
+            .size(CardGrip.Size)
+            .graphicsLayer {
+                val isLeft = board.hasHandleOnLeft(item)
+                val over = CardGrip.Over.toPx()
+                translationX = if (isLeft) -over else item.frame.widthPx - size.width + over
+                translationY = item.frame.heightPx - size.height + over
+                scaleX = if (isLeft) -1f else 1f
+                alpha = board.marks
+            }
+    ) { grip() }
+}
+
+/** Measures of the grip: a thick piece of the card's own rim, as on the iPhone's widgets. */
+private object CardGrip {
+    val Size = 34.dp
+
+    /** How far its box stands out over the card's sides. */
+    val Over = 4.dp
+    const val HALF_WIDTH = 2.3f
+    const val FROM_DEG = 14f
+    const val TO_DEG = 76f
+    const val LIGHT = 0xFFF6FAFF.toInt()
+    const val EDGE = 0x66060C14
+}
+
+private fun CellRaster.grip() {
+    val corner = 28f
+    val middle = CardGrip.Size.value - CardGrip.Over.value - corner
+    val from = CardGrip.FROM_DEG * PI.toFloat() / 180f
+    val to = CardGrip.TO_DEG * PI.toFloat() / 180f
+    val half = max(CardGrip.HALF_WIDTH, 1f / perDp)
+    for (y in 0 until height) for (x in 0 until width) {
+        val dx = (x + 0.5f) / perDp - middle
+        val dy = (y + 0.5f) / perDp - middle
+        // The nearest point of the arc, whose ends are round
+        val angle = atan2(dy, dx).coerceIn(from, to)
+        val away = hypot(dx - corner * cos(angle), dy - corner * sin(angle))
+        if (away <= half) put(x, y, CardGrip.LIGHT) else if (away <= half + 1f / perDp) put(x, y, CardGrip.EDGE)
+    }
+}

@@ -16,36 +16,90 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
+import com.sparkweather.app.cards.CardRow
+import com.sparkweather.app.cards.inRows
+import com.sparkweather.core.model.CardLayout
+import com.sparkweather.core.model.CardSize
 import com.sparkweather.core.model.ForecastTab
+import com.sparkweather.core.model.PageCard
 import com.sparkweather.core.model.SavedLocation
+import com.sparkweather.core.model.SizedCard
 import com.sparkweather.core.model.WeatherCondition
 import com.sparkweather.core.model.WeatherSnapshot
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 
-/** The parts of a [CityPage] from top to bottom. A page with n parts has all those below n. */
-internal object CityPagePart {
-    const val HEADER = 0
-    /** The hours that show before the strip is scrolled. */
-    const val HOURS = 1
+/**
+ * The parts of a [CityPage] in the order in which they are built, for cards in any order and size. A
+ * page with n parts has the first n of them.
+ *
+ * First comes what a page needs to fill the screen while it is not scrolled, then what such a page
+ * does not show, from top to bottom. The hours and the days are two parts: the first has only what
+ * shows before the strip or the page is scrolled (see [FirstPicture]), in a card of its full size.
+ */
+internal class PagePlan(private val rows: List<CardRow>, windowHeightDp: Float) {
+    private sealed interface Part {
+        data object Header : Part
+        data class Row(val index: Int) : Part
+        data class Rest(val card: PageCard) : Part
+        data object Footer : Part
+    }
 
-    /** The days that show before the page is scrolled; the card has its full height from the start. */
-    const val DAYS = 2
+    private val parts: List<Part>
 
-    // What a still page does not show from here on
-    const val MORE_HOURS = 3
-    const val MORE_DAYS = 4
-    const val MAP = 5
-    const val WAVES = 6
+    /** How many parts fill the screen. */
+    val fillsScreen: Int
+    val size: Int get() = parts.size
 
-    /** Air quality, then the rows of square cards, each a part of its own. */
-    const val METRICS = 7
-    const val METRIC_ROWS = 6
-    const val FOOTER = METRICS + METRIC_ROWS
-    const val COUNT = FOOTER + 1
+    init {
+        val room = windowHeightDp * (1f - HeroGeometry.CardTop)
+        var height = 0f
+        val first = rows.takeWhile { row -> (height < room).also { height += CardHeights.of(row.left) } }.size
+        fun rest(row: CardRow) = listOfNotNull(row.left.card.takeIf { it == PageCard.HOURS || it == PageCard.DAYS }?.let { Part.Rest(it) })
+        parts = buildList {
+            add(Part.Header)
+            for (index in 0 until first) add(Part.Row(index))
+            for (index in 0 until first) addAll(rest(rows[index]))
+            for (index in first until rows.size) {
+                add(Part.Row(index))
+                addAll(rest(rows[index]))
+            }
+            add(Part.Footer)
+        }
+        fillsScreen = first + 1
+    }
 
-    /** What a page needs at the least to fill the screen while it is not scrolled. */
-    const val FILL_SCREEN = DAYS + 1
+    /** Whether [card] is there with [built] parts. A card that is not among the rows is just leaving. */
+    fun has(card: PageCard, built: Int): Boolean {
+        val row = rows.indexOfFirst { row -> row.cards.any { it.card == card } }
+        return if (row < 0) built >= size else parts.indexOf(Part.Row(row)) < built
+    }
+
+    fun isWhole(card: PageCard, built: Int): Boolean = parts.indexOf(Part.Rest(card)) < built
+
+    fun hasFooter(built: Int): Boolean = built >= size
+
+    /** Dp of cards that lie above [card]. */
+    fun above(card: PageCard): Float =
+        rows.takeWhile { row -> row.cards.none { it.card == card } }.sumOf { CardHeights.of(it.left).toDouble() }.toFloat()
+
+    companion object {
+        /** Only the header: a city whose weather is not known yet. */
+        const val HEADER = 1
+    }
+}
+
+/** About how high the cards are with the gap below them, in dp. Rather too low, or the first picture has a hole. */
+private object CardHeights {
+    private const val SQUARE = 150f
+
+    fun of(card: SizedCard): Float = when {
+        card.card == PageCard.HOURS -> 190f
+        card.card == PageCard.DAYS -> 500f
+        card.card == PageCard.MAP -> 330f
+        card.size == CardSize.LARGE -> SQUARE * 2
+        else -> SQUARE
+    }
 }
 
 /** What a page shows of the things that change by themselves or from another page. */
@@ -54,34 +108,56 @@ internal data class PageContent(
     val snapshot: WeatherSnapshot,
     val demoOverride: WeatherCondition?,
     val forecastTab: ForecastTab,
-    val note: String?
+    val note: String?,
+    val cards: CardLayout = CardLayout(),
+    val windowHeightDp: Float = 0f
 ) {
     /** False until the city's first forecast: there are no figures to show then, only its sky. */
     val hasWeather: Boolean get() = demoOverride != null || snapshot.isLive
+
+    /** The cards this city has something to show on, as they lie. */
+    val rows: List<CardRow> by lazy(LazyThreadSafetyMode.NONE) { cards.cards.filter { shows(it.card) }.inRows() }
+    val plan: PagePlan by lazy(LazyThreadSafetyMode.NONE) { PagePlan(rows, windowHeightDp) }
+
+    /**
+     * Asked of the first hour there is and not of the clock: a card comes and goes with the data only,
+     * which waits for the end of a swipe.
+     */
+    fun shows(card: PageCard): Boolean = when (card) {
+        PageCard.WAVES -> cards.showsWaves && hasWaves
+        PageCard.AIR_QUALITY -> snapshot.airQuality != null
+        else -> true
+    }
+
+    val hasWaves: Boolean
+        get() = demoOverride == null &&
+            snapshot.waves?.coversHour(snapshot.hourly.firstOrNull()?.epochSec ?: (System.currentTimeMillis() / 1000)) == true
 }
 
 /** How far one city's page is built, and what it shows. */
 @Stable
 internal class PageAssembly(startsInView: Boolean, first: PageContent, private val isInView: () -> Boolean) {
-    private var built by mutableIntStateOf(if (startsInView) CityPagePart.FILL_SCREEN else 0)
+    private var built by mutableIntStateOf(if (startsInView) first.plan.fillsScreen else 0)
     private var shown by mutableStateOf(first)
     private var latest by mutableStateOf(first)
 
-    val isComplete: Boolean get() = built >= CityPagePart.COUNT
-    val fillsScreen: Boolean get() = built >= CityPagePart.FILL_SCREEN
+    /** Once it is, it stays so: a card that is new on it later does not take the page apart. */
+    val isComplete: Boolean get() = built == COMPLETE
+    val fillsScreen: Boolean get() = built >= shown.plan.fillsScreen
     val isOutdated: Boolean get() = shown != latest
+    val isSeen: Boolean get() = isInView()
     val hasWork: Boolean get() = !isComplete || isOutdated
 
     /** One frame's worth of work. */
     fun advance() {
-        if (isOutdated) shown = latest else built = (built + 1).coerceAtMost(CityPagePart.COUNT)
+        if (isOutdated) shown = latest else if (!isComplete) built = if (built + 1 >= shown.plan.size) COMPLETE else built + 1
     }
 
     /** How many parts to show. A page that comes into view early gets at once what fills the screen. */
     fun parts(isScrolled: () -> Boolean): Int = when {
         isComplete || !isInView() -> built
-        isScrolled() -> CityPagePart.COUNT
-        else -> maxOf(built, CityPagePart.FILL_SCREEN)
+        isScrolled() -> COMPLETE
+        else -> maxOf(built, shown.plan.fillsScreen)
     }
 
     /** [now] for a page in view; one out of sight keeps what it had until its turn comes. */
@@ -90,6 +166,11 @@ internal class PageAssembly(startsInView: Boolean, first: PageContent, private v
     fun update(now: PageContent) {
         latest = now
         if (isInView()) shown = now
+    }
+
+    companion object {
+        /** More parts than any page has. */
+        const val COMPLETE = Int.MAX_VALUE
     }
 }
 

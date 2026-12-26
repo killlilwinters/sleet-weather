@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -883,6 +884,10 @@ private val SOLID_GLASS_TINT = Color(0xFF1C2836)
 /** Fill of card glass under Increase Contrast: darker behind the text, the sky still showing. */
 private val DENSE_GLASS_TINT = Color(0xC0101823)
 
+/** What the glass of a card in somebody's hand is tinted with, and how much brighter its rim gets. */
+private val LIFTED_GLASS_TINT = Color(0x404A6A88)
+private const val LIFTED_RIM = 0.7f
+
 private fun RuntimeShader.setCardUniforms(
     size: Size,
     density: Float,
@@ -960,22 +965,37 @@ fun PixelLiquidGlassCard(
     val isDark = backdrop?.isDark ?: true
 
     val pinLine = LocalCardPinLine.current
-    val pin = remember(pinLine) { CardPinState(pinLine) }
+    val frame = LocalGlassCardFrame.current
+    val pin = remember(pinLine, frame) { CardPinState(pinLine, frame) }
+
+    /** The rain and the sky behind the card learn where it is. */
+    fun settle(corner: Offset, size: Size, isOnScreen: Boolean) {
+        // Rain lands on what is left of the card below a pinned header
+        val cut = if (pinLine == null) 0f else CardPinMath.cut(corner.y, size.height, pinLine.linePx)
+        originInRoot = if (isOnScreen) corner else Offset.Unspecified
+        val rect = Rect(corner.x, corner.y + cut, corner.x + size.width, corner.y + size.height)
+        if (rect != weatherBounds.rectInRoot) {
+            weatherBounds.rectInRoot = rect
+            weatherRegistry?.hasMoved()
+        }
+    }
+    if (frame != null) {
+        DisposableEffect(frame, pin, weatherRegistry) {
+            frame.onMoved = { corner, topInPage, size ->
+                pin.place(topInPage, size.height)
+                settle(corner, size, isOnScreen = true)
+            }
+            onDispose { frame.onMoved = null }
+        }
+    }
 
     Box(
         modifier = modifier
             .onGloballyPositioned { coords ->
+                if (frame?.isLive == true) return@onGloballyPositioned
                 pin.place(coords)
                 val newPos = coords.positionInRoot()
-                val newSize = Size(coords.size.width.toFloat(), coords.size.height.toFloat())
-                // Rain lands on what is left of the card below a pinned header
-                val cut = if (pinLine == null) 0f else CardPinMath.cut(newPos.y, newSize.height, pinLine.linePx)
-                originInRoot = if (coords.isOnScreen(newPos)) newPos else Offset.Unspecified
-                val rect = Rect(newPos.x, newPos.y + cut, newPos.x + newSize.width, newPos.y + newSize.height)
-                if (rect != weatherBounds.rectInRoot) {
-                    weatherBounds.rectInRoot = rect
-                    weatherRegistry?.hasMoved()
-                }
+                settle(newPos, Size(coords.size.width.toFloat(), coords.size.height.toFloat()), coords.isOnScreen(newPos))
             }
             .cutAtPinLine(pin, cornerRadius)
     ) {
@@ -1001,19 +1021,25 @@ fun PixelLiquidGlassCard(
             )
             Spacer(
                 modifier = Modifier.matchParentSize().drawBehind {
-                    if (size.width <= 2f || size.height <= 2f) return@drawBehind
+                    val cardSize = frame.sizeOr(size)
+                    if (cardSize.width <= 2f || cardSize.height <= 2f) return@drawBehind
+                    val lift = frame?.lift ?: 0f
+                    val tint = if (lift > 0f) lerp(fillTint, LIFTED_GLASS_TINT, lift) else fillTint
+                    val radius = frame.radiusOr(cornerRadiusPx)
                     overlayShader.setCardUniforms(
-                        size, density, pixelSizePx, cornerRadiusPx, isDark,
-                        tintAmount, specularBoost, fillTint,
+                        cardSize, density, pixelSizePx, radius, isDark,
+                        tintAmount, specularBoost * (1f + LIFTED_RIM * lift), tint,
                         top = pin.cut, fill = true, edge = isDense
                     )
-                    drawFrost(
-                        overlayBrush,
-                        frostFill(isDark, tintAmount, fillTint),
-                        cornerRadiusPx,
-                        pixelSizePx,
-                        top = pin.cut
-                    )
+                    drawSized(cardSize) {
+                        drawFrost(
+                            overlayBrush,
+                            frostFill(isDark, tintAmount, tint),
+                            radius,
+                            pixelSizePx,
+                            top = pin.cut
+                        )
+                    }
                 }
             )
             if (!isSolid) {
@@ -1021,8 +1047,11 @@ fun PixelLiquidGlassCard(
                 Spacer(
                     modifier = Modifier.matchParentSize().graphicsLayer { }.drawBehind {
                         val origin = originInRoot
-                        if (size.width <= 2f || size.height <= 2f || origin.isUnspecified || !backdrop.lights.isAnyOn) return@drawBehind
-                        skyLight.draw(this, backdrop, origin - backdrop.rootOrigin, cornerRadiusPx, pin.cut)
+                        val cardSize = frame.sizeOr(size)
+                        if (cardSize.width <= 2f || cardSize.height <= 2f || origin.isUnspecified || !backdrop.lights.isAnyOn) return@drawBehind
+                        drawSized(cardSize) {
+                            skyLight.draw(this, backdrop, origin - backdrop.rootOrigin, frame.radiusOr(cornerRadiusPx), pin.cut)
+                        }
                     }
                 )
             }

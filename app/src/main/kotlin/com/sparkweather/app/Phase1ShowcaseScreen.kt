@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
@@ -75,6 +76,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -92,6 +94,7 @@ import com.sparkweather.app.detail.WeatherDetailHost
 import com.sparkweather.app.detail.AppSettingsSheet
 import com.sparkweather.app.detail.UnitsSheet
 import com.sparkweather.app.detail.drawnAboveSheet
+import com.sparkweather.app.cards.CardEditing
 import com.sparkweather.app.map.MapOrigin
 import com.sparkweather.app.map.WeatherMapHost
 import com.sparkweather.app.map.pinSpaces
@@ -110,6 +113,7 @@ import com.sparkweather.core.designsystem.PixelWeatherIcon
 import com.sparkweather.core.designsystem.PixelWeatherPalette
 import com.sparkweather.core.designsystem.PixelWeatherTheme
 import com.sparkweather.core.model.AppPreferences
+import com.sparkweather.core.model.CardLayout
 import com.sparkweather.core.model.DailyForecastItem
 import com.sparkweather.core.model.DefaultLocations
 import com.sparkweather.core.model.DetailRequest
@@ -172,6 +176,16 @@ internal fun Phase1ShowcaseScreen(
     val prefs by prefsRepo.preferences.collectAsState(initial = start.prefs)
     ObeyVibrations(prefs.vibrations)
 
+    // Kept here, so that cards stay where they were let go and need not wait for the disk
+    var cardLayout by remember { mutableStateOf(start.prefs.cardLayout) }
+    // Without them, or storing the layout would compose every page anew
+    val pagePrefs = remember(prefs) { prefs.copy(cardLayout = CardLayout()) }
+    val editing = remember { CardEditing() }
+    fun arrange(layout: CardLayout) {
+        cardLayout = layout
+        scope.launch { prefsRepo.setCardLayout(layout) }
+    }
+
     var savedLocations by remember { mutableStateOf(start.locations) }
     // Fetched forecasts go in; what comes out reads them for the present, see [PresentSnapshots]
     val forecasts = remember { PresentSnapshots(start.snapshots) }
@@ -214,6 +228,11 @@ internal fun Phase1ShowcaseScreen(
         pageCount = { savedLocations.size.coerceAtLeast(1) }
     )
     val assemblies = rememberPageAssemblies(pagerState)
+    val windowHeightDp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp().value }
+    SideEffect {
+        editing.mayStart = { transitionState.showDetailLayer && !transitionState.inMotion && !pagerState.isScrollInProgress && !mapMorph.isOnItsWay }
+        transitionState.isHeld = editing.isActive
+    }
     ReadForecastsForNow(forecasts, pagerState, repository::withSkyOfNow)
 
     /** Where "My Location" is now. Asks Android only, never Open-Meteo. */
@@ -399,6 +418,9 @@ internal fun Phase1ShowcaseScreen(
         }
     )
 
+    // Comes last, so it is asked first
+    BackHandler(enabled = editing.isActive) { editing.stop() }
+
     val statusBarPad = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -568,6 +590,8 @@ internal fun Phase1ShowcaseScreen(
                         }
                         HorizontalPager(
                             state = pagerState,
+                            // While cards are arranged a finger to the side belongs to them
+                            userScrollEnabled = !editing.isActive,
                             // The neighbours stand ready beside the page, see [PageAssemblies]
                             beyondViewportPageCount = PageAssemblies.READY_BESIDE,
                             overscrollEffect = stretch?.ofPager,
@@ -601,17 +625,21 @@ internal fun Phase1ShowcaseScreen(
                                         strings
                                     )
                                     else -> null
-                                }
+                                },
+                                cards = cardLayout,
+                                windowHeightDp = windowHeightDp
                             )
                             val assembly = assemblies.rememberPage(pageIdx, pagerState, latest)
                             val content = assembly.content(latest)
                             CityPage(
                                 assembly = assembly,
+                                content = content,
+                                editing = editing,
                                 location = content.location,
                                 mapPins = mapPins,
                                 snapshot = content.snapshot,
                                 demoOverride = content.demoOverride,
-                                prefs = prefs,
+                                prefs = pagePrefs,
                                 forecastTab = content.forecastTab,
                                 detailStore = detailStore,
                                 mapMorph = mapMorph,
@@ -619,6 +647,7 @@ internal fun Phase1ShowcaseScreen(
                                 navigationBar = navBarPad,
                                 note = content.note,
                                 overscroll = remember(stretch) { stretch?.ofPage() },
+                                onArrange = { cards, moved -> arrange(cardLayout.with(cards, moved)) },
                                 onSelectTab = { forecastTab = it },
                                 onOpenDetail = { openDetail = it },
                                 onOpenMap = { origin, layer ->
@@ -674,6 +703,11 @@ internal fun Phase1ShowcaseScreen(
                                 strings.displayLocationName(activeLocation)
                             )
                             val yourCitiesCd = stringResource(R.string.dock_your_cities_cd)
+                            val isArranging = editing.isActive
+                            val restoreCd = stringResource(R.string.cards_restore_cd)
+                            val doneCd = stringResource(R.string.cards_done_cd)
+                            // While cards are arranged the outer buttons are for that, and the pages stand still
+                            val arranging by animateFloatAsState(if (isArranging) 1f else 0f, tween(DockTurnMs), label = "dock")
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -683,15 +717,22 @@ internal fun Phase1ShowcaseScreen(
                                     ice = frost?.of(FreezingButton.MAP),
                                     size = Dock.Height,
                                     onClick = {
-                                        mapMorph.from(dockMapOrigin)
-                                        mapLayer = null
-                                        showMap = true
+                                        if (isArranging) {
+                                            arrange(CardLayout())
+                                        } else {
+                                            mapMorph.from(dockMapOrigin)
+                                            mapLayer = null
+                                            showMap = true
+                                        }
                                     },
                                     modifier = dockMapOrigin.follow(Modifier)
                                         .align(Alignment.CenterStart)
-                                        .semantics { contentDescription = weatherMapCd }
+                                        .semantics {
+                                            contentDescription = if (isArranging) restoreCd else weatherMapCd
+                                            if (isArranging && cardLayout.isStandard) disabled()
+                                        }
                                 ) {
-                                    PixelTinyIcon(type = "map", modifier = Modifier.size(24.dp))
+                                    DockIcons("map", "restore", isFaint = cardLayout.isStandard) { arranging }
                                 }
 
                                 FreezableGlassCircleButton(
@@ -699,7 +740,7 @@ internal fun Phase1ShowcaseScreen(
                                     size = Dock.Height,
                                     width = Dock.pagesWidth(savedLocations, safePage),
                                     onClick = click@{
-                                        if (scrub.hasMoved) return@click
+                                        if (scrub.hasMoved || isArranging) return@click
                                         demoOverride = null
                                         scope.launch {
                                             if (accessibility.reduceMotion) {
@@ -720,8 +761,8 @@ internal fun Phase1ShowcaseScreen(
                                     },
                                     modifier = Modifier
                                         .align(Alignment.Center)
-                                        .scrubsPages(scrub)
-                                        .semantics { contentDescription = pagesCd }
+                                        .graphicsLayer { alpha = 1f - arranging }
+                                        .then(if (isArranging) Modifier.clearAndSetSemantics { } else Modifier.scrubsPages(scrub).semantics { contentDescription = pagesCd })
                                 ) {
                                     // Under the finger the dots are ahead of the pages
                                     Dock.Pages(savedLocations, (scrub.goal ?: safePage).coerceIn(0, savedLocations.lastIndex.coerceAtLeast(0)))
@@ -731,15 +772,17 @@ internal fun Phase1ShowcaseScreen(
                                     ice = frost?.of(FreezingButton.LIST),
                                     size = Dock.Height,
                                     onClick = {
-                                        scope.launch {
-                                            transitionState.closeToLocations(activeLocation.id)
+                                        if (isArranging) {
+                                            editing.stop()
+                                        } else {
+                                            scope.launch { transitionState.closeToLocations(activeLocation.id) }
                                         }
                                     },
                                     modifier = Modifier
                                         .align(Alignment.CenterEnd)
-                                        .semantics { contentDescription = yourCitiesCd }
+                                        .semantics { contentDescription = if (isArranging) doneCd else yourCitiesCd }
                                 ) {
-                                    PixelTinyIcon(type = "list", modifier = Modifier.size(24.dp))
+                                    DockIcons("list", "check") { arranging }
                                 }
                             }
                         }

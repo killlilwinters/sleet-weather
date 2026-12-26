@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -145,7 +144,7 @@ internal fun MetricCard(
     modifier: Modifier,
     body: @Composable ColumnScope.() -> Unit
 ) {
-    PixelLiquidGlassCard(cornerRadius = 28.dp, modifier = modifier.aspectRatio(1f)) {
+    PixelLiquidGlassCard(cornerRadius = 28.dp, modifier = modifier) {
         PinnedCardColumn(
             header = {
                 Box(Modifier.padding(horizontal = MetricCardStyle.Side)) { BentoHeader(iconType = icon, title = title) }

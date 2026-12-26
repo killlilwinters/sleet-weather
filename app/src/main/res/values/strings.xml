@@ -285,6 +285,8 @@
 
     <string name="dock_weather_map_cd">Weather map</string>
     <string name="dock_pages_cd">City %1$d of %2$d, %3$s. My location and refresh</string>
+    <string name="cards_restore_cd">Restore the standard order of the cards</string>
+    <string name="cards_done_cd">Done</string>
     <string name="dock_your_cities_cd">Your cities</string>
 
     <string name="footer_report_issue_title">Report an Issue</string>
