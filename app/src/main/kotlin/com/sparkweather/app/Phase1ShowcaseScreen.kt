@@ -236,7 +236,7 @@ internal fun Phase1ShowcaseScreen(
         initialPage = start.pageOf(launchCityId),
         pageCount = { savedLocations.size.coerceAtLeast(1) }
     )
-    val assemblies = rememberPageAssemblies(pagerState)
+    val assemblies = rememberPageAssemblies(pagerState) { transitionState.inMotion }
     val windowHeightDp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp().value }
     SideEffect {
         editing.mayStart = { transitionState.showDetailLayer && !transitionState.inMotion && !pagerState.isScrollInProgress && !mapMorph.isOnItsWay }
@@ -568,7 +568,7 @@ internal fun Phase1ShowcaseScreen(
                 },
                 onOpenLab = { showTuningDrawer = true },
                 awaitDetailBuilt = assemblies::awaitDone
-            ) { morphTProvider ->
+            ) { pinchProgress ->
                 val stretch = rememberSceneStretch()
                 HoistedBackdropHost(
                     scene = scene,
@@ -577,8 +577,9 @@ internal fun Phase1ShowcaseScreen(
                     isDark = true,
                     modifier = Modifier.fillMaxSize(),
                     isPaused = detailCovering || mapCovering || !transitionState.showDetailLayer,
-                    isMoving = { pagerState.isScrollInProgress || mapMorph.isOnItsWay },
+                    isMoving = { pagerState.isScrollInProgress || mapMorph.isOnItsWay || transitionState.inMotion },
                     isFading = { mapMorph.isPageFaded },
+                    isFlying = { transitionState.isFlying },
                     skyAim = pagerSky,
                     gravity = gravity,
                     gravityEffects = prefs.gravityEffects,
@@ -696,7 +697,7 @@ internal fun Phase1ShowcaseScreen(
                                 .fillMaxWidth()
                                 .padding(start = Dock.Side, end = Dock.Side, bottom = Dock.bottom(navBarPad))
                                 .graphicsLayer {
-                                    alpha = (1f - morphTProvider() * 2.5f).coerceIn(0f, 1f)
+                                    alpha = (1f - pinchProgress() * 2.5f).coerceIn(0f, 1f)
                                 }
                         ) {
                             val weatherMapCd = stringResource(R.string.dock_weather_map_cd)
