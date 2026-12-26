@@ -981,11 +981,12 @@ fun PixelLiquidGlassCard(
     }
     if (frame != null) {
         DisposableEffect(frame, pin, weatherRegistry) {
-            frame.onMoved = { corner, topInPage, size ->
+            val follower = { corner: Offset, topInPage: Float, size: Size ->
                 pin.place(topInPage, size.height)
                 settle(corner, size, isOnScreen = true)
             }
-            onDispose { frame.onMoved = null }
+            frame.follow(follower)
+            onDispose { frame.unfollow(follower) }
         }
     }
 

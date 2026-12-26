@@ -1,6 +1,7 @@
 package com.sparkweather.app.cards
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -9,7 +10,11 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -20,9 +25,11 @@ import androidx.compose.ui.unit.dp
 import com.sparkweather.app.CardGap
 import com.sparkweather.app.CellPicture
 import com.sparkweather.app.CellRaster
+import com.sparkweather.app.detail.cornerInsets
 import com.sparkweather.core.model.CardSize
 import com.sparkweather.core.model.PageCard
 import com.sparkweather.core.shaders.LocalAccessibilityStyle
+import com.sparkweather.core.shaders.LocalGlassBackdrop
 import com.sparkweather.core.shaders.LocalGlassCardFrame
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -58,6 +65,7 @@ internal fun CardBoardLayout(
                 val item = board[card]
                 CompositionLocalProvider(LocalBoardCard provides item, LocalGlassCardFrame provides item.frame) {
                     Box {
+                        if (item.isOnTop) CardShadow(item)
                         content(card)
                         if (board.isEditing || board.isLive) CardHandle(board, item)
                     }
@@ -110,6 +118,40 @@ internal fun CardBoardLayout(
         }
     }
 }
+
+/** What a card in hand throws on those below: a few steps of shade on the pixel grid, seen only around the card. */
+@Composable
+private fun CardShadow(item: BoardCard) {
+    val cell = LocalGlassBackdrop.current?.pixelSizePx ?: 2f
+    Spacer(
+        Modifier
+            .graphicsLayer { alpha = item.frame.lift.coerceIn(0f, 1f) }
+            .drawWithCache {
+                val steps = ShadowSteps.map { grown -> grown.dp.toPx() to cornerInsets((CardCorner.SQUARE + grown).dp.toPx(), cell) }
+                val drop = ShadowDrop.toPx()
+                onDrawBehind {
+                    for ((grown, insets) in steps) {
+                        val width = item.frame.widthPx + 2 * grown
+                        val height = item.frame.heightPx + 2 * grown
+                        translate(-grown, -grown + drop) {
+                            insets.forEachIndexed { row, inset ->
+                                val line = Size(width - 2 * inset, cell)
+                                drawRect(ShadowStep, Offset(inset, row * cell), line)
+                                drawRect(ShadowStep, Offset(inset, height - (row + 1) * cell), line)
+                            }
+                            val corner = insets.size * cell
+                            drawRect(ShadowStep, Offset(0f, corner), Size(width, (height - 2 * corner).coerceAtLeast(0f)))
+                        }
+                    }
+                }
+            }
+    )
+}
+
+/** Dp the steps of the shadow reach beyond the card, which is seen from a little above. */
+private val ShadowSteps = listOf(2f, 6f, 11f)
+private val ShadowDrop = 3.dp
+private val ShadowStep = Color(0x1F060C14)
 
 /** The grip on the corner a card is resized by. It moves with the corner in a layer of its own. */
 @Composable

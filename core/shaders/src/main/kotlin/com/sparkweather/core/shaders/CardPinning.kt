@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -158,8 +159,16 @@ internal fun Modifier.cutAtPinLine(pin: CardPinState, cornerRadius: Dp): Modifie
 @Composable
 fun Modifier.cutUnderPinnedHeader(cornerRadius: Dp): Modifier {
     val line = LocalCardPinLine.current ?: return this
-    val pin = remember(line) { CardPinState(line) }
-    return onGloballyPositioned(pin::place).cutAtPinLine(pin, cornerRadius)
+    val frame = LocalGlassCardFrame.current
+    val pin = remember(line, frame) { CardPinState(line, frame) }
+    if (frame != null) {
+        DisposableEffect(frame, pin) {
+            val follower = { _: Offset, topInPage: Float, size: Size -> pin.place(topInPage, size.height) }
+            frame.follow(follower)
+            onDispose { frame.unfollow(follower) }
+        }
+    }
+    return onGloballyPositioned { if (frame?.isLive != true) pin.place(it) }.cutAtPinLine(pin, cornerRadius)
 }
 
 /** Keeps a card's header row below the pin line while the card scrolls under it. */

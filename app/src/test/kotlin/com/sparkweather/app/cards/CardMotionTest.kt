@@ -51,14 +51,19 @@ class CardMotionTest {
     @Test
     fun `a size stays until another one is clearly nearer`() {
         val card = SizedCard(PageCard.UV, CardSize.SMALL)
-        fun next(width: Float, height: Float, now: CardSize) = CardSizing.nearest(card, width, height, now, sizes)
-        val half = sizes.cell + sizes.pitch / 2f
-        // Exactly half way both stay what they are
-        assertEquals(CardSize.SMALL, next(half, sizes.cell, CardSize.SMALL))
-        assertEquals(CardSize.WIDE, next(half, sizes.cell, CardSize.WIDE))
-        assertEquals(CardSize.WIDE, next(half + 20f, sizes.cell, CardSize.SMALL))
-        assertEquals(CardSize.SMALL, next(half - 20f, sizes.cell, CardSize.WIDE))
-        assertEquals(CardSize.LARGE, next(sizes.width, sizes.width, CardSize.WIDE))
+        fun next(way: Float, now: CardSize, card: SizedCard) =
+            CardSizing.nearest(card, sizes.cell + sizes.pitch * way, sizes.cell, now, sizes)
+        // A third of the way both stay what they are, and a little earlier or later they do not
+        assertEquals(CardSize.SMALL, next(0.33f, CardSize.SMALL, card))
+        assertEquals(CardSize.WIDE, next(0.33f, CardSize.WIDE, card))
+        assertEquals(CardSize.WIDE, next(0.42f, CardSize.SMALL, card))
+        assertEquals(CardSize.SMALL, next(0.24f, CardSize.WIDE, card))
+        // From the other end it is the same way
+        val wide = card.copy(size = CardSize.WIDE)
+        assertEquals(CardSize.WIDE, next(0.67f, CardSize.WIDE, wide))
+        assertEquals(CardSize.SMALL, next(0.58f, CardSize.WIDE, wide))
+        assertEquals(CardSize.WIDE, next(0.76f, CardSize.SMALL, wide))
+        assertEquals(CardSize.LARGE, CardSizing.nearest(card, sizes.width, sizes.width, CardSize.WIDE, sizes))
     }
 
     @Test

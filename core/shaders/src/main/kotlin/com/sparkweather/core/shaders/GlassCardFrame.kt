@@ -41,8 +41,19 @@ class GlassCardFrame {
     var contentY by mutableFloatStateOf(0f)
         private set
 
-    /** Set by the card: takes its corner in the root, its top in the page and its size. */
-    internal var onMoved: ((corner: Offset, topInPage: Float, size: Size) -> Unit)? = null
+    private var corner = Offset.Zero
+    private var topInPage = 0f
+    private val followers = ArrayList<(corner: Offset, topInPage: Float, size: Size) -> Unit>(2)
+
+    /** Tells [follower] at once and at every step where the card is: its corner in the root, its top in the page and its size. */
+    internal fun follow(follower: (corner: Offset, topInPage: Float, size: Size) -> Unit) {
+        followers += follower
+        if (isLive) follower(corner, topInPage, Size(widthPx, heightPx))
+    }
+
+    internal fun unfollow(follower: (corner: Offset, topInPage: Float, size: Size) -> Unit) {
+        followers -= follower
+    }
 
     /**
      * The card has its [corner] here in the root now, its top edge at [topInPage] of the page that
@@ -53,8 +64,10 @@ class GlassCardFrame {
         heightPx = height
         this.contentX = contentX
         this.contentY = contentY
+        this.corner = corner
+        this.topInPage = topInPage
         isLive = true
-        onMoved?.invoke(corner, topInPage, Size(width, height))
+        for (i in followers.indices) followers[i](corner, topInPage, Size(width, height))
     }
 
     /** The card is where the layout has it again. */

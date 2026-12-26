@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
@@ -35,10 +37,12 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sparkweather.app.cards.CardCorner
 import com.sparkweather.app.cards.LocalBoardCard
 import com.sparkweather.app.cards.keepsTouches
 import com.sparkweather.app.detail.Axis
 import com.sparkweather.app.detail.UnitFormat
+import com.sparkweather.app.detail.cornerInsets
 import com.sparkweather.app.detail.curveAt
 import com.sparkweather.app.detail.hourTick
 import com.sparkweather.app.detail.waveAxis
@@ -46,12 +50,16 @@ import com.sparkweather.app.detail.withSmallPeriod
 import com.sparkweather.core.designsystem.PixelTheme
 import com.sparkweather.core.designsystem.PixelWeatherPalette
 import com.sparkweather.core.model.WaveForecast
+import com.sparkweather.core.shaders.GlassCardFrame
 import com.sparkweather.core.shaders.LocalGlassBackdrop
+import com.sparkweather.core.shaders.LocalGlassCardFrame
 import com.sparkweather.core.shaders.PinnedCardColumn
 import com.sparkweather.core.shaders.PixelLiquidGlassCard
 import com.sparkweather.core.shaders.PixelLiquidGlassSwitch
+import com.sparkweather.core.shaders.cutUnderPinnedHeader
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -143,7 +151,7 @@ private fun WaveCard(waves: WaveForecast?, zone: ZoneId, units: UnitFormat, swit
     val height = waves?.heightAt(minute * 60)
     val hours = remember(waves, minute / 60, zone, units, is24Hour) { waves?.let { WaveHours.of(it, minute * 60, zone, units, is24Hour) } }
     val typo = PixelTheme.typography
-    PixelLiquidGlassCard(cornerRadius = 30.dp, modifier = Modifier.fillMaxWidth().quietClickable(onOpen)) {
+    PixelLiquidGlassCard(cornerRadius = CardCorner.WIDE.dp, modifier = Modifier.fillMaxWidth().quietClickable(onOpen)) {
         PinnedCardColumn(
             header = {
                 Box(Modifier.padding(horizontal = WaveStyle.Side)) { BentoHeader("wave", stringResource(R.string.card_wave_height)) }
@@ -176,6 +184,9 @@ private object WaveStyle {
     val Figures = 48.dp
     val Water = 84.dp
 
+    /** Length of a dash around the place of a card that is not there, and of the gap after it. */
+    val Dash = 6.dp
+
     /** Dp from the lower edge up to where a calm sea lies: the hours are written below that. */
     const val DEPTH = 24f
 
@@ -194,10 +205,15 @@ private object WaveStyle {
 /** What the place of the wave card shows while the cards are arranged and it is not there. */
 @Composable
 private fun WavePlace(state: WaveCardState, switch: @Composable () -> Unit) {
-    Box(Modifier.fillMaxWidth()) {
-        CellPicture(Modifier.matchParentSize()) { dashedPlace() }
+    val frame = LocalGlassCardFrame.current
+    Box(Modifier.fillMaxWidth().cutUnderPinnedHeader(CardCorner.WIDE.dp).dashedOutline(frame)) {
         Row(
-            Modifier.fillMaxWidth().padding(start = WaveStyle.Side, end = 12.dp, top = 14.dp, bottom = 14.dp),
+            Modifier
+                .graphicsLayer {
+                    translationX = frame?.contentX ?: 0f
+                    translationY = frame?.contentY ?: 0f
+                }
+                .fillMaxWidth().padding(start = WaveStyle.Side, end = 12.dp, top = 14.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -220,11 +236,53 @@ private fun WavePlace(state: WaveCardState, switch: @Composable () -> Unit) {
     }
 }
 
-/** The outline of a card that is not there, in dashes. */
-private fun CellRaster.dashedPlace() {
-    val dash = cells(6f).coerceAtLeast(2)
-    ring(0, 0, width, height, cells(30f), 1, WaveStyle.NOW)
-    for (y in 0 until height) for (x in 0 until width) if ((x + y) / dash % 2 == 1) pixels[y * width + x] = 0
+/** The outline of a card that is not there, in dashes, one virtual pixel thin. It gives way like a card. */
+@Composable
+private fun Modifier.dashedOutline(frame: GlassCardFrame?): Modifier {
+    val cell = LocalGlassBackdrop.current?.pixelSizePx ?: 2f
+    return drawWithCache {
+        val color = Color(WaveStyle.NOW)
+        val dash = WaveStyle.Dash.toPx()
+        val insets = cornerInsets(CardCorner.WIDE.dp.toPx(), cell)
+        val radius = insets.size * cell
+        // The cells of the upper left corner that belong to a dash
+        val corner = buildList {
+            insets.forEachIndexed { row, inset ->
+                val end = if (row == 0) radius else max(insets[row - 1], inset + cell)
+                var x = inset
+                while (x < end - cell / 2f) {
+                    val angle = atan2(radius - (row + 0.5f) * cell, radius - x - cell / 2f)
+                    if ((angle * radius / dash + 0.5f).toInt() % 2 == 1) add(Offset(x, row * cell))
+                    x += cell
+                }
+            }
+        }
+        fun snapped(px: Float) = (px / cell).roundToInt() * cell
+        onDrawBehind {
+            val isLive = frame?.isLive == true
+            val width = if (isLive) frame.widthPx else size.width
+            val height = if (isLive) frame.heightPx else size.height
+            val square = Size(cell, cell)
+            for (at in corner) for (right in 0..1) for (below in 0..1) {
+                val x = if (right == 0) at.x else width - at.x - cell
+                val y = if (below == 0) at.y else height - at.y - cell
+                drawRect(color, Offset(x, y), square)
+            }
+            fun side(length: Float, dashAt: (from: Float, long: Float) -> Unit) {
+                val straight = length - 2 * radius
+                val count = (straight / dash / 2f).roundToInt()
+                for (i in 0 until count) dashAt(radius + snapped((i + 0.25f) * straight / count), snapped(dash))
+            }
+            side(width) { from, long ->
+                drawRect(color, Offset(from, 0f), Size(long, cell))
+                drawRect(color, Offset(from, height - cell), Size(long, cell))
+            }
+            side(height) { from, long ->
+                drawRect(color, Offset(0f, from), Size(cell, long))
+                drawRect(color, Offset(width - cell, from), Size(cell, long))
+            }
+        }
+    }
 }
 
 /**

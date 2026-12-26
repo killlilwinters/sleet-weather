@@ -96,10 +96,17 @@ internal object CardSizing {
     /** In squares: so much nearer another size has to be than the present one. */
     const val STAY = 0.14f
 
-    /** The size of [card] nearest to [width] by [height] px. [current] stays while the finger is about half way. */
+    /**
+     * In squares: the size [card] had when the hand took it counts as so much further away. So another
+     * one is taken after some 40% of the way, before the card covers half of its neighbour.
+     */
+    const val EAGER = 0.34f
+
+    /** The size of [card], which it was when the hand came, nearest to [width] by [height] px. [current] stays while in doubt. */
     fun nearest(card: SizedCard, width: Float, height: Float, current: CardSize, sizes: GridSizes): CardSize {
         fun away(size: CardSize): Float =
-            hypot(sizes.widthOf(size) - width, sizes.heightOf(card.copy(size = size)) - height) / sizes.pitch
+            hypot(sizes.widthOf(size) - width, sizes.heightOf(card.copy(size = size)) - height) / sizes.pitch +
+                if (size == card.size) EAGER else 0f
         val best = card.card.sizes.minBy(::away)
         return if (best != current && away(best) < away(current) - STAY) best else current
     }
