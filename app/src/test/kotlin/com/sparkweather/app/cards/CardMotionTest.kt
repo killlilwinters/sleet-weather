@@ -267,10 +267,10 @@ class CardFacesTest {
     }
 
     @Test
-    fun `what belongs to different sizes never stands on one spot at full strength`() {
+    fun `one size takes over from another without a mess and without a gap`() {
         for (tall in 0..20) {
             val both = CardFaces.shown(CardSize.WIDE, 1f, tall / 20f) + CardFaces.shown(CardSize.LARGE, 1f, tall / 20f)
-            assertTrue(both < 1.05f)
+            assertTrue("$both at $tall", both in 0.55f..1.05f)
         }
     }
 }

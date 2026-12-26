@@ -82,7 +82,7 @@ internal fun FigureRow(figure: CardFigure, modifier: Modifier = Modifier) {
         ) {
             Text(
                 figure.label,
-                style = style.copy(color = PixelWeatherPalette.TextFaint),
+                style = style.copy(color = PixelWeatherPalette.TextMuted),
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier.snug(MetricText.note)

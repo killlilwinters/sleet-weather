@@ -71,8 +71,9 @@ internal object CardFaces {
     /** How much of what belongs to [size] is seen on a card [wide] and [tall] on its way from small (0) to large (1). */
     fun shown(size: CardSize, wide: Float, tall: Float): Float = when (size) {
         CardSize.SMALL -> 1f - rise(maxOf(wide, tall), 0.1f, 0.55f)
-        CardSize.WIDE -> rise(wide, 0.35f, 0.9f) * (1f - rise(tall, 0.08f, 0.5f))
-        CardSize.LARGE -> rise(wide, 0.35f, 0.9f) * rise(tall, 0.4f, 0.9f)
+        // One comes while the other goes, or a card held half way would be empty
+        CardSize.WIDE -> rise(wide, 0.35f, 0.9f) * (1f - rise(tall, 0.1f, 0.6f))
+        CardSize.LARGE -> rise(wide, 0.35f, 0.9f) * rise(tall, 0.2f, 0.75f)
     }
 
     fun rise(value: Float, from: Float, to: Float): Float {
