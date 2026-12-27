@@ -447,13 +447,14 @@ private fun LocationsScene(
             val isDragged = reorder.draggingId == location.id
             val name = strings.displayLocationName(location)
             val isMine = location.isCurrentLocation
+            val isRemovable = LocationList.isRemovable(locations, location)
             val deleteCd = stringResource(R.string.locations_delete_cd, name)
             fun delete() = onEditLocations(LocationList.remove(locations, location.id))
             SwipeToDelete(
                 cityId = location.id,
                 name = name,
                 // In edit mode the minus opens the bin; a swipe can only close it again
-                isEnabled = !isMine && (!isEditing || binOf == location.id),
+                isEnabled = isRemovable && (!isEditing || binOf == location.id),
                 openId = binOf,
                 onOpen = onOpenBin,
                 onDelete = ::delete,
@@ -481,8 +482,10 @@ private fun LocationsScene(
                 Row(aside.fillMaxSize()) {
                     if (hasControls && !isMine) {
                         Box(Modifier.editSlot(editMotion, isAtStart = true)) {
-                            RemoveButton(name, editBackdrop) {
-                                onOpenBin(location.id.takeIf { it != binOf })
+                            if (isRemovable) {
+                                RemoveButton(name, editBackdrop) {
+                                    onOpenBin(location.id.takeIf { it != binOf })
+                                }
                             }
                         }
                     }
@@ -509,7 +512,7 @@ private fun LocationsScene(
                                 }
                             }
                             .semantics {
-                                if (!isMine) {
+                                if (isRemovable) {
                                     customActions = listOf(CustomAccessibilityAction(deleteCd) { delete(); true })
                                 }
                             }
@@ -980,7 +983,7 @@ internal fun CityCardSummaryContent(
     val lowStr = HeaderText.temperature(known?.current?.lowC, useFahrenheit)
     val label = known?.current?.conditionLabel?.let(strings::displayCondition)
         ?: stringResource(R.string.no_data_yet)
-    val subLine = if (location.isCurrentLocation) {
+    val subLine = if (location.isCurrentLocation && location.isLocated) {
         stringResource(R.string.my_location)
     } else {
         val minute = epochMinute.value

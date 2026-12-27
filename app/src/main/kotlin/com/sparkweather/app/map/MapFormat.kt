@@ -5,6 +5,7 @@ import com.sparkweather.app.R
 import com.sparkweather.app.aqiMapRes
 import com.sparkweather.app.compassShortRes
 import com.sparkweather.app.detail.unitFormat
+import com.sparkweather.app.displayLocationName
 import com.sparkweather.app.fullDate
 import com.sparkweather.app.formatShortWeekday
 import com.sparkweather.app.labelRes
@@ -133,7 +134,7 @@ internal fun pinReadingFor(
 }
 
 internal fun SavedLocation.mapName(strings: AppStrings): String =
-    if (isCurrentLocation) strings.get(R.string.my_location) else name
+    if (isCurrentLocation) strings.get(R.string.my_location) else strings.displayLocationName(this)
 
 internal val WeatherMapLayer.icon: String
     get() = when (this) {

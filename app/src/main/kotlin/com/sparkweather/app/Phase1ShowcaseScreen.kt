@@ -1,9 +1,6 @@
 package com.sparkweather.app
 
-import android.Manifest
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -58,6 +55,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +65,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -76,6 +75,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -117,6 +117,7 @@ import com.sparkweather.core.model.DetailRequest
 import com.sparkweather.core.model.ForecastTab
 import com.sparkweather.core.model.HourlyForecastItem
 import com.sparkweather.core.model.HourlyIconKind
+import com.sparkweather.core.model.LocationAccess
 import com.sparkweather.core.model.SavedLocation
 import com.sparkweather.core.model.TypographyMode
 import com.sparkweather.core.model.WeatherCondition
@@ -154,6 +155,7 @@ import com.sparkweather.core.shaders.PixelLiquidGlassCard
 import com.sparkweather.core.shaders.FreezableGlassCircleButton
 import com.sparkweather.core.shaders.PixelLiquidGlassSegmentedPill
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -182,8 +184,11 @@ internal fun Phase1ShowcaseScreen(
     // Fetched forecasts go in; what comes out reads them for the present, see [PresentSnapshots]
     val forecasts = remember { PresentSnapshots(start.snapshots) }
     val snapshotsById = forecasts.shown
-    val mapPins by remember(savedLocations, snapshotsById) {
-        derivedStateOf { pinSpaces(savedLocations, snapshotsById) }
+    val locationControl = rememberLocationControl(start.locationAnswers) { prefsRepo.setLocationAnswers(it) }
+    // Without "My Location" as long as nobody knows where that is: the map has no place for it
+    val mapLocations by remember { derivedStateOf { savedLocations.filter { it.isLocated } } }
+    val mapPins by remember(snapshotsById) {
+        derivedStateOf { pinSpaces(mapLocations, snapshotsById) }
     }
     var demoOverride by remember { mutableStateOf<WeatherCondition?>(null) }
     // From the lab, for the ice on the glass only: no figure on screen is made up from it
@@ -232,8 +237,10 @@ internal fun Phase1ShowcaseScreen(
 
     /** Where "My Location" is now. Asks Android only, never Open-Meteo. */
     suspend fun locate(location: SavedLocation): SavedLocation {
-        if (!repository.locationProvider.hasLocationPermission()) return location
+        if (locationControl.access != LocationAccess.ON) return location
         val found = repository.refreshCurrentGpsLocation(known = location, cities = allLocations) ?: return location
+        // Turned off meanwhile
+        if (allLocations.none { it.id == location.id }) return location
         if (found.id != location.id) return found
         val isMoved = found.isAwayFrom(location)
         if (isMoved) {
@@ -246,7 +253,7 @@ internal fun Phase1ShowcaseScreen(
         if (isMoved || isOtherCoast || found.name != location.name || !location.isLocated) {
             pagerState.awaitRest()
             replaceLocations(allLocations.map { if (it.id == found.id) found else it })
-            forecasts.moveTo(found)
+            if (location.isLocated) forecasts.moveTo(found) else forecasts[found.id] = repository.clearSky(found)
         }
         return found
     }
@@ -263,6 +270,7 @@ internal fun Phase1ShowcaseScreen(
 
     /** [isAsked] when it is the user's own wish, see [RefreshGate]. */
     suspend fun fetch(place: SavedLocation, isAsked: Boolean) {
+        if (!place.isLocated) return
         gate.started(place.id)
         refreshing++
         try {
@@ -270,6 +278,8 @@ internal fun Phase1ShowcaseScreen(
             result.onSuccess { gate.succeeded(place.id) }
                 .onFailure { gate.failed(place.id, it, System.currentTimeMillis()) }
             pagerState.awaitRest()
+            // The location was turned off meanwhile
+            if (place.isCurrentLocation && allLocations.none { it.id == place.id && it.isLocated }) return
             result.onSuccess { liveSnap ->
                 scope.launch { fetchWaves(place, isAsked) }
                 // An airport arrives without a time zone; the forecast is what knows it
@@ -300,14 +310,15 @@ internal fun Phase1ShowcaseScreen(
         fetch(if (checkGpsIfPermitted && location.isCurrentLocation) locate(location) else location, isAsked = true)
     }
 
-    /** The visible city first, then the others side by side. */
+    /** The visible city first, then the others side by side. Nobody waits for a place that has yet to be found. */
     suspend fun visibleFirst(refresh: suspend (SavedLocation) -> Unit) {
         val cities = savedLocations
         val others = allLocations - cities.toSet()
         val visible = cities.getOrNull(pagerState.currentPage.coerceIn(0, cities.lastIndex.coerceAtLeast(0)))
-        if (visible != null) refresh(visible)
+        val first = visible?.takeIf { it.isLocated }
+        if (first != null) refresh(first)
         coroutineScope {
-            cities.filter { it.id != visible?.id }.forEach { launch { refresh(it) } }
+            cities.filter { it.id != first?.id }.forEach { launch { refresh(it) } }
         }
         // The phone has left them meanwhile, so they have their own cards again
         others.filter { it in savedLocations }.forEach { refresh(it) }
@@ -326,15 +337,18 @@ internal fun Phase1ShowcaseScreen(
         pagerState.awaitRest()
         visibleFirst { city ->
             // The widgets may have fetched it since
-            repository.loadNewer(city, forecasts.fetched(city.id)?.fetchedAtEpochMs ?: 0L)?.let {
-                pagerState.awaitRest()
-                forecasts[city.id] = it
+            if (city.isLocated) {
+                repository.loadNewer(city, forecasts.fetched(city.id)?.fetchedAtEpochMs ?: 0L)?.let {
+                    pagerState.awaitRest()
+                    forecasts[city.id] = it
+                }
             }
             val place = if (city.isCurrentLocation && (isArrival || millisUntilRefresh(city) <= 0L)) {
                 locate(city)
             } else {
                 city
             }
+            if (!place.isLocated) return@visibleFirst
             if (millisUntilRefresh(place) <= 0L) {
                 fetch(place, isAsked = false)
             } else if (!gate.isAsking(place.id) && forecasts.fetched(place.id)?.isLive != true) {
@@ -345,12 +359,27 @@ internal fun Phase1ShowcaseScreen(
         return savedLocations.minOfOrNull { millisUntilRefresh(it) } ?: REFRESH_AGE_MS
     }
 
-    val locationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        scope.launch {
-            val first = savedLocations.firstOrNull() ?: return@launch
-            refreshLocation(first, checkGpsIfPermitted = granted)
+    /** "My Location" comes and goes with the switch for it, whoever has turned that. */
+    fun followLocation(hasPlace: Boolean) {
+        val old = allLocations
+        val here = old.firstOrNull { it.isCurrentLocation }
+        val next = if (hasPlace) LocationList.withHere(old, ZoneId.systemDefault().id) else LocationList.withoutHere(old)
+        if (next == old) return
+        val page = LocationList.pageAfterChange(savedLocations, LocationList.shown(next), pagerState.currentPage)
+        allLocations = next
+        if (here != null && !hasPlace) {
+            forecasts.remove(here.id)
+            statusNotes.remove(here.id)
+        }
+        next.filter { it.id !in snapshotsById }.forEach { forecasts[it.id] = repository.clearSky(it) }
+        pagerState.requestScrollToPage(page)
+        scope.launch { if (here != null && !hasPlace) repository.leaveHere(here, next) else repository.saveLocationList(next) }
+    }
+    LaunchedEffect(locationControl) {
+        snapshotFlow { locationControl.access to locationControl.isPhoneOff }.drop(1).collect { (access, _) ->
+            followLocation(access.hasPlace)
+            // In the screen's scope: what comes next need not wait for it
+            scope.launch { refreshAged(isArrival = true) }
         }
     }
 
@@ -588,6 +617,10 @@ internal fun Phase1ShowcaseScreen(
                                 demoOverride = demoOverride,
                                 forecastTab = forecastTab,
                                 note = when {
+                                    // Not even a forecast to wait for
+                                    !loc.isLocated && demoOverride == null -> stringResource(
+                                        if (locationControl.isPhoneOff) R.string.location_phone_off else R.string.location_searching
+                                    )
                                     demoOverride != null -> stringResource(
                                         R.string.status_demo_preview,
                                         stringResource(demoOverride!!.stringRes())
@@ -672,7 +705,7 @@ internal fun Phase1ShowcaseScreen(
                         ) {
                             val weatherMapCd = stringResource(R.string.dock_weather_map_cd)
                             val pagesCd = stringResource(
-                                R.string.dock_pages_cd,
+                                if (locationControl.access.hasPlace) R.string.dock_pages_cd else R.string.dock_pages_no_location_cd,
                                 safePage + 1,
                                 savedLocations.size,
                                 strings.displayLocationName(activeLocation)
@@ -686,16 +719,24 @@ internal fun Phase1ShowcaseScreen(
                                 FreezableGlassCircleButton(
                                     ice = frost?.of(FreezingButton.MAP),
                                     size = Dock.Height,
-                                    onClick = {
+                                    onClick = click@{
+                                        // Nowhere to open it on
+                                        if (mapLocations.isEmpty()) return@click
                                         mapMorph.from(dockMapOrigin)
                                         mapLayer = null
                                         showMap = true
                                     },
                                     modifier = dockMapOrigin.follow(Modifier)
                                         .align(Alignment.CenterStart)
-                                        .semantics { contentDescription = weatherMapCd }
+                                        .semantics {
+                                            contentDescription = weatherMapCd
+                                            if (mapLocations.isEmpty()) disabled()
+                                        }
                                 ) {
-                                    PixelTinyIcon(type = "map", modifier = Modifier.size(24.dp))
+                                    PixelTinyIcon(
+                                        type = "map",
+                                        modifier = Modifier.size(24.dp).alpha(if (mapLocations.isEmpty()) 0.4f else 1f)
+                                    )
                                 }
 
                                 FreezableGlassCircleButton(
@@ -712,14 +753,11 @@ internal fun Phase1ShowcaseScreen(
                                                 pagerState.animateScrollToPage(0)
                                             }
                                         }
-                                        if (repository.locationProvider.hasLocationPermission()) {
-                                            scope.launch {
-                                                refreshAllLocations(checkGps = true)
-                                            }
-                                        } else {
-                                            locationPermissionLauncher.launch(
-                                                Manifest.permission.ACCESS_COARSE_LOCATION
-                                            )
+                                        val isLost = savedLocations.any { !it.isLocated }
+                                        when {
+                                            locationControl.access == LocationAccess.UNASKED -> locationControl.ask()
+                                            isLost && locationControl.isPhoneOff -> locationControl.openPhoneSettings()
+                                            else -> scope.launch { refreshAllLocations(checkGps = true) }
                                         }
                                     },
                                     modifier = Modifier
@@ -776,8 +814,8 @@ internal fun Phase1ShowcaseScreen(
             WeatherMapHost(
                 visible = showMap,
                 morph = mapMorph,
-                activeLocation = activeLocation,
-                locations = savedLocations,
+                activeLocation = activeLocation.takeIf { it.isLocated } ?: mapLocations.firstOrNull() ?: activeLocation,
+                locations = mapLocations,
                 snapshots = snapshotsById,
                 prefs = prefs,
                 initialLayer = mapLayer,
@@ -798,6 +836,7 @@ internal fun Phase1ShowcaseScreen(
                 prefs = prefs,
                 prefsRepository = prefsRepo,
                 scene = scene,
+                location = locationControl,
                 onDismiss = { showSettings = false }
             )
 

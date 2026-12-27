@@ -364,7 +364,7 @@ private fun CityOptions(draft: WidgetDraft, locations: List<SavedLocation>) {
                 icon = if (location.isCurrentLocation) "nav" else null,
                 hasIconColumn = hasIcons,
                 name = strings.displayLocationName(location),
-                note = if (location.isCurrentLocation) stringResource(R.string.my_location) else null
+                note = if (location.isCurrentLocation && location.isLocated) stringResource(R.string.my_location) else null
             ) { draft.location = location }
         }
     }

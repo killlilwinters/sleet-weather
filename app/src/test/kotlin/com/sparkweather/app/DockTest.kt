@@ -21,6 +21,9 @@ class DockTest {
         // What a new user has: only the arrow of their own place
         assertEquals(Dock.Height, Dock.pagesWidth(DefaultLocations.initialList(), 0))
         assertTrue(Dock.pagesWidth(1) > Dock.Height)
+        // Without a location a city has nothing but its dot
+        assertEquals(Dock.Height, Dock.pagesWidth(1, hasArrow = false))
+        assertTrue(Dock.pagesWidth(3, hasArrow = false) < Dock.pagesWidth(2))
     }
 
     @Test

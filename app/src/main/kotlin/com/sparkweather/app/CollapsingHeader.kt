@@ -201,10 +201,11 @@ internal fun CollapsingWeatherHeader(
         color = PixelWeatherPalette.TextPrimary,
         shadow = shadow
     )
-    val label = if (snapshot.location.isCurrentLocation) {
-        stringResource(R.string.my_location_kicker)
-    } else {
-        snapshot.location.country.uppercase(strings.locale)
+    val label = when {
+        // Its name says the same
+        !snapshot.location.isLocated -> ""
+        snapshot.location.isCurrentLocation -> stringResource(R.string.my_location_kicker)
+        else -> snapshot.location.country.uppercase(strings.locale)
     }
     val cityName = strings.displayLocationName(snapshot.location)
     val spokenPlace = if (snapshot.location.isCurrentLocation) {
@@ -213,6 +214,7 @@ internal fun CollapsingWeatherHeader(
         snapshot.location.country
     }
     val spoken = when {
+        missing != null && !snapshot.location.isLocated -> stringResource(R.string.widget_cd_value, cityName, missing)
         missing != null -> stringResource(R.string.header_spoken_missing, spokenPlace, cityName, missing)
         feelsC != null -> stringResource(
             R.string.header_spoken_with_feels,

@@ -30,7 +30,7 @@
     <string name="action_try_again">Probeer opnieuw</string>
     <string name="state_loading">Laden…</string>
     <string name="state_updating">Bijwerken</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">Los Angeles</string>
     <string name="my_location">Mijn locatie</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -282,8 +282,12 @@
     <string name="status_demo_preview">Demo · %1$s  ·  Tik op Live in Lab</string>
     <string name="status_saved_forecast">Dit is de opgeslagen verwachting van %1$s.</string>
 
+    <string name="location_searching">Je locatie zoeken…</string>
+    <string name="location_phone_off">Locatie staat uit op je telefoon</string>
+
     <string name="dock_weather_map_cd">Weerkaart</string>
     <string name="dock_pages_cd">Stad %1$d van %2$d, %3$s. Mijn locatie en vernieuwen</string>
+    <string name="dock_pages_no_location_cd">Stad %1$d van %2$d, %3$s. Eerste stad en vernieuwen</string>
     <string name="dock_your_cities_cd">Je steden</string>
 
     <string name="footer_report_issue_title">Meld een probleem</string>
@@ -431,6 +435,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Instellingen</string>
+    <string name="settings_location_title">Locatie</string>
+    <string name="settings_location_summary">Toont het weer waar je bent.</string>
+    <string name="settings_location_blocked">Locatie staat uit voor Spark in de instellingen van Android. Zet deze aan via Instellingen &gt; Apps &gt; Spark &gt; Rechten &gt; Locatie.</string>
+    <string name="settings_location_phone_off">Locatie staat uit voor de hele telefoon. Zet deze aan via Instellingen &gt; Locatie.</string>
+    <string name="settings_location_open">Instellingen openen</string>
     <string name="settings_easier_text_title">Beter leesbare tekst</string>
     <string name="settings_easier_text_summary">Kleine tekst krijgt een gewoon lettertype. Koppen blijven in pixels.</string>
     <string name="settings_hdr_title">HDR (experimenteel)</string>

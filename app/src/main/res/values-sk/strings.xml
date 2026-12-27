@@ -30,7 +30,7 @@
     <string name="action_try_again">Skúsiť znova</string>
     <string name="state_loading">Načítava sa…</string>
     <string name="state_updating">Aktualizuje sa</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">Los Angeles</string>
     <string name="my_location">Moja poloha</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -284,8 +284,12 @@
     <string name="status_demo_preview">Demo · %1$s  ·  Ťuknite na Live v Display Lab</string>
     <string name="status_saved_forecast">Zobrazuje sa uložená predpoveď (%1$s).</string>
 
+    <string name="location_searching">Hľadá sa vaša poloha…</string>
+    <string name="location_phone_off">Poloha je v telefóne vypnutá</string>
+
     <string name="dock_weather_map_cd">Mapa počasia</string>
     <string name="dock_pages_cd">Mesto %1$d z %2$d, %3$s. Moja poloha a aktualizácia</string>
+    <string name="dock_pages_no_location_cd">Mesto %1$d z %2$d, %3$s. Prvé mesto a aktualizácia</string>
     <string name="dock_your_cities_cd">Vaše mestá</string>
 
     <string name="footer_report_issue_title">Nahlásiť problém</string>
@@ -433,6 +437,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Nastavenia</string>
+    <string name="settings_location_title">Poloha</string>
+    <string name="settings_location_summary">Ukazuje počasie tam, kde práve ste.</string>
+    <string name="settings_location_blocked">Poloha je pre Spark vypnutá v nastaveniach Androidu. Zapnete ju v Nastavenia &gt; Aplikácie &gt; Spark &gt; Povolenia &gt; Poloha.</string>
+    <string name="settings_location_phone_off">Poloha je vypnutá pre celý telefón. Zapnete ju v Nastavenia &gt; Poloha.</string>
+    <string name="settings_location_open">Otvoriť nastavenia</string>
     <string name="settings_easier_text_title">Čitateľnejší text</string>
     <string name="settings_easier_text_summary">Drobný text používa bežné písmo. Nadpisy zostanú pixelové.</string>
     <string name="settings_hdr_title">HDR (experimentálne)</string>

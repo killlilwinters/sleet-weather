@@ -1,6 +1,8 @@
 package com.sparkweather.core.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocationListTest {
@@ -64,5 +66,77 @@ class LocationListTest {
         assertEquals(2, LocationList.pageAfterChange(list, LocationList.remove(list, "b"), page = 2))
         assertEquals(2, LocationList.pageAfterChange(list, LocationList.remove(list, "c"), page = 3))
         assertEquals(1, LocationList.pageAfterChange(list, LocationList.remove(list, "a"), page = 2))
+    }
+
+    // With the location on and off
+
+    private val zone = "Asia/Tokyo"
+    private val london = place("geo_2643743").copy(name = "London", latitude = 51.51, longitude = -0.13)
+    private val here = place("my_location", current = true).copy(name = "Paris", latitude = 48.86, longitude = 2.35)
+    private val city = DefaultLocations.defaultCity
+
+    @Test
+    fun aNewPhoneHasNoPlaceUntilItIsFound() {
+        val waiting = LocationList.withHere(listOf(DefaultLocations.losAngeles), zone).single()
+        assertTrue(waiting.isCurrentLocation)
+        assertFalse(waiting.isLocated)
+        assertEquals(zone, waiting.timezoneId)
+        // Asked at every start: the second time nothing changes
+        assertEquals(listOf(waiting), LocationList.withHere(listOf(waiting), zone))
+    }
+
+    @Test
+    fun refusedOnANewPhoneLosAngelesIsACityLikeAnyOther() {
+        val waiting = LocationList.withHere(listOf(DefaultLocations.losAngeles), zone)
+        val only = LocationList.withoutHere(waiting).single()
+        assertEquals("Los Angeles", only.name)
+        assertEquals("America/Los_Angeles", only.timezoneId)
+        assertFalse(only.isCurrentLocation)
+        assertTrue(only.isLocated)
+        // The search finds it as the one that is there
+        assertEquals(only, LocationList.find(listOf(only), city.copy(name = "ロサンゼルス")))
+    }
+
+    @Test
+    fun theLastCityStaysAndLosAngelesGoesWithAnotherOneThere() {
+        val only = LocationList.withoutHere(listOf(DefaultLocations.losAngeles))
+        assertEquals(only, LocationList.remove(only, city.id))
+        val two = LocationList.add(only, london)
+        assertEquals(listOf(london.id), LocationList.remove(two, city.id).ids())
+    }
+
+    @Test
+    fun onceRemovedLosAngelesStaysAway() {
+        val list = listOf(london)
+        // Turned on, never found, turned off
+        val waiting = LocationList.withHere(list, zone)
+        assertEquals(listOf(DefaultLocations.MY_LOCATION_ID, london.id), waiting.ids())
+        assertEquals(listOf(london.id), LocationList.withoutHere(waiting).ids())
+        // The same at every start
+        assertEquals(list, LocationList.withoutHere(list))
+    }
+
+    @Test
+    fun turnedOffTheFoundPlaceIsForgotten() {
+        assertEquals(listOf(city.id), LocationList.withoutHere(listOf(here)).ids())
+        assertEquals(listOf(london.id), LocationList.withoutHere(listOf(here, london)).ids())
+        // A city that "My Location" stood for has its own card again
+        val paris = here.copy(id = "geo_2988507", isCurrentLocation = false)
+        assertEquals(listOf(paris.id), LocationList.shown(LocationList.withoutHere(listOf(here, paris))).ids())
+    }
+
+    @Test
+    fun aPhoneThatWasLocatedByAnOlderVersionStaysLocated() {
+        val stored = listOf(here, DefaultLocations.kyiv, DefaultLocations.tokyo)
+        assertEquals(stored, LocationList.withHere(stored, zone))
+    }
+
+    @Test
+    fun theCitiesOfAnOlderVersionAllStay() {
+        val stored = listOf(DefaultLocations.losAngeles, DefaultLocations.kyiv, DefaultLocations.tokyo)
+        val off = LocationList.withoutHere(LocationList.withHere(stored, zone))
+        assertEquals(listOf(city.id, DefaultLocations.kyiv.id, DefaultLocations.tokyo.id), off.ids())
+        // Los Angeles was in the list as well: once is enough
+        assertEquals(1, LocationList.withoutHere(stored + city).count { it.name == city.name })
     }
 }
