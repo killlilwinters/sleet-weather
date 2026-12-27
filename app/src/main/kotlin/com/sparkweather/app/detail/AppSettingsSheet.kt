@@ -82,6 +82,7 @@ import com.sparkweather.core.shaders.PixelLiquidGlassSlider
 import com.sparkweather.core.shaders.PixelLiquidGlassSurface
 import com.sparkweather.core.shaders.PixelLiquidGlassSwitch
 import com.sparkweather.core.shaders.WeatherSkyShaderHolder
+import com.sparkweather.core.shaders.hasCompassSensors
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -172,6 +173,7 @@ internal fun AppSettingsSheet(
                     prefsRepository.setFrozenGlass(defaults.frozenGlass)
                     prefsRepository.setGravityEffects(defaults.gravityEffects)
                     prefsRepository.setCityLandmarks(defaults.cityLandmarks)
+                    prefsRepository.setCompassEffects(defaults.compassEffects)
                     prefsRepository.setHdrEnabled(defaults.hdrEnabled)
                     prefsRepository.setVibrations(defaults.vibrations)
                 }
@@ -221,7 +223,7 @@ internal class SliderDraft(private val snap: (Float) -> Float = { it }) {
 
 /** The whole row is the switch as far as touch and accessibility go. */
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     title: String,
     caption: String,
     checked: Boolean,
@@ -423,6 +425,7 @@ private fun ImmersiveEffects(
 ) {
     val context = LocalContext.current
     val isHdrSupported = remember(context) { isHdrLightSupported(context) }
+    val hasCompass = remember(context) { hasCompassSensors(context) }
     DetailCard(padding = 0.dp, margin = 12.dp) {
         SwitchRow(
             title = stringResource(R.string.settings_frozen_glass_title),
@@ -440,6 +443,18 @@ private fun ImmersiveEffects(
             pixelSizePx = prefs.pixelSizePx,
             tint = tint
         )
+        // Part of the gravity effects, and only where the phone can tell where it looks
+        if (hasCompass) {
+            SwitchRow(
+                title = stringResource(R.string.settings_compass_title),
+                caption = stringResource(R.string.settings_compass_summary),
+                checked = prefs.gravityEffects && prefs.compassEffects,
+                onCheckedChange = { on -> onStore { setCompassEffects(on) } },
+                pixelSizePx = prefs.pixelSizePx,
+                tint = tint,
+                enabled = prefs.gravityEffects
+            )
+        }
         SwitchRow(
             title = stringResource(R.string.settings_landmarks_title),
             caption = stringResource(R.string.settings_landmarks_summary),
@@ -480,7 +495,7 @@ private fun ImmersiveEffects(
 
 /** A name, the value on the right, the slider and what its two ends mean. [onCommit] comes once per scrub. */
 @Composable
-private fun LabelledSlider(
+internal fun LabelledSlider(
     title: String,
     value: Float,
     shown: String,

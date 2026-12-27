@@ -24,8 +24,13 @@ import kotlin.math.sqrt
  * The small charts of the hourly and 10-day cards, drawn once into a picture with one pixel per grid
  * cell. A frame then costs one quad, however many bars there are. [perDp] is the number of cells in a dp.
  */
-internal class CellRaster(val width: Int, val height: Int, val perDp: Float) {
-    val pixels = IntArray(width * height)
+internal class CellRaster(
+    val width: Int,
+    val height: Int,
+    val perDp: Float,
+    /** Empty, and at least large enough. */
+    val pixels: IntArray = IntArray(width * height)
+) {
 
     fun cells(dp: Float): Int = (dp * perDp).roundToInt()
 

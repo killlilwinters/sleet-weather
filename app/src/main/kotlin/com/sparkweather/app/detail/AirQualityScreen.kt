@@ -20,7 +20,7 @@ import com.sparkweather.core.model.DetailDay
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-private fun aqiColor(aqi: Float): Int = when {
+internal fun aqiColor(aqi: Float): Int = when {
     aqi <= 20f -> 0xFF45D6C8.toInt()
     aqi <= 40f -> 0xFF4CE07A.toInt()
     aqi <= 60f -> 0xFFFFE055.toInt()
@@ -116,7 +116,7 @@ internal fun AirQualitySections(ctx: SheetContext, day: DetailDay) {
 }
 
 @StringRes
-private fun aqiAdviceRes(aqi: Int): Int = when {
+internal fun aqiAdviceRes(aqi: Int): Int = when {
     aqi <= 40 -> R.string.aqi_advice_good
     aqi <= 60 -> R.string.aqi_advice_moderate
     aqi <= 80 -> R.string.aqi_advice_poor

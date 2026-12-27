@@ -152,6 +152,10 @@ internal class GlassDropSimulation(seed: Int = 0x0D120B5) {
     /** Makes each outline its own. */
     val shape = IntArray(MAX_DROPS)
 
+    /** A droplet that fog leaves takes water from the air until it has [mistGoal] of it, and then stays for a while. */
+    private val mistGoal = FloatArray(MAX_DROPS)
+    private val mistFor = FloatArray(MAX_DROPS)
+
     private val grip = FloatArray(MAX_DROPS)
     private val stuckFor = FloatArray(MAX_DROPS)
     private val sinceBead = FloatArray(MAX_DROPS)
@@ -209,6 +213,10 @@ internal class GlassDropSimulation(seed: Int = 0x0D120B5) {
     var dried = 0f
         private set
     var ranOff = 0f
+        private set
+
+    /** And what the glass took from the air in fog. */
+    var condensed = 0f
         private set
 
     /** True while something moves or changes shape: there is a new picture every frame. */
@@ -275,9 +283,24 @@ internal class GlassDropSimulation(seed: Int = 0x0D120B5) {
     fun rainHit(px: Float, py: Float, strength: Float) {
         val force = strength.coerceIn(0f, 1f)
         val size = (HIT_RADIUS_LIGHT + (HIT_RADIUS_HEAVY - HIT_RADIUS_LIGHT) * force) * rng.range(0.78f, 1.22f)
+        if (!splash(px, py, size, force, throws = true)) return
+        feel(0.35f + 0.65f * force * rng.range(0.35f, 1f), isSnow = false)
+    }
+
+    /**
+     * The same for a drop whose size and speed are known, see [FallAround]: [size] is its radius on
+     * the glass, [force], 0..1, how hard it hits, and [felt] how strongly. What it does then is no
+     * different. A drop too small or too slow to splash throws nothing out.
+     */
+    fun rainHit(px: Float, py: Float, size: Float, force: Float, felt: Float) {
+        if (splash(px, py, size, force.coerceIn(0f, 1f), throws = force > SPLASHES_FROM)) feel(felt, isSnow = false)
+    }
+
+    /** False if the glass had no room for it. */
+    private fun splash(px: Float, py: Float, size: Float, force: Float, throws: Boolean): Boolean {
         var water = CAP_VOLUME * size * size * size
 
-        val thrown = (1f + force * 4.5f * rng.next() + rng.next()).toInt()
+        val thrown = if (throws) (1f + force * 4.5f * rng.next() + rng.next()).toInt() else 0
         val turn = rng.next() * TWO_PI
         for (n in 0 until thrown) {
             val part = water * rng.range(0.006f, 0.02f)
@@ -301,15 +324,29 @@ internal class GlassDropSimulation(seed: Int = 0x0D120B5) {
             stuckFor[into] = 0f
         } else {
             val i = newDrop(px, py, water)
-            if (i < 0) return
+            if (i < 0) return false
             wobble[i] = splash
             crown[i] = 1f
         }
-        feel(0.35f + 0.65f * force * rng.range(0.35f, 1f), isSnow = false)
+        return true
     }
 
     /** A drop of [radius] at rest at ([px], [py]), as if it had always been there. Returns it, or -1. */
     fun place(px: Float, py: Float, radius: Float): Int = newDrop(px, py, CAP_VOLUME * radius * radius * radius)
+
+    /**
+     * Fog settles at ([px], [py]): a droplet comes out of nothing there, grows to [radius] and is left
+     * alone for [seconds], then dries like any other. Not a hit: nothing splashes and nothing is felt.
+     */
+    fun condense(px: Float, py: Float, radius: Float, seconds: Float) {
+        if (dropAt(px, py) >= 0) return
+        val seed = CAP_VOLUME * MIST_SEED * MIST_SEED * MIST_SEED
+        val i = newDrop(px, py, seed)
+        if (i < 0) return
+        condensed += seed
+        mistGoal[i] = CAP_VOLUME * radius * radius * radius
+        mistFor[i] = seconds
+    }
 
     /** A hit that leaves nothing behind: one of the many drops of a downpour, seen for a moment. */
     fun ripple(px: Float, py: Float) {
@@ -415,6 +452,7 @@ internal class GlassDropSimulation(seed: Int = 0x0D120B5) {
         nextBead[i] = rng.range(BEAD_EVERY_LEAST, BEAD_EVERY_MOST)
         isFed[i] = false
         isMoving[i] = false
+        mistFor[i] = 0f
         setVolume(i, water)
         isBusy = true
         hasWater = true
@@ -493,7 +531,16 @@ internal class GlassDropSimulation(seed: Int = 0x0D120B5) {
                 busy = true
             }
 
-            if (!isFed[i]) {
+            // Once something has run into it, it is a drop like any other
+            if (mistFor[i] > 0f && volume[i] < mistGoal[i] * 1.02f) {
+                // So slowly that it needs no new picture of its own, see GlassDrops
+                mistFor[i] -= dt
+                val more = (mistGoal[i] - volume[i]) * (1f - exp(-dt / MIST_GROWS_S))
+                if (more > 0f) {
+                    condensed += more
+                    setVolume(i, volume[i] + more)
+                }
+            } else if (!isFed[i]) {
                 val r = radius[i]
                 val shrinks = (DRIES + DRIES_SMALL / (1f + r * r / (DRIES_SMALL_UP_TO * DRIES_SMALL_UP_TO))) * dryness
                 val next = r - shrinks * dt
@@ -787,6 +834,9 @@ internal class GlassDropSimulation(seed: Int = 0x0D120B5) {
         private const val HIT_RADIUS_LIGHT = 5.8f
         private const val HIT_RADIUS_HEAVY = 11.5f
 
+        /** Below this force a drop keeps together. */
+        private const val SPLASHES_FROM = 0.2f
+
         /** A hit within this share of a drop's radius goes into it. */
         private const val LANDS_ON = 0.95f
 
@@ -822,6 +872,10 @@ internal class GlassDropSimulation(seed: Int = 0x0D120B5) {
         private const val DRIES_SMALL = 0.5f
         private const val DRIES_SMALL_UP_TO = 3f
         private const val GONE_BELOW = 0.45f
+
+        /** A droplet of fog as it is first seen, dp, and how it grows. */
+        private const val MIST_SEED = 0.5f
+        private const val MIST_GROWS_S = 2.5f
 
         /** From this many drops on, each further one makes all of them dry faster. */
         private const val CROWDED = 36

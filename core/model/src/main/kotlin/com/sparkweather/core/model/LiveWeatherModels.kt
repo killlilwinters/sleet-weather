@@ -39,8 +39,15 @@ data class SavedLocation(
     val isCurrentLocation: Boolean = false,
     val sortOrder: Int = 0,
     /** IATA code when the place was added as an airport, else empty. */
-    val airportCode: String = ""
-)
+    val airportCode: String = "",
+    /** 0 if the search does not know it. Null in places saved by older versions, and for where the phone is. */
+    val population: Int? = null
+) {
+    /** False for "My Location" until the phone has been located: then it is only a stand-in. */
+    val isLocated: Boolean
+        get() = !isCurrentLocation ||
+            latitude != DefaultLocations.losAngeles.latitude || longitude != DefaultLocations.losAngeles.longitude
+}
 
 @Serializable
 data class GeocodingResult(
@@ -53,12 +60,25 @@ data class GeocodingResult(
     /** Empty for airports: the forecast reports the zone once the place has been fetched. */
     val timezoneId: String,
     val iata: String = "",
-    val icao: String = ""
+    val icao: String = "",
+    val population: Int = 0
 ) {
     val isAirport: Boolean get() = iata.isNotEmpty()
 
     /** The id a saved location made from this result gets. */
     val locationId: String get() = if (isAirport) "air_$iata" else "geo_$id"
+
+    fun toLocation(): SavedLocation = SavedLocation(
+        id = locationId,
+        name = name,
+        airportCode = iata,
+        admin1 = admin1,
+        country = country,
+        latitude = latitude,
+        longitude = longitude,
+        timezoneId = timezoneId,
+        population = population
+    )
 }
 
 @Serializable
@@ -106,7 +126,9 @@ data class CurrentWeatherMetrics(
     val conditionLabel: String,
     val condition: WeatherCondition,
     val cloudCoverFraction: Float,
+    /** mm of water an hour, snow as water too. */
     val precipMmHr: Float,
+    /** The same as a share from 0 to 1, see [FallRate]. */
     val precipIntensityNorm: Float,
     val precip24hMm: Float?,
     val windSpeedMs: Float?,
@@ -152,7 +174,12 @@ data class WeatherSnapshot(
         windSpeed = ((current.windSpeedMs ?: 0f) / 10f).coerceIn(0.12f, 1.5f),
         lightningFlash = lightningFlash,
         moonPhase = astronomy.moonPhase,
-        dayProgress = WeatherSceneState.dayProgress(astronomy.sunriseEpochSec, astronomy.sunsetEpochSec, astronomy.nowEpochSec)
+        dayProgress = WeatherSceneState.dayProgress(astronomy.sunriseEpochSec, astronomy.sunsetEpochSec, astronomy.nowEpochSec),
+        windMs = current.windSpeedMs,
+        gustMs = current.windGustMs,
+        windFromDeg = current.windDirDeg,
+        tempC = current.tempExactC ?: current.tempC?.toFloat(),
+        humidityPct = current.humidityPct
     )
 }
 
@@ -216,11 +243,18 @@ data class AppPreferences(
     /** Rain and snow lean with the phone, and land on the glass once the screen faces the ground. */
     val gravityEffects: Boolean = true,
     /** A local pixel-art skyline in the space above the first forecast card. */
-    val cityLandmarks: Boolean = false
+    val cityLandmarks: Boolean = false,
+    /** Order and sizes of the cards on every city's page. */
+    val cardLayout: CardLayout = CardLayout(),
+    /** Rain, snow and fog stand around the viewer, and the phone looks into them. Only with [gravityEffects]. */
+    val compassEffects: Boolean = false
 )
 
 object DefaultLocations {
     const val MY_LOCATION_ID = "my_location"
+
+    /** The name of the phone's place when Android has none for it. Shown translated. */
+    const val UNNAMED = "My Location"
 
     /** Stands in for the user's own place until the phone has been located. */
     val losAngeles = SavedLocation(
@@ -267,6 +301,14 @@ object DefaultLocations {
         timezoneId = "Atlantic/Reykjavik",
         sortOrder = 3
     )
+
+    /** The id the search has for a city: those of the first list have ids of their own. */
+    fun searchId(id: String): String = when (id) {
+        kyiv.id -> "geo_703448"
+        tokyo.id -> "geo_1850147"
+        reykjavik.id -> "geo_3413829"
+        else -> id
+    }
 
     fun initialList(): List<SavedLocation> = listOf(losAngeles, kyiv, tokyo, reykjavik)
 

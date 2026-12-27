@@ -284,10 +284,17 @@
 
     <string name="dock_weather_map_cd">Værkart</string>
     <string name="dock_pages_cd">Sted %1$d av %2$d, %3$s. Min posisjon og oppdatering</string>
+    <string name="cards_restore_cd">Gjenopprett standardkortene</string>
+    <string name="cards_size_small">Liten størrelse</string>
+    <string name="cards_size_wide">Bred størrelse</string>
+    <string name="cards_size_large">Stor størrelse</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d av %3$d</string>
     <string name="dock_your_cities_cd">Dine steder</string>
 
     <string name="footer_report_issue_title">Rapporter et problem</string>
     <string name="footer_report_issue_body">Har du problemer med appen? Du kan melde fra på GitHub-siden vår og hjelpe oss med å gjøre Spark bedre.</string>
+    <string name="footer_arrange_cards">Ordne kort</string>
     <string name="footer_open_in_maps">Åpne i Kart</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Værdata fra\u0020</string>
@@ -378,9 +385,21 @@
     <string name="card_pressure_trend_cd">Lufttrykk %1$s, %2$s</string>
 
     <string name="card_wave_height">BØLGEHØYDE</string>
+    <string name="waves_switch">Vis ved havet</string>
+    <string name="waves_place_off">Slått av i alle byer.</string>
+    <string name="waves_place_inland">Ikke noe hav nær denne byen. Kortet vises ved kysten.</string>
+    <string name="waves_place_no_reading">Ingen bølgehøyde akkurat nå. Kortet kommer tilbake av seg selv.</string>
     <string name="card_wind_map_title">VINDKART</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Høyeste</string>
+    <string name="card_figure_lowest">Laveste</string>
+    <string name="card_figure_gust">Sterkeste kast</string>
+    <string name="card_figure_last_24h">Siste 24 t</string>
+    <string name="card_figure_next_24h">Neste 24 t</string>
+    <string name="card_figure_chance_today">Sjanse i dag</string>
+    <string name="card_figure_protection">Beskytt huden</string>
+    <string name="card_figure_protection_none">ikke nødvendig</string>
     <string name="note_not_saved">Ikke i det lagrede varselet.</string>
     <string name="note_feels_wind_colder">Vinden gjør at det føles kaldere.</string>
     <string name="note_feels_colder">Det føles kaldere enn det er.</string>
@@ -410,6 +429,8 @@
     <string name="locations_search_offline">Stedssøket er ikke tilgjengelig. Sjekk tilkoblingen.</string>
     <string name="locations_search_airports_only">Stedssøket er ikke tilgjengelig. Viser bare flyplasser.</string>
     <string name="locations_search_empty">Fant ingen byer eller flyplasser</string>
+    <string name="locations_in_list">Finnes allerede i listen din</string>
+    <string name="locations_you_are_here">Finnes allerede i listen din som «Min posisjon»</string>
     <string name="locations_airport_cd">Flyplass</string>
     <string name="locations_reorder_cd">Flytt %1$s</string>
     <string name="locations_move_up">Flytt opp</string>
@@ -444,6 +465,8 @@
     <string name="settings_frozen_glass_summary">Knappene iser til i kulden. Dra hardt i en av dem for å knuse isen.</string>
     <string name="settings_gravity_title">Tyngdekrafteffekter</string>
     <string name="settings_gravity_summary">Regn og snø faller dit du vipper telefonen. Hold den over deg, så lander de på skjermen.</string>
+    <string name="settings_compass_title">Kompasseffekter</string>
+    <string name="settings_compass_summary">Regn, snø og tåke er rundt deg, og telefonen er vinduet ditt. Snu deg, stå mot vinden eller gå mot den.</string>
     <string name="settings_section_appearance">Utseende</string>
     <string name="settings_preview_cd">Forhåndsvisning av glass</string>
     <string name="settings_preview_title">Forhåndsvisning</string>
@@ -958,7 +981,34 @@
     <string name="widget_medium_description">Været nå og de neste timene</string>
     <string name="widget_large_name">Vær · Værvarsel</string>
     <string name="widget_large_description">Været nå, de neste timene og dagene som kommer</string>
+    <string name="widget_daily_name">Vær · Dager</string>
+    <string name="widget_daily_description">I dag og de neste dagene for ett sted</string>
+    <string name="widget_details_name">Vær · Dine detaljer</string>
+    <string name="widget_details_description">Bare detaljene du velger, i din rekkefølge</string>
+    <string name="widget_tile_name">Vær · Ett kort</string>
+    <string name="widget_tile_description">Ett kort fra appen, for eksempel UV-indeks, vind eller solnedgang</string>
+    <string name="widget_moon_name">Månen</string>
+    <string name="widget_moon_description">Månen slik den står på himmelen over byen din</string>
+    <string name="widget_waves_name">Bølger</string>
+    <string name="widget_waves_description">Et vindu mot havet, med bølger så høye som akkurat nå</string>
     <string name="widget_config_title">Sted for widgeten</string>
+    <string name="widget_setup_title">Rediger widget</string>
+    <string name="widget_setup_preview">Forhåndsvisning av widgeten</string>
+    <string name="widget_setup_card">Kort</string>
+    <string name="widget_setup_details">Detaljer</string>
+    <string name="widget_setup_details_note">De vises i den rekkefølgen du velger dem, så mange som får plass. Uten detaljer er widgeten et vindu mot himmelen.</string>
+    <string name="widget_look_classic">Klassisk</string>
+    <string name="widget_look_sky">Himmel</string>
+    <string name="widget_look_glass">Glass</string>
+    <string name="widget_look_tinted">Tonet</string>
+    <string name="widget_look_classic_note">Widgeten slik den alltid har sett ut.</string>
+    <string name="widget_look_sky_note">Himmelen over byen, tegnet som i appen.</string>
+    <string name="widget_look_glass_note">Bakgrunnen din skinner gjennom. Android lar ingen widget gjøre den uskarp eller bøye den.</string>
+    <string name="widget_look_tinted_note">Glass i fargene fra bakgrunnen din.</string>
+    <string name="widget_setup_app_pixels">Samme piksler som appen</string>
+    <string name="widget_setup_app_pixels_note">Følger pikselstørrelsen i appens innstillinger</string>
+    <string name="widget_setup_moving">Vann i bevegelse</string>
+    <string name="widget_setup_moving_note">Står stille ved batterisparing og når animasjoner er av</string>
     <string name="widget_app_name">Spark</string>
     <string name="widget_choose_city">Trykk for å velge sted</string>
     <string name="widget_city_removed">Stedet er fjernet</string>
@@ -968,9 +1018,15 @@
     <string name="widget_no_data_detail">Ingen data ennå. Lastes inn når du er på nett.</string>
     <string name="widget_no_hourly">Ingen data time for time</string>
     <string name="widget_high_low">Maks %1$s Min %2$s</string>
+    <string name="widget_rain_until">Regn til %1$s</string>
+    <string name="widget_snow_until">Snø til %1$s</string>
+    <string name="widget_rain_from">Regn fra %1$s</string>
+    <string name="widget_snow_from">Snø fra %1$s</string>
+    <string name="widget_no_sea">Ikke noe hav nær %1$s</string>
     <string name="widget_updated_today">Oppdatert %1$s</string>
     <string name="widget_updated_day">Oppdatert %1$s %2$s</string>
     <string name="widget_cd_summary">%1$s, %2$s, %3$s. Maks %4$s, min %5$s.</string>
+    <string name="widget_cd_value">%1$s: %2$s.</string>
     <string name="widget_cd_waves">Bølgehøyde: %1$s.</string>
     <string name="widget_cd_next_hours">Neste timer: %1$s.</string>
     <string name="widget_cd_next_days">Neste dager: %1$s.</string>

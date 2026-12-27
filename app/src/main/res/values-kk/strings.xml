@@ -284,10 +284,17 @@
 
     <string name="dock_weather_map_cd">Ауа райы картасы</string>
     <string name="dock_pages_cd">Қала: %1$d, барлығы %2$d, %3$s. Менің орным және жаңарту</string>
+    <string name="cards_restore_cd">Стандартты карталарды қайтару</string>
+    <string name="cards_size_small">Шағын өлшем</string>
+    <string name="cards_size_wide">Кең өлшем</string>
+    <string name="cards_size_large">Үлкен өлшем</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
     <string name="dock_your_cities_cd">Қалаларыңыз</string>
 
     <string name="footer_report_issue_title">Ақау туралы хабарлау</string>
     <string name="footer_report_issue_body">Қолданбада ақау шықты ма? GitHub парақшамызға жазыңыз, сол арқылы Spark қолданбасын жақсартуға көмектесесіз.</string>
+    <string name="footer_arrange_cards">Карталарды реттеу</string>
     <string name="footer_open_in_maps">Картадан ашу</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Ауа райы:\u0020</string>
@@ -378,9 +385,21 @@
     <string name="card_pressure_trend_cd">Қысым %1$s, %2$s</string>
 
     <string name="card_wave_height">ТОЛҚЫН БИІКТІГІ</string>
+    <string name="waves_switch">Теңіз жағасында көрсету</string>
+    <string name="waves_place_off">Барлық қалада өшірілген.</string>
+    <string name="waves_place_inland">Бұл қаланың жанында теңіз жоқ. Карта жағалауда пайда болады.</string>
+    <string name="waves_place_no_reading">Қазір толқын биіктігі жоқ. Карта өзі қайта келеді.</string>
     <string name="card_wind_map_title">ЖЕЛ КАРТАСЫ</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Ең жоғары</string>
+    <string name="card_figure_lowest">Ең төмен</string>
+    <string name="card_figure_gust">Ең күшті екпін</string>
+    <string name="card_figure_last_24h">Соңғы 24 сағ</string>
+    <string name="card_figure_next_24h">Келесі 24 сағ</string>
+    <string name="card_figure_chance_today">Бүгін ықтималдық</string>
+    <string name="card_figure_protection">Теріні қорғау</string>
+    <string name="card_figure_protection_none">қажет емес</string>
     <string name="note_not_saved">Сақталған болжамда жоқ.</string>
     <string name="note_feels_wind_colder">Жел әсерінен суығырақ сезіледі.</string>
     <string name="note_feels_colder">Нақтысынан суығырақ сезіледі.</string>
@@ -410,6 +429,8 @@
     <string name="locations_search_offline">Қала іздеу қолжетімсіз. Байланысты тексеріңіз.</string>
     <string name="locations_search_airports_only">Қала іздеу қолжетімсіз. Тек әуежайлар көрсетілген.</string>
     <string name="locations_search_empty">Ондай қала не әуежай табылмады</string>
+    <string name="locations_in_list">Тізіміңізде бар</string>
+    <string name="locations_you_are_here">Тізіміңізде «Менің орным» ретінде бар</string>
     <string name="locations_airport_cd">Әуежай</string>
     <string name="locations_reorder_cd">Ретін өзгерту: %1$s</string>
     <string name="locations_move_up">Жоғары жылжыту</string>
@@ -444,6 +465,8 @@
     <string name="settings_frozen_glass_summary">Аязда түймелерге мұз қатады. Мұзды жару үшін түймені қатты тартыңыз.</string>
     <string name="settings_gravity_title">Тартылыс эффектілері</string>
     <string name="settings_gravity_summary">Жаңбыр мен қар телефон еңкейген жаққа қарай жауады. Телефонды төбеңізге көтерсеңіз, олар экранға түседі.</string>
+    <string name="settings_compass_title">Компас эффектілері</string>
+    <string name="settings_compass_summary">Жаңбыр, қар және тұман сізді қоршап тұрады, ал телефон — сіздің терезеңіз. Бұрылыңыз, желге қарап тұрыңыз немесе оған қарсы жүріңіз.</string>
     <string name="settings_section_appearance">Көрініс</string>
     <string name="settings_preview_cd">Шыны үлгісі</string>
     <string name="settings_preview_title">Үлгі</string>
@@ -958,7 +981,34 @@
     <string name="widget_medium_description">Қазіргі ауа райы және келесі сағаттар</string>
     <string name="widget_large_name">Ауа райы · Болжам</string>
     <string name="widget_large_description">Қазіргі ауа райы, келесі сағаттар мен алдағы күндер</string>
+    <string name="widget_daily_name">Ауа райы · Күндер</string>
+    <string name="widget_daily_description">Бір қала үшін бүгін және келесі күндер</string>
+    <string name="widget_details_name">Ауа райы · Деректеріңіз</string>
+    <string name="widget_details_description">Тек өзіңіз таңдаған деректер, өз ретіңізбен</string>
+    <string name="widget_tile_name">Ауа райы · Бір карта</string>
+    <string name="widget_tile_description">Қолданбаның бір картасы, мысалы УК индексі, жел немесе күннің батуы</string>
+    <string name="widget_moon_name">Ай</string>
+    <string name="widget_moon_description">Қалаңыздың аспанындағы Ай</string>
+    <string name="widget_waves_name">Толқындар</string>
+    <string name="widget_waves_description">Теңізге ашылған терезе, толқындар дәл қазіргідей биік</string>
     <string name="widget_config_title">Виджет қаласы</string>
+    <string name="widget_setup_title">Виджетті өзгерту</string>
+    <string name="widget_setup_preview">Виджеттің алдын ала көрінісі</string>
+    <string name="widget_setup_card">Карта</string>
+    <string name="widget_setup_details">Деректер</string>
+    <string name="widget_setup_details_note">Таңдаған ретпен, сыйғанынша көрсетіледі. Ештеңе таңдалмаса, виджет аспанға ашылған терезе болады.</string>
+    <string name="widget_look_classic">Классика</string>
+    <string name="widget_look_sky">Аспан</string>
+    <string name="widget_look_glass">Шыны</string>
+    <string name="widget_look_tinted">Түрлі түсті</string>
+    <string name="widget_look_classic_note">Виджет бұрынғы қалпында.</string>
+    <string name="widget_look_sky_note">Қала үстіндегі аспан, қолданбадағыдай салынған.</string>
+    <string name="widget_look_glass_note">Тұсқағазыңыз көрініп тұрады. Android ешбір виджетке оны бұлдыратуға не бүгуге рұқсат бермейді.</string>
+    <string name="widget_look_tinted_note">Тұсқағазыңыздың түсіндегі шыны.</string>
+    <string name="widget_setup_app_pixels">Пиксельдер қолданбадағыдай</string>
+    <string name="widget_setup_app_pixels_note">Қолданба баптауларындағы пиксель өлшемі</string>
+    <string name="widget_setup_moving">Қозғалмалы су</string>
+    <string name="widget_setup_moving_note">Батарея үнемделгенде және анимация өшірулі кезде тоқтайды</string>
     <string name="widget_app_name">Spark</string>
     <string name="widget_choose_city">Қала таңдау үшін түртіңіз</string>
     <string name="widget_city_removed">Қала жойылды</string>
@@ -968,9 +1018,15 @@
     <string name="widget_no_data_detail">Әзірге дерек жоқ. Желіге қосылғанда жүктеледі.</string>
     <string name="widget_no_hourly">Сағаттық дерек жоқ</string>
     <string name="widget_high_low">Макс:%1$s Мин:%2$s</string>
+    <string name="widget_rain_until">Жаңбыр: %1$s дейін</string>
+    <string name="widget_snow_until">Қар: %1$s дейін</string>
+    <string name="widget_rain_from">Жаңбыр: %1$s бастап</string>
+    <string name="widget_snow_from">Қар: %1$s бастап</string>
+    <string name="widget_no_sea">%1$s: маңында теңіз жоқ</string>
     <string name="widget_updated_today">Жаңартылды %1$s</string>
     <string name="widget_updated_day">Жаңартылды %1$s %2$s</string>
     <string name="widget_cd_summary">%1$s, %2$s, %3$s. Ең жоғарысы %4$s, ең төмені %5$s.</string>
+    <string name="widget_cd_value">%1$s: %2$s.</string>
     <string name="widget_cd_waves">Толқын биіктігі: %1$s.</string>
     <string name="widget_cd_next_hours">Келесі сағаттар: %1$s.</string>
     <string name="widget_cd_next_days">Келесі күндер: %1$s.</string>

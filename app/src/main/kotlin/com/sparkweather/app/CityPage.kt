@@ -1,5 +1,6 @@
 package com.sparkweather.app
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -11,15 +12,24 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.sparkweather.app.cards.CardBoard
+import com.sparkweather.app.cards.CardBoardLayout
+import com.sparkweather.app.cards.CardEditing
+import com.sparkweather.app.cards.arrangesCards
 import com.sparkweather.app.detail.DetailStore
 import com.sparkweather.app.detail.unitFormat
 import com.sparkweather.app.map.MapMorph
@@ -32,8 +42,10 @@ import com.sparkweather.core.model.AppPreferences
 import com.sparkweather.core.model.DetailMetric
 import com.sparkweather.core.model.DetailRequest
 import com.sparkweather.core.model.ForecastTab
+import com.sparkweather.core.model.PageCard
 import com.sparkweather.core.model.SampleWeatherData
 import com.sparkweather.core.model.SavedLocation
+import com.sparkweather.core.model.SizedCard
 import com.sparkweather.core.model.WeatherCondition
 import com.sparkweather.core.model.WeatherMapLayer
 import com.sparkweather.core.model.WeatherSnapshot
@@ -51,6 +63,9 @@ internal val CardGap = 10.dp
 @Composable
 internal fun CityPage(
     assembly: PageAssembly,
+    /** What is on the page, of which most is given in parts below. */
+    content: PageContent,
+    editing: CardEditing,
     location: SavedLocation,
     mapPins: List<PinSpace>,
     snapshot: WeatherSnapshot,
@@ -64,6 +79,8 @@ internal fun CityPage(
     note: String?,
     /** Null where nothing stretches. Drawn around the whole pager, not here. */
     overscroll: OverscrollEffect?,
+    onArrange: (cards: List<SizedCard>, moved: PageCard) -> Unit,
+    onShowWaves: (Boolean) -> Unit,
     onSelectTab: (ForecastTab) -> Unit,
     onOpenDetail: (DetailRequest) -> Unit,
     onOpenMap: (MapOrigin, WeatherMapLayer) -> Unit
@@ -77,11 +94,30 @@ internal fun CityPage(
     val scroll = rememberScrollState()
     val pinLine = remember(scroll) { CardPinLine { scroll.value } }
 
-    val hasWeather = demoOverride != null || snapshot.isLive
+    val hasWeather = content.hasWeather
+    val plan = content.plan
     val parts = assembly.parts(isScrolled = { scroll.value > 0 })
-        .coerceAtMost(if (hasWeather) CityPagePart.COUNT else CityPagePart.HOURS)
+        .coerceAtMost(if (hasWeather) PageAssembly.COMPLETE else PagePlan.HEADER)
+
+    val board = remember(scroll) { CardBoard(content.rows, scroll) }
+    val view = LocalView.current
+    val dockTop = with(LocalDensity.current) { windowHeight - Dock.cover(navigationBar).toPx() }
+    val arranged by rememberUpdatedState(onArrange)
+    SideEffect {
+        board.viewTop = { pinLine.linePx }
+        board.viewBottom = { dockTop }
+        // Somebody sees it only on a page in view that is not still being put together
+        board.update(if (board.isEditing) content.rowsToArrange else content.rows, moves = assembly.isComplete && assembly.isSeen)
+    }
+    DisposableEffect(board, editing, view) {
+        board.onLift = { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+        board.onStep = { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+        board.onArranged = { cards, moved -> arranged(cards, moved) }
+        onDispose { if (editing.board === board) editing.stop() }
+    }
+
     // A page that was left scrolled down must not lose its place while it is still too short for it
-    val room = if (parts >= CityPagePart.COUNT) {
+    val room = if (parts >= plan.size) {
         Modifier
     } else {
         val restored = remember(scroll) { Snapshot.withoutReadObservation { scroll.value } }
@@ -95,10 +131,11 @@ internal fun CityPage(
                 .verticalScroll(state = scroll, overscrollEffect = overscroll)
                 .then(room)
                 .onPlaced { pinLine.content = it }
+                .then(if (hasWeather) Modifier.arrangesCards(board, editing) else Modifier)
                 .padding(top = statusBar + 18.dp, bottom = Dock.cover(navigationBar), start = CardSide, end = CardSide),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (parts > CityPagePart.HEADER) {
+            if (parts >= PagePlan.HEADER) {
                 CollapsingWeatherHeader(
                     snapshot = snapshot,
                     demoOverride = demoOverride,
@@ -122,86 +159,71 @@ internal fun CityPage(
 
             // All but the header makes way for the map
             Column(modifier = Modifier.fadesBehindMap(mapMorph), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (parts > CityPagePart.HOURS) {
-                    HourlyForecastCard(
-                        selectedTab = forecastTab,
-                        onSelectTab = onSelectTab,
-                        onOpenDetail = { onOpenDetail(DetailRequest(forecastTab.detailMetric)) },
-                        hours = hours,
-                        sunEvents = sunEvents,
-                        timezoneId = snapshot.location.timezoneId,
-                        useFahrenheit = prefs.useFahrenheit,
-                        windUnit = prefs.windUnit,
-                        isWhole = parts > CityPagePart.MORE_HOURS
-                    )
-                }
-                if (parts > CityPagePart.DAYS) {
-                    Spacer(modifier = Modifier.height(CardGap))
-                    TenDayForecastCard(
-                        selectedTab = forecastTab,
-                        onOpenDay = { onOpenDetail(DetailRequest(forecastTab.detailMetric, it)) },
-                        items = days,
-                        nowC = demoOverride?.defaultTempC ?: snapshot.current.tempC,
-                        timezoneId = snapshot.location.timezoneId,
-                        useFahrenheit = prefs.useFahrenheit,
-                        windUnit = prefs.windUnit,
-                        units = units,
-                        isWhole = parts > CityPagePart.MORE_DAYS
-                    )
-                }
-                if (parts > CityPagePart.MAP) {
-                    Spacer(modifier = Modifier.height(CardGap))
-                    if (forecastTab == ForecastTab.WIND) {
-                        WindMapCard(location, prefs, snapshot) { onOpenMap(it, WeatherMapLayer.WIND) }
-                    } else {
-                        PrecipitationMapCard(
-                            location = location,
-                            pins = mapPins,
-                            prefs = prefs,
-                            snapshot = snapshot,
-                            morph = mapMorph,
-                            onOpen = { onOpenMap(it, WeatherMapLayer.PRECIPITATION) }
-                        )
-                    }
-                }
-                if (parts > CityPagePart.WAVES && demoOverride == null) {
-                    // Asked of a reading and not of the minute: the card comes and goes with the data only,
-                    // which waits for the end of a swipe
-                    val waves = remember(snapshot) {
-                        snapshot.waves?.takeIf {
-                            it.coversHour(snapshot.hourly.firstOrNull()?.epochSec ?: (System.currentTimeMillis() / 1000))
+                if (hasWeather) {
+                    CardBoardLayout(board, isBuilt = { plan.has(it, parts) }, page = { pinLine.content }) { card ->
+                        when (card) {
+                            PageCard.HOURS -> HourlyForecastCard(
+                                selectedTab = forecastTab,
+                                onSelectTab = onSelectTab,
+                                onOpenDetail = { onOpenDetail(DetailRequest(forecastTab.detailMetric)) },
+                                hours = hours,
+                                sunEvents = sunEvents,
+                                timezoneId = snapshot.location.timezoneId,
+                                useFahrenheit = prefs.useFahrenheit,
+                                windUnit = prefs.windUnit,
+                                isWhole = plan.isWhole(card, parts)
+                            )
+                            PageCard.DAYS -> TenDayForecastCard(
+                                selectedTab = forecastTab,
+                                onOpenDay = { onOpenDetail(DetailRequest(forecastTab.detailMetric, it)) },
+                                items = days,
+                                nowC = demoOverride?.defaultTempC ?: snapshot.current.tempC,
+                                timezoneId = snapshot.location.timezoneId,
+                                useFahrenheit = prefs.useFahrenheit,
+                                windUnit = prefs.windUnit,
+                                units = units,
+                                isWhole = plan.isWhole(card, parts),
+                                isFirst = plan.above(card) == 0f
+                            )
+                            PageCard.MAP -> if (forecastTab == ForecastTab.WIND) {
+                                WindMapCard(location, prefs, snapshot) { onOpenMap(it, WeatherMapLayer.WIND) }
+                            } else {
+                                PrecipitationMapCard(
+                                    location = location,
+                                    pins = mapPins,
+                                    prefs = prefs,
+                                    snapshot = snapshot,
+                                    morph = mapMorph,
+                                    onOpen = { onOpenMap(it, WeatherMapLayer.PRECIPITATION) }
+                                )
+                            }
+                            PageCard.WAVES -> WaveHeightCard(
+                                waves = snapshot.waves,
+                                state = content.waveCard,
+                                units = units,
+                                onSwitch = onShowWaves.takeIf { board.isEditing },
+                                onOpen = { onOpenDetail(DetailRequest(DetailMetric.WAVES)) }
+                            )
+                            else -> MetricPageCard(
+                                card = card,
+                                snapshot = snapshot,
+                                windUnit = prefs.windUnit,
+                                units = units,
+                                detailStore = detailStore,
+                                isSouthernHemisphere = location.latitude < 0.0,
+                                onOpenDetail = { onOpenDetail(DetailRequest(it)) }
+                            )
                         }
                     }
-                    if (waves != null) {
-                        WaveHeightCard(waves, units) { onOpenDetail(DetailRequest(DetailMetric.WAVES)) }
-                    }
                 }
-                if (parts > CityPagePart.METRICS) {
-                    Spacer(modifier = Modifier.height(CardGap))
-                    WeatherBentoGrid(
-                        metrics = snapshot.current,
-                        astronomy = snapshot.astronomy,
-                        airQuality = snapshot.airQuality,
-                        daily = snapshot.daily,
-                        sunEvents = snapshot.sunEvents,
-                        timezoneId = snapshot.location.timezoneId,
-                        windUnit = prefs.windUnit,
-                        units = units,
-                        normals = detailStore.todaysNormals(snapshot.location),
-                        normalsLoading = detailStore.isLoadingClimate(snapshot.location),
-                        onAveragesShown = { detailStore.requestClimate(snapshot.location) },
-                        averagesKey = remember(snapshot) { snapshot.location to snapshot.fetchedAtEpochMs },
-                        todayHighC = snapshot.current.highC?.toFloat()?.takeIf { snapshot.fetchedAtEpochMs > 0L },
-                        isSouthernHemisphere = location.latitude < 0.0,
-                        rows = parts - CityPagePart.METRICS,
-                        onOpenDetail = { onOpenDetail(DetailRequest(it)) }
-                    )
-                }
-                if (parts > CityPagePart.FOOTER) {
+                if (plan.hasFooter(parts)) {
                     Spacer(modifier = Modifier.height(12.dp))
                     ReportIssueCard()
                     Spacer(modifier = Modifier.height(20.dp))
-                    OpenInMapsRow(location)
+                    FooterRows {
+                        ArrangeCardsRow { if (editing.mayStart()) editing.start(board) }
+                        OpenInMapsRow(location)
+                    }
                     Spacer(modifier = Modifier.height(20.dp))
                     DataCredits(note = note)
                 }

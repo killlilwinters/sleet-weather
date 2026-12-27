@@ -103,6 +103,7 @@ Thunderstorms mostly flash inside the clouds, with roughly one in five strikes b
 ### Tilt, Water on the Glass & Frozen Buttons
 
 - **Gravity Effects:** Rain and snow fall along the sideways tilt of your phone. Hold the phone above you with the screen facing down and drops land on the inside of the glass—splashing, pinning until they grow heavy enough to slide, refracting the scene behind them, and tapping lightly through haptics. Snowflakes melt from their tips into small droplets. The cards are glass too: they keep their content dry, and the water runs on behind their frost as a soft blur.
+- **Compass Effects** (off by default): Rain, snow, and fog stand in the world around you, with the real wind and millimeters of the forecast, and the phone is the window into them. Face the wind and drops hit the glass; turn your back to it and they fly away from you.
 - **Frozen Glass:** When a city is below 0 °C, the glass buttons in its dock ice over. Pull a button firmly past a normal tap to crack the frost for the rest of the session.
 
 <p align="center">
@@ -127,6 +128,7 @@ Tap the map card to morph into a full-screen interactive map rendered from OpenF
 ### 3D Moon & Detail Sheets
 
 - **Moon:** An analytic ray-sphere Moon with real near-side maria, craters, Tycho and Copernicus ejecta rays, and Earthshine, tilted for your location. Spin the haptic dial or pick any date in the calendar to inspect phases, illumination, and rise/set times across the year.
+- **Your own page:** Hold a card to pick it up, drag it anywhere, and pull its corner to make it wide or large. The others make room, the glass stretches with your finger, and larger cards show more: hourly charts, the arc of the sun, a bigger Moon.
 - **Detail sheets:** Tap any metric card—Air Quality, Feels Like / Conditions, Wind, Sun Path, UV Index, Averages (compared against 1970–present ERA5 climate normals), Precipitation, Visibility, Humidity, or Pressure—for hourly charts, day strips, and comparisons.
 - **Waves:** Cities by the sea, or by a big lake, get a Wave Height card with a five-day forecast behind it, and small wave badges on the maps and widgets. It appears only where and when there is a real wave forecast.
 
@@ -138,13 +140,22 @@ Tap the map card to morph into a full-screen interactive map rendered from OpenF
 
 ### Home-Screen Widgets
 
-Three resizable pixel-art home-screen widgets—**Weather · Small**, **Weather · Hourly**, and **Weather · Forecast**—rendered cleanly to bitmaps from your cached forecasts and refreshed in the background.
+Eight pixel-art widgets, drawn from the forecasts Spark has already stored:
+
+- **Weather · Small, Hourly and Forecast:** the forecast in three sizes. They keep the look they have always had until you choose another.
+- **Weather · Days:** the coming days at a glance.
+- **Weather · Your Details:** a city with the measurements you pick, in your order.
+- **Weather · Single Card:** any card of the app as a widget of its own, from a round gauge on a single cell to a wide card with the coming hours.
+- **Moon:** its phase as it hangs in your sky, with the next moonrise or moonset.
+- **Waves:** a window onto a moving sea, with waves as high as the forecast says and lit by the real sun or moon.
+
+Touch and hold a widget to edit it: its city, its look (**Sky**, **Glass** or **Tinted** in the colors of your wallpaper), how clear the glass is, and its pixel size. Android gives widgets no way to blur or bend the wallpaper, so their glass is a simpler one than the app's. On Android 15 and later the widget picker shows your own city.
 
 ### Settings & Accessibility
 
 **Languages:** English, Ukrainian, Belarusian, Chinese (Simplified), Czech, Dutch, Estonian, French, German, Italian, Japanese, Kazakh, Korean, Latvian, Lithuanian, Norwegian, Polish, Portuguese, Slovak, Spanish (Spain and Latin America), Swedish and Turkish. Spark follows the phone's language, or the one chosen for it in Android's app settings. Corrections by native speakers are welcome.
 
-Open **Settings** from the city list's `•••` menu to adjust **Easier-to-Read Text** (switches smaller labels from DotGothic16 to Inter while keeping pixelated headings), **Glass Opacity** (from clear to frosted), **Pixel Size** (1×–4×), **Vibrations**, **Frozen Glass**, **Gravity Effects**, and **HDR (Experimental)**.
+Open **Settings** from the city list's `•••` menu to adjust **Easier-to-Read Text** (switches smaller labels from DotGothic16 to Inter while keeping pixelated headings), **Glass Opacity** (from clear to frosted), **Pixel Size** (1×–4×), **Vibrations**, **Frozen Glass**, **Gravity Effects**, **Compass Effects**, and **HDR (Experimental)**.
 
 Spark Weather follows Android's **Remove animations** setting (replacing morphs, stretches, lightning flashes, tilt/water-on-glass, and animated map overlays with calm fades) and includes TalkBack descriptions, roles, state announcements, and 48 dp touch targets across controls and widgets.
 

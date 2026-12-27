@@ -283,10 +283,17 @@
 
     <string name="dock_weather_map_cd">天气地图</string>
     <string name="dock_pages_cd">第 %1$d 个城市，共 %2$d 个，%3$s。我的位置和刷新</string>
+    <string name="cards_restore_cd">恢复标准卡片</string>
+    <string name="cards_size_small">小尺寸</string>
+    <string name="cards_size_wide">宽尺寸</string>
+    <string name="cards_size_large">大尺寸</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
     <string name="dock_your_cities_cd">你的城市</string>
 
     <string name="footer_report_issue_title">报告问题</string>
     <string name="footer_report_issue_body">使用中遇到问题？欢迎在我们的 GitHub 上提交 issue，帮助改进 Spark。</string>
+    <string name="footer_arrange_cards">排列卡片</string>
     <string name="footer_open_in_maps">在地图中打开</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">天气数据来自\u0020</string>
@@ -377,9 +384,21 @@
     <string name="card_pressure_trend_cd">气压 %1$s，%2$s</string>
 
     <string name="card_wave_height">浪高</string>
+    <string name="waves_switch">在海边显示</string>
+    <string name="waves_place_off">已在所有城市关闭。</string>
+    <string name="waves_place_inland">这座城市附近没有海。卡片会在沿海城市显示。</string>
+    <string name="waves_place_no_reading">目前没有浪高数据。卡片会自动恢复。</string>
     <string name="card_wind_map_title">风力地图</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">最高</string>
+    <string name="card_figure_lowest">最低</string>
+    <string name="card_figure_gust">最大阵风</string>
+    <string name="card_figure_last_24h">过去24小时</string>
+    <string name="card_figure_next_24h">未来24小时</string>
+    <string name="card_figure_chance_today">今日概率</string>
+    <string name="card_figure_protection">皮肤防护</string>
+    <string name="card_figure_protection_none">不需要</string>
     <string name="note_not_saved">已保存的预报中没有此项。</string>
     <string name="note_feels_wind_colder">有风，体感更冷。</string>
     <string name="note_feels_colder">体感比实际气温更冷。</string>
@@ -409,6 +428,8 @@
     <string name="locations_search_offline">无法搜索城市，请检查网络连接。</string>
     <string name="locations_search_airports_only">无法搜索城市，仅显示机场。</string>
     <string name="locations_search_empty">没有匹配的城市或机场</string>
+    <string name="locations_in_list">已在列表中</string>
+    <string name="locations_you_are_here">已在列表中，显示为“我的位置”</string>
     <string name="locations_airport_cd">机场</string>
     <string name="locations_reorder_cd">调整%1$s的顺序</string>
     <string name="locations_move_up">上移</string>
@@ -443,6 +464,8 @@
     <string name="settings_frozen_glass_summary">天冷时按钮会结冰。用力拉动按钮，就能把冰拉碎。</string>
     <string name="settings_gravity_title">重力效果</string>
     <string name="settings_gravity_summary">雨雪会朝手机倾斜的方向飘落。把手机举过头顶，雨雪会落在屏幕上。</string>
+    <string name="settings_compass_title">指南针效果</string>
+    <string name="settings_compass_summary">雨、雪和雾环绕在你周围，手机就是你的窗口。转过身，迎着风站立，或向前走去。</string>
     <string name="settings_section_appearance">外观</string>
     <string name="settings_preview_cd">玻璃预览</string>
     <string name="settings_preview_title">预览</string>
@@ -951,7 +974,34 @@
     <string name="widget_medium_description">当前天气和未来几小时的预报</string>
     <string name="widget_large_name">天气 · 预报</string>
     <string name="widget_large_description">当前天气、未来几小时和未来几天的预报</string>
+    <string name="widget_daily_name">天气 · 逐日</string>
+    <string name="widget_daily_description">一个城市的今天和未来几天</string>
+    <string name="widget_details_name">天气 · 自选项目</string>
+    <string name="widget_details_description">只显示你选择的项目，并按你的顺序排列</string>
+    <string name="widget_tile_name">天气 · 单张卡片</string>
+    <string name="widget_tile_description">应用中的一张卡片，例如紫外线指数、风或日落</string>
+    <string name="widget_moon_name">月亮</string>
+    <string name="widget_moon_description">你的城市上空此刻的月亮</string>
+    <string name="widget_waves_name">海浪</string>
+    <string name="widget_waves_description">一扇望向大海的窗，浪高与此刻一致</string>
     <string name="widget_config_title">小组件城市</string>
+    <string name="widget_setup_title">编辑小组件</string>
+    <string name="widget_setup_preview">小组件预览</string>
+    <string name="widget_setup_card">卡片</string>
+    <string name="widget_setup_details">项目</string>
+    <string name="widget_setup_details_note">按你选择的顺序显示，放得下多少就显示多少。如果一项都不选，小组件就是一扇望向天空的窗。</string>
+    <string name="widget_look_classic">经典</string>
+    <string name="widget_look_sky">天空</string>
+    <string name="widget_look_glass">玻璃</string>
+    <string name="widget_look_tinted">着色</string>
+    <string name="widget_look_classic_note">小组件一直以来的样子。</string>
+    <string name="widget_look_sky_note">城市上空的天空，画法与应用中相同。</string>
+    <string name="widget_look_glass_note">壁纸会透出来。Android 不允许任何小组件对壁纸进行模糊或弯曲。</string>
+    <string name="widget_look_tinted_note">带有壁纸颜色的玻璃。</string>
+    <string name="widget_setup_app_pixels">与应用相同的像素</string>
+    <string name="widget_setup_app_pixels_note">跟随应用设置中的像素大小</string>
+    <string name="widget_setup_moving">流动的水面</string>
+    <string name="widget_setup_moving_note">省电模式开启或动画关闭时静止</string>
     <string name="widget_app_name">Spark</string>
     <string name="widget_choose_city">轻点以选择城市</string>
     <string name="widget_city_removed">城市已移除</string>
@@ -961,9 +1011,15 @@
     <string name="widget_no_data_detail">暂无数据，联网后会加载。</string>
     <string name="widget_no_hourly">没有逐小时数据</string>
     <string name="widget_high_low">最高%1$s 最低%2$s</string>
+    <string name="widget_rain_until">雨下到 %1$s</string>
+    <string name="widget_snow_until">雪下到 %1$s</string>
+    <string name="widget_rain_from">%1$s 起有雨</string>
+    <string name="widget_snow_from">%1$s 起有雪</string>
+    <string name="widget_no_sea">%1$s附近没有海</string>
     <string name="widget_updated_today">更新于 %1$s</string>
     <string name="widget_updated_day">更新于%1$s %2$s</string>
     <string name="widget_cd_summary">%1$s，%2$s，%3$s。最高 %4$s，最低 %5$s。</string>
+    <string name="widget_cd_value">%1$s：%2$s。</string>
     <string name="widget_cd_waves">浪高：%1$s。</string>
     <string name="widget_cd_next_hours">未来几小时：%1$s。</string>
     <string name="widget_cd_next_days">未来几天：%1$s。</string>

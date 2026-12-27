@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
@@ -58,6 +59,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,6 +78,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -92,6 +96,7 @@ import com.sparkweather.app.detail.WeatherDetailHost
 import com.sparkweather.app.detail.AppSettingsSheet
 import com.sparkweather.app.detail.UnitsSheet
 import com.sparkweather.app.detail.drawnAboveSheet
+import com.sparkweather.app.cards.CardEditing
 import com.sparkweather.app.map.MapOrigin
 import com.sparkweather.app.map.WeatherMapHost
 import com.sparkweather.app.map.pinSpaces
@@ -110,6 +115,7 @@ import com.sparkweather.core.designsystem.PixelWeatherIcon
 import com.sparkweather.core.designsystem.PixelWeatherPalette
 import com.sparkweather.core.designsystem.PixelWeatherTheme
 import com.sparkweather.core.model.AppPreferences
+import com.sparkweather.core.model.CardLayout
 import com.sparkweather.core.model.DailyForecastItem
 import com.sparkweather.core.model.DefaultLocations
 import com.sparkweather.core.model.DetailRequest
@@ -120,10 +126,12 @@ import com.sparkweather.core.model.SavedLocation
 import com.sparkweather.core.model.TypographyMode
 import com.sparkweather.core.model.WeatherCondition
 import com.sparkweather.core.model.WeatherMapLayer
+import com.sparkweather.core.model.WeatherSceneState
 import com.sparkweather.core.model.WeatherSnapshot
 import com.sparkweather.core.data.shortAirportName
 import com.sparkweather.core.model.LocationList
 import com.sparkweather.core.model.PixelScale
+import com.sparkweather.core.model.SamePlace
 import com.sparkweather.core.model.WindUnit
 import com.sparkweather.core.model.formatTemp
 import com.sparkweather.core.shaders.HoistedBackdropHost
@@ -152,6 +160,7 @@ import com.sparkweather.core.shaders.PixelLiquidGlassCard
 import com.sparkweather.core.shaders.FreezableGlassCircleButton
 import com.sparkweather.core.shaders.PixelLiquidGlassSegmentedPill
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -172,7 +181,21 @@ internal fun Phase1ShowcaseScreen(
     val prefs by prefsRepo.preferences.collectAsState(initial = start.prefs)
     ObeyVibrations(prefs.vibrations)
 
-    var savedLocations by remember { mutableStateOf(start.locations) }
+    // Kept here, so that cards stay where they were let go and need not wait for the disk
+    var cardLayout by remember { mutableStateOf(start.prefs.cardLayout) }
+    // Without them, or storing the layout would compose every page anew
+    val pagePrefs = remember(prefs) { prefs.copy(cardLayout = CardLayout()) }
+    val editing = remember { CardEditing() }
+    fun arrange(layout: CardLayout) {
+        cardLayout = layout
+        scope.launch { prefsRepo.setCardLayout(layout) }
+    }
+
+    // As stored. What has a card and a page is [savedLocations]: "My Location" stands for the city it is in
+    var allLocations by remember { mutableStateOf(start.locations) }
+    val savedLocations by remember {
+        derivedStateOf(structuralEqualityPolicy()) { LocationList.shown(allLocations) }
+    }
     // Fetched forecasts go in; what comes out reads them for the present, see [PresentSnapshots]
     val forecasts = remember { PresentSnapshots(start.snapshots) }
     val snapshotsById = forecasts.shown
@@ -180,6 +203,8 @@ internal fun Phase1ShowcaseScreen(
         derivedStateOf { pinSpaces(savedLocations, snapshotsById) }
     }
     var demoOverride by remember { mutableStateOf<WeatherCondition?>(null) }
+    // The rain, snow or fog of the lab, in place of the demo sky's own. Its kind is always demoOverride
+    var labFall by remember { mutableStateOf<LabFall?>(null) }
     // From the lab, for the ice on the glass only: no figure on screen is made up from it
     var labCold by remember { mutableStateOf<LabCold?>(null) }
     var forecastTab by remember { mutableStateOf(ForecastTab.CONDITIONS) }
@@ -214,12 +239,25 @@ internal fun Phase1ShowcaseScreen(
         pageCount = { savedLocations.size.coerceAtLeast(1) }
     )
     val assemblies = rememberPageAssemblies(pagerState)
+    val windowHeightDp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp().value }
+    SideEffect {
+        editing.mayStart = { transitionState.showDetailLayer && !transitionState.inMotion && !pagerState.isScrollInProgress && !mapMorph.isOnItsWay }
+        transitionState.isHeld = editing.isActive
+    }
     ReadForecastsForNow(forecasts, pagerState, repository::withSkyOfNow)
+
+    /** Cities may come and go by this, but not the one that is open. */
+    fun replaceLocations(next: List<SavedLocation>) {
+        val open = savedLocations.getOrNull(pagerState.currentPage)?.id
+        allLocations = next
+        val page = LocationList.pageOf(next, open)
+        if (page >= 0 && page != pagerState.currentPage) pagerState.requestScrollToPage(page)
+    }
 
     /** Where "My Location" is now. Asks Android only, never Open-Meteo. */
     suspend fun locate(location: SavedLocation): SavedLocation {
         if (!repository.locationProvider.hasLocationPermission()) return location
-        val found = repository.refreshCurrentGpsLocation() ?: return location
+        val found = repository.refreshCurrentGpsLocation(known = location, cities = allLocations) ?: return location
         if (found.id != location.id) return found
         val isMoved = found.isAwayFrom(location)
         if (isMoved) {
@@ -229,16 +267,16 @@ internal fun Phase1ShowcaseScreen(
         // Waves reach less far than the weather
         val isOtherCoast = forecasts.fetched(found.id)?.waves?.isFor(found) == false
         // A step within the same place is not worth composing the screen again for
-        if (isMoved || isOtherCoast || found.name != location.name) {
+        if (isMoved || isOtherCoast || found.name != location.name || !location.isLocated) {
             pagerState.awaitRest()
-            savedLocations = savedLocations.map { if (it.id == found.id) found else it }
+            replaceLocations(allLocations.map { if (it.id == found.id) found else it })
             forecasts.moveTo(found)
         }
         return found
     }
 
     /** Where a city is by now: "My Location" may have moved while a request was out. */
-    fun placeOf(id: String, asked: SavedLocation) = savedLocations.firstOrNull { it.id == id } ?: asked
+    fun placeOf(id: String, asked: SavedLocation) = allLocations.firstOrNull { it.id == id } ?: asked
 
     /** The waves at [place], once its weather is on screen, which never waits for them. */
     suspend fun fetchWaves(place: SavedLocation, isAsked: Boolean) {
@@ -260,8 +298,8 @@ internal fun Phase1ShowcaseScreen(
                 scope.launch { fetchWaves(place, isAsked) }
                 // An airport arrives without a time zone; the forecast is what knows it
                 val zone = liveSnap.location.timezoneId
-                if (savedLocations.any { it.id == place.id && it.timezoneId != zone }) {
-                    savedLocations = savedLocations.map { if (it.id == place.id) it.copy(timezoneId = zone) else it }
+                if (allLocations.any { it.id == place.id && it.timezoneId != zone }) {
+                    allLocations = allLocations.map { if (it.id == place.id) it.copy(timezoneId = zone) else it }
                 }
                 forecasts[liveSnap.location.id] = liveSnap.withWavesOf(placeOf(liveSnap.location.id, liveSnap.location))
                 statusNotes[liveSnap.location.id] = context.getString(
@@ -289,11 +327,14 @@ internal fun Phase1ShowcaseScreen(
     /** The visible city first, then the others side by side. */
     suspend fun visibleFirst(refresh: suspend (SavedLocation) -> Unit) {
         val cities = savedLocations
+        val others = allLocations - cities.toSet()
         val visible = cities.getOrNull(pagerState.currentPage.coerceIn(0, cities.lastIndex.coerceAtLeast(0)))
         if (visible != null) refresh(visible)
         coroutineScope {
             cities.filter { it.id != visible?.id }.forEach { launch { refresh(it) } }
         }
+        // The phone has left them meanwhile, so they have their own cards again
+        others.filter { it in savedLocations }.forEach { refresh(it) }
     }
 
     /** What the user asks for always goes out, however young the forecasts and whatever failed. */
@@ -341,7 +382,7 @@ internal fun Phase1ShowcaseScreen(
 
     LaunchedEffect(launchCityId) {
         val id = launchCityId ?: return@LaunchedEffect
-        val index = savedLocations.indexOfFirst { it.id == id }
+        val index = LocationList.pageOf(allLocations, id)
         if (index >= 0) {
             openDetail = null
             showMap = false
@@ -349,21 +390,22 @@ internal fun Phase1ShowcaseScreen(
             showUnits = false
             showSettings = false
             pagerState.scrollToPage(index)
-            if (transitionState.isShowingLocations) transitionState.openFromCard(id)
+            if (transitionState.isShowingLocations) transitionState.openFromCard(savedLocations[index].id)
         }
         onLaunchCityShown()
     }
 
-    WidgetSync(prefs = prefs, locations = savedLocations, snapshots = snapshotsById)
+    WidgetSync(prefs = prefs, locations = allLocations, snapshots = snapshotsById)
 
     val safePage = pagerState.currentPage.coerceIn(0, savedLocations.lastIndex.coerceAtLeast(0))
     val activeLocation = savedLocations.getOrNull(safePage) ?: DefaultLocations.losAngeles
     val activeSnapshot = snapshotsById[activeLocation.id] ?: remember(activeLocation) { repository.clearSky(activeLocation) }
 
-    val scene = remember(demoOverride, activeSnapshot) {
-        demoOverride?.toSceneState(moonPhase = activeSnapshot.astronomy.moonPhase)
-            ?: activeSnapshot.toSceneState()
+    fun sceneOf(forecast: WeatherSnapshot): WeatherSceneState {
+        val moonPhase = forecast.astronomy.moonPhase
+        return labFall?.scene(moonPhase) ?: demoOverride?.toSceneState(moonPhase = moonPhase) ?: forecast.toSceneState()
     }
+    val scene = remember(demoOverride, labFall, activeSnapshot) { sceneOf(activeSnapshot) }
 
     val accessibility = accessibilityStyle(prefs, rememberAnimatorDurationScale())
 
@@ -377,13 +419,9 @@ internal fun Phase1ShowcaseScreen(
             sceneOf = { page ->
                 val city = savedLocations.getOrNull(page) ?: savedLocations.lastOrNull() ?: DefaultLocations.losAngeles
                 val forecast = snapshotsById[city.id]
-                val override = demoOverride
-                pageScenes.find(page, forecast ?: city, override) ?: pageScenes.put(
-                    page, forecast ?: city, override,
-                    (forecast ?: repository.clearSky(city)).let {
-                        override?.toSceneState(moonPhase = it.astronomy.moonPhase) ?: it.toSceneState()
-                    }
-                )
+                val override = labFall ?: demoOverride
+                pageScenes.find(page, forecast ?: city, override)
+                    ?: pageScenes.put(page, forecast ?: city, override, sceneOf(forecast ?: repository.clearSky(city)))
             },
             cityOf = { page -> savedLocations.getOrNull(page)?.id },
             target = { scrub.target }
@@ -399,10 +437,18 @@ internal fun Phase1ShowcaseScreen(
         }
     )
 
+    // Comes last, so it is asked first
+    BackHandler(enabled = editing.isActive) { editing.stop() }
+    // Nobody can swipe meanwhile, but a widget's tap or a new location can bring another page
+    LaunchedEffect(pagerState, editing) {
+        snapshotFlow { pagerState.currentPage to savedLocations.getOrNull(pagerState.currentPage)?.id }.drop(1).collect { editing.stop() }
+    }
+
     val statusBarPad = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     SideEffect { transitionState.reduceMotion = accessibility.reduceMotion }
+    LaunchedEffect(savedLocations) { gravity.declinationDeg = declinationDeg(savedLocations, System.currentTimeMillis()) }
     val frost = rememberCityFrost(
         isEnabled = prefs.frozenGlass,
         pager = pagerState,
@@ -429,12 +475,8 @@ internal fun Phase1ShowcaseScreen(
             onStroke = thunder::play
         }
     }
-    val listScene = remember(demoOverride) {
-        { city: SavedLocation, forecast: WeatherSnapshot? ->
-            (forecast ?: repository.clearSky(city)).let {
-                demoOverride?.toSceneState(moonPhase = it.astronomy.moonPhase) ?: it.toSceneState()
-            }
-        }
+    val listScene = remember(demoOverride, labFall) {
+        { city: SavedLocation, forecast: WeatherSnapshot? -> sceneOf(forecast ?: repository.clearSky(city)) }
     }
     val isListShown = transitionState.isShowingLocations
     val hdrLight = rememberHdrLight(
@@ -497,49 +539,36 @@ internal fun Phase1ShowcaseScreen(
                 onEditLocations = { updated ->
                     val old = savedLocations
                     val page = LocationList.pageAfterChange(old, updated, pagerState.currentPage)
-                    savedLocations = updated
+                    allLocations = LocationList.afterEdit(allLocations, updated)
                     (old.map { it.id } - updated.mapTo(HashSet()) { it.id }).forEach { id ->
                         forecasts.remove(id)
                         statusNotes.remove(id)
                     }
                     pagerState.requestScrollToPage(page)
-                    scope.launch { repository.saveLocationList(updated) }
+                    scope.launch { repository.saveLocationList(allLocations) }
                 },
                 onSearch = repository::search,
                 onSelectFahrenheit = { scope.launch { prefsRepo.setUseFahrenheit(it) } },
                 onOpenUnits = { showUnits = true },
                 onOpenSettings = { showSettings = true },
                 onAddCity = { geo ->
-                    val newId = geo.locationId
-                    val existingIdx = savedLocations.indexOfFirst { it.id == newId }
-                    if (existingIdx >= 0) {
+                    val place = geo.toLocation().let { if (geo.isAirport) it.copy(name = shortAirportName(it.name)) else it }
+                    val existing = LocationList.find(savedLocations, place)
+                    if (existing != null) {
                         scope.launch {
-                            pagerState.scrollToPage(existingIdx)
-                            transitionState.openFromCard(newId)
+                            pagerState.scrollToPage(LocationList.pageOf(allLocations, existing.id).coerceAtLeast(0))
+                            transitionState.openFromCard(existing.id)
                         }
                     } else {
-                        val nextOrder = (savedLocations.maxOfOrNull { it.sortOrder } ?: 0) + 1
-                        val newLoc = SavedLocation(
-                            id = newId,
-                            name = if (geo.isAirport) shortAirportName(geo.name) else geo.name,
-                            airportCode = geo.iata,
-                            admin1 = geo.admin1,
-                            country = geo.country,
-                            latitude = geo.latitude,
-                            longitude = geo.longitude,
-                            timezoneId = geo.timezoneId,
-                            isCurrentLocation = false,
-                            sortOrder = nextOrder
-                        )
-                        val updated = savedLocations + newLoc
-                        savedLocations = updated
-                        forecasts[newId] = repository.clearSky(newLoc)
-                        val newIndex = updated.lastIndex
+                        val updated = LocationList.add(allLocations, place)
+                        val added = updated.first { SamePlace.isSameCity(it, place) }
+                        allLocations = updated
+                        if (added.id !in snapshotsById) forecasts[added.id] = repository.clearSky(added)
                         scope.launch {
-                            repository.upsertLocation(newLoc)
-                            pagerState.scrollToPage(newIndex)
-                            transitionState.openFromCard(newId)
-                            refreshLocation(newLoc, checkGpsIfPermitted = false)
+                            repository.upsertLocation(added)
+                            pagerState.scrollToPage(LocationList.pageOf(updated, added.id).coerceAtLeast(0))
+                            transitionState.openFromCard(added.id)
+                            refreshLocation(added, checkGpsIfPermitted = false)
                         }
                     }
                 },
@@ -559,6 +588,8 @@ internal fun Phase1ShowcaseScreen(
                     skyAim = pagerSky,
                     gravity = gravity,
                     gravityEffects = prefs.gravityEffects,
+                    // The lab's pose has a heading of its own, on a phone without a compass too
+                    compassEffects = prefs.compassEffects && (gravity.hasCompass || labPose != null),
                     stretch = stretch,
                     lightning = lightning,
                     scrollableContent = {
@@ -568,6 +599,8 @@ internal fun Phase1ShowcaseScreen(
                         }
                         HorizontalPager(
                             state = pagerState,
+                            // While cards are arranged a finger to the side belongs to them
+                            userScrollEnabled = !editing.isActive,
                             // The neighbours stand ready beside the page, see [PageAssemblies]
                             beyondViewportPageCount = PageAssemblies.READY_BESIDE,
                             overscrollEffect = stretch?.ofPager,
@@ -601,17 +634,21 @@ internal fun Phase1ShowcaseScreen(
                                         strings
                                     )
                                     else -> null
-                                }
+                                },
+                                cards = cardLayout,
+                                windowHeightDp = windowHeightDp
                             )
                             val assembly = assemblies.rememberPage(pageIdx, pagerState, latest)
                             val content = assembly.content(latest)
                             CityPage(
                                 assembly = assembly,
+                                content = content,
+                                editing = editing,
                                 location = content.location,
                                 mapPins = mapPins,
                                 snapshot = content.snapshot,
                                 demoOverride = content.demoOverride,
-                                prefs = prefs,
+                                prefs = pagePrefs,
                                 forecastTab = content.forecastTab,
                                 detailStore = detailStore,
                                 mapMorph = mapMorph,
@@ -619,6 +656,8 @@ internal fun Phase1ShowcaseScreen(
                                 navigationBar = navBarPad,
                                 note = content.note,
                                 overscroll = remember(stretch) { stretch?.ofPage() },
+                                onArrange = { cards, moved -> arrange(cardLayout.with(cards, moved)) },
+                                onShowWaves = { arrange(cardLayout.copy(showsWaves = it)) },
                                 onSelectTab = { forecastTab = it },
                                 onOpenDetail = { openDetail = it },
                                 onOpenMap = { origin, layer ->
@@ -674,6 +713,11 @@ internal fun Phase1ShowcaseScreen(
                                 strings.displayLocationName(activeLocation)
                             )
                             val yourCitiesCd = stringResource(R.string.dock_your_cities_cd)
+                            val isArranging = editing.isActive
+                            val restoreCd = stringResource(R.string.cards_restore_cd)
+                            val doneCd = stringResource(R.string.action_done)
+                            // While cards are arranged the outer buttons are for that, and the pages stand still
+                            val arranging by animateFloatAsState(if (isArranging) 1f else 0f, tween(DockTurnMs), label = "dock")
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -683,15 +727,22 @@ internal fun Phase1ShowcaseScreen(
                                     ice = frost?.of(FreezingButton.MAP),
                                     size = Dock.Height,
                                     onClick = {
-                                        mapMorph.from(dockMapOrigin)
-                                        mapLayer = null
-                                        showMap = true
+                                        if (isArranging) {
+                                            arrange(CardLayout())
+                                        } else {
+                                            mapMorph.from(dockMapOrigin)
+                                            mapLayer = null
+                                            showMap = true
+                                        }
                                     },
                                     modifier = dockMapOrigin.follow(Modifier)
                                         .align(Alignment.CenterStart)
-                                        .semantics { contentDescription = weatherMapCd }
+                                        .semantics {
+                                            contentDescription = if (isArranging) restoreCd else weatherMapCd
+                                            if (isArranging && cardLayout.isStandard) disabled()
+                                        }
                                 ) {
-                                    PixelTinyIcon(type = "map", modifier = Modifier.size(24.dp))
+                                    DockIcons("map", "restore", isFaint = cardLayout.isStandard) { arranging }
                                 }
 
                                 FreezableGlassCircleButton(
@@ -699,8 +750,9 @@ internal fun Phase1ShowcaseScreen(
                                     size = Dock.Height,
                                     width = Dock.pagesWidth(savedLocations, safePage),
                                     onClick = click@{
-                                        if (scrub.hasMoved) return@click
+                                        if (scrub.hasMoved || isArranging) return@click
                                         demoOverride = null
+                                        labFall = null
                                         scope.launch {
                                             if (accessibility.reduceMotion) {
                                                 pagerState.scrollToPage(0)
@@ -720,8 +772,8 @@ internal fun Phase1ShowcaseScreen(
                                     },
                                     modifier = Modifier
                                         .align(Alignment.Center)
-                                        .scrubsPages(scrub)
-                                        .semantics { contentDescription = pagesCd }
+                                        .graphicsLayer { alpha = 1f - arranging }
+                                        .then(if (isArranging) Modifier.clearAndSetSemantics { } else Modifier.scrubsPages(scrub).semantics { contentDescription = pagesCd })
                                 ) {
                                     // Under the finger the dots are ahead of the pages
                                     Dock.Pages(savedLocations, (scrub.goal ?: safePage).coerceIn(0, savedLocations.lastIndex.coerceAtLeast(0)))
@@ -731,15 +783,17 @@ internal fun Phase1ShowcaseScreen(
                                     ice = frost?.of(FreezingButton.LIST),
                                     size = Dock.Height,
                                     onClick = {
-                                        scope.launch {
-                                            transitionState.closeToLocations(activeLocation.id)
+                                        if (isArranging) {
+                                            editing.stop()
+                                        } else {
+                                            scope.launch { transitionState.closeToLocations(activeLocation.id) }
                                         }
                                     },
                                     modifier = Modifier
                                         .align(Alignment.CenterEnd)
-                                        .semantics { contentDescription = yourCitiesCd }
+                                        .semantics { contentDescription = if (isArranging) doneCd else yourCitiesCd }
                                 ) {
-                                    PixelTinyIcon(type = "list", modifier = Modifier.size(24.dp))
+                                    DockIcons("list", "check") { arranging }
                                 }
                             }
                         }
@@ -819,10 +873,12 @@ internal fun Phase1ShowcaseScreen(
                     demoOverride = demoOverride,
                     onSelectLive = {
                         demoOverride = null
+                        labFall = null
                         scope.launch { refreshAllLocations(checkGps = true) }
                     },
                     onSelectCondition = {
                         demoOverride = it
+                        labFall = null
                         ThawedGlass.ofThisRun.refreezeLab()
                     },
                     labColdC = labCold?.tempC,
@@ -832,6 +888,7 @@ internal fun Phase1ShowcaseScreen(
                     },
                     onRefresh = {
                         demoOverride = null
+                        labFall = null
                         scope.launch { refreshAllLocations(checkGps = true) }
                     },
                     prefs = prefs,
@@ -847,6 +904,13 @@ internal fun Phase1ShowcaseScreen(
                     onTintAmountChange = { v ->
                         scope.launch { prefsRepo.setTintAmount(v) }
                     },
+                    fall = labFall,
+                    onFall = {
+                        labFall = it
+                        demoOverride = it.kind
+                    },
+                    onCompass = { scope.launch { prefsRepo.setCompassEffects(it) } },
+                    gravity = gravity,
                     pose = labPose,
                     onPoseChange = {
                         labPose = it

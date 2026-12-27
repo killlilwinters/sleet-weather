@@ -286,10 +286,17 @@
 
     <string name="dock_weather_map_cd">Карта погоды</string>
     <string name="dock_pages_cd">Город %1$d из %2$d, %3$s. Моё место и обновление</string>
+    <string name="cards_restore_cd">Вернуть стандартные карточки</string>
+    <string name="cards_size_small">Маленький размер</string>
+    <string name="cards_size_wide">Широкий размер</string>
+    <string name="cards_size_large">Большой размер</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d из %3$d</string>
     <string name="dock_your_cities_cd">Ваши города</string>
 
     <string name="footer_report_issue_title">Сообщить о проблеме</string>
     <string name="footer_report_issue_body">Что-то не работает? Создайте обращение на нашем GitHub и помогите сделать Spark лучше.</string>
+    <string name="footer_arrange_cards">Упорядочить карточки</string>
     <string name="footer_open_in_maps">Открыть на карте</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Погода:\u0020</string>
@@ -380,9 +387,21 @@
     <string name="card_pressure_trend_cd">Давление %1$s, %2$s</string>
 
     <string name="card_wave_height">ВЫСОТА ВОЛН</string>
+    <string name="waves_switch">Показывать у моря</string>
+    <string name="waves_place_off">Выключено во всех городах.</string>
+    <string name="waves_place_inland">Рядом с этим городом нет моря. Карточка появляется на побережье.</string>
+    <string name="waves_place_no_reading">Сейчас нет высоты волн. Карточка вернётся сама.</string>
     <string name="card_wind_map_title">КАРТА ВЕТРА</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Максимум</string>
+    <string name="card_figure_lowest">Минимум</string>
+    <string name="card_figure_gust">Макс. порыв</string>
+    <string name="card_figure_last_24h">Последние 24 ч</string>
+    <string name="card_figure_next_24h">Ближайшие 24 ч</string>
+    <string name="card_figure_chance_today">Шанс сегодня</string>
+    <string name="card_figure_protection">Защита кожи</string>
+    <string name="card_figure_protection_none">не нужна</string>
     <string name="note_not_saved">Нет в сохранённом прогнозе.</string>
     <string name="note_feels_wind_colder">Из-за ветра кажется холоднее.</string>
     <string name="note_feels_colder">Кажется холоднее, чем есть.</string>
@@ -412,6 +431,8 @@
     <string name="locations_search_offline">Поиск городов недоступен. Проверьте подключение.</string>
     <string name="locations_search_airports_only">Поиск городов недоступен. Показаны только аэропорты.</string>
     <string name="locations_search_empty">Города и аэропорты не найдены</string>
+    <string name="locations_in_list">Уже есть в вашем списке</string>
+    <string name="locations_you_are_here">Уже есть в вашем списке как «Моё место»</string>
     <string name="locations_airport_cd">Аэропорт</string>
     <string name="locations_reorder_cd">Переместить: %1$s</string>
     <string name="locations_move_up">Вверх</string>
@@ -446,6 +467,8 @@
     <string name="settings_frozen_glass_summary">На морозе кнопки покрываются льдом. Потяните кнопку посильнее, чтобы его разбить.</string>
     <string name="settings_gravity_title">Эффекты гравитации</string>
     <string name="settings_gravity_summary">Дождь и снег летят туда, куда вы наклоняете телефон. Поднимите его над собой, и они будут падать на экран.</string>
+    <string name="settings_compass_title">Эффекты компаса</string>
+    <string name="settings_compass_summary">Дождь, снег и туман вокруг вас, а телефон — ваше окно. Повернитесь, встаньте лицом к ветру или идите ему навстречу.</string>
     <string name="settings_section_appearance">Оформление</string>
     <string name="settings_preview_cd">Предпросмотр стекла</string>
     <string name="settings_preview_title">Предпросмотр</string>
@@ -972,7 +995,34 @@
     <string name="widget_medium_description">Погода сейчас и в ближайшие часы</string>
     <string name="widget_large_name">Погода · Прогноз</string>
     <string name="widget_large_description">Погода сейчас, в ближайшие часы и дни</string>
+    <string name="widget_daily_name">Погода · Дни</string>
+    <string name="widget_daily_description">Сегодня и ближайшие дни для одного города</string>
+    <string name="widget_details_name">Погода · Ваши данные</string>
+    <string name="widget_details_description">Только выбранные вами данные, в вашем порядке</string>
+    <string name="widget_tile_name">Погода · Одна карточка</string>
+    <string name="widget_tile_description">Одна карточка приложения: например, УФ-индекс, ветер или закат</string>
+    <string name="widget_moon_name">Луна</string>
+    <string name="widget_moon_description">Луна такая, какая она на небе вашего города</string>
+    <string name="widget_waves_name">Волны</string>
+    <string name="widget_waves_description">Окно на море с волнами такой высоты, как сейчас</string>
     <string name="widget_config_title">Город виджета</string>
+    <string name="widget_setup_title">Изменить виджет</string>
+    <string name="widget_setup_preview">Предпросмотр виджета</string>
+    <string name="widget_setup_card">Карточка</string>
+    <string name="widget_setup_details">Данные</string>
+    <string name="widget_setup_details_note">Показываются в порядке выбора, сколько поместится. Если ничего не выбрано, виджет становится окном в небо.</string>
+    <string name="widget_look_classic">Классика</string>
+    <string name="widget_look_sky">Небо</string>
+    <string name="widget_look_glass">Стекло</string>
+    <string name="widget_look_tinted">Цветное</string>
+    <string name="widget_look_classic_note">Виджет такой, каким был всегда.</string>
+    <string name="widget_look_sky_note">Небо над городом, нарисованное как в приложении.</string>
+    <string name="widget_look_glass_note">Сквозь стекло видны ваши обои. Android не позволяет виджетам размывать или искажать их.</string>
+    <string name="widget_look_tinted_note">Стекло в цветах ваших обоев.</string>
+    <string name="widget_setup_app_pixels">Пиксели как в приложении</string>
+    <string name="widget_setup_app_pixels_note">Размер пикселей из настроек приложения</string>
+    <string name="widget_setup_moving">Движущаяся вода</string>
+    <string name="widget_setup_moving_note">Стоит при экономии заряда и выключенной анимации</string>
     <string name="widget_app_name">Spark</string>
     <string name="widget_choose_city">Нажмите, чтобы выбрать город</string>
     <string name="widget_city_removed">Город удалён</string>
@@ -982,9 +1032,15 @@
     <string name="widget_no_data_detail">Данных пока нет. Загрузятся при подключении.</string>
     <string name="widget_no_hourly">Нет почасовых данных</string>
     <string name="widget_high_low">Макс:%1$s Мин:%2$s</string>
+    <string name="widget_rain_until">Дождь до %1$s</string>
+    <string name="widget_snow_until">Снег до %1$s</string>
+    <string name="widget_rain_from">Дождь с %1$s</string>
+    <string name="widget_snow_from">Снег с %1$s</string>
+    <string name="widget_no_sea">%1$s: моря рядом нет</string>
     <string name="widget_updated_today">Обновлено %1$s</string>
     <string name="widget_updated_day">Обновлено %1$s %2$s</string>
     <string name="widget_cd_summary">%1$s, %2$s, %3$s. Максимум %4$s, минимум %5$s.</string>
+    <string name="widget_cd_value">%1$s: %2$s.</string>
     <string name="widget_cd_waves">Высота волн: %1$s.</string>
     <string name="widget_cd_next_hours">Ближайшие часы: %1$s.</string>
     <string name="widget_cd_next_days">Ближайшие дни: %1$s.</string>

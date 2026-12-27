@@ -286,10 +286,17 @@
 
     <string name="dock_weather_map_cd">Карта надвор’я</string>
     <string name="dock_pages_cd">Горад %1$d з %2$d, %3$s. Маё месца і абнаўленне</string>
+    <string name="cards_restore_cd">Вярнуць стандартныя карткі</string>
+    <string name="cards_size_small">Малы памер</string>
+    <string name="cards_size_wide">Шырокі памер</string>
+    <string name="cards_size_large">Вялікі памер</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d з %3$d</string>
     <string name="dock_your_cities_cd">Вашы гарады</string>
 
     <string name="footer_report_issue_title">Паведаміць пра праблему</string>
     <string name="footer_report_issue_body">Нешта не працуе? Напішыце нам на GitHub і дапамажыце палепшыць Spark.</string>
+    <string name="footer_arrange_cards">Упарадкаваць карткі</string>
     <string name="footer_open_in_maps">Адкрыць на карце</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Надвор’е:\u0020</string>
@@ -380,9 +387,21 @@
     <string name="card_pressure_trend_cd">Ціск %1$s, %2$s</string>
 
     <string name="card_wave_height">ВЫШЫНЯ ХВАЛЬ</string>
+    <string name="waves_switch">Паказваць ля мора</string>
+    <string name="waves_place_off">Выключана ва ўсіх гарадах.</string>
+    <string name="waves_place_inland">Каля гэтага горада няма мора. Картка зʼяўляецца на ўзбярэжжы.</string>
+    <string name="waves_place_no_reading">Зараз няма вышыні хваль. Картка вернецца сама.</string>
     <string name="card_wind_map_title">КАРТА ВЕТРУ</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Найвышэй</string>
+    <string name="card_figure_lowest">Найніжэй</string>
+    <string name="card_figure_gust">Макс. парыў</string>
+    <string name="card_figure_last_24h">Апошнія 24 гадз</string>
+    <string name="card_figure_next_24h">Наступныя 24 гадз</string>
+    <string name="card_figure_chance_today">Шанец сёння</string>
+    <string name="card_figure_protection">Ахова скуры</string>
+    <string name="card_figure_protection_none">не патрэбна</string>
     <string name="note_not_saved">Няма ў захаваным прагнозе.</string>
     <string name="note_feels_wind_colder">Ад ветру здаецца халадней.</string>
     <string name="note_feels_colder">Здаецца халадней, чым ёсць.</string>
@@ -412,6 +431,8 @@
     <string name="locations_search_offline">Пошук гарадоў недаступны. Праверце злучэнне.</string>
     <string name="locations_search_airports_only">Пошук гарадоў недаступны. Паказаны толькі аэрапорты.</string>
     <string name="locations_search_empty">Такіх гарадоў і аэрапортаў няма</string>
+    <string name="locations_in_list">Ужо ёсць у вашым спісе</string>
+    <string name="locations_you_are_here">Ужо ёсць у вашым спісе як «Маё месца»</string>
     <string name="locations_airport_cd">Аэрапорт</string>
     <string name="locations_reorder_cd">Перамясціць: %1$s</string>
     <string name="locations_move_up">Вышэй</string>
@@ -446,6 +467,8 @@
     <string name="settings_frozen_glass_summary">На марозе кнопкі пакрываюцца лёдам. Моцна пацягніце кнопку, каб яго разбіць.</string>
     <string name="settings_gravity_title">Эфекты гравітацыі</string>
     <string name="settings_gravity_summary">Дождж і снег падаюць туды, куды вы нахіляеце тэлефон. Падніміце яго над сабой, і яны будуць падаць на экран.</string>
+    <string name="settings_compass_title">Эфекты компаса</string>
+    <string name="settings_compass_summary">Дождж, снег і туман вакол вас, а тэлефон — ваша акно. Павярніцеся, станьце тварам да ветру або ідзіце яму насустрач.</string>
     <string name="settings_section_appearance">Выгляд</string>
     <string name="settings_preview_cd">Узор шкла</string>
     <string name="settings_preview_title">Узор</string>
@@ -972,7 +995,34 @@
     <string name="widget_medium_description">Надвор’е цяпер і ў бліжэйшыя гадзіны</string>
     <string name="widget_large_name">Надвор’е · Прагноз</string>
     <string name="widget_large_description">Надвор’е цяпер, у бліжэйшыя гадзіны і дні</string>
+    <string name="widget_daily_name">Надвор’е · Дні</string>
+    <string name="widget_daily_description">Сёння і бліжэйшыя дні для аднаго горада</string>
+    <string name="widget_details_name">Надвор’е · Вашы даныя</string>
+    <string name="widget_details_description">Толькі выбраныя вамі даныя, у вашым парадку</string>
+    <string name="widget_tile_name">Надвор’е · Адна картка</string>
+    <string name="widget_tile_description">Адна картка праграмы, напрыклад УФ-індэкс, вецер або захад сонца</string>
+    <string name="widget_moon_name">Месяц</string>
+    <string name="widget_moon_description">Месяц такі, які ён на небе вашага горада</string>
+    <string name="widget_waves_name">Хвалі</string>
+    <string name="widget_waves_description">Акно на мора з хвалямі такой вышыні, як цяпер</string>
     <string name="widget_config_title">Горад для віджэта</string>
+    <string name="widget_setup_title">Змяніць віджэт</string>
+    <string name="widget_setup_preview">Папярэдні выгляд віджэта</string>
+    <string name="widget_setup_card">Картка</string>
+    <string name="widget_setup_details">Даныя</string>
+    <string name="widget_setup_details_note">Паказваюцца ў парадку выбару, колькі змесціцца. Калі нічога не выбрана, віджэт становіцца акном у неба.</string>
+    <string name="widget_look_classic">Класіка</string>
+    <string name="widget_look_sky">Неба</string>
+    <string name="widget_look_glass">Шкло</string>
+    <string name="widget_look_tinted">Каляровае</string>
+    <string name="widget_look_classic_note">Віджэт такі, якім быў заўсёды.</string>
+    <string name="widget_look_sky_note">Неба над горадам, намаляванае як у праграме.</string>
+    <string name="widget_look_glass_note">Праз шкло відаць вашы шпалеры. Android не дазваляе віджэтам размываць або скрыўляць іх.</string>
+    <string name="widget_look_tinted_note">Шкло ў колерах вашых шпалер.</string>
+    <string name="widget_setup_app_pixels">Пікселі як у праграме</string>
+    <string name="widget_setup_app_pixels_note">Памер пікселяў з налад праграмы</string>
+    <string name="widget_setup_moving">Рухомая вада</string>
+    <string name="widget_setup_moving_note">Стаіць пры эканоміі зараду і выключанай анімацыі</string>
     <string name="widget_app_name">Spark</string>
     <string name="widget_choose_city">Націсніце, каб выбраць горад</string>
     <string name="widget_city_removed">Горад выдалены</string>
@@ -982,9 +1032,15 @@
     <string name="widget_no_data_detail">Даных яшчэ няма. Загрузяцца, калі будзе сетка.</string>
     <string name="widget_no_hourly">Няма пагадзінных даных</string>
     <string name="widget_high_low">Макс:%1$s Мін:%2$s</string>
+    <string name="widget_rain_until">Дождж да %1$s</string>
+    <string name="widget_snow_until">Снег да %1$s</string>
+    <string name="widget_rain_from">Дождж з %1$s</string>
+    <string name="widget_snow_from">Снег з %1$s</string>
+    <string name="widget_no_sea">%1$s: мора побач няма</string>
     <string name="widget_updated_today">Абноўлена %1$s</string>
     <string name="widget_updated_day">Абноўлена %1$s, %2$s</string>
     <string name="widget_cd_summary">%1$s, %2$s, %3$s. Максімум %4$s, мінімум %5$s.</string>
+    <string name="widget_cd_value">%1$s: %2$s.</string>
     <string name="widget_cd_waves">Вышыня хваль: %1$s.</string>
     <string name="widget_cd_next_hours">Бліжэйшыя гадзіны: %1$s.</string>
     <string name="widget_cd_next_days">Бліжэйшыя дні: %1$s.</string>

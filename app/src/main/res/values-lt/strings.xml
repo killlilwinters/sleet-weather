@@ -286,10 +286,17 @@
 
     <string name="dock_weather_map_cd">Orų žemėlapis</string>
     <string name="dock_pages_cd">Miestas %1$d iš %2$d, %3$s. Mano vieta ir atnaujinimas</string>
+    <string name="cards_restore_cd">Atkurti standartines korteles</string>
+    <string name="cards_size_small">Mažas dydis</string>
+    <string name="cards_size_wide">Platus dydis</string>
+    <string name="cards_size_large">Didelis dydis</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d iš %3$d</string>
     <string name="dock_your_cities_cd">Jūsų miestai</string>
 
     <string name="footer_report_issue_title">Pranešti apie problemą</string>
     <string name="footer_report_issue_body">Programa veikia ne taip, kaip turėtų? Praneškite apie tai mūsų „GitHub“ puslapyje ir padėkite tobulinti „Spark“.</string>
+    <string name="footer_arrange_cards">Išdėstyti korteles</string>
     <string name="footer_open_in_maps">Atverti žemėlapiuose</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Orų duomenys:\u0020</string>
@@ -380,9 +387,21 @@
     <string name="card_pressure_trend_cd">Slėgis %1$s, %2$s</string>
 
     <string name="card_wave_height">BANGŲ AUKŠTIS</string>
+    <string name="waves_switch">Rodyti prie jūros</string>
+    <string name="waves_place_off">Išjungta visuose miestuose.</string>
+    <string name="waves_place_inland">Prie šio miesto nėra jūros. Kortelė rodoma pakrantėje.</string>
+    <string name="waves_place_no_reading">Šiuo metu bangų aukščio nėra. Kortelė grįš pati.</string>
     <string name="card_wind_map_title">VĖJO ŽEMĖLAPIS</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Didžiausia</string>
+    <string name="card_figure_lowest">Mažiausia</string>
+    <string name="card_figure_gust">Stipriausias gūsis</string>
+    <string name="card_figure_last_24h">Pastarosios 24 val.</string>
+    <string name="card_figure_next_24h">Kitos 24 val.</string>
+    <string name="card_figure_chance_today">Tikimybė šiandien</string>
+    <string name="card_figure_protection">Odos apsauga</string>
+    <string name="card_figure_protection_none">nereikia</string>
     <string name="note_not_saved">Išsaugotoje prognozėje nėra.</string>
     <string name="note_feels_wind_colder">Dėl vėjo atrodo šalčiau.</string>
     <string name="note_feels_colder">Atrodo šalčiau, nei yra.</string>
@@ -412,6 +431,8 @@
     <string name="locations_search_offline">Miestų paieška neveikia. Patikrinkite ryšį.</string>
     <string name="locations_search_airports_only">Miestų paieška neveikia. Rodomi tik oro uostai.</string>
     <string name="locations_search_empty">Tokių miestų ar oro uostų nerasta</string>
+    <string name="locations_in_list">Jau yra jūsų sąraše</string>
+    <string name="locations_you_are_here">Jau yra jūsų sąraše kaip „Mano vieta“</string>
     <string name="locations_airport_cd">Oro uostas</string>
     <string name="locations_reorder_cd">Perkelti: %1$s</string>
     <string name="locations_move_up">Aukštyn</string>
@@ -446,6 +467,8 @@
     <string name="settings_frozen_glass_summary">Per šalčius mygtukai apledėja. Stipriai patraukite mygtuką, kad ledas skiltų.</string>
     <string name="settings_gravity_title">Gravitacijos efektai</string>
     <string name="settings_gravity_summary">Lietus ir sniegas krinta ten, kur pakreipiate telefoną. Iškelkite jį virš savęs, ir jie kris ant ekrano.</string>
+    <string name="settings_compass_title">Kompaso efektai</string>
+    <string name="settings_compass_summary">Lietus, sniegas ir rūkas supa jus, o telefonas yra jūsų langas. Pasisukite, atsistokite prieš vėją arba eikite prieš jį.</string>
     <string name="settings_section_appearance">Išvaizda</string>
     <string name="settings_preview_cd">Stiklo peržiūra</string>
     <string name="settings_preview_title">Peržiūra</string>
@@ -972,7 +995,34 @@
     <string name="widget_medium_description">Dabartiniai orai ir artimiausios valandos</string>
     <string name="widget_large_name">Orai · Prognozė</string>
     <string name="widget_large_description">Dabartiniai orai, artimiausios valandos ir dienos</string>
+    <string name="widget_daily_name">Orai · Dienos</string>
+    <string name="widget_daily_description">Šiandiena ir artimiausios dienos viename mieste</string>
+    <string name="widget_details_name">Orai · Jūsų duomenys</string>
+    <string name="widget_details_description">Tik jūsų pasirinkti duomenys jūsų tvarka</string>
+    <string name="widget_tile_name">Orai · Viena kortelė</string>
+    <string name="widget_tile_description">Viena programos kortelė, pvz., UV indeksas, vėjas ar saulėlydis</string>
+    <string name="widget_moon_name">Mėnulis</string>
+    <string name="widget_moon_description">Mėnulis toks, koks jis kabo jūsų miesto danguje</string>
+    <string name="widget_waves_name">Bangos</string>
+    <string name="widget_waves_description">Langas į jūrą su tokio aukščio bangomis, kokios yra dabar</string>
     <string name="widget_config_title">Valdiklio miestas</string>
+    <string name="widget_setup_title">Keisti valdiklį</string>
+    <string name="widget_setup_preview">Valdiklio peržiūra</string>
+    <string name="widget_setup_card">Kortelė</string>
+    <string name="widget_setup_details">Duomenys</string>
+    <string name="widget_setup_details_note">Rodomi pasirinkimo tvarka, kiek telpa. Nieko nepasirinkus, valdiklis yra langas į dangų.</string>
+    <string name="widget_look_classic">Klasika</string>
+    <string name="widget_look_sky">Dangus</string>
+    <string name="widget_look_glass">Stiklas</string>
+    <string name="widget_look_tinted">Spalvotas</string>
+    <string name="widget_look_classic_note">Valdiklis toks, koks buvo visada.</string>
+    <string name="widget_look_sky_note">Dangus virš miesto, nupieštas kaip programoje.</string>
+    <string name="widget_look_glass_note">Pro stiklą matyti jūsų fonas. „Android“ neleidžia jokiam valdikliui jo sulieti ar iškreipti.</string>
+    <string name="widget_look_tinted_note">Stiklas jūsų fono spalvomis.</string>
+    <string name="widget_setup_app_pixels">Tokie pat pikseliai kaip programoje</string>
+    <string name="widget_setup_app_pixels_note">Pikselių dydis kaip programos nustatymuose</string>
+    <string name="widget_setup_moving">Judantis vanduo</string>
+    <string name="widget_setup_moving_note">Sustoja, kai tausojama baterija arba animacijos išjungtos</string>
     <string name="widget_app_name">Spark</string>
     <string name="widget_choose_city">Palieskite ir pasirinkite miestą</string>
     <string name="widget_city_removed">Miestas pašalintas</string>
@@ -982,9 +1032,15 @@
     <string name="widget_no_data_detail">Duomenų dar nėra. Jie bus įkelti prisijungus.</string>
     <string name="widget_no_hourly">Nėra valandinių duomenų</string>
     <string name="widget_high_low">Maks. %1$s Min. %2$s</string>
+    <string name="widget_rain_until">Lietus iki %1$s</string>
+    <string name="widget_snow_until">Sniegas iki %1$s</string>
+    <string name="widget_rain_from">Lietus nuo %1$s</string>
+    <string name="widget_snow_from">Sniegas nuo %1$s</string>
+    <string name="widget_no_sea">%1$s: jūros netoli nėra</string>
     <string name="widget_updated_today">Atnaujinta %1$s</string>
     <string name="widget_updated_day">Atnaujinta %1$s %2$s</string>
     <string name="widget_cd_summary">%1$s, %2$s, %3$s. Aukščiausia %4$s, žemiausia %5$s.</string>
+    <string name="widget_cd_value">%1$s: %2$s.</string>
     <string name="widget_cd_waves">Bangų aukštis: %1$s.</string>
     <string name="widget_cd_next_hours">Artimiausios valandos: %1$s.</string>
     <string name="widget_cd_next_days">Artimiausios dienos: %1$s.</string>

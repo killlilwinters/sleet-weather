@@ -285,10 +285,17 @@
 
     <string name="dock_weather_map_cd">Mapa do tempo</string>
     <string name="dock_pages_cd">Cidade %1$d de %2$d, %3$s. O meu local e atualizar</string>
+    <string name="cards_restore_cd">Restaurar os cartões padrão</string>
+    <string name="cards_size_small">Tamanho pequeno</string>
+    <string name="cards_size_wide">Tamanho largo</string>
+    <string name="cards_size_large">Tamanho grande</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d de %3$d</string>
     <string name="dock_your_cities_cd">As suas cidades</string>
 
     <string name="footer_report_issue_title">Comunicar um problema</string>
     <string name="footer_report_issue_body">Algo não funciona na app? Pode comunicar o problema no nosso GitHub e ajudar a melhorar o Spark.</string>
+    <string name="footer_arrange_cards">Organizar cartões</string>
     <string name="footer_open_in_maps">Abrir no mapa</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Dados do tempo:\u0020</string>
@@ -379,9 +386,21 @@
     <string name="card_pressure_trend_cd">Pressão %1$s, %2$s</string>
 
     <string name="card_wave_height">ALTURA DAS ONDAS</string>
+    <string name="waves_switch">Mostrar perto do mar</string>
+    <string name="waves_place_off">Desativado em todas as cidades.</string>
+    <string name="waves_place_inland">Não há mar perto desta cidade. O cartão aparece no litoral.</string>
+    <string name="waves_place_no_reading">Sem altura das ondas agora. O cartão volta sozinho.</string>
     <string name="card_wind_map_title">MAPA DO VENTO</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Máximo</string>
+    <string name="card_figure_lowest">Mínimo</string>
+    <string name="card_figure_gust">Rajada máx.</string>
+    <string name="card_figure_last_24h">Últimas 24 h</string>
+    <string name="card_figure_next_24h">Próximas 24 h</string>
+    <string name="card_figure_chance_today">Chance hoje</string>
+    <string name="card_figure_protection">Proteger a pele</string>
+    <string name="card_figure_protection_none">desnecessário</string>
     <string name="note_not_saved">Sem dados guardados.</string>
     <string name="note_feels_wind_colder">O vento faz sentir mais frio.</string>
     <string name="note_feels_colder">Parece estar mais frio do que está.</string>
@@ -411,6 +430,8 @@
     <string name="locations_search_offline">A pesquisa de cidades não está disponível. Verifique a ligação à Internet.</string>
     <string name="locations_search_airports_only">A pesquisa de cidades não está disponível. Só são mostrados aeroportos.</string>
     <string name="locations_search_empty">Nenhuma cidade ou aeroporto encontrado</string>
+    <string name="locations_in_list">Já está na sua lista</string>
+    <string name="locations_you_are_here">Já está na sua lista como “O meu local”</string>
     <string name="locations_airport_cd">Aeroporto</string>
     <string name="locations_reorder_cd">Reordenar %1$s</string>
     <string name="locations_move_up">Subir</string>
@@ -445,6 +466,8 @@
     <string name="settings_frozen_glass_summary">Os botões cobrem-se de gelo com o frio. Puxe um com força para quebrar o gelo.</string>
     <string name="settings_gravity_title">Efeitos de gravidade</string>
     <string name="settings_gravity_summary">A chuva e a neve caem para o lado para onde inclina o telefone. Segure-o por cima de si e elas caem no ecrã.</string>
+    <string name="settings_compass_title">Efeitos de bússola</string>
+    <string name="settings_compass_summary">A chuva, a neve e o nevoeiro estão à sua volta, e o telefone é a sua janela. Rode, fique de frente para o vento ou caminhe contra ele.</string>
     <string name="settings_section_appearance">Aspeto</string>
     <string name="settings_preview_cd">Exemplo do vidro</string>
     <string name="settings_preview_title">Exemplo</string>
@@ -965,7 +988,34 @@
     <string name="widget_medium_description">O tempo atual e as próximas horas</string>
     <string name="widget_large_name">Tempo · Previsão</string>
     <string name="widget_large_description">O tempo atual, as próximas horas e os próximos dias</string>
+    <string name="widget_daily_name">Tempo · Dias</string>
+    <string name="widget_daily_description">Hoje e os próximos dias numa cidade</string>
+    <string name="widget_details_name">Tempo · Os seus detalhes</string>
+    <string name="widget_details_description">Só os detalhes que escolher, pela sua ordem</string>
+    <string name="widget_tile_name">Tempo · Um cartão</string>
+    <string name="widget_tile_description">Um cartão da app, como índice UV, vento ou pôr do sol</string>
+    <string name="widget_moon_name">Lua</string>
+    <string name="widget_moon_description">A Lua tal como está no céu da sua cidade</string>
+    <string name="widget_waves_name">Ondas</string>
+    <string name="widget_waves_description">Uma janela para o mar, com ondas tão altas como neste momento</string>
     <string name="widget_config_title">Cidade do widget</string>
+    <string name="widget_setup_title">Editar widget</string>
+    <string name="widget_setup_preview">Pré-visualização do widget</string>
+    <string name="widget_setup_card">Cartão</string>
+    <string name="widget_setup_details">Detalhes</string>
+    <string name="widget_setup_details_note">Surgem pela ordem em que os escolhe, tantos quantos couberem. Sem nenhum, o widget é uma janela para o céu.</string>
+    <string name="widget_look_classic">Clássico</string>
+    <string name="widget_look_sky">Céu</string>
+    <string name="widget_look_glass">Vidro</string>
+    <string name="widget_look_tinted">Colorido</string>
+    <string name="widget_look_classic_note">O widget como sempre foi.</string>
+    <string name="widget_look_sky_note">O céu sobre a cidade, desenhado como na app.</string>
+    <string name="widget_look_glass_note">O seu fundo vê-se através dele. O Android não deixa nenhum widget desfocá-lo nem distorcê-lo.</string>
+    <string name="widget_look_tinted_note">Vidro nas cores do seu fundo.</string>
+    <string name="widget_setup_app_pixels">Píxeis iguais aos da app</string>
+    <string name="widget_setup_app_pixels_note">Segue o tamanho dos píxeis das definições da app</string>
+    <string name="widget_setup_moving">Água em movimento</string>
+    <string name="widget_setup_moving_note">Fica parada com a poupança de bateria ou sem animações</string>
     <string name="widget_app_name">Spark</string>
     <string name="widget_choose_city">Toque para escolher uma cidade</string>
     <string name="widget_city_removed">Cidade removida</string>
@@ -975,9 +1025,15 @@
     <string name="widget_no_data_detail">Ainda sem dados. Carregam quando houver ligação.</string>
     <string name="widget_no_hourly">Sem dados horários</string>
     <string name="widget_high_low">Máx:%1$s Mín:%2$s</string>
+    <string name="widget_rain_until">Chuva até às %1$s</string>
+    <string name="widget_snow_until">Neve até às %1$s</string>
+    <string name="widget_rain_from">Chuva a partir das %1$s</string>
+    <string name="widget_snow_from">Neve a partir das %1$s</string>
+    <string name="widget_no_sea">Não há mar perto de %1$s</string>
     <string name="widget_updated_today">Atualizado %1$s</string>
     <string name="widget_updated_day">Atualizado %1$s %2$s</string>
     <string name="widget_cd_summary">%1$s, %2$s, %3$s. Máxima %4$s, mínima %5$s.</string>
+    <string name="widget_cd_value">%1$s: %2$s.</string>
     <string name="widget_cd_waves">Altura das ondas: %1$s.</string>
     <string name="widget_cd_next_hours">Próximas horas: %1$s.</string>
     <string name="widget_cd_next_days">Próximos dias: %1$s.</string>

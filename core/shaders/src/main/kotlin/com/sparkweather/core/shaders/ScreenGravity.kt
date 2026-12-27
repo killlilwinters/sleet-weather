@@ -14,21 +14,29 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.PI
+import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Where down is, as seen by whoever looks at the screen: the one place that asks the motion sensor.
+ * How the phone is held, as seen by whoever looks at the screen: the one place that asks the motion
+ * sensors. It says where down is, and with [isCompassOn] also which way the phone looks and how fast
+ * it is carried, see [attitude].
  *
  * Whoever needs it calls [listen] with itself, and again with false as soon as it does not: the
- * sensor runs only while somebody listens and the app is in front. Then, once a frame, [read] gives
+ * sensors run only while somebody listens and the app is in front. Then, once a frame, [read] gives
  * the smoothed direction. There is no snapshot state, so a sensor event composes and draws nothing.
  *
  * Main thread only. Made by [rememberScreenGravity].
  */
-class ScreenGravity internal constructor(private val sensor: Source?) {
+class ScreenGravity internal constructor(
+    private val sensor: Source?,
+    /** Speaks to [attitude] instead of [sensor] while [isCompassOn]. Null where the phone has not all of its sensors. */
+    private val compass: Source? = null
+) {
     /** What speaks to [hear] while it is on. */
     internal interface Source {
         fun turn(on: Boolean, to: ScreenGravity)
@@ -50,11 +58,12 @@ class ScreenGravity internal constructor(private val sensor: Source?) {
     }
 
     /**
-     * How the phone is held, in place of the sensor, for the Display Lab. In degrees: [lean] is how
+     * How the phone is held, in place of the sensors, for the Display Lab. In degrees: [lean] is how
      * far it is tilted sideways, the right edge down, whatever the [pitch]; that tips it from upright,
-     * 0, until the screen faces the ground, 90, or the ceiling, -90.
+     * 0, until the screen faces the ground, 90, or the ceiling, -90. [heading] is where its back
+     * looks, clockwise from north, and [walk] how fast it is carried that way, m/s.
      */
-    data class Pose(val lean: Float, val pitch: Float)
+    data class Pose(val lean: Float, val pitch: Float, val heading: Float = 0f, val walk: Float = 0f)
 
     var override: Pose? = null
         set(value) {
@@ -70,6 +79,36 @@ class ScreenGravity internal constructor(private val sensor: Source?) {
             update()
         }
 
+    /** Whether the phone has what [isCompassOn] needs: a gyroscope and a compass that Android joins to rotations. */
+    val hasCompass: Boolean get() = compass != null
+
+    /**
+     * True to know where in the world the phone looks and not only where down is. Without [hasCompass]
+     * only a [Pose] can say so.
+     */
+    var isCompassOn = false
+        set(value) {
+            if (field == value) return
+            field = value
+            update()
+        }
+
+    /** The phone in the world. Brought to the present by [read], and only then to be looked at. */
+    internal val attitude = PhoneAttitude()
+
+    /** m/s, straight [WindowView.aheadE] and [WindowView.aheadN]. */
+    internal val walkingSpeed: Float get() = override?.walk ?: attitude.pace.speed
+
+    /** 0..1: how far the direction of the wind may be believed. */
+    internal val northTrust: Float get() = if (override != null) 1f else attitude.trust
+
+    /** How far east of true north a compass points where the phone is, degrees. 0 where nobody knows. */
+    var declinationDeg: Float
+        get() = attitude.declinationDeg
+        set(value) {
+            attitude.declinationDeg = value
+        }
+
     internal var isInFront = false
         set(value) {
             field = value
@@ -78,6 +117,8 @@ class ScreenGravity internal constructor(private val sensor: Source?) {
 
     private val listeners = ArrayList<Any>(2)
     private var isOn = false
+    private var isCompassTurnedOn = false
+    private var hasTurned = false
 
     private val down = Down()
     private var heardX = 0f
@@ -95,13 +136,23 @@ class ScreenGravity internal constructor(private val sensor: Source?) {
     }
 
     private fun update() {
-        val on = isEnabled && listeners.isNotEmpty() && isInFront && override == null
-        if (on == isOn) return
-        isOn = on
+        val any = isEnabled && listeners.isNotEmpty() && isInFront && override == null
+        val withCompass = any && isCompassOn && compass != null
+        val on = any && !withCompass
+        if (on == isOn && withCompass == isCompassTurnedOn) return
         // Whatever was heard before may no longer be so
         hasHeard = false
         silence = 0f
-        sensor?.turn(on, this)
+        if (on != isOn) {
+            isOn = on
+            sensor?.turn(on, this)
+        }
+        if (withCompass != isCompassTurnedOn) {
+            isCompassTurnedOn = withCompass
+            attitude.reset()
+            hasTurned = false
+            compass?.turn(withCompass, this)
+        }
     }
 
     /**
@@ -120,6 +171,14 @@ class ScreenGravity internal constructor(private val sensor: Source?) {
             val lean = pose.lean / DEGREES
             val pitch = pose.pitch / DEGREES
             hear(sin(lean), cos(lean) * cos(pitch), cos(lean) * sin(pitch))
+            if (isCompassOn) attitude.view.set(pose, pose.heading)
+        } else if (isCompassTurnedOn) {
+            attitude.advance(min(dt, LONGEST_STEP_S))
+            if (hasTurned) {
+                hasTurned = false
+                val view = attitude.view
+                hear(-view.rightU, view.upU, view.intoU)
+            }
         }
         silence += dt
         if (silence > LOST_AFTER_S) hasHeard = false
@@ -130,6 +189,25 @@ class ScreenGravity internal constructor(private val sensor: Source?) {
         down.y += (heardY - down.y) * near
         down.z += (heardZ - down.z) * near
         return down
+    }
+
+    /**
+     * What the sensors say, in the degrees of a [Pose], for the Display Lab to show. Without a compass
+     * there is no [heading]; [northTrust] is how sure it is, 0..1.
+     */
+    class Reading internal constructor(val lean: Float, val pitch: Float, val heading: Float?, val walk: Float, val northTrust: Float)
+
+    /** Null while nobody listens or nothing was heard. Makes an object, so not for every frame. */
+    fun reading(): Reading? {
+        if (override != null || !hasHeard) return null
+        val view = attitude.view
+        return Reading(
+            lean = asin(down.x.coerceIn(-1f, 1f)) * DEGREES,
+            pitch = atan2(down.z, down.y) * DEGREES,
+            heading = if (isCompassTurnedOn && attitude.isKnown) (atan2(view.aheadE, view.aheadN) * DEGREES + 360f) % 360f else null,
+            walk = walkingSpeed,
+            northTrust = northTrust
+        )
     }
 
     /** One word of the sensor, in the axes of [Down]. The first counts at once, with nothing to turn from. */
@@ -154,6 +232,12 @@ class ScreenGravity internal constructor(private val sensor: Source?) {
         val right = when (quarterTurns) { 1 -> -y; 2 -> -x; 3 -> y; else -> x }
         val up = when (quarterTurns) { 1 -> x; 2 -> -y; 3 -> -x; else -> y }
         hear(-right / G, up / G, -z / G)
+    }
+
+    /** The rotation of the phone without north, from the gyroscope, see [PhoneAttitude.hearGyro]. */
+    internal fun hearGyro(x: Float, y: Float, z: Float, w: Float, nanos: Long, quarterTurns: Int) {
+        hasTurned = true
+        attitude.hearGyro(x, y, z, w, nanos, quarterTurns)
     }
 
     internal companion object {
@@ -202,6 +286,67 @@ private class PhoneSensor(
     }
 }
 
+/**
+ * The phone's rotation in the world and what pushes it, from the sensors Android makes of gyroscope,
+ * accelerometer and compass. What each of them is good for is told in [PhoneAttitude].
+ */
+private class PhoneCompass(
+    private val manager: SensorManager,
+    private val gyro: Sensor,
+    private val north: Sensor,
+    /** Without it nobody walks. */
+    private val push: Sensor?,
+    private val quarterTurns: () -> Int
+) : ScreenGravity.Source, SensorEventListener {
+    private var to: ScreenGravity? = null
+
+    override fun turn(on: Boolean, to: ScreenGravity) {
+        this.to = to.takeIf { on }
+        if (!on) return manager.unregisterListener(this)
+        // More often than frames come, so that the world stays put as the phone turns. No permission is needed up to here
+        manager.registerListener(this, gyro, GYRO_EVERY_US)
+        manager.registerListener(this, north, SensorManager.SENSOR_DELAY_UI)
+        push?.let { manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+    }
+
+    override fun onSensorChanged(event: SensorEvent) {
+        val to = to ?: return
+        val v = event.values
+        when (event.sensor.type) {
+            Sensor.TYPE_GAME_ROTATION_VECTOR -> to.hearGyro(v[0], v[1], v[2], v[3], event.timestamp, quarterTurns())
+            Sensor.TYPE_ROTATION_VECTOR -> {
+                // What the compass thinks of itself: a grade, and where Android has it an angle
+                val isSure = if (v.size > 4 && v[4] >= 0f) v[4] < SURE_WITHIN
+                    else event.accuracy >= SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM
+                to.attitude.hearCompass(v[0], v[1], v[2], v[3], isSure)
+            }
+            Sensor.TYPE_LINEAR_ACCELERATION -> to.attitude.hearPush(v[0], v[1], v[2], event.timestamp)
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+
+    companion object {
+        private const val GYRO_EVERY_US = 10_000
+
+        /** Radians, 40 degrees: further off, the wind would come from another side. */
+        private const val SURE_WITHIN = 0.7f
+
+        /** Null unless Android reports all of it. */
+        fun of(manager: SensorManager?, quarterTurns: () -> Int): PhoneCompass? {
+            val gyro = manager?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR) ?: return null
+            val north = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) ?: return null
+            // Some build a rotation without either; it lags behind the hand or does not know north
+            if (manager.getDefaultSensor(Sensor.TYPE_GYROSCOPE) == null || manager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD) == null) return null
+            return PhoneCompass(manager, gyro, north, manager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION), quarterTurns)
+        }
+    }
+}
+
+/** Whether this phone can tell which way it looks as it turns, see [ScreenGravity.hasCompass]. */
+fun hasCompassSensors(context: Context): Boolean =
+    PhoneCompass.of(context.getSystemService(SensorManager::class.java)) { 0 } != null
+
 /** One for a whole screen, to be shared by all that falls or runs on it. */
 @Composable
 fun rememberScreenGravity(): ScreenGravity {
@@ -210,7 +355,8 @@ fun rememberScreenGravity(): ScreenGravity {
     val gravity = remember(context, view) {
         val manager = context.getSystemService(SensorManager::class.java)
         val sensor = manager?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        ScreenGravity(sensor?.let { PhoneSensor(manager, it, quarterTurns = { view.display?.rotation ?: 0 }) })
+        val quarterTurns = { view.display?.rotation ?: 0 }
+        ScreenGravity(sensor?.let { PhoneSensor(manager, it, quarterTurns) }, PhoneCompass.of(manager, quarterTurns))
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, gravity) {

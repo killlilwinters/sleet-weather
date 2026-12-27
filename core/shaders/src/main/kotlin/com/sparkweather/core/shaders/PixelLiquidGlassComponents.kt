@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -63,6 +64,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -160,7 +162,16 @@ class CardWeatherBounds(
     var rectInRoot: Rect,
     var cornerRadiusPx: Float,
     var collidesWithWeather: Boolean = false
-)
+) {
+    /** True while a hand carries the card over the others, and hides what lies on them. */
+    var isCarried = false
+}
+
+/**
+ * True where rain and snow land on a card: on those that come first on a page. Below them other
+ * cards keep the weather off, and the gaps are too narrow for snow.
+ */
+val LocalCatchesWeather = compositionLocalOf { false }
 
 /**
  * Cards that rain and snow can land on. Deliberately plain, main-thread-only state: scrolling
@@ -233,6 +244,11 @@ fun HoistedBackdropHost(
      * with the screen turned to the ground they land on the inside of the glass, see [GlassDrops].
      */
     gravityEffects: Boolean = true,
+    /**
+     * Rain, snow and fog stand in the world around the viewer and the screen looks into them, see
+     * [FallAround]. Only with [gravityEffects].
+     */
+    compassEffects: Boolean = false,
     /** How the scrollable content stretches at its ends, so that rain and snow stay on its cards. */
     stretch: SceneStretch? = null,
     /** Whether a bolt may be felt and what then happens, and strikes asked for by hand. */
@@ -298,7 +314,13 @@ fun HoistedBackdropHost(
     // Switched off or under Reduce Motion there is no such thing: nothing comes towards the glass
     val drops = if (gravityEffects && !isStill) rememberGlassDrops() else null
     val currentDrops by rememberUpdatedState(drops)
-    SideEffect { gravity.isEnabled = gravityEffects }
+    val around = if (compassEffects && drops != null) remember { FallAround() } else null
+    val currentAround by rememberUpdatedState(around)
+    SideEffect {
+        gravity.isEnabled = gravityEffects
+        gravity.isCompassOn = around != null
+        drops?.around = around
+    }
     val view = LocalView.current
     LaunchedEffect(isPaused, isStill, bands, gravity) {
         if (isPaused) return@LaunchedEffect
@@ -369,7 +391,7 @@ fun HoistedBackdropHost(
                     if (isMeasured) budget.begin(parts, pace.usual, frameNanos) else budget.rest()
                     if (parts > 1) {
                         skyHolder.intensity = hdr.intensity
-                        skyHolder.prepare(grid.width.toFloat(), grid.height.toFloat(), director.frame, now, currentState.pixelSizePx, headroom = hdr.headroom, lean = lean, towards = currentDrops?.towards ?: 0f)
+                        skyHolder.prepare(grid.width.toFloat(), grid.height.toFloat(), director.frame, now, currentState.pixelSizePx, headroom = hdr.headroom, lean = lean, towards = currentDrops?.towards ?: 0f, falls = currentAround == null)
                         bands.begin(grid.width, grid.height, parts, tick)
                         paintBand()
                     } else {
@@ -475,7 +497,8 @@ fun HoistedBackdropHost(
                                         isStill = isStill,
                                         headroom = hdr.headroom,
                                         lean = lean.takeUnless { isStill },
-                                        towards = drops?.towards ?: 0f
+                                        towards = drops?.towards ?: 0f,
+                                        falls = around == null
                                     )
                                 }
                                 grid.width = gridW
@@ -548,7 +571,9 @@ fun HoistedBackdropHost(
                     gravity = gravity,
                     isPaused = isPaused,
                     modifier = Modifier.matchParentSize().stretchesWithPages(stretch),
-                    hits = drops
+                    hits = drops,
+                    around = around,
+                    landing = drops
                 )
             }
 
@@ -895,6 +920,10 @@ private val SOLID_GLASS_TINT = Color(0xFF1C2836)
 /** Fill of card glass under Increase Contrast: darker behind the text, the sky still showing. */
 private val DENSE_GLASS_TINT = Color(0xC0101823)
 
+/** What the glass of a card in somebody's hand is tinted with, and how much brighter its rim gets. */
+private val LIFTED_GLASS_TINT = Color(0x404A6A88)
+private const val LIFTED_RIM = 0.7f
+
 private fun RuntimeShader.setCardUniforms(
     size: Size,
     density: Float,
@@ -928,7 +957,7 @@ private fun RuntimeShader.setCardUniforms(
  * with ZERO RenderEffect FBO allocations!
  *
  * All cards register their bounds so precipitation falls cleanly behind them. Only cards with
- * [participatesInWeatherPhysics] set to true collect rain splashes and snow caps.
+ * [participatesInWeatherPhysics], by default the first ones of a page, collect splashes and snow caps.
  * [weatherPhysicsKey] optionally identifies the card in [WeatherCardBoundsRegistry].
  */
 @Composable
@@ -938,7 +967,7 @@ fun PixelLiquidGlassCard(
     customTint: Color = Color(0x281B2936),
     specularBoost: Float = 1.0f,
     weatherPhysicsKey: Any? = null,
-    participatesInWeatherPhysics: Boolean = false,
+    participatesInWeatherPhysics: Boolean = LocalCatchesWeather.current,
     content: @Composable BoxScope.() -> Unit
 ) {
     val backdrop = LocalGlassBackdrop.current
@@ -972,22 +1001,39 @@ fun PixelLiquidGlassCard(
     val isDark = backdrop?.isDark ?: true
 
     val pinLine = LocalCardPinLine.current
-    val pin = remember(pinLine) { CardPinState(pinLine) }
+    val frame = LocalGlassCardFrame.current
+    val pin = remember(pinLine, frame) { CardPinState(pinLine, frame) }
+
+    /** The rain and the sky behind the card learn where it is. */
+    fun settle(corner: Offset, size: Size, isOnScreen: Boolean) {
+        // Rain lands on what is left of the card below a pinned header
+        val cut = if (pinLine == null) 0f else CardPinMath.cut(corner.y, size.height, pinLine.linePx)
+        originInRoot = if (isOnScreen) corner else Offset.Unspecified
+        val rect = Rect(corner.x, corner.y + cut, corner.x + size.width, corner.y + size.height)
+        if (rect != weatherBounds.rectInRoot) {
+            weatherBounds.rectInRoot = rect
+            weatherRegistry?.hasMoved()
+        }
+    }
+    if (frame != null) {
+        DisposableEffect(frame, pin, weatherRegistry) {
+            val follower = { corner: Offset, topInPage: Float, size: Size ->
+                pin.place(topInPage, size.height)
+                weatherBounds.isCarried = frame.lift > 0f
+                settle(corner, size, isOnScreen = true)
+            }
+            frame.follow(follower)
+            onDispose { frame.unfollow(follower) }
+        }
+    }
 
     Box(
         modifier = modifier
             .onGloballyPositioned { coords ->
+                if (frame?.isLive == true) return@onGloballyPositioned
                 pin.place(coords)
                 val newPos = coords.positionInRoot()
-                val newSize = Size(coords.size.width.toFloat(), coords.size.height.toFloat())
-                // Rain lands on what is left of the card below a pinned header
-                val cut = if (pinLine == null) 0f else CardPinMath.cut(newPos.y, newSize.height, pinLine.linePx)
-                originInRoot = if (coords.isOnScreen(newPos)) newPos else Offset.Unspecified
-                val rect = Rect(newPos.x, newPos.y + cut, newPos.x + newSize.width, newPos.y + newSize.height)
-                if (rect != weatherBounds.rectInRoot) {
-                    weatherBounds.rectInRoot = rect
-                    weatherRegistry?.hasMoved()
-                }
+                settle(newPos, Size(coords.size.width.toFloat(), coords.size.height.toFloat()), coords.isOnScreen(newPos))
             }
             .cutAtPinLine(pin, cornerRadius)
     ) {
@@ -1013,19 +1059,25 @@ fun PixelLiquidGlassCard(
             )
             Spacer(
                 modifier = Modifier.matchParentSize().drawBehind {
-                    if (size.width <= 2f || size.height <= 2f) return@drawBehind
+                    val cardSize = frame.sizeOr(size)
+                    if (cardSize.width <= 2f || cardSize.height <= 2f) return@drawBehind
+                    val lift = frame?.lift ?: 0f
+                    val tint = if (lift > 0f) lerp(fillTint, LIFTED_GLASS_TINT, lift) else fillTint
+                    val radius = frame.radiusOr(cornerRadiusPx)
                     overlayShader.setCardUniforms(
-                        size, density, pixelSizePx, cornerRadiusPx, isDark,
-                        tintAmount, specularBoost, fillTint,
+                        cardSize, density, pixelSizePx, radius, isDark,
+                        tintAmount, specularBoost * (1f + LIFTED_RIM * lift), tint,
                         top = pin.cut, fill = true, edge = isDense
                     )
-                    drawFrost(
-                        overlayBrush,
-                        frostFill(isDark, tintAmount, fillTint),
-                        cornerRadiusPx,
-                        pixelSizePx,
-                        top = pin.cut
-                    )
+                    drawSized(cardSize) {
+                        drawFrost(
+                            overlayBrush,
+                            frostFill(isDark, tintAmount, tint),
+                            radius,
+                            pixelSizePx,
+                            top = pin.cut
+                        )
+                    }
                 }
             )
             if (!isSolid) {
@@ -1033,8 +1085,11 @@ fun PixelLiquidGlassCard(
                 Spacer(
                     modifier = Modifier.matchParentSize().graphicsLayer { }.drawBehind {
                         val origin = originInRoot
-                        if (size.width <= 2f || size.height <= 2f || origin.isUnspecified || !backdrop.lights.isAnyOn) return@drawBehind
-                        skyLight.draw(this, backdrop, origin - backdrop.rootOrigin, cornerRadiusPx, pin.cut)
+                        val cardSize = frame.sizeOr(size)
+                        if (cardSize.width <= 2f || cardSize.height <= 2f || origin.isUnspecified || !backdrop.lights.isAnyOn) return@drawBehind
+                        drawSized(cardSize) {
+                            skyLight.draw(this, backdrop, origin - backdrop.rootOrigin, frame.radiusOr(cornerRadiusPx), pin.cut)
+                        }
                     }
                 )
             }

@@ -223,18 +223,24 @@ internal fun HumiditySections(ctx: SheetContext, day: DetailDay) {
 }
 
 /** Violet for damp air through blue to teal for dry. */
-private fun humidityColor(percent: Float): Int = when {
+internal fun humidityColor(percent: Float): Int = when {
     percent >= 88f -> mixArgb(0xFF7865F5.toInt(), 0xFFAA45EC.toInt(), (percent - 88f) / 9f)
     percent >= 60f -> mixArgb(0xFF3A8FE0.toInt(), 0xFF7865F5.toInt(), (percent - 60f) / 28f)
     else -> mixArgb(0xFF35C28A.toInt(), 0xFF3A8FE0.toInt(), percent / 60f)
 }
 
 /** What each tenth of humidity looks like under the line, from a hundred percent down. */
-private val HumidityFill = intArrayOf(
+internal val HumidityFill = intArrayOf(
     0xFF5A3590.toInt(), 0xFF4B3B86.toInt(), 0xFF2C497F.toInt(), 0xFF16537E.toInt(), 0xFF1E5981.toInt(),
     0xFF21607F.toInt(), 0xFF24667F.toInt(), 0xFF2A6D7F.toInt(), 0xFF297270.toInt(), 0xFF277353.toInt(),
     0xFF28743A.toInt()
 )
+
+/** Under the line of visibility and of pressure, from the line down. */
+internal val VisibilityFill = intArrayOf(
+    0xFF27272A.toInt(), 0xFF2A2A2D.toInt(), 0xFF313134.toInt(), 0xFF48484B.toInt(), 0xFF626265.toInt()
+)
+internal val PressureFill = intArrayOf(0xFF4A1954.toInt(), 0xFF411A49.toInt())
 
 internal fun SheetContext.visibilityPage(day: DetailDay): HourlyPage {
     val values = series(day) { hour -> hour.visibilityKm?.let(units::distanceValue) }
@@ -288,12 +294,7 @@ internal fun SheetContext.visibilityPage(day: DetailDay): HourlyPage {
             lines = listOf(
                 ChartLine(
                     values, solid(0xFFFFFFFF),
-                    fill = ChartFill(
-                        intArrayOf(
-                            0xFF27272A.toInt(), 0xFF2A2A2D.toInt(), 0xFF313134.toInt(), 0xFF48484B.toInt(),
-                            0xFF626265.toInt()
-                        )
-                    )
+                    fill = ChartFill(VisibilityFill)
                 )
             ),
             yTicks = axis.ticks { if (it == 0f) "0 ${units.distanceLabel}" else "${it.roundToInt()}" },
@@ -375,7 +376,7 @@ internal fun SheetContext.pressurePage(day: DetailDay): HourlyPage {
             lines = listOf(
                 ChartLine(
                     values, solid(0xFFC813E8),
-                    fill = ChartFill(intArrayOf(0xFF4A1954.toInt(), 0xFF411A49.toInt()))
+                    fill = ChartFill(PressureFill)
                 )
             ),
             yTicks = axis.ticks(tickLabel),

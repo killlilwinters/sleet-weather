@@ -2,6 +2,7 @@ package com.sparkweather.core.data
 
 import com.sparkweather.core.model.AstronomyInfo
 import com.sparkweather.core.model.CurrentWeatherMetrics
+import com.sparkweather.core.model.FallRate
 import com.sparkweather.core.model.HourlyForecastItem
 import com.sparkweather.core.model.HourlyIconKind
 import com.sparkweather.core.model.SunEvent
@@ -173,13 +174,14 @@ private fun WeatherSnapshot.forecastCurrent(index: Int, astronomy: AstronomyInfo
     return unknownCurrent(astronomy).copy(
         tempC = hour.tempC,
         tempExactC = hour.tempExactC,
+        feelsLikeC = hour.feelsLikeC?.roundToInt(),
         wmoCode = hour.wmoCode,
         // Without a code only the icon is known, so it names the weather
         conditionLabel = if (hour.wmoCode != null) mapped.label else hour.icon.forDaylight(isDay).label,
         condition = mapped.condition,
         cloudCoverFraction = cloudCover(hour.wmoCode ?: hour.icon.typicalCode, mapped.condition),
         precipMmHr = hour.precipMm,
-        precipIntensityNorm = WmoCodeMapper.precipIntensityNorm(hour.precipMm, mapped.condition.isSnow),
+        precipIntensityNorm = FallRate.share(hour.precipMm, mapped.condition.isSnow),
         windSpeedMs = hour.windExactMs ?: hour.windMs.toFloat(),
         windGustMs = hour.gustExactMs ?: hour.gustMs.toFloat(),
         windDirDeg = hour.windDirDeg,
@@ -187,6 +189,7 @@ private fun WeatherSnapshot.forecastCurrent(index: Int, astronomy: AstronomyInfo
         uvIndex = hour.uvIndex,
         uvCategory = hour.uvIndex?.let(WmoCodeMapper::uvCategory),
         humidityPct = hour.humidityPct,
+        visibilityKm = hour.visibilityKm,
         pressureHpa = hour.pressureHpa?.roundToInt(),
         pressureTrend = trend
     )
