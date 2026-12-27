@@ -89,9 +89,6 @@ internal object WaterOptics {
     /** Water can be as thin as this, dp. */
     const val THIN_DP = 2.2f
 
-    /** Water that lies on the sand is looked for so far over it, dp. */
-    const val FILM_DP = 1.75f
-
     /** The waves come a little askew: at the back they are this much ahead, dp. */
     const val SKEW = 14f
 
@@ -205,6 +202,49 @@ internal object WaterOptics {
     const val SAND_REACHES = 1.3f
     const val MOST_FROM_SAND = 0.88f
     const val GRAIN_COLUMNS = 256
+
+    /*
+     * Where waves run up the beach the water is a sheet. It is as thick as the parcels that lie there, found
+     * out over so many points to either side, and what flies higher than so many dp over the sand is none of it.
+     */
+    const val SHEET_POINTS = 4
+    const val LIES_DP = 16f
+
+    /** The sand is drawn a little over the bed of the tank. A sheet lies on top of it, and from this height on, dp, water is as high as it is. */
+    const val LAID_DP = 12f
+
+    /** Behind a sheet of 1 dp water is no thicker than the first and the second together, and thicker the more it is. */
+    const val HOLDS = 4f
+    const val HOLDS_MORE = 2f
+
+    /** Beyond a wall the beach goes on for as far as one can see there, dp, and rises by this much with every dp. */
+    const val APRON_DP = 36f
+    const val APRON_RISES = 0.25f
+
+    /**
+     * Further back a wave is ahead here and behind there. The tongues and bays of its edge: how far they reach, dp,
+     * and how many sheets of ripples there are to a dp along the beach and up it. They change as they go and with the time.
+     */
+    const val TONGUES_DP = 26f
+    const val TONGUES_X = 0.0011f
+    const val TONGUES_Z = 0.0050f
+
+    /** A sheet this thick is clear, and from the second on it is as any water, dp. A look goes through it askew. */
+    const val THIN_FROM_DP = 0.8f
+    const val THIN_TO_DP = 11f
+    const val THROUGH_SHEET = 3.4f
+    const val COVER_STEPS = 6f
+
+    /** What stands higher over the beach than the first is less of a sheet, and over the second none, dp. */
+    const val THROWN_FROM_DP = 12f
+    const val THROWN_TO_DP = 17f
+
+    /** Foam on a sheet with next to no water has this share of itself left, so it tears into a lace. */
+    const val LACE = 0.3f
+
+    /** Sand is wet all over under this much water, dp, and dries within so many seconds. */
+    const val DAMPS_DP = 0.5f
+    const val DRIES_S = 2.6f
 
     /** So many points of the surface's grid between water and sand are no air. */
     const val GAP_POINTS = 4

@@ -76,7 +76,7 @@ class WaterSightTest {
         for (p in 0 until tank.count) {
             val i = (tank.px[p] / tank.h).toInt()
             val j = (tank.py[p] / tank.h).toInt()
-            for (b in max(0, j - NEAR)..min(tank.ny - 1, j + NEAR)) for (a in max(0, i - NEAR)..min(tank.nx - 1, i + NEAR)) near[b * tank.nx + a] = true
+            for (b in max(0, j - NEAR - 1)..min(tank.ny - 1, j + NEAR)) for (a in max(0, i - NEAR - TONGUE)..min(tank.nx - 1, i + NEAR + TONGUE)) near[b * tank.nx + a] = true
         }
     }
 
@@ -117,6 +117,9 @@ class WaterSightTest {
 
         /** The surface reaches so many cells beyond the last parcel, with the small waves on it. */
         const val NEAR = 2
+
+        /** Further back the edge of a wave can be ahead of the parcels, which know of no depth: so many cells more. And a sheet lies on the sand, one cell over the bed. */
+        const val TONGUE = 4
         val SIZES = listOf(HALF to HALF, FULL to HALF, FULL to FULL)
         val LIGHT = WaterLight(WeatherSceneState(WeatherCondition.CLEAR_DAY, 48f, 0.25f, 0f, 0.4f))
     }

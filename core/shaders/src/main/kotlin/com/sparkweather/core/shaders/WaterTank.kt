@@ -68,6 +68,9 @@ class WaterTank(
 
     // The parcels
     private val most = nx * PER_SIDE * ny * PER_SIDE
+
+    /** How much water is in a parcel, dp2. */
+    val parcel = h * h / (PER_SIDE * PER_SIDE)
     var count = 0
         private set
     val px = FloatArray(most)

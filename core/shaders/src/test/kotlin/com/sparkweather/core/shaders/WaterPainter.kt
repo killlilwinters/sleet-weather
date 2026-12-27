@@ -6,6 +6,7 @@ import com.sparkweather.core.shaders.WaterOptics.BRIGHT
 import com.sparkweather.core.shaders.WaterOptics.CLEAREST
 import com.sparkweather.core.shaders.WaterOptics.CLEAR_DP
 import com.sparkweather.core.shaders.WaterOptics.CLEAR_STEPS
+import com.sparkweather.core.shaders.WaterOptics.COVER_STEPS
 import com.sparkweather.core.shaders.WaterOptics.CREST_DP
 import com.sparkweather.core.shaders.WaterOptics.DEEPENS_DP
 import com.sparkweather.core.shaders.WaterOptics.DIFFUSE_DP
@@ -13,7 +14,6 @@ import com.sparkweather.core.shaders.WaterOptics.DROP_BENDS
 import com.sparkweather.core.shaders.WaterOptics.EDGE_BENDS_DP
 import com.sparkweather.core.shaders.WaterOptics.EDGE_DP
 import com.sparkweather.core.shaders.WaterOptics.EYE_AWAY
-import com.sparkweather.core.shaders.WaterOptics.FILM_DP
 import com.sparkweather.core.shaders.WaterOptics.FLECK_DP
 import com.sparkweather.core.shaders.WaterOptics.FOAM_DEEP_DP
 import com.sparkweather.core.shaders.WaterOptics.GATHERS
@@ -29,6 +29,7 @@ import com.sparkweather.core.shaders.WaterOptics.HALO_FAR
 import com.sparkweather.core.shaders.WaterOptics.HALO_NEAR
 import com.sparkweather.core.shaders.WaterOptics.HOLE_DP
 import com.sparkweather.core.shaders.WaterOptics.KEEPS_DP
+import com.sparkweather.core.shaders.WaterOptics.LACE
 import com.sparkweather.core.shaders.WaterOptics.LARGE_FROM
 import com.sparkweather.core.shaders.WaterOptics.LEAVES_BLUE
 import com.sparkweather.core.shaders.WaterOptics.LEAVES_GREEN
@@ -72,6 +73,11 @@ import com.sparkweather.core.shaders.WaterOptics.SOFTENS
 import com.sparkweather.core.shaders.WaterOptics.SOFT_DP
 import com.sparkweather.core.shaders.WaterOptics.THICK
 import com.sparkweather.core.shaders.WaterOptics.THIN_DP
+import com.sparkweather.core.shaders.WaterOptics.THIN_FROM_DP
+import com.sparkweather.core.shaders.WaterOptics.THIN_TO_DP
+import com.sparkweather.core.shaders.WaterOptics.THROUGH_SHEET
+import com.sparkweather.core.shaders.WaterOptics.THROWN_FROM_DP
+import com.sparkweather.core.shaders.WaterOptics.THROWN_TO_DP
 import com.sparkweather.core.shaders.WaterOptics.THROWS_OUT
 import com.sparkweather.core.shaders.WaterOptics.TORN_DP
 import com.sparkweather.core.shaders.WaterOptics.TORN_OVER_DP
@@ -269,7 +275,7 @@ class WaterPainter(
         field.prepare(light, sunX, seconds)
         scatter()
         val moved = travelled
-        for (at in 0 until columns * (LOOKS + 1)) ripples[at] = field.ripple(lookX[at] + moved, at % (LOOKS + 1) * (THICK / LOOKS))
+        for (at in 0 until columns * (LOOKS + 1)) ripples[at] = field.carries(lookX[at], at % (LOOKS + 1) * (THICK / LOOKS)) * field.ripple(lookX[at] + moved, at % (LOOKS + 1) * (THICK / LOOKS))
         findFirstRows()
     }
 
@@ -325,7 +331,7 @@ class WaterPainter(
                 wet = 0f
                 wetColor = 0
                 isSand = false
-                isOnSand = false
+                filmShare = 0f
                 if (d < 0f && ty <= sandTop[x]) {
                     val l = litRow[i] + (litRow[i + 1] - litRow[i]) * part
                     // Most of it is only water
@@ -341,8 +347,7 @@ class WaterPainter(
                     out[at] = lit(seen(calmed(wetted(color, light, grain), x, y, grain), x, y, grain), x, y, ty, light, grain)
                     continue
                 }
-                var color = if (ty > sandTop[x]) ground(x, y, ty, light, grain) else if (ty > eyeY) behind(x, ty, d, lines, light, grain) else 0
-                if (color == 0 && ty > eyeY) color = bareSand(x, y, ty, light, grain, isOnSand)
+                val color = if (ty > sandTop[x]) ground(x, y, ty, light, grain) else if (ty > eyeY) behind(x, y, ty, d, lines, light, grain) else 0
                 out[at] = lit(seen(calmed(wetted(color, light, grain), x, y, grain), x, y, grain), x, y, ty, light, grain)
             }
             if (y < quietRows) keepQuiet(out, start, y, light)
@@ -526,6 +531,16 @@ class WaterPainter(
 
     /** Clear water over sand takes the red of its light first, and has some light of its own. */
     private fun wetted(color: Int, light: WaterLight, grain: Float): Int {
+        val sand = soaked(color, light, grain)
+        if (filmShare <= 0f) return sand
+        fun channel(shift: Int): Int {
+            val c = sand ushr shift and 0xFF
+            return (c + ((film ushr shift and 0xFF) - c) * filmShare + 0.5f).toInt() shl shift
+        }
+        return OPAQUE or channel(16) or channel(8) or channel(0)
+    }
+
+    private fun soaked(color: Int, light: WaterLight, grain: Float): Int {
         if (wet <= 0f || color == 0) return color
         val step = floor(sqrt(min(wet / MOST_OVER_SAND_DP, 1f)) * SAND_STEPS + grain) / SAND_STEPS
         val over = step * step * MOST_OVER_SAND_DP
@@ -562,14 +577,11 @@ class WaterPainter(
         return if (around > WET_DP * grain) light.sand[tone] else light.drySand[tone]
     }
 
-    /** The top of the sand behind its edge, where the water has gone away from it. */
-    private fun bareSand(column: Int, row: Int, y: Float, light: WaterLight, grain: Float, isMet: Boolean): Int {
-        val back = (sandTop[column] - eyeY) * (1f - shrink[LOOKS])
-        val up = (sandTop[column] - y).let { if (isMet) min(it, back) else it }
-        if (up < 0f || up > back) return 0
+    /** The top of the sand behind its edge, 0 to 1 of the way to its end. It is darker where it is wet. */
+    private fun beach(column: Int, row: Int, far: Float, damp: Float, light: WaterLight, grain: Float): Int {
         isSand = true
-        val l = 0.88f - 0.34f * up / back + grainOf(column, row) * 1.6f
-        return light.drySand[clamp((l * (WaterLight.SANDS - 1) + grain).toInt(), 0, WaterLight.SANDS - 1)]
+        val l = 0.88f - 0.34f * far + grainOf(column, row) * 1.6f
+        return (if (damp > grain) light.sand else light.drySand)[clamp((l * (WaterLight.SANDS - 1) + grain).toInt(), 0, WaterLight.SANDS - 1)]
     }
 
     /** White foam behind white words would hide them, so there it has little of its light. Dp from the corner of the card. */
@@ -613,11 +625,21 @@ class WaterPainter(
         return smoothstep(holes - 0.16f, holes + 0.16f, much * (1.42f - 0.40f * much) * 1.25f - 0.12f) * (0.70f + 0.30f * (1f - fine))
     }
 
-    /** The last look has met the sand and no water on it. */
-    private var isOnSand = false
+    /** How far a look from [y] at the front goes until it comes to the sand, 1 for as far as the back glass. */
+    private fun landing(looks: Int, top: Float, y: Float): Float {
+        val across = lookX[looks + LOOKS] - lookX[looks]
+        val down = (y - eyeY) * THICK / EYE_AWAY
+        val there = clamp((top - y) / max(down + top - field.beachAt(lookX[looks + LOOKS]), 0.1f), 0.05f, 1f)
+        // The beach is not quite even
+        return max((top - y) / max(down + (top - field.beachAt(lookX[looks] + across * there)) / there, 0.1f), 0f)
+    }
 
-    /** Above the edge: the surface behind it, if the look meets it before the back glass, and before the sand. */
-    private fun behind(column: Int, y: Float, front: Float, lines: Lines, light: WaterLight, grain: Float): Int {
+    /** The color of a thin sheet of water on the beach, and how much of it is seen. */
+    private var film = 0
+    private var filmShare = 0f
+
+    /** Above the edge: the surface behind it, if the look meets it before the back glass, and else the beach. Where the water on that is thin both are seen. */
+    private fun behind(column: Int, row: Int, y: Float, front: Float, lines: Lines, light: WaterLight, grain: Float): Int {
         val looks = column * (LOOKS + 1)
         var before = max(front, 0.01f)
         var k = 1
@@ -643,29 +665,45 @@ class WaterPainter(
                 }
             }
             before = d
-            if (++k > LOOKS) return 0
+            if (++k > LOOKS) break
         }
-        var z = (k - 1 + before) / LOOKS
+        val far = landing(looks, sandTop[column], y)
+        var lands = k > LOOKS
+        if (lands && far > 1f) return 0
+        var z = if (lands) far else (k - 1 + before) / LOOKS
         fun across(z: Float) = lookX[looks] + (lookX[looks + LOOKS] - lookX[looks]) * z
         var x = across(z)
         var hitY = eyeY + (y - eyeY) * (1f + z * THICK / EYE_AWAY)
-        val small = ripples[looks + k - 1] + (ripples[looks + k] - ripples[looks + k - 1]) * before
-        val sand = field.sandAt(x)
-        if (hitY > sand) {
-            // It has gone into the sand on its way. Water is only seen there if it lies right on it
+        val small = if (lands) 0f else ripples[looks + k - 1] + (ripples[looks + k] - ripples[looks + k - 1]) * before
+        if (lands) torn = 0f
+        val sand = field.beachAt(x)
+        if (!lands && hitY > sand) {
+            // It has gone into the sand on its way
+            lands = true
             z = max(z - (hitY - sand) / ((y - eyeY) * THICK / EYE_AWAY), 0f)
             x = across(z)
             hitY = eyeY + (y - eyeY) * (1f + z * THICK / EYE_AWAY)
-            if (field.sample(skin, field.mirrored(x), hitY - FILM_DP) >= 0f) {
-                isOnSand = true
-                return 0
-            }
         }
-        return shade(x, hitY, z * THICK, small, light, grain)
+        val shore = field.shoreAt(x, z * THICK)
+        val thick = field.liesAt(shore)
+        var covers = smoothstep(THIN_FROM_DP, THIN_TO_DP, thick)
+        if (!lands) covers = max(covers, smoothstep(THROWN_FROM_DP, THROWN_TO_DP, sand - hitY))
+        if (covers >= 1f) return shade(x, hitY, z * THICK, small, 1f, light, grain)
+        // Over the far end of the beach there is no sand behind it
+        if (far > 1f && !lands) return if (covers < grain) 0 else shade(x, hitY, z * THICK, small, LACE + (1f - LACE) * covers, light, grain)
+        if (covers > 0f) {
+            film = shade(x, hitY, z * THICK, small, LACE + (1f - LACE) * covers, light, grain)
+            filmShare = floor(covers * COVER_STEPS + grain) / COVER_STEPS
+            left *= covers
+            shines *= covers
+            straightShines *= covers
+        }
+        wet = max(thick, 0f) * THROUGH_SHEET
+        return beach(column, row, min(far, 1f), field.dampAt(shore), light, grain)
     }
 
     /** The surface of the water at a place, as it is seen from the eye. */
-    private fun shade(x: Float, y: Float, deep: Float, small: Float, light: WaterLight, grain: Float): Int {
+    private fun shade(x: Float, y: Float, deep: Float, small: Float, foams: Float, light: WaterLight, grain: Float): Int {
         val inTank = field.mirrored(x)
         // How the surface lies there: the large waves and the small ones on them
         val distance = skin
@@ -692,7 +730,7 @@ class WaterPainter(
         val rise = clamp(steepX * away, -2f, 2f)
         // Where water falls the foam on it hangs down the fall, and elsewhere it lies on the surface
         val falls = smoothstep(0.9f, 1.8f, abs(steepX) * away) * (y - middle)
-        val white = foam(inTank, y, deep, falls, small, 1f)
+        val white = foam(inTank, y, deep, falls, small, foams)
         val there = x + travelled
         val slowX = there * LONG_X - seconds * 0.055f
         val slowZ = deep * LONG_Z + seconds * 0.012f
