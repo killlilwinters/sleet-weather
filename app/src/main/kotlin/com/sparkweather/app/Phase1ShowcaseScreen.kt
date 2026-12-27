@@ -121,6 +121,7 @@ import com.sparkweather.core.model.SavedLocation
 import com.sparkweather.core.model.TypographyMode
 import com.sparkweather.core.model.WeatherCondition
 import com.sparkweather.core.model.WeatherMapLayer
+import com.sparkweather.core.model.WeatherSceneState
 import com.sparkweather.core.model.WeatherSnapshot
 import com.sparkweather.core.data.shortAirportName
 import com.sparkweather.core.model.LocationList
@@ -186,6 +187,8 @@ internal fun Phase1ShowcaseScreen(
         derivedStateOf { pinSpaces(savedLocations, snapshotsById) }
     }
     var demoOverride by remember { mutableStateOf<WeatherCondition?>(null) }
+    // The rain, snow or fog of the lab, in place of the demo sky's own. Its kind is always demoOverride
+    var labFall by remember { mutableStateOf<LabFall?>(null) }
     // From the lab, for the ice on the glass only: no figure on screen is made up from it
     var labCold by remember { mutableStateOf<LabCold?>(null) }
     var forecastTab by remember { mutableStateOf(ForecastTab.CONDITIONS) }
@@ -377,10 +380,11 @@ internal fun Phase1ShowcaseScreen(
     val activeLocation = savedLocations.getOrNull(safePage) ?: DefaultLocations.losAngeles
     val activeSnapshot = snapshotsById[activeLocation.id] ?: remember(activeLocation) { repository.clearSky(activeLocation) }
 
-    val scene = remember(demoOverride, activeSnapshot) {
-        demoOverride?.toSceneState(moonPhase = activeSnapshot.astronomy.moonPhase)
-            ?: activeSnapshot.toSceneState()
+    fun sceneOf(forecast: WeatherSnapshot): WeatherSceneState {
+        val moonPhase = forecast.astronomy.moonPhase
+        return labFall?.scene(moonPhase) ?: demoOverride?.toSceneState(moonPhase = moonPhase) ?: forecast.toSceneState()
     }
+    val scene = remember(demoOverride, labFall, activeSnapshot) { sceneOf(activeSnapshot) }
 
     val accessibility = accessibilityStyle(prefs, rememberAnimatorDurationScale())
 
@@ -394,13 +398,9 @@ internal fun Phase1ShowcaseScreen(
             sceneOf = { page ->
                 val city = savedLocations.getOrNull(page) ?: savedLocations.lastOrNull() ?: DefaultLocations.losAngeles
                 val forecast = snapshotsById[city.id]
-                val override = demoOverride
-                pageScenes.find(page, forecast ?: city, override) ?: pageScenes.put(
-                    page, forecast ?: city, override,
-                    (forecast ?: repository.clearSky(city)).let {
-                        override?.toSceneState(moonPhase = it.astronomy.moonPhase) ?: it.toSceneState()
-                    }
-                )
+                val override = labFall ?: demoOverride
+                pageScenes.find(page, forecast ?: city, override)
+                    ?: pageScenes.put(page, forecast ?: city, override, sceneOf(forecast ?: repository.clearSky(city)))
             },
             cityOf = { page -> savedLocations.getOrNull(page)?.id },
             target = { scrub.target }
@@ -420,6 +420,7 @@ internal fun Phase1ShowcaseScreen(
     val navBarPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     SideEffect { transitionState.reduceMotion = accessibility.reduceMotion }
+    LaunchedEffect(savedLocations) { gravity.declinationDeg = declinationDeg(savedLocations, System.currentTimeMillis()) }
     val frost = rememberCityFrost(
         isEnabled = prefs.frozenGlass,
         pager = pagerState,
@@ -446,12 +447,8 @@ internal fun Phase1ShowcaseScreen(
             onStroke = thunder::play
         }
     }
-    val listScene = remember(demoOverride) {
-        { city: SavedLocation, forecast: WeatherSnapshot? ->
-            (forecast ?: repository.clearSky(city)).let {
-                demoOverride?.toSceneState(moonPhase = it.astronomy.moonPhase) ?: it.toSceneState()
-            }
-        }
+    val listScene = remember(demoOverride, labFall) {
+        { city: SavedLocation, forecast: WeatherSnapshot? -> sceneOf(forecast ?: repository.clearSky(city)) }
     }
     val isListShown = transitionState.isShowingLocations
     val hdrLight = rememberHdrLight(
@@ -563,6 +560,8 @@ internal fun Phase1ShowcaseScreen(
                     skyAim = pagerSky,
                     gravity = gravity,
                     gravityEffects = prefs.gravityEffects,
+                    // The lab's pose has a heading of its own, on a phone without a compass too
+                    compassEffects = prefs.compassEffects && (gravity.hasCompass || labPose != null),
                     stretch = stretch,
                     lightning = lightning,
                     scrollableContent = {
@@ -705,6 +704,7 @@ internal fun Phase1ShowcaseScreen(
                                     onClick = click@{
                                         if (scrub.hasMoved) return@click
                                         demoOverride = null
+                                        labFall = null
                                         scope.launch {
                                             if (accessibility.reduceMotion) {
                                                 pagerState.scrollToPage(0)
@@ -823,10 +823,12 @@ internal fun Phase1ShowcaseScreen(
                     demoOverride = demoOverride,
                     onSelectLive = {
                         demoOverride = null
+                        labFall = null
                         scope.launch { refreshAllLocations(checkGps = true) }
                     },
                     onSelectCondition = {
                         demoOverride = it
+                        labFall = null
                         ThawedGlass.ofThisRun.refreezeLab()
                     },
                     labColdC = labCold?.tempC,
@@ -836,6 +838,7 @@ internal fun Phase1ShowcaseScreen(
                     },
                     onRefresh = {
                         demoOverride = null
+                        labFall = null
                         scope.launch { refreshAllLocations(checkGps = true) }
                     },
                     prefs = prefs,
@@ -851,6 +854,13 @@ internal fun Phase1ShowcaseScreen(
                     onTintAmountChange = { v ->
                         scope.launch { prefsRepo.setTintAmount(v) }
                     },
+                    fall = labFall,
+                    onFall = {
+                        labFall = it
+                        demoOverride = it.kind
+                    },
+                    onCompass = { scope.launch { prefsRepo.setCompassEffects(it) } },
+                    gravity = gravity,
                     pose = labPose,
                     onPoseChange = {
                         labPose = it

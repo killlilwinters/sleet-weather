@@ -444,6 +444,8 @@
     <string name="settings_frozen_glass_summary">Аязда түймелерге мұз қатады. Мұзды жару үшін түймені қатты тартыңыз.</string>
     <string name="settings_gravity_title">Тартылыс эффектілері</string>
     <string name="settings_gravity_summary">Жаңбыр мен қар телефон еңкейген жаққа қарай жауады. Телефонды төбеңізге көтерсеңіз, олар экранға түседі.</string>
+    <string name="settings_compass_title">Компас эффектілері</string>
+    <string name="settings_compass_summary">Жаңбыр, қар және тұман сізді қоршап тұрады, ал телефон — сіздің терезеңіз. Бұрылыңыз, желге қарап тұрыңыз немесе оған қарсы жүріңіз.</string>
     <string name="settings_section_appearance">Көрініс</string>
     <string name="settings_preview_cd">Шыны үлгісі</string>
     <string name="settings_preview_title">Үлгі</string>

@@ -445,6 +445,8 @@
     <string name="settings_frozen_glass_summary">Con il gelo i pulsanti si coprono di ghiaccio. Tirane uno con forza per romperlo.</string>
     <string name="settings_gravity_title">Effetti di gravità</string>
     <string name="settings_gravity_summary">Pioggia e neve cadono dal lato verso cui inclini il telefono. Tienilo sopra di te e arriveranno sullo schermo.</string>
+    <string name="settings_compass_title">Effetti bussola</string>
+    <string name="settings_compass_summary">Pioggia, neve e nebbia sono intorno a te e il telefono è la tua finestra. Girati, mettiti controvento o cammina.</string>
     <string name="settings_section_appearance">Aspetto</string>
     <string name="settings_preview_cd">Anteprima del vetro</string>
     <string name="settings_preview_title">Anteprima</string>

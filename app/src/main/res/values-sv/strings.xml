@@ -444,6 +444,8 @@
     <string name="settings_frozen_glass_summary">Knapparna fryser till is i kylan. Dra hårt i en för att bryta isen.</string>
     <string name="settings_gravity_title">Tyngdkraftseffekter</string>
     <string name="settings_gravity_summary">Regn och snö faller åt det håll du lutar telefonen. Håll den ovanför dig så landar de på skärmen.</string>
+    <string name="settings_compass_title">Kompasseffekter</string>
+    <string name="settings_compass_summary">Regn, snö och dimma finns runt omkring dig, och telefonen är ditt fönster. Vänd dig om, ställ dig mot vinden eller gå mot den.</string>
     <string name="settings_section_appearance">Utseende</string>
     <string name="settings_preview_cd">Förhandsvisning av glaset</string>
     <string name="settings_preview_title">Förhandsvisning</string>

@@ -169,7 +169,17 @@ data class WeatherSceneState(
     val lightningFlash: Float = 0f,
     val moonPhase: Float = 0.72f,
     /** How much of the time from sunrise to sunset has passed: 0.5 at midday, 0 before it and 1 after. */
-    val dayProgress: Float = afternoonAt(solarElevationDeg)
+    val dayProgress: Float = afternoonAt(solarElevationDeg),
+    /**
+     * For the rain and snow around the viewer: the wind in m/s and where it comes from, clockwise from
+     * north, and what kind of snow the air makes. [windSpeed] is only for the clouds. Null is unknown,
+     * and then there is no such wind. How hard it falls is [precipIntensity], see [FallRate].
+     */
+    val windMs: Float? = null,
+    val gustMs: Float? = null,
+    val windFromDeg: Float? = null,
+    val tempC: Float? = null,
+    val humidityPct: Int? = null
 ) {
     companion object {
         /** For a scene that knows only how high its sun is: an afternoon of a day like in spring. */

@@ -29,8 +29,11 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntSize
+import com.sparkweather.core.model.FallRate
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import java.nio.IntBuffer
+import kotlin.math.cbrt
 import kotlin.math.ceil
 import kotlin.math.min
 
@@ -164,7 +167,7 @@ internal class Gusts(private val rng: FastRandom) {
  * here runs while there is neither.
  */
 @Stable
-internal class GlassDrops(private val haptics: GlassDropHaptics?) : GlassHits {
+internal class GlassDrops(private val haptics: GlassDropHaptics?) : GlassHits, GlassLanding {
     val simulation = GlassDropSimulation()
     private val raster = GlassDropRaster()
     private val pull = DropPull()
@@ -205,6 +208,42 @@ internal class GlassDrops(private val haptics: GlassDropHaptics?) : GlassHits {
     private var seen = 0
     private var drawnWith = 0L
 
+    /**
+     * The rain and snow of the world around the viewer, if it is that which lands here and not the
+     * picture's own. Then [towards] stays 0, and what comes is decided by [FallAround] and handed in
+     * at [drop] and [flake]. The water itself behaves the same.
+     */
+    var around: FallAround? = null
+    // Lots of its own: those of the rain fall as they always did
+    private val mistRng = FastRandom(0x0F06)
+    private var mistOwed = 0f
+    private var mistDue = mistRng.wait()
+
+    /** Nothing on the glass changes fast: only droplets of fog that come and go. */
+    var isCalm = false
+        private set
+
+    /** How many more drops the glass takes: fewer the fuller it is, more in a cloudburst. */
+    override val room: Float
+        get() {
+            val most = if (around == null) FULL_AT_DOWNPOUR else FallScales.FULL_AT_CLOUDBURST
+            return (1f - simulation.fullDrops / (FULL_AT + (most - FULL_AT) * downpour)).coerceAtLeast(0f)
+        }
+
+    override fun drop(x: Float, y: Float, mm: Float, speed: Float) {
+        val size = min(mm * FallScales.DROP_DP_PER_MM, FallScales.WIDEST_DROP_DP)
+        simulation.rainHit(x / density, y / density, size, force = forceOf(mm, speed), felt = feltOf(mm, speed))
+    }
+
+    override fun flake(x: Float, y: Float, mm: Float) =
+        simulation.snowHit(x / density, y / density, ((mm - FLAKE_SMALL_MM) / (FLAKE_LARGE_MM - FLAKE_SMALL_MM)).coerceIn(0f, 1f))
+
+    override fun graze(x: Float, y: Float) = simulation.ripple(x / density, y / density)
+
+    /** How many hits were felt so far. For tests. */
+    internal var taps = 0
+        private set
+
     /** Forgets the time, after a pause: what is on the glass goes on from where it was. */
     fun resume() {
         lastNanos = 0L
@@ -241,24 +280,32 @@ internal class GlassDrops(private val haptics: GlassDropHaptics?) : GlassHits {
         lastNanos = frameNanos
         this.density = density
         precip = falls
-        downpour = downpourOf(falls)
+        val around = around
+        // Around the viewer it is a downpour by what the glass gets of it, held into the wind or overhead
+        downpour = when {
+            around == null -> downpourOf(falls)
+            around.isSnowing -> 0f
+            else -> downpourOf(FallRate.share(around.caughtMm, isSnow = false))
+        }
 
         val z = down?.z ?: 0f
-        towards = DropTilt.towards(z)
+        towards = if (around == null) DropTilt.towards(z) else 0f
         pull.set(down?.x ?: 0f, down?.y ?: 1f, z)
         // What is in the air when the rain stops still arrives
         dryFor = if (falls > 0f) 0f else dryFor + dt
 
         // How many of the drops that arrive stay as drops: more in heavier rain, fewer on a full glass
-        val room = (1f - simulation.fullDrops / (FULL_AT + (FULL_AT_DOWNPOUR - FULL_AT) * downpour)).coerceAtLeast(0f)
+        val room = room
         if (falls > 0f) {
             val gust = gusts.advance(dt)
             rainOwed = min(rainOwed + gust * towards * room * (DROPS_LIGHT + (DROPS_HEAVY - DROPS_LIGHT) * falls + DOWNPOUR_MORE * downpour) * dt, rainDue + MOST_OWED)
             snowOwed = min(snowOwed + gust * towards * (FLAKES_LIGHT + (FLAKES_HEAVY - FLAKES_LIGHT) * falls) * dt, snowDue + MOST_OWED)
         }
 
+        val isFoggy = around != null && around.fog > SkyDirector.FOG_SEEN && falls <= 0f
         if (size.width > 0 && size.height > 0) {
             simulation.resize(size.width / density, size.height / density)
+            if (around != null && isFoggy) settle(around, dt)
             simulation.step(dt, pull.x, pull.y)
         }
         if (simulation.hitCount > 0) {
@@ -268,11 +315,35 @@ internal class GlassDrops(private val haptics: GlassDropHaptics?) : GlassHits {
             for (i in 1 until simulation.hitCount) if (simulation.hitStrength[i] > simulation.hitStrength[most]) most = i
             val strength = simulation.hitStrength[most]
             val isSnow = simulation.hitIsSnow[most]
-            if (gate.allows(nowMs, strength, if (isSnow) 0f else downpour)) haptics?.tick(strength, isSnow)
+            if (gate.allows(nowMs, strength, if (isSnow) 0f else downpour)) {
+                taps++
+                haptics?.tick(strength, isSnow)
+            }
             simulation.takeHits()
         }
 
-        return falls > 0f || simulation.hasWater || dryFor < LAST_ARRIVE_S
+        isCalm = falls <= 0f && dryFor >= LAST_ARRIVE_S && !simulation.isBusy
+        return falls > 0f || isFoggy || simulation.hasWater || dryFor < LAST_ARRIVE_S
+    }
+
+    /**
+     * Fog leaves droplets on the glass, a few a second and all very small. They hang in the air, so it
+     * does not matter how the phone is held; more of them meet it in a wind or on a walk.
+     */
+    private fun settle(around: FallAround, dt: Float) {
+        val times = min(1f + 0.15f * around.airSpeed, FallScales.FOG_MOST_TIMES)
+        mistOwed = min(mistOwed + FallScales.FOG_DROPS_PER_S * times * dt, mistDue + 1f)
+        while (mistOwed >= mistDue) {
+            mistOwed -= mistDue
+            mistDue = mistRng.wait()
+            // Many tiny ones and now and then one twice as wide
+            val wide = mistRng.next()
+            simulation.condense(
+                mistRng.next() * simulation.width, mistRng.next() * simulation.height,
+                radius = MIST_SMALL + (MIST_LARGE - MIST_SMALL) * wide * wide,
+                seconds = mistRng.range(MIST_STAYS_SHORT_S, MIST_STAYS_LONG_S)
+            )
+        }
     }
 
     /** The picture of this frame, if it is another than the last. Call it after [frame]. */
@@ -362,6 +433,26 @@ internal class GlassDrops(private val haptics: GlassDropHaptics?) : GlassHits {
         /** 2.5 mm an hour, the most that still counts as light rain. */
         private const val DOWNPOUR_FROM = 0.5f
 
+        /** 0..1, how far a drop splashes: by how much faster than its least splashing speed it hits. */
+        fun forceOf(mm: Float, speed: Float): Float = (speed / FallPhysics.splashesFrom(mm) / 1.6f).coerceIn(0f, 1f)
+
+        /**
+         * 0..1, how strongly a drop is felt: by its push. The hand tells ratios, so the root of it: a
+         * drop of drizzle is a tenth of a large one that falls straight down, and not a thousandth.
+         */
+        fun feltOf(mm: Float, speed: Float): Float =
+            cbrt(FallPhysics.push(mm, speed) / FallPhysics.push(3f, 8f)).coerceIn(0f, 1f)
+
+        /** Flakes that lie on the glass as the smallest and as the largest there are, mm. */
+        private const val FLAKE_SMALL_MM = 2.5f
+        private const val FLAKE_LARGE_MM = 8f
+
+        /** Droplets of fog, dp of radius, and how long they stay once they are there. */
+        private const val MIST_SMALL = 0.8f
+        private const val MIST_LARGE = 3.4f
+        private const val MIST_STAYS_SHORT_S = 9f
+        private const val MIST_STAYS_LONG_S = 22f
+
         /** Drops that stay on the glass each second, in a drizzle and in steady rain, screen down. */
         const val DROPS_LIGHT = 1.1f
         const val DROPS_HEAVY = 5f
@@ -435,17 +526,20 @@ internal fun GlassDropOverlay(
     LaunchedEffect(drops, sky, gravity, isPaused) {
         if (isPaused) return@LaunchedEffect
         try {
-            // Asleep while the sky is dry and the glass too; woken when rain or snow starts
-            snapshotFlow { sky.precipStarts }.collectLatest {
+            // Asleep while the sky is dry and the glass too; woken when rain, snow or fog starts
+            snapshotFlow { sky.precipStarts + sky.fogStarts }.collectLatest {
                 drops.resume()
                 gravity?.listen(drops, true)
                 var goesOn = true
                 while (goesOn) {
                     withFrameNanos { nanos ->
                         val falls = if (sky.frame.precip > SkyDirector.PRECIP_SEEN) sky.frame.precip else 0f
+                        if (gravity != null) drops.around?.advance(nanos, sky.frame, gravity)
                         goesOn = drops.frame(nanos, gravity?.read(nanos), current.size, current.density, falls)
                         drops.show(current.size, current.density, current.pixelSizePx, current.lights, current.glint, current.bends)
                     }
+                    // Droplets of fog take seconds to come and go
+                    if (goesOn && drops.isCalm) delay(CALM_FRAME_MS)
                 }
                 gravity?.listen(drops, false)
                 drops.rest()
@@ -485,6 +579,9 @@ private class DropFrame {
     var glint = 1f
     var bends = true
 }
+
+/** Between two frames of a glass on which nothing moves. */
+private const val CALM_FRAME_MS = 40L
 
 /** The most that the glint of a drop is brighter than white, in HDR. */
 private const val GLINT_HEADROOM = 1.5f

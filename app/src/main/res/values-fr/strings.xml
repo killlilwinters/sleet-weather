@@ -445,6 +445,8 @@
     <string name="settings_frozen_glass_summary">Les boutons gèlent quand il fait froid. Tirez fort sur l’un d’eux pour briser la glace.</string>
     <string name="settings_gravity_title">Effets de gravité</string>
     <string name="settings_gravity_summary">La pluie et la neige suivent l’inclinaison du téléphone. Tenez-le au-dessus de vous et elles tombent sur l’écran.</string>
+    <string name="settings_compass_title">Effets de boussole</string>
+    <string name="settings_compass_summary">La pluie, la neige et le brouillard vous entourent, et le téléphone est votre fenêtre. Tournez-vous, faites face au vent ou marchez vers lui.</string>
     <string name="settings_section_appearance">Apparence</string>
     <string name="settings_preview_cd">Aperçu du verre</string>
     <string name="settings_preview_title">Aperçu</string>

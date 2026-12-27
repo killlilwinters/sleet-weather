@@ -56,6 +56,7 @@ internal class SkyTransition {
         out.moonPhase = mix(x.moonPhase, y.moonPhase, light)
         out.cloudCover = mix(x.cloudCover, y.cloudCover, clouds)
         out.wind = mix(x.windSpeed, y.windSpeed, clouds)
+        out.setFallBetween(x, y, clouds)
         out.snow = mix(xSnow, ySnow, clouds)
         out.storm = mix(flag(x.condition.isStorm), flag(y.condition.isStorm), clouds)
         out.fog = mix(flag(x.condition.isFog), flag(y.condition.isFog), clouds)
@@ -289,7 +290,9 @@ internal class SkyTransition {
             if (a.windSpeed != b.windSpeed) return a.windSpeed < b.windSpeed
             if (a.moonPhase != b.moonPhase) return a.moonPhase < b.moonPhase
             if (a.dayProgress != b.dayProgress) return a.dayProgress < b.dayProgress
-            return a.lightningFlash <= b.lightningFlash
+            if (a.lightningFlash != b.lightningFlash) return a.lightningFlash < b.lightningFlash
+            // The same sky to look at, and other rain in it
+            return compareValuesBy(a, b, { it.windMs }, { it.windFromDeg }, { it.gustMs }, { it.tempC }, { it.humidityPct }) <= 0
         }
 
         /** How long the change takes when no finger sets its pace, by how much there is to change. */

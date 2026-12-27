@@ -82,6 +82,7 @@ import com.sparkweather.core.shaders.PixelLiquidGlassSlider
 import com.sparkweather.core.shaders.PixelLiquidGlassSurface
 import com.sparkweather.core.shaders.PixelLiquidGlassSwitch
 import com.sparkweather.core.shaders.WeatherSkyShaderHolder
+import com.sparkweather.core.shaders.hasCompassSensors
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -171,6 +172,7 @@ internal fun AppSettingsSheet(
                     prefsRepository.setTypographyMode(defaults.typographyMode)
                     prefsRepository.setFrozenGlass(defaults.frozenGlass)
                     prefsRepository.setGravityEffects(defaults.gravityEffects)
+                    prefsRepository.setCompassEffects(defaults.compassEffects)
                     prefsRepository.setHdrEnabled(defaults.hdrEnabled)
                     prefsRepository.setVibrations(defaults.vibrations)
                 }
@@ -422,6 +424,7 @@ private fun ImmersiveEffects(
 ) {
     val context = LocalContext.current
     val isHdrSupported = remember(context) { isHdrLightSupported(context) }
+    val hasCompass = remember(context) { hasCompassSensors(context) }
     DetailCard(padding = 0.dp, margin = 12.dp) {
         SwitchRow(
             title = stringResource(R.string.settings_frozen_glass_title),
@@ -439,6 +442,18 @@ private fun ImmersiveEffects(
             pixelSizePx = prefs.pixelSizePx,
             tint = tint
         )
+        // Part of the gravity effects, and only where the phone can tell where it looks
+        if (hasCompass) {
+            SwitchRow(
+                title = stringResource(R.string.settings_compass_title),
+                caption = stringResource(R.string.settings_compass_summary),
+                checked = prefs.gravityEffects && prefs.compassEffects,
+                onCheckedChange = { on -> onStore { setCompassEffects(on) } },
+                pixelSizePx = prefs.pixelSizePx,
+                tint = tint,
+                enabled = prefs.gravityEffects
+            )
+        }
         SwitchRow(
             title = stringResource(R.string.settings_hdr_title),
             caption = stringResource(
