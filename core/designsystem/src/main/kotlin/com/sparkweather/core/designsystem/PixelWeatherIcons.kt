@@ -4,6 +4,11 @@ import android.graphics.Bitmap
 import android.util.LruCache
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -12,6 +17,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import com.sparkweather.core.model.HourlyIconKind
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -27,7 +33,10 @@ private val iconImages = LruCache<IconKey, ImageBitmap>(192)
  * The cells are painted once into a shared bitmap. An icon has over a hundred of them, and as
  * separate rectangles they took the renderer most of a frame on a screen full of icons.
  */
-private fun Modifier.pixelMatrix(rows: List<String>, palette: Map<Char, Color>): Modifier = drawWithCache {
+private fun Modifier.pixelMatrix(rows: List<String>, palette: Map<Char, Color>): Modifier = pixelMatrix(rows, listOf(palette)) { 0 }
+
+/** One grid in several colorings, of which [shown] says the present one. It is read only while drawing. */
+private fun Modifier.pixelMatrix(rows: List<String>, palettes: List<Map<Char, Color>>, shown: () -> Int): Modifier = drawWithCache {
     val h = rows.size
     val w = rows.firstOrNull()?.length ?: 0
     val fit = if (w == 0) 0f else minOf(size.width / w, size.height / h)
@@ -37,10 +46,12 @@ private fun Modifier.pixelMatrix(rows: List<String>, palette: Map<Char, Color>):
     val spanX = (cell * w * 0.5f).roundToInt() * 2
     val spanY = (cell * h * 0.5f).roundToInt() * 2
     if (spanX <= 0 || spanY <= 0) return@drawWithCache onDrawBehind { }
-    val image = iconImages[IconKey(rows, palette, spanX, spanY)]
-        ?: paintMatrix(rows, palette, spanX, spanY).also { iconImages.put(IconKey(rows, palette, spanX, spanY), it) }
+    val images = palettes.map { palette ->
+        iconImages[IconKey(rows, palette, spanX, spanY)]
+            ?: paintMatrix(rows, palette, spanX, spanY).also { iconImages.put(IconKey(rows, palette, spanX, spanY), it) }
+    }
     val start = Offset(floor((size.width - spanX) * 0.5f), floor((size.height - spanY) * 0.5f))
-    onDrawBehind { drawImage(image, topLeft = start) }
+    onDrawBehind { drawImage(images[shown()], topLeft = start) }
 }
 
 private fun paintMatrix(rows: List<String>, palette: Map<Char, Color>, spanX: Int, spanY: Int): ImageBitmap {
@@ -297,6 +308,44 @@ fun pixelWeatherIconGrid(kind: HourlyIconKind): List<String> {
 
     return grid
 }
+
+/**
+ * The sign that something is being made: eight spokes round a free middle, numbered clockwise from the
+ * top. The brightest one goes round in steps, and the others fade behind it. Shared with the widgets.
+ */
+val SpinnerGrid = listOf(
+    "....................",
+    ".........11.........",
+    ".........11.........",
+    "....8....11....2....",
+    "...888...11...222...",
+    "....888..11..222....",
+    ".....888....222.....",
+    "......8......2......",
+    "....................",
+    ".77777........33333.",
+    ".77777........33333.",
+    "....................",
+    "......6......4......",
+    ".....666....444.....",
+    "....666..55..444....",
+    "...666...55...444...",
+    "....6....55....4....",
+    ".........55.........",
+    ".........55.........",
+    "...................."
+)
+
+const val SPINNER_SPOKES = 8
+
+/** One step of the spinner. A turn takes 0.8 seconds. */
+const val SPINNER_STEP_MS = 100L
+
+private val SpokeFade = floatArrayOf(1f, 0.80f, 0.64f, 0.51f, 0.41f, 0.33f, 0.27f, 0.22f)
+
+/** How bright a [spoke] of the [SpinnerGrid] is after so many steps, or 0 for a cell without one. */
+fun spinnerLight(spoke: Char, step: Int): Float =
+    if (spoke in '1'..'8') SpokeFade[(step - (spoke - '1')).mod(SPINNER_SPOKES)] else 0f
 
 /** Shared with the bitmap renderer used by home screen widgets. */
 val WaveIconGrid = listOf(
@@ -1293,4 +1342,20 @@ fun PixelTinyIcon(
     }
 
     Spacer(modifier.pixelMatrix(grid, palette))
+}
+
+/** Turns for as long as it is on screen. Under Reduce Motion leave it out: words have to do. */
+@Composable
+fun PixelSpinner(modifier: Modifier = Modifier, tint: Color = PixelWeatherPalette.TextPrimary) {
+    var step by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(SPINNER_STEP_MS)
+            step = (step + 1) % SPINNER_SPOKES
+        }
+    }
+    val palettes = remember(tint) {
+        List(SPINNER_SPOKES) { at -> ('1'..'8').associateWith { tint.copy(alpha = tint.alpha * spinnerLight(it, at)) } }
+    }
+    Spacer(modifier.pixelMatrix(SpinnerGrid, palettes) { step })
 }

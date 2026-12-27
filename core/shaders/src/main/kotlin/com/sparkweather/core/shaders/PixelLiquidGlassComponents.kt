@@ -77,6 +77,7 @@ import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -1117,6 +1118,8 @@ fun PixelLiquidGlassCircleButton(
     opensMenu: Boolean = false,
     /** How much of a drag, in px, the glass gives way to: less of it is stiffer glass. Null is all of it. */
     yieldTo: ((drag: Offset) -> Offset)? = null,
+    /** If not, it stays the same glass but takes no touch. */
+    isEnabled: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
     val density = LocalDensity.current
@@ -1211,10 +1214,10 @@ fun PixelLiquidGlassCircleButton(
             .size(width, size)
             .semantics {
                 role = Role.Button
-                this.onClick {
+                if (isEnabled) this.onClick {
                     onClick()
                     true
-                }
+                } else disabled()
             }
             .graphicsLayer {
                 scaleX = baseScale * anisoX
@@ -1222,7 +1225,8 @@ fun PixelLiquidGlassCircleButton(
                 translationX = transOffset.x
                 translationY = transOffset.y
             }
-            .pointerInput(onClick) {
+            .pointerInput(onClick, isEnabled) {
+                if (!isEnabled) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val downPos = down.position

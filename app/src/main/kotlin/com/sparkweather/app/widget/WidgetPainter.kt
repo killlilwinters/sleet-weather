@@ -8,6 +8,7 @@ import com.sparkweather.core.model.SavedLocation
 import com.sparkweather.core.shaders.SeaLight
 import java.time.ZoneId
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Everything a widget can show: a forecast, or an honest reason why there is none. */
 internal sealed interface WidgetSubject {
@@ -95,12 +96,7 @@ internal class WidgetPainter(
         val right = if (isBead) 0 else cutRight
         val bottom = if (isBead) 0 else cutBottom
 
-        val ink = when (look.material) {
-            WidgetMaterial.SKY -> WidgetInk()
-            WidgetMaterial.GLASS -> GlassInk
-            WidgetMaterial.TINTED -> GlassInk.copy(isTinted = true)
-        }.let { if (around.increaseContrast) it.strong() else it }
-        val canvas = WidgetCanvas(w + right, h + bottom, around.density, look.cell(around.pixelSizePx), glyphs, ink, around.isEasyToRead)
+        val canvas = WidgetCanvas(w + right, h + bottom, around.density, look.cell(around.pixelSizePx), glyphs, inkOf(look), around.isEasyToRead)
         val parts = WidgetParts(canvas, units, (content as? WidgetSubject.Weather)?.reading?.plainHours)
         val ground = WidgetGround(
             material = look.material,
@@ -130,6 +126,34 @@ internal class WidgetPainter(
             if (isApart) canvas.front.cut(canvas.width, w, h).centred(w, h, width, height) else null,
             film?.placed((width - w) / 2, (height - h) / 2)
         )
+    }
+
+    private fun inkOf(look: WidgetLook): WidgetInk = when (look.material) {
+        WidgetMaterial.SKY -> WidgetInk()
+        WidgetMaterial.GLASS -> GlassInk
+        WidgetMaterial.TINTED -> GlassInk.copy(isTinted = true)
+    }.let { if (around.increaseContrast) it.strong() else it }
+
+    /** The sign for a widget of [width] x [height] pixels whose film is being made. [text] is said and, where it fits, shown. */
+    fun sign(look: WidgetLook, width: Int, height: Int, text: String): WidgetSign {
+        val layout = TileLayout.of(width / around.density, height / around.density)
+        val isBead = layout == TileLayout.BEAD
+        val w = if (isBead) min(width, height) else width
+        val h = if (isBead) min(width, height) else height
+        val corner = if (isBead || layout == TileLayout.PILL) min(w, h) / 2 else min((around.cornerDp * around.density).roundToInt(), min(w, h) / 2)
+        val sign = WidgetSign.draw(
+            { wide, high -> WidgetCanvas(wide, high, around.density, look.cell(around.pixelSizePx), glyphs, inkOf(look), around.isEasyToRead) },
+            text, w, h, corner,
+            plate = WidgetCanvas.faded(
+                SIGN_PLATE,
+                when {
+                    around.reduceTransparency -> 255
+                    around.increaseContrast -> 230
+                    else -> 184
+                }
+            )
+        )
+        return if (w == width && h == height) sign else WidgetSign(sign.left + (width - w) / 2, sign.top + (height - h) / 2, sign.width, sign.height, sign.text, sign.ground, sign.turns)
     }
 
     private fun weather(
@@ -217,6 +241,8 @@ internal class WidgetPainter(
 
         /** Over the sea the sky may glow: its text is large and stands away from the sun. */
         private const val SEA_CEILING = 0.72f
+
+        private const val SIGN_PLATE = 0xFF0B1420.toInt()
 
         /** On glass everything is white, as on Apple's clear widgets: the wallpaper brings the color. */
         val GlassInk = WidgetInk(

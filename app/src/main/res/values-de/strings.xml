@@ -998,6 +998,7 @@
     <string name="widget_setup_moving">Bewegtes Wasser</string>
     <string name="widget_setup_moving_note">Steht still, wenn der Energiesparmodus an ist oder Animationen aus sind</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Wird erstellt…</string>
     <string name="widget_choose_city">Tippen, um eine Stadt zu wählen</string>
     <string name="widget_city_removed">Stadt entfernt</string>
     <string name="widget_choose_another">Tippen, um eine andere zu wählen</string>
