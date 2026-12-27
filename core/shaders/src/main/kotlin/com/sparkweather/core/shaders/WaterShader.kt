@@ -426,65 +426,72 @@ float behind(float2 cell, float2 p, float x, float top, float front, float dithe
     float met = NONE;
     float waves = 0.0;
     float torn = 0.0;
-    for (int k = 1; k <= $LOOKS; k++) {
-        float look = float(k);
-        float here = small.x;
-        float2 found = depthAt(p + way * look, here, look);
-        float d = found.x;
-        if (d < 0.0) {
+    float look = 1.0;
+    float ahead = 0.0;
+    // Towards the sides two looks are further apart than the water that runs down a wall is thick. It would be
+    // seen by some of them and missed by the next, in even bars. So there it looks at some places between them
+    // too, and part says which. One loop for both, as everything in this function is written only once: a
+    // phone pays for the length of this program in every cell, also where it is not run
+    float part = 0.0;
+    for (int n = 0; n < ${LOOKS * MOST_PARTS}; n++) {
+        float t = part == 0.0 ? 1.0 : part / parts;
+        float2 found = depthAt(p + way * (look - 1.0 + t), mix(last, small.x, t), look - 1.0 + t);
+        if (found.x < 0.0) {
             torn = found.y;
-            float t = before / (before - d);
+            if (part == 0.0) t = before / (before - found.x);
             met = look - 1.0 + t;
-            waves = mix(last, here, t);
+            waves = mix(last, small.x, t);
             break;
         }
-        // Towards the sides two looks are further apart than the water that runs down a wall is thick. It
-        // would be seen by some of them and missed by the next, in even bars
-        if (apart > $THIN_DP && before + d < apart + $THIN_DP) {
-            for (int i = 1; i < $MOST_PARTS; i++) {
-                float t = float(i) / parts;
-                if (t > 0.999) break;
-                found = depthAt(p + way * (look - 1.0 + t), mix(last, here, t), look - 1.0 + t);
-                if (found.x < 0.0) {
-                    torn = found.y;
-                    met = look - 1.0 + t;
-                    waves = mix(last, here, t);
-                    break;
-                }
-            }
-            if (met >= 0.0) break;
+        if (part == 0.0) {
+            ahead = found.x;
+            if (apart > $THIN_DP && before + ahead < apart + $THIN_DP) part = 1.0;
+        } else {
+            part += 1.0;
         }
-        before = d;
-        last = here;
-        small = float4(small.yzw, later.x);
-        later = float4(later.yzw, 0.0);
+        if (part == 0.0 || part / parts > 0.999 || part >= $MOST_PARTS.0) {
+            part = 0.0;
+            before = ahead;
+            last = small.x;
+            small = float4(small.yzw, later.x);
+            later = float4(later.yzw, 0.0);
+            look += 1.0;
+            if (look > $LOOKS.0) break;
+        }
     }
-    float far = landing(p, top, way);
     bool lands = met < 0.0;
-    if (lands) {
-        if (far > 1.0) return NONE;
-        met = far * $LOOKS.0;
-    }
     float2 at = p + way * met;
-    float sand = sandUnder(at.x);
-    if (!lands && at.y > sand) {
-        // It has gone into the sand on its way
-        lands = true;
-        met = max(met - (at.y - sand) / way.y, 0.0);
-        at = p + way * met;
-    }
     float deep = met * ${THICK / LOOKS};
-    float2 lies = shore(at.x, deep);
-    float covers = smoothstep($THIN_FROM_DP, $THIN_TO_DP, lies.x);
-    if (!lands) covers = max(covers, smoothstep($THROWN_FROM_DP, $THROWN_TO_DP, sand - at.y));
-    if (covers >= 1.0) return shade(at, deep, waves, torn, 1.0, dither, through, glows);
-    // Over the far end of the beach there is no sand behind it
-    if (far > 1.0 && !lands) {
-        if (covers < dither) return NONE;
-        return shade(at, deep, waves, torn, $LACE + ${1f - LACE} * covers, dither, through, glows);
+    float far = 0.0;
+    float2 lies = float2(0.0);
+    float covers = 1.0;
+    // Well above the sand it is the open sea, and nothing has to be known of the beach
+    float over = lands ? 0.0 : sandUnder(at.x) - at.y;
+    if (over < $THROWN_TO_DP) {
+        far = landing(p, top, way);
+        if (lands) {
+            if (far > 1.0) return NONE;
+            met = far * $LOOKS.0;
+            at = p + way * met;
+        } else if (over < 0.0) {
+            // It has gone into the sand on its way
+            lands = true;
+            met = max(met + over / way.y, 0.0);
+            at = p + way * met;
+        }
+        deep = met * ${THICK / LOOKS};
+        lies = shore(at.x, deep);
+        covers = smoothstep($THIN_FROM_DP, $THIN_TO_DP, lies.x);
+        if (!lands) covers = max(covers, smoothstep($THROWN_FROM_DP, $THROWN_TO_DP, over));
     }
+    // Over the far end of the beach there is no sand behind it
+    bool isEnd = far > 1.0 && !lands;
+    if (isEnd && covers < dither) return NONE;
+    float index = NONE;
+    if (covers > 0.0 || isEnd) index = shade(at, deep, waves, torn, covers >= 1.0 ? 1.0 : $LACE + ${1f - LACE} * covers, dither, through, glows);
+    if (covers >= 1.0 || isEnd) return index;
     if (covers > 0.0) {
-        film = float2(shade(at, deep, waves, torn, $LACE + ${1f - LACE} * covers, dither, through, glows), floor(covers * $COVER_STEPS + dither) / $COVER_STEPS);
+        film = float2(index, floor(covers * $COVER_STEPS + dither) / $COVER_STEPS);
         through.z *= covers;
         glows.yz *= covers;
     }
