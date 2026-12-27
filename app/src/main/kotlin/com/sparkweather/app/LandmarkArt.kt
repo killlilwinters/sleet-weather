@@ -135,7 +135,18 @@ internal enum class Landmark(val latitude: Double, val longitude: Double, val ra
     ORLANDO(28.538, -81.379, 9),
     CHARLOTTE(35.227, -80.843, 11),
     SAN_ANTONIO(29.424, -98.494, 10),
-    PORTLAND(45.523, -122.676, 10);
+    PORTLAND(45.523, -122.676, 10),
+    MELBOURNE(-37.814, 144.963, 10),
+    BRISBANE(-27.468, 153.028, 10),
+    PERTH(-31.952, 115.861, 10),
+    ADELAIDE(-34.929, 138.599, 8),
+    CANBERRA(-35.283, 149.128, 9),
+    HOBART(-42.879, 147.329, 8),
+    DARWIN(-12.461, 130.842, 8),
+    GOLD_COAST(-28.0, 153.431, 12),
+    NEWCASTLE(-32.93, 151.78, 8),
+    WOLLONGONG(-34.424, 150.893, 8),
+    SUNSHINE_COAST(-26.657, 153.08, 7);
 
     companion object {
         // A saved city's coordinates mark its centre, not an arbitrary GPS fix in its suburbs.
@@ -355,6 +366,17 @@ internal val Landmark.rows: List<String> get() = when (this) {
     Landmark.CHARLOTTE -> CharlotteArt.rows
     Landmark.SAN_ANTONIO -> SanAntonioArt.rows
     Landmark.PORTLAND -> PortlandArt.rows
+    Landmark.MELBOURNE -> MelbourneArt.rows
+    Landmark.BRISBANE -> BrisbaneArt.rows
+    Landmark.PERTH -> PerthArt.rows
+    Landmark.ADELAIDE -> AdelaideArt.rows
+    Landmark.CANBERRA -> CanberraArt.rows
+    Landmark.HOBART -> HobartArt.rows
+    Landmark.DARWIN -> DarwinArt.rows
+    Landmark.GOLD_COAST -> GoldCoastArt.rows
+    Landmark.NEWCASTLE -> NewcastleArt.rows
+    Landmark.WOLLONGONG -> WollongongArt.rows
+    Landmark.SUNSHINE_COAST -> SunshineCoastArt.rows
 }
 
 /** Backlit stone, copper and windows. Distant buildings pick up some of the real sky behind them. */

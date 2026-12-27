@@ -31,7 +31,8 @@ internal data class CitySkyline(val landmark: Landmark?, val seed: Int = 0) {
         Landmark.CHICAGO, Landmark.HOUSTON, Landmark.WASHINGTON_DC,
         Landmark.PHOENIX, Landmark.BOSTON, Landmark.DETROIT,
         Landmark.MINNEAPOLIS, Landmark.TAMPA, Landmark.BALTIMORE,
-        Landmark.CHARLOTTE, Landmark.SAN_ANTONIO -> true
+        Landmark.CHARLOTTE, Landmark.SAN_ANTONIO, Landmark.ADELAIDE,
+        Landmark.HOBART, Landmark.NEWCASTLE, Landmark.SUNSHINE_COAST -> true
         null -> seed and 2 != 0
         else -> false
     }
@@ -48,7 +49,8 @@ internal data class CitySkyline(val landmark: Landmark?, val seed: Int = 0) {
         Landmark.ATLANTA, Landmark.BOSTON, Landmark.DETROIT,
         Landmark.SEATTLE, Landmark.MINNEAPOLIS, Landmark.ST_LOUIS,
         Landmark.BALTIMORE, Landmark.CHARLOTTE, Landmark.SAN_ANTONIO,
-        Landmark.PORTLAND -> true
+        Landmark.PORTLAND, Landmark.MELBOURNE, Landmark.BRISBANE,
+        Landmark.PERTH, Landmark.GOLD_COAST -> true
         null -> seed and 1 == 0
         else -> false
     }
