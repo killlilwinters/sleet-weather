@@ -165,6 +165,14 @@ class ForecastChartsTest {
     }
 
     @Test
+    fun aBarWithoutRoomForItsDotIsNoReasonToFail() {
+        for (width in 1..8) for (now in listOf(0f, 0.5f, 1f)) {
+            val raster = CellRaster(width, 6, 1f).apply { temperatureBar(0.2f, 0.8f, now, 0) { rain } }
+            assertTrue("$width", (0 until width).any { raster.at(it, 3) == snow })
+        }
+    }
+
+    @Test
     fun aRangeOfOneDegreeIsStillSeen() {
         val raster = CellRaster(100, 6, 1f).apply { temperatureBar(1f, 1f, null, 0) { rain } }
         assertEquals(12, (0 until 100).count { raster.at(it, 3) == rain })
