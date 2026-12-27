@@ -17,17 +17,6 @@ class PageCardsTest {
     }
 
     @Test
-    fun theWaveCardHasItsOriginalFormUntilTheUserChoosesTheOther() {
-        // What was stored before there were two, and what nobody knows
-        assertEquals(WaveForm.ORIGINAL, WaveForm.of(null))
-        assertEquals(WaveForm.ORIGINAL, WaveForm.of("something newer"))
-        assertEquals(WaveForm.ORIGINAL, AppPreferences().waveForm)
-        for (form in WaveForm.entries) assertEquals(form, WaveForm.of(form.id))
-        // Stored by builds that let one choose it on the card
-        assertEquals(WaveForm.WATER, WaveForm.of("water"))
-    }
-
-    @Test
     fun everyLayoutComesBackFromItsText() {
         val turned = CardLayout(CardLayout.Standard.reversed().mapIndexed { i, it -> it.copy(size = it.card.sizes[i % it.card.sizes.size]) })
         assertEquals(turned.cards, CardLayout.of(turned.text()).cards)

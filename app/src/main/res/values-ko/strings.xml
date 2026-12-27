@@ -474,8 +474,6 @@
     <string name="settings_gravity_summary">휴대전화를 기울이는 방향으로 비와 눈이 내립니다. 머리 위로 들면 화면에 떨어집니다.</string>
     <string name="settings_compass_title">나침반 효과</string>
     <string name="settings_compass_summary">비와 눈, 안개가 사방을 둘러싸고 휴대전화가 창이 됩니다. 몸을 돌리거나 바람을 향해 걸어 보세요.</string>
-    <string name="settings_water_title">움직이는 물</string>
-    <string name="settings_water_summary">파도 카드에 물이 차고 휴대전화를 따라 움직입니다.</string>
     <string name="settings_section_appearance">화면 스타일</string>
     <string name="settings_preview_cd">유리 미리보기</string>
     <string name="settings_preview_title">미리보기</string>

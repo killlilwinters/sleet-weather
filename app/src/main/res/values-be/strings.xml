@@ -477,8 +477,6 @@
     <string name="settings_gravity_summary">Дождж і снег падаюць туды, куды вы нахіляеце тэлефон. Падніміце яго над сабой, і яны будуць падаць на экран.</string>
     <string name="settings_compass_title">Эфекты компаса</string>
     <string name="settings_compass_summary">Дождж, снег і туман вакол вас, а тэлефон — ваша акно. Павярніцеся, станьце тварам да ветру або ідзіце яму насустрач.</string>
-    <string name="settings_water_title">Рухомая вада</string>
-    <string name="settings_water_summary">Картка хваль напоўнена вадой, якая рухаецца разам з тэлефонам.</string>
     <string name="settings_section_appearance">Выгляд</string>
     <string name="settings_preview_cd">Узор шкла</string>
     <string name="settings_preview_title">Узор</string>

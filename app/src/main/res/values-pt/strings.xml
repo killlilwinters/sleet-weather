@@ -476,8 +476,6 @@
     <string name="settings_gravity_summary">A chuva e a neve caem para o lado para onde inclina o telefone. Segure-o por cima de si e elas caem no ecrã.</string>
     <string name="settings_compass_title">Efeitos de bússola</string>
     <string name="settings_compass_summary">A chuva, a neve e o nevoeiro estão à sua volta, e o telefone é a sua janela. Rode, fique de frente para o vento ou caminhe contra ele.</string>
-    <string name="settings_water_title">Água em movimento</string>
-    <string name="settings_water_summary">O cartão das ondas enche-se de água que se move com o telefone.</string>
     <string name="settings_section_appearance">Aspeto</string>
     <string name="settings_preview_cd">Exemplo do vidro</string>
     <string name="settings_preview_title">Exemplo</string>

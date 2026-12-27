@@ -19,7 +19,6 @@ import com.sparkweather.core.model.PixelScale
 import com.sparkweather.core.model.PrecipUnit
 import com.sparkweather.core.model.PressureUnit
 import com.sparkweather.core.model.TypographyMode
-import com.sparkweather.core.model.WaveForm
 import com.sparkweather.core.model.WindUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -50,7 +49,6 @@ class PreferencesRepository(private val context: Context) {
     private val keyGravityEffects = booleanPreferencesKey("gravity_effects")
     private val keyCards = stringPreferencesKey("cards")
     private val keyWaveCard = booleanPreferencesKey("wave_card_everywhere")
-    private val keyWaveForm = stringPreferencesKey("wave_form")
     private val keyCompassEffects = booleanPreferencesKey("compass_effects")
     private val keyLocationAsked = longPreferencesKey("location_asked")
     private val keyLocationTurnedOff = booleanPreferencesKey("location_turned_off")
@@ -86,7 +84,6 @@ class PreferencesRepository(private val context: Context) {
             frozenGlass = p[keyFrozenGlass] ?: true,
             gravityEffects = p[keyGravityEffects] ?: true,
             cardLayout = CardLayout.of(p[keyCards], keepsWaves = p[keyWaveCard] ?: true),
-            waveForm = WaveForm.of(p[keyWaveForm]),
             compassEffects = p[keyCompassEffects] ?: false
         )
     }
@@ -180,10 +177,6 @@ class PreferencesRepository(private val context: Context) {
             if (layout.hasStandardCards) it.remove(keyCards) else it[keyCards] = layout.text()
             it[keyWaveCard] = layout.keepsWaves
         }
-    }
-
-    suspend fun setWaveForm(form: WaveForm) {
-        context.applicationContext.weatherPrefsStore.edit { it[keyWaveForm] = form.id }
     }
 
     suspend fun setCompassEffects(enabled: Boolean) {

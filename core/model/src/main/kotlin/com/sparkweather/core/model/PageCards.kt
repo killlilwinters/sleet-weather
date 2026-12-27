@@ -37,21 +37,6 @@ enum class PageCard(val id: String, val standardSize: CardSize, val sizes: List<
     }
 }
 
-/** What the wave card looks like, in the same place and in every [CardSize]: a setting, and no part of the [CardLayout]. [id] is stored. */
-@Serializable
-enum class WaveForm(val id: String) {
-    /** One line with small crests. */
-    ORIGINAL("original"),
-
-    /** A sea that moves with the phone. */
-    WATER("water");
-
-    companion object {
-        /** Whatever is not known, as from before there were two of them, is the original. */
-        fun of(id: String?): WaveForm = entries.firstOrNull { it.id == id } ?: ORIGINAL
-    }
-}
-
 /** A card in the size the user gave it. */
 @Serializable
 data class SizedCard(val card: PageCard, val size: CardSize = card.standardSize)
