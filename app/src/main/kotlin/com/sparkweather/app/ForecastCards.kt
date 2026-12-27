@@ -188,7 +188,6 @@ internal fun HourlyForecastCard(
     val epochMinute by rememberEpochMinute()
     PixelLiquidGlassCard(
         cornerRadius = 30.dp,
-        participatesInWeatherPhysics = true,
         modifier = Modifier.fillMaxWidth()
     ) {
         PinnedCardColumn(

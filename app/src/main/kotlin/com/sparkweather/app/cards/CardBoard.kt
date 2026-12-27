@@ -365,6 +365,9 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
         wake.trySend(Unit)
     }
 
+    /** True for the one or two cards at the top, which rain and snow come down on. */
+    fun isInFirstRow(card: PageCard): Boolean = rows.firstOrNull()?.cards.orEmpty().any { it.card == card }
+
     /** What is under a finger at [at], in px of the board. */
     fun cardAt(at: Offset): BoardCard? {
         val grid = sizes ?: return null

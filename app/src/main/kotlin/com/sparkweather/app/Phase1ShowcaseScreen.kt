@@ -59,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -159,6 +160,7 @@ import com.sparkweather.core.shaders.PixelLiquidGlassCard
 import com.sparkweather.core.shaders.FreezableGlassCircleButton
 import com.sparkweather.core.shaders.PixelLiquidGlassSegmentedPill
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -437,6 +439,10 @@ internal fun Phase1ShowcaseScreen(
 
     // Comes last, so it is asked first
     BackHandler(enabled = editing.isActive) { editing.stop() }
+    // Nobody can swipe meanwhile, but a widget's tap or a new location can bring another page
+    LaunchedEffect(pagerState, editing) {
+        snapshotFlow { pagerState.currentPage to savedLocations.getOrNull(pagerState.currentPage)?.id }.drop(1).collect { editing.stop() }
+    }
 
     val statusBarPad = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()

@@ -131,7 +131,7 @@ internal fun CityPage(
                 .verticalScroll(state = scroll, overscrollEffect = overscroll)
                 .then(room)
                 .onPlaced { pinLine.content = it }
-                .arrangesCards(board, editing)
+                .then(if (hasWeather) Modifier.arrangesCards(board, editing) else Modifier)
                 .padding(top = statusBar + 18.dp, bottom = Dock.cover(navigationBar), start = CardSide, end = CardSide),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

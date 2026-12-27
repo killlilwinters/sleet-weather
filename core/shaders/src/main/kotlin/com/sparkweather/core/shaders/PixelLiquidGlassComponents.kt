@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -161,7 +162,16 @@ class CardWeatherBounds(
     var rectInRoot: Rect,
     var cornerRadiusPx: Float,
     var collidesWithWeather: Boolean = false
-)
+) {
+    /** True while a hand carries the card over the others, and hides what lies on them. */
+    var isCarried = false
+}
+
+/**
+ * True where rain and snow land on a card: on those that come first on a page. Below them other
+ * cards keep the weather off, and the gaps are too narrow for snow.
+ */
+val LocalCatchesWeather = compositionLocalOf { false }
 
 /**
  * Cards that rain and snow can land on. Deliberately plain, main-thread-only state: scrolling
@@ -947,7 +957,7 @@ private fun RuntimeShader.setCardUniforms(
  * with ZERO RenderEffect FBO allocations!
  *
  * All cards register their bounds so precipitation falls cleanly behind them. Only cards with
- * [participatesInWeatherPhysics] set to true collect rain splashes and snow caps.
+ * [participatesInWeatherPhysics], by default the first ones of a page, collect splashes and snow caps.
  * [weatherPhysicsKey] optionally identifies the card in [WeatherCardBoundsRegistry].
  */
 @Composable
@@ -957,7 +967,7 @@ fun PixelLiquidGlassCard(
     customTint: Color = Color(0x281B2936),
     specularBoost: Float = 1.0f,
     weatherPhysicsKey: Any? = null,
-    participatesInWeatherPhysics: Boolean = false,
+    participatesInWeatherPhysics: Boolean = LocalCatchesWeather.current,
     content: @Composable BoxScope.() -> Unit
 ) {
     val backdrop = LocalGlassBackdrop.current
@@ -1009,6 +1019,7 @@ fun PixelLiquidGlassCard(
         DisposableEffect(frame, pin, weatherRegistry) {
             val follower = { corner: Offset, topInPage: Float, size: Size ->
                 pin.place(topInPage, size.height)
+                weatherBounds.isCarried = frame.lift > 0f
                 settle(corner, size, isOnScreen = true)
             }
             frame.follow(follower)
