@@ -185,7 +185,33 @@ internal enum class Landmark(val latitude: Double, val longitude: Double, val ra
     CHENGDU(30.667, 104.067, 9),
     XIAN(34.258, 108.929, 9),
     HONG_KONG(22.278, 114.175, 10),
-    MACAO(22.201, 113.546, 9);
+    MACAO(22.201, 113.546, 9),
+    SAO_PAULO(-23.547, -46.636, 14),
+    BRASILIA(-15.78, -47.93, 10),
+    SALVADOR(-12.976, -38.491, 10),
+    FORTALEZA(-3.717, -38.543, 9),
+    BELO_HORIZONTE(-19.921, -43.938, 10),
+    MANAUS(-3.102, -60.025, 9),
+    CURITIBA(-25.428, -49.273, 10),
+    RECIFE(-8.054, -34.881, 9),
+    BELEM(-1.456, -48.504, 10),
+    GOIANIA(-16.679, -49.254, 9),
+    PORTO_ALEGRE(-30.033, -51.23, 10),
+    SAO_LUIS(-2.53, -44.303, 9),
+    MACEIO(-9.666, -35.735, 9),
+    NATAL(-5.795, -35.209, 10),
+    JOAO_PESSOA(-7.115, -34.863, 9),
+    TERESINA(-5.089, -42.802, 9),
+    CAMPO_GRANDE(-20.443, -54.646, 10),
+    CUIABA(-15.596, -56.097, 9),
+    FLORIANOPOLIS(-27.597, -48.549, 9),
+    RIO_BRANCO(-9.975, -67.81, 9),
+    PORTO_VELHO(-8.762, -63.904, 9),
+    MACAPA(0.039, -51.066, 9),
+    BOA_VISTA(2.82, -60.673, 9),
+    PALMAS(-10.167, -48.328, 10),
+    ARACAJU(-10.911, -37.072, 9),
+    VITORIA(-20.319, -40.338, 9);
 
     companion object {
         // A saved city's coordinates mark its centre, not an arbitrary GPS fix in its suburbs.
@@ -455,6 +481,32 @@ internal val Landmark.rows: List<String> get() = when (this) {
     Landmark.XIAN -> XianArt.rows
     Landmark.HONG_KONG -> HongKongArt.rows
     Landmark.MACAO -> MacaoArt.rows
+    Landmark.SAO_PAULO -> SaoPauloArt.rows
+    Landmark.BRASILIA -> BrasiliaArt.rows
+    Landmark.SALVADOR -> SalvadorArt.rows
+    Landmark.FORTALEZA -> FortalezaArt.rows
+    Landmark.BELO_HORIZONTE -> BeloHorizonteArt.rows
+    Landmark.MANAUS -> ManausArt.rows
+    Landmark.CURITIBA -> CuritibaArt.rows
+    Landmark.RECIFE -> RecifeArt.rows
+    Landmark.BELEM -> BelemArt.rows
+    Landmark.GOIANIA -> GoianiaArt.rows
+    Landmark.PORTO_ALEGRE -> PortoAlegreArt.rows
+    Landmark.SAO_LUIS -> SaoLuisArt.rows
+    Landmark.MACEIO -> MaceioArt.rows
+    Landmark.NATAL -> NatalArt.rows
+    Landmark.JOAO_PESSOA -> JoaoPessoaArt.rows
+    Landmark.TERESINA -> TeresinaArt.rows
+    Landmark.CAMPO_GRANDE -> CampoGrandeArt.rows
+    Landmark.CUIABA -> CuiabaArt.rows
+    Landmark.FLORIANOPOLIS -> FlorianopolisArt.rows
+    Landmark.RIO_BRANCO -> RioBrancoArt.rows
+    Landmark.PORTO_VELHO -> PortoVelhoArt.rows
+    Landmark.MACAPA -> MacapaArt.rows
+    Landmark.BOA_VISTA -> BoaVistaArt.rows
+    Landmark.PALMAS -> PalmasArt.rows
+    Landmark.ARACAJU -> AracajuArt.rows
+    Landmark.VITORIA -> VitoriaArt.rows
 }
 
 /** Backlit stone, copper and windows. Distant buildings pick up some of the real sky behind them. */

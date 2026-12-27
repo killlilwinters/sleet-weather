@@ -70,7 +70,8 @@ Swipe across your saved cities and the sky transforms in stages with your finger
 - **Australia** — Adelaide, Brisbane, Canberra, Darwin, Gold Coast, Hobart, Melbourne, Newcastle, Perth, Sunshine Coast, Sydney, Wollongong.
 - **Japan** — Chiba, Fukuoka, Hamamatsu, Hiroshima, Kawasaki, Kitakyushu, Kobe, Kumamoto, Kyoto, Nagoya, Niigata, Okayama, Osaka, Sagamihara, Saitama, Sakai, Sapporo, Sendai, Shizuoka, Tokyo, Yokohama.
 - **China** — Beijing, Changchun, Chengdu, Chongqing, Dalian, Guangzhou, Hangzhou, Harbin, Hong Kong, Jinan, Macao, Nanjing, Ningbo, Qingdao, Shanghai, Shenyang, Shenzhen, Tianjin, Wuhan, Xiamen, Xi’an.
-- **Other cities** — Reykjavík, Rio de Janeiro, Seoul, Varna.
+- **Brazil** — Aracaju, Belo Horizonte, Belém, Boa Vista, Brasília, Campo Grande, Cuiabá, Curitiba, Florianópolis, Fortaleza, Goiânia, João Pessoa, Macapá, Maceió, Manaus, Natal, Palmas, Porto Alegre, Porto Velho, Recife, Rio Branco, Rio de Janeiro, Salvador, São Luís, São Paulo, Teresina, Vitória.
+- **Other cities** — Reykjavík, Seoul, Varna.
 
 City center coordinates adapted from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
