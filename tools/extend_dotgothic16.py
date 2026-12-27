@@ -144,6 +144,13 @@ SPECIAL = {
     "ģ": (1, "...##.. ..##... ....... .####.# #....#.x3 .####.. #...... .#####. #.....#x2 .#####."),
 }
 
+# Unifont's copyright, as the name table of its OpenType builds states it. The OFL wants it kept
+UNIFONT_COPYRIGHT = (
+    "Korean and simplified Chinese letters from GNU Unifont, Copyright © 1998-2026 Roman Czyborra, Paul Hardy, "
+    "Qianqian Fang, Andrew Miller, Johnnie Weaver, David Corbett, Ælla Chiana Moskopp, Rebecca Bettencourt, "
+    "Ho-Seok Ee, et al."
+)
+
 # The font's own edges: its dots are a little larger than their distance, so that they join up
 WIDTH, LEFT, BASE, STEP, DOT = 500, 28, -28, 61.95, 73
 
@@ -250,6 +257,14 @@ def standard_set(codec, rows_of_it):
     return out
 
 
+def credit(font):
+    """Adds Unifont's copyright to the font's own (name ID 0)."""
+    for record in font["name"].names:
+        text = record.toUnicode()
+        if record.nameID == 0 and UNIFONT_COPYRIGHT not in text:
+            record.string = text + " " + UNIFONT_COPYRIGHT
+
+
 def lower_ellipsis(font):
     """The original has the three dots of "…" at half height, as in Japanese. Here they stand on the line."""
     names, glyphs = font.getBestCmap(), font["glyf"]
@@ -302,9 +317,11 @@ def main(source, unifont, target):
             # The short table cannot hold that many; whoever reads the long one, as Android does, has all
             table.cmap.update({c: n for c, n in new.items() if table.format == 12 or c < 0x3000})
     lower_ellipsis(font)
+    credit(font)
     if "DSIG" in font:
         del font["DSIG"]
     font.save(target)
 
 
-main(*sys.argv[1:])
+if __name__ == "__main__":
+    main(*sys.argv[1:])
