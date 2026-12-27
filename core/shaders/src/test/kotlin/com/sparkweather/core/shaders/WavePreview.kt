@@ -45,6 +45,8 @@ class WavePreview {
         val films: Float = 8f,
         /** The top of the card on the screen, dp. */
         val top: Float = 150f,
+        /** Dp the page is scrolled by in a second, down the screen. */
+        val scrolls: Float = 0f,
         /** Water as under Reduce Transparency. */
         val isOpaque: Boolean = false,
         /** The card on the page at each moment. */
@@ -65,6 +67,12 @@ class WavePreview {
         Shot("gray", 4f, gray),
         Shot("sun-behind", 2.5f, sunset, top = 215f),
         Shot("moon-behind", 2.5f, night, top = 40f),
+        Shot("moon-passes", 2.5f, night, top = -330f, scrolls = 60f, from = 1f, every = 0.9f, count = 8, films = 9f, card = { height = FULL_DP }),
+        Shot("sun-passes", 1.5f, day, top = -330f, scrolls = 60f, from = 1f, every = 0.9f, count = 8, films = 9f, card = { height = FULL_DP }),
+        Shot("sand", 0.8f, day, card = { height = FULL_DP }),
+        Shot("sand-sunset", 0.8f, sunset, card = { height = FULL_DP }),
+        Shot("sand-night", 0.8f, night, card = { height = FULL_DP }),
+        Shot("sand-gray", 0.8f, gray, card = { height = FULL_DP }),
         Shot("moon-behind-opaque", 2.5f, night, top = 40f, isOpaque = true),
         Shot("tilt", 1f, day, from = 3.8f) { t, down, _ -> hold(down, lean = -20f * SkyMath.smoothstep(4f, 4.4f, t)) },
         Shot("swerve", 1f, day, from = 3.9f, every = 0.15f) { t, _, push -> push.x = if (t in 4f..4.22f) -1.2f else if (t in 4.22f..4.44f) 1.2f else 0f },
@@ -117,7 +125,7 @@ class WavePreview {
         private val lines = painter.Lines()
         private val colors = IntArray(painter.mostColumns * painter.mostRows)
         private val light = WaterLight(shot.scene)
-        private val disc = SkyFrame().apply { set(shot.scene) }.discX
+        private val bright = SkyFrame().apply { set(shot.scene) }
         private val frost = frostOf(shot.scene)
 
         // The sky of the whole screen, and where the card lies in it, in cells
@@ -162,10 +170,15 @@ class WavePreview {
             val columns = minOf(cells(card.width), painter.mostColumns)
             val rows = minOf(cells(card.height), painter.mostRows)
             painter.frame(water.walls.cardLeft + place.left - ordered, card.height, columns, rows)
-            painter.prepare(light, (disc * SCREEN_DP - card.left) / card.width, water.seconds)
+            painter.prepare(light, (bright.discX * SCREEN_DP - card.left) / card.width, water.seconds)
             val fromColumn = ((MARGIN_DP + card.left) / cell).roundToInt()
-            val fromRow = (shot.top / cell).roundToInt()
-            painter.behindCell = if (shot.isOpaque) null else { column, row -> sky[(fromRow + row) * skyColumns + min(fromColumn + column, skyColumns - 1)] }
+            val fromRow = ((shot.top + shot.scrolls * frames / 60f) / cell).roundToInt()
+            val last = sky.size / skyColumns - 1
+            painter.behindCell = if (shot.isOpaque) null else { column, row -> sky[(fromRow + row).coerceIn(0, last) * skyColumns + min(fromColumn + column, skyColumns - 1)] }
+            val level = if (bright.discShown > 0f) bright.discLight * (1f - 0.6f * bright.cloudCover) else 0f
+            painter.shineFrom(
+                bright.discX * SCREEN_DP - fromColumn * cell, bright.discY * 2f * SCREEN_DP - fromRow * cell, SkyDisc.RADIUS * 2f * SCREEN_DP, level
+            )
             painter.paint(colors, lines)
             val image = BufferedImage(cells(FULL_DP) * px, cells(high) * px, BufferedImage.TYPE_INT_RGB)
             val left = (card.left * DENSITY).toInt()

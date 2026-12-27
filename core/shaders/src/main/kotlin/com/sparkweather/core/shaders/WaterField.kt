@@ -12,8 +12,11 @@ import com.sparkweather.core.shaders.WaterOptics.LONG_DP
 import com.sparkweather.core.shaders.WaterOptics.LONG_X
 import com.sparkweather.core.shaders.WaterOptics.LONG_Z
 import com.sparkweather.core.shaders.WaterOptics.MARKS_DP
+import com.sparkweather.core.shaders.WaterOptics.MOST_FROM_SAND
 import com.sparkweather.core.shaders.WaterOptics.MOST_WATER_DP
 import com.sparkweather.core.shaders.WaterOptics.RIPPLES_DP
+import com.sparkweather.core.shaders.WaterOptics.SAND_REACHES
+import com.sparkweather.core.shaders.WaterOptics.SAND_SENDS
 import com.sparkweather.core.shaders.WaterOptics.SHORT_DP
 import com.sparkweather.core.shaders.WaterOptics.SHORT_X
 import com.sparkweather.core.shaders.WaterOptics.SHORT_Z
@@ -200,8 +203,17 @@ class WaterField(private val tank: WaterTank, private val surface: WaterSurface,
             shed(light)
             soften()
         }
-        for (j in topPoint until high) for (at in j * wide until j * wide + points) {
-            lit[at] = 0.14f + 0.52f * fade(under[at]) + light.strength * 0.24f * min(beam[at], 1.9f)
+        for (i in 0 until points) {
+            val sand = tank.groundAt(i * pitch) - LEAST_SAND_DP
+            tops[i] = sand
+            softTops[i] = SAND_SENDS * fade(under[min((sand / pitch).toInt(), high - 1) * wide + i])
+        }
+        for (j in topPoint until high) for (i in 0 until points) {
+            val at = j * wide + i
+            val own = 0.14f + 0.52f * fade(under[at]) + light.strength * 0.24f * min(beam[at], 1.9f)
+            // And what comes back up from the sand
+            val fromSand = softTops[i] * fade(max(tops[i] - j * pitch, 0f) * SAND_REACHES)
+            lit[at] = min(own + fromSand, max(own, MOST_FROM_SAND))
         }
     }
 

@@ -1036,12 +1036,15 @@ fun interface WaterBed {
         val None = WaterBed { _, _, _ -> 0f }
 
         /**
-         * A beach that rises to the right. Over it waves grow steep, break and run up, and little of them comes
-         * back. It lies at the right wall, so of the beach of a tank [usual] dp wide a narrower one has the upper
-         * end. The water stands [filled] of the tank's height, and the sand ends a little above it.
+         * A beach on the left. Over it waves grow steep, break and run up, and little of them comes back. It
+         * lies at the left wall, so of the beach of a tank [usual] dp wide a narrower one has the upper end.
+         * The water stands [filled] of the tank's height, and the sand ends a little above it.
+         *
+         * On the left, because the moon and a setting sun always stand on the right: there the sea is deep
+         * and their light comes through it.
          */
-        fun beach(usual: Float, filled: Float) = WaterBed { x, width, height ->
-            height * filled * ABOVE_WATER * SkyMath.smoothstep(usual * 0.30f, usual * 1.05f, x + usual - width)
+        fun beach(usual: Float, filled: Float) = WaterBed { x, _, height ->
+            height * filled * ABOVE_WATER * SkyMath.smoothstep(usual * 0.30f, usual * 1.05f, usual - x)
         }
 
         private const val ABOVE_WATER = 1.05f

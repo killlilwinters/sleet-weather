@@ -12,12 +12,12 @@ import kotlin.math.sqrt
 import kotlin.math.tanh
 
 /**
- * Sends waves into a [WaterTank] from its left end, as a sea far out does: several trains at once whose
+ * Sends waves into a [WaterTank] from its right end, as a sea far out does: several trains at once whose
  * periods share no simple ratio, and each of them swells and fades by lot. So they add up to groups and
  * lulls, no two waves are alike and nothing repeats.
  *
  * A train is a pressure on the water near that end which runs along with the wave it makes, and nothing
- * more; what becomes of it is up to the water. All of them run to the right, over the rising sand, where
+ * more; what becomes of it is up to the water. All of them run to the left, over the rising sand, where
  * they grow steep and break. The shore takes nearly all of their strength, so little comes back, and the
  * tank does not begin to rock. That also asks for waves that are not longer than the tank.
  *
@@ -75,13 +75,14 @@ class WaterWaves(private val tank: WaterTank, seed: Int = 5) {
         for (i in 1..last) {
             // Along the bottom it is the same as at the surface
             val push = pushes[i] * dt
-            for (j in tank.topRow until tank.ny) tank.u[tank.at(i, j)] += push
+            for (j in tank.topRow until tank.ny) tank.u[tank.at(tank.columns - i, j)] += push
         }
     }
 
     /**
-     * Adds what the pressure of a train does to each column, and gives the last one. The pressure is a wave
-     * under a window that is widest open at the wall, and the push is how much it changes from place to place.
+     * Adds what the pressure of a train does to each side between two columns, counted from the right wall,
+     * and gives the last one. The pressure is a wave under a window that is widest open at the wall, and the
+     * push is how much it changes from place to place.
      */
     private fun press(n: Int, power: Float): Int {
         val k = numbers[n]
@@ -95,10 +96,12 @@ class WaterWaves(private val tank: WaterTank, seed: Int = 5) {
         val waveSin = sin(k * tank.h)
         val openCos = cos(w * tank.h)
         val openSin = sin(w * tank.h)
-        var c = cos(phases[n])
-        var s = -sin(phases[n])
-        var oc = 1f
-        var os = 0f
+        // The wall can stand anywhere in the last column
+        val from = tank.width - tank.columns * tank.h
+        var c = cos(k * from - phases[n])
+        var s = sin(k * from - phases[n])
+        var oc = cos(w * from)
+        var os = sin(w * from)
         for (i in 1..last) {
             val c1 = c * waveCos - s * waveSin
             s = s * waveCos + c * waveSin
@@ -106,14 +109,14 @@ class WaterWaves(private val tank: WaterTank, seed: Int = 5) {
             val o1 = oc * openCos - os * openSin
             os = os * openCos + oc * openSin
             oc = o1
-            pushes[i] -= power * ((a * c + b * s) * -0.5f * w * os + (b * c - a * s) * k * (0.5f + 0.5f * oc))
+            pushes[i] += power * ((a * c + b * s) * -0.5f * w * os + (b * c - a * s) * k * (0.5f + 0.5f * oc))
         }
         return last
     }
 
     /** How fast the trains go and how long they are, for the present sea and tank. */
     private fun tune() {
-        val depth = max(tank.groundAt(tank.h) - tank.top - tank.height * WaveTank.LEVEL, 4f * tank.h)
+        val depth = max(tank.groundAt(tank.width - tank.h) - tank.top - tank.height * WaveTank.LEVEL, 4f * tank.h)
         val length = min(lengthOf(target), tank.width * LONGEST)
         if (abs(length - forLength) < 1f && abs(depth - forDepth) < 1f) return
         forLength = length

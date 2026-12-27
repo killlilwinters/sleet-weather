@@ -4,47 +4,89 @@ import com.sparkweather.core.shaders.WaterOptics.BRIGHT
 import com.sparkweather.core.shaders.WaterOptics.CLEAREST
 import com.sparkweather.core.shaders.WaterOptics.CLEAR_DP
 import com.sparkweather.core.shaders.WaterOptics.CLEAR_STEPS
+import com.sparkweather.core.shaders.WaterOptics.CREST_DP
+import com.sparkweather.core.shaders.WaterOptics.DEEPENS_DP
 import com.sparkweather.core.shaders.WaterOptics.DIFFUSE_DP
 import com.sparkweather.core.shaders.WaterOptics.DROP_BENDS
 import com.sparkweather.core.shaders.WaterOptics.EDGE_BENDS_DP
 import com.sparkweather.core.shaders.WaterOptics.EDGE_DP
 import com.sparkweather.core.shaders.WaterOptics.EYE_AWAY
 import com.sparkweather.core.shaders.WaterOptics.FILM_DP
+import com.sparkweather.core.shaders.WaterOptics.FLASH_BLUE
+import com.sparkweather.core.shaders.WaterOptics.FLASH_GREEN
+import com.sparkweather.core.shaders.WaterOptics.FLASH_RED
 import com.sparkweather.core.shaders.WaterOptics.FLECK_DP
 import com.sparkweather.core.shaders.WaterOptics.FOAM_DEEP_DP
+import com.sparkweather.core.shaders.WaterOptics.GATHERS
+import com.sparkweather.core.shaders.WaterOptics.GLINT_MIRRORS
 import com.sparkweather.core.shaders.WaterOptics.GLITTERS
+import com.sparkweather.core.shaders.WaterOptics.GLOW_STEPS
 import com.sparkweather.core.shaders.WaterOptics.GRAIN_COLUMNS
+import com.sparkweather.core.shaders.WaterOptics.GRAIN_LIGHT
 import com.sparkweather.core.shaders.WaterOptics.GRAIN_ROWS
+import com.sparkweather.core.shaders.WaterOptics.GROUND_SHINES
+import com.sparkweather.core.shaders.WaterOptics.GROUND_SHINES_DP
+import com.sparkweather.core.shaders.WaterOptics.HALO_DP
+import com.sparkweather.core.shaders.WaterOptics.HALO_FAR
+import com.sparkweather.core.shaders.WaterOptics.HALO_NEAR
 import com.sparkweather.core.shaders.WaterOptics.HOLE_DP
 import com.sparkweather.core.shaders.WaterOptics.KEEPS_DP
 import com.sparkweather.core.shaders.WaterOptics.LEAVES_BLUE
 import com.sparkweather.core.shaders.WaterOptics.LEAVES_GREEN
 import com.sparkweather.core.shaders.WaterOptics.LEAVES_RED
+import com.sparkweather.core.shaders.WaterOptics.LONG_BENDS
 import com.sparkweather.core.shaders.WaterOptics.LONG_DP
 import com.sparkweather.core.shaders.WaterOptics.LONG_X
 import com.sparkweather.core.shaders.WaterOptics.LONG_Z
 import com.sparkweather.core.shaders.WaterOptics.LOOKS
 import com.sparkweather.core.shaders.WaterOptics.MIRRORS
+import com.sparkweather.core.shaders.WaterOptics.MORE_SHELLS_ACROSS
+import com.sparkweather.core.shaders.WaterOptics.MORE_SHELLS_DOWN
+import com.sparkweather.core.shaders.WaterOptics.MOST_OVER_SAND_DP
+import com.sparkweather.core.shaders.WaterOptics.NET_LIGHT
+import com.sparkweather.core.shaders.WaterOptics.NET_X
+import com.sparkweather.core.shaders.WaterOptics.NET_Z
 import com.sparkweather.core.shaders.WaterOptics.PATCHY
 import com.sparkweather.core.shaders.WaterOptics.PATCH_X
 import com.sparkweather.core.shaders.WaterOptics.PATCH_Z
 import com.sparkweather.core.shaders.WaterOptics.QUIET_EDGE_DP
+import com.sparkweather.core.shaders.WaterOptics.QUIET_MOST
 import com.sparkweather.core.shaders.WaterOptics.RAGGED_DP
+import com.sparkweather.core.shaders.WaterOptics.SAND_BEHIND
+import com.sparkweather.core.shaders.WaterOptics.SAND_DEEPENS
+import com.sparkweather.core.shaders.WaterOptics.SAND_DEEPENS_DP
+import com.sparkweather.core.shaders.WaterOptics.SAND_SHINES
+import com.sparkweather.core.shaders.WaterOptics.SAND_STEPS
+import com.sparkweather.core.shaders.WaterOptics.SAND_VEILS
+import com.sparkweather.core.shaders.WaterOptics.SCATTERS_DP
 import com.sparkweather.core.shaders.WaterOptics.SHEET_DP
+import com.sparkweather.core.shaders.WaterOptics.SHELLS_ACROSS
+import com.sparkweather.core.shaders.WaterOptics.SHELLS_DOWN
+import com.sparkweather.core.shaders.WaterOptics.SHELLS_FROM
+import com.sparkweather.core.shaders.WaterOptics.SHELL_WET
+import com.sparkweather.core.shaders.WaterOptics.SHORT_BENDS
 import com.sparkweather.core.shaders.WaterOptics.SHORT_DP
 import com.sparkweather.core.shaders.WaterOptics.SHORT_X
 import com.sparkweather.core.shaders.WaterOptics.SHORT_Z
 import com.sparkweather.core.shaders.WaterOptics.SKEW
+import com.sparkweather.core.shaders.WaterOptics.SOFTENS
+import com.sparkweather.core.shaders.WaterOptics.SOFT_DP
+import com.sparkweather.core.shaders.WaterOptics.SOFT_GLINT
 import com.sparkweather.core.shaders.WaterOptics.THICK
 import com.sparkweather.core.shaders.WaterOptics.THIN_DP
+import com.sparkweather.core.shaders.WaterOptics.THROWS_OUT
 import com.sparkweather.core.shaders.WaterOptics.TORN_DP
 import com.sparkweather.core.shaders.WaterOptics.TORN_OVER_DP
+import com.sparkweather.core.shaders.WaterOptics.VEIL_DEEPENS_DP
 import com.sparkweather.core.shaders.WaterOptics.WAVES_BEND_DP
+import com.sparkweather.core.shaders.WaterOptics.WAVES_SHINE
+import com.sparkweather.core.shaders.WaterOptics.WAVES_STRAIGHT
 import com.sparkweather.core.shaders.WaterOptics.WET_DP
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** Water thinner than the way between two looks is looked for at so many places between them at the most. */
 private const val MOST_PARTS = 8
@@ -76,6 +118,13 @@ uniform float4 uSmall;     // How far the two sheets of small waves have moved
 uniform float4 uLamp;      // How strong the sun or moon is, how high and how far away; light of the water itself
 uniform float4 uSky;       // Light of the sky, low and high; how far the tatters of thrown water have moved
 uniform float uMirror[${WaterLight.MIRRORS}];
+uniform float4 uDisc;      // Sun or moon behind the card: across, down and radius, dp in the tank; how it glows, 0 for none
+uniform float4 uFlash;     // Lightning, the same
+uniform float3 uTakes;     // What a dp of water takes of a light behind it, and what each dp over it takes besides
+uniform float3 uDeepTakes;
+uniform float4 uBright;    // Brighter than this nothing gets, 1 for white; how much the brightest glints are over white
+uniform float3 uSandTakes; // What a dp of it takes of the light on the sand
+uniform float3 uVeil[2];   // The light of the water itself before the sand, at its edge and in the deep
 uniform float4 uWords;     // Cells behind words, across and down; from slice 0 to slice 4 of the foam; 0 for water that is opaque
 
 const float NONE = -1.0;
@@ -178,7 +227,20 @@ float foam(float2 p, float deep, float falls, float small, float share) {
 }
 
 float grain(float2 cell) {
-    return sheet(float2((cell.x + uFrom.z) * uFrom.w, mod(uCard.y - 1.0 - cell.y, $GRAIN_ROWS.0) * uCard.z * 0.031)) * 0.12;
+    float2 at = float2(cell.x + uFrom.z, uCard.y - 1.0 - cell.y);
+    return sheet(float2(at.x * uFrom.w, mod(at.y, $GRAIN_ROWS.0) * uCard.z * 0.031)) * $GRAIN_LIGHT;
+}
+
+bool isShell(float2 cell) {
+    float2 at = float2(cell.x + uFrom.z, uCard.y - 1.0 - cell.y);
+    return sheet(at * float2($SHELLS_ACROSS, $SHELLS_DOWN)) + sheet(at.yx * float2($MORE_SHELLS_DOWN, $MORE_SHELLS_ACROSS)) > $SHELLS_FROM;
+}
+
+// The net of light on sand under water, 0 to 1
+float lightNet(float x, float deep) {
+    float2 u = float2(x * $NET_X, deep * $NET_Z);
+    float line = 1.0 - min(abs(sheet(u + uSmall.xy * 2.0) + sheet(u.yx * 0.83 + uSmall.zw * 2.0)) * 2.4, 1.0);
+    return line * line;
 }
 
 // How far the small waves have what is behind them seen from its place, dp
@@ -203,7 +265,7 @@ float3 clear(float2 p, float d, float under) {
 }
 
 // Below the edge of the water: what comes back from its depth. d is how far the edge is, less than 0
-float inside(float2 p, float d, float shine, float under, float sand, float sun, float dither, inout float3 through) {
+float inside(float2 p, float d, float shine, float under, float sand, float sun, float dither, inout float3 through, inout float3 glows, inout float2 wet) {
     if (d > -$FOAM_DEEP_DP) {
         // Foam at the front glass, with its lower side in the water
         float white = foam(p, 0.0, 0.0, across(p.x, ${WaterAtlas.RIPPLES + 2}.0).r, 1.0 + d / $FOAM_DEEP_DP * 0.8);
@@ -213,21 +275,29 @@ float inside(float2 p, float d, float shine, float under, float sand, float sun,
     // Low down one sees the sand that lies further back, and the water in between
     float up = sand - p.y;
     float back = (sand - uEye.y) * ${1f - 1f / (1f + THICK / EYE_AWAY)};
-    if (up < back) {
-        float near = 1.0 - up / back;
-        if (near * near * min(0.25 + 1.4 * shine, 0.85) > 1.0 - dither) {
-            float light = shine * 0.55 + 0.14 + uLamp.x * 0.16 * min(sun, 2.4);
-            return ${Tone.SAND}.0 + tone(light, ${WaterLight.SANDS}.0, dither * near);
-        }
-    }
     through = clear(p, d, under);
-    return tone(shine, ${WaterLight.DEPTHS}.0, dither);
+    glows = float3(under, 1.0, 1.0);
+    float water = tone(shine, ${WaterLight.DEPTHS}.0, dither);
+    if (up >= back) return water;
+    float deep = up / back * $THICK;
+    float light = 0.34 + shine * 0.45 + uLamp.x * (0.10 * min(sun, 2.4) + $NET_LIGHT * exp(-under / $DIFFUSE_DP) * lightNet(p.x + uTank.w, deep));
+    wet = float2(under + deep * $SAND_BEHIND, water);
+    float seen = exp(-$SAND_VEILS * deep);
+    through.z *= 1.0 - seen;
+    glows = float3(under, mix(1.0, $SAND_SHINES, seen), 1.0 - seen);
+    return ${Tone.SAND}.0 + tone(light, ${WaterLight.SANDS}.0, dither);
 }
 
 // The sand at the front glass, lit through the water over it
-float ground(float2 cell, float x, float deep, float4 sand, float dither) {
-    float light = (0.40 + 0.46 * exp(-sand.g / $DIFFUSE_DP) + uLamp.x * 0.34 * min(sand.b, 2.2)) * exp(-deep / 30.0)
-        + grain(cell) + (deep < 2.2 ? 0.16 : 0.0);
+float ground(float2 cell, float x, float deep, float4 sand, float dither, inout float3 glows, inout float2 wet) {
+    if (sand.g > 0.0) glows = float3(sand.g, $GROUND_SHINES * exp(-deep / $GROUND_SHINES_DP) * min(sand.g / $WET_DP, 1.0), 0.0);
+    float light = (0.44 + 0.40 * exp(-sand.g / $DIFFUSE_DP) + uLamp.x * 0.30 * min(sand.b, 2.2)) * (0.62 + 0.38 * exp(-deep / 40.0))
+        + grain(cell) + (deep < 2.2 ? 0.14 : 0.0);
+    wet = float2(sand.g * exp(-deep / 40.0) + deep * deep / (deep + $SAND_DEEPENS_DP) * $SAND_DEEPENS, NONE);
+    if (isShell(cell)) {
+        light = 1.0;
+        wet.x *= $SHELL_WET;
+    }
     // Beside the water the sand is still wet for some way
     bool isWet = across(x, ${WaterAtlas.SKIN}.0).a > $WET_DP * dither;
     return (isWet ? ${Tone.SAND}.0 : ${Tone.DRY_SAND}.0) + tone(light, ${WaterLight.SANDS}.0, dither);
@@ -238,7 +308,7 @@ float bareSand(float2 cell, float up, float sand, bool isMet, float dither) {
     float back = (sand - uEye.y) * ${1f - 1f / (1f + THICK / EYE_AWAY)};
     if (up < 0.0 || (up > back && !isMet)) return NONE;
     up = min(up, back);
-    return ${Tone.DRY_SAND}.0 + clamp(floor((0.80 - 0.35 * up / back + grain(cell) * 2.0) * ${WaterLight.SANDS - 1}.0 + dither), 0.0, ${WaterLight.SANDS - 1}.0);
+    return ${Tone.DRY_SAND}.0 + clamp(floor((0.88 - 0.34 * up / back + grain(cell) * 1.6) * ${WaterLight.SANDS - 1}.0 + dither), 0.0, ${WaterLight.SANDS - 1}.0);
 }
 
 // Distance to the surface where a look has come to, and 0 to 1 how much of what is there has been thrown up:
@@ -267,7 +337,7 @@ float glitter(float side, float2 view, float2 steep) {
 }
 
 // The surface of the water at a place, as it is seen from the eye
-float shade(float2 p, float deep, float small, float torn, float dither, inout float3 through) {
+float shade(float2 p, float deep, float small, float torn, float dither, inout float3 through, inout float3 glows) {
     float x = mirrored(p.x);
     // How the surface lies there: the large waves and the small ones on them
     float2 g = clamp(float2(x, p.y) / uGrid.x, float2(1.0, uGrid.z + 1.0), uGrid.yw - 1.0 - LAST);
@@ -311,6 +381,9 @@ float shade(float2 p, float deep, float small, float torn, float dither, inout f
     }
     if (torn > 0.0) torn *= clamp(1.0 + waterAt(float2(x, p.y + $SHEET_DP)).x / $SHEET_DP, 0.0, 1.0);
     through = float3(steep * $WAVES_BEND_DP, torn * $CLEAREST);
+    // Waves let through what they do not mirror
+    float opens = $WAVES_SHINE * (1.0 - min(1.0, fresnel * 1.7));
+    glows = float3($CREST_DP, opens, opens * $WAVES_STRAIGHT);
     return ${Tone.MIRROR}.0 + at + ((light - low) / max(high - low, 0.004) > 0.1 + 0.8 * dither ? 1.0 : 0.0);
 }
 
@@ -318,7 +391,7 @@ float shade(float2 p, float deep, float small, float torn, float dither, inout f
 float sandUnder(float x) { return uTank.y - across(mirrored(x), ${WaterAtlas.SAND}.0).r; }
 
 // Above the edge: the surface behind it, if the look meets it before the back glass, and before the sand
-float behind(float2 p, float x, float front, float dither, inout float3 through) {
+float behind(float2 p, float x, float front, float dither, inout float3 through, inout float3 glows) {
     float4 small = across(x, ${WaterAtlas.RIPPLES}.0);
     float4 later = across(x, ${WaterAtlas.RIPPLES + 1}.0);
     float2 way = ((p - uEye.xy) * ${THICK / EYE_AWAY} + float2($SKEW, 0.0)) / $LOOKS.0;
@@ -371,11 +444,13 @@ float behind(float2 p, float x, float front, float dither, inout float3 through)
         at = p + way * met;
         if (waterAt(float2(mirrored(at.x), at.y - $FILM_DP)).x >= 0.0) return ON_SAND;
     }
-    return shade(at, met * ${THICK / LOOKS}, waves, torn, dither, through);
+    return shade(at, met * ${THICK / LOOKS}, waves, torn, dither, through, glows);
 }
 
-// Which of the colors a cell has, and what shows through it: from how far away, dp, and how much of it
-float toneOf(float2 cell, float2 p, float dither, inout float3 through) {
+// Which of the colors a cell has, what shows through it: from how far away, dp, and how much of it, and how
+// it is lit from behind: through how much water, dp, by what glows in it and by what comes straight. Sand is
+// wet by so many dp of water over it, which has the color of a tone or that of the shallows
+float toneOf(float2 cell, float2 p, float dither, inout float3 through, inout float3 glows, inout float2 wet) {
     float3 found = p.y > uEye.w ? drop(p) : float3(0.0);
     if (found.x == 1.0) {
         // The side of a drop towards the light is bright. Where it is only one cell, that is all of it
@@ -388,12 +463,12 @@ float toneOf(float2 cell, float2 p, float dither, inout float3 through) {
     // A side of the card can be ahead of the wall of the tank, and there nobody has looked
     if (x == p.x && p.y < uTank.y - sand.a) return NONE;
     float top = uTank.y - sand.r;
-    if (p.y > top) return ground(cell, x, p.y - top, sand, dither);
+    if (p.y > top) return ground(cell, x, p.y - top, sand, dither, glows, wet);
     float3 here = waterAt(float2(x, p.y));
-    if (here.x < 0.0) return inside(float2(x, p.y), here.x, here.y + (found.x == 2.0 ? 0.16 : 0.0), here.z, top, sand.b, dither, through);
+    if (here.x < 0.0) return inside(float2(x, p.y), here.x, here.y + (found.x == 2.0 ? 0.16 : 0.0), here.z, top, sand.b, dither, through, glows, wet);
     // Whatever is higher than the eye has nothing behind its edge
     if (p.y <= uEye.y) return NONE;
-    float index = behind(p, x, here.x, dither, through);
+    float index = behind(p, x, here.x, dither, through, glows);
     return index >= 0.0 ? index : bareSand(cell, top - p.y, top, index == ON_SAND, dither);
 }
 
@@ -403,6 +478,48 @@ float insetOf(float row) {
     float r = uCard.w;
     float down = r - row - 0.5;
     return down <= 0.0 ? 0.0 : floor(r - sqrt(max(r * r - down * down, 0.0)) + 0.5);
+}
+
+// What the water has thrown out of the way of a light glows around it
+float around(float4 light, float2 p, float soft) {
+    float away = length(p - light.xy);
+    float wide = light.z + 1.5 * soft;
+    return light.w * ($HALO_NEAR * exp(-away * away / (2.0 * wide * wide)) + $HALO_FAR * exp(-max(away - light.z, 0.0) / $HALO_DP));
+}
+
+float steps(float light, float dither) { return floor(sqrt(light) * ${2f * GLOW_STEPS} + dither) / ${2f * GLOW_STEPS}; }
+
+// A color of the water with the light of what is bright behind the card. What comes straight is the sky
+// itself as the waves bend it, softer and with less of its red the more water there is
+float3 lit(float3 c, float2 cell, float2 p, float3 glows, float left, bool isQuiet, float dither) {
+    float water = $THICK * (1.0 - exp(-glows.x / $DEEPENS_DP));
+    float there = p.x + uTank.w;
+    float3 slow = float3(uRipples.eval((float2(there * $LONG_X, p.y * ${2f * LONG_Z}) + uSmall.xy) * ${WaterRipples.SIZE}.0 + 0.5).rgb);
+    float3 quick = float3(uRipples.eval((float2(there * $SHORT_X, p.y * ${2f * SHORT_Z}) + uSmall.zw) * ${WaterRipples.SIZE}.0 + 0.5).rgb);
+    float2 bend = water * (slow.gb * float2(${LONG_X * LONG_BENDS * LONG_DP}, ${LONG_Z * LONG_BENDS * LONG_DP}) + quick.gb * float2(${SHORT_X * SHORT_BENDS * SHORT_DP}, ${SHORT_Z * SHORT_BENDS * SHORT_DP}));
+    float2 from = p + bend;
+    float soft = $SOFT_DP + $SOFTENS * water;
+    float gathers = clamp(1.0 + ${GATHERS / THICK} * water * (slow.r + quick.r), 0.2, 1.0);
+    float scatters = 1.0 - exp(-water / $SCATTERS_DP);
+    float straight = 0.0;
+    if (uDisc.w > 0.0 && glows.z > 0.0) {
+        straight = floor((1.0 - smoothstep(uDisc.z - soft, uDisc.z + soft, length(from - uDisc.xy))) * gathers * $GLOW_STEPS + dither) / $GLOW_STEPS;
+        straight *= (1.0 - left) * glows.z * (1.0 - $THROWS_OUT * scatters);
+    }
+    float thrown = scatters * (0.6 + 0.4 * gathers) * glows.y;
+    float glow = steps(thrown * around(uDisc, from, soft), dither);
+    float flash = uFlash.w > 0.0 ? steps(thrown * around(uFlash, from, soft), dither) : 0.0;
+    if (max(straight, max(glow, flash)) <= 0.0) return c;
+    float3 lamp = color(${Tone.GLOW}.0).rgb * glow;
+    float3 bolt = float3($FLASH_RED, $FLASH_GREEN, $FLASH_BLUE) * flash;
+    float3 light = lamp * lamp + bolt * bolt;
+    if (straight > 0.0) {
+        float3 sky = min(float3(uBehind.eval(clamp(cell + floor(bend / uCard.z + 0.5), float2(0.0), uCard.xy - 1.0) + 1.5).rgb), uBright.x);
+        light += sky * sky * straight;
+    }
+    c = sqrt(c * c + exp(-uTakes * water - uDeepTakes * glows.x) * light);
+    // Light that has come through water may be above white, but sand in it never is
+    return c * min((isQuiet ? $QUIET_MOST : mix(1.0, uBright.x, min(glows.z * ${1f / WAVES_STRAIGHT}, 1.0))) / max(c.r, max(c.g, c.b)), 1.0);
 }
 
 half4 main(float2 fragCoord) {
@@ -416,17 +533,33 @@ half4 main(float2 fragCoord) {
 
     float dither = bayer8(cell);
     float3 through = float3(0.0);
-    float index = toneOf(cell, uFrom.xy + (cell + 0.5) * uCard.z, dither, through);
+    float3 glows = float3(0.0);
+    float2 p = uFrom.xy + (cell + 0.5) * uCard.z;
+    float2 wet = float2(0.0);
+    float index = toneOf(cell, p, dither, through, glows, wet);
     if (index < 0.0) return half4(0.0);
     float4 c = color(index);
+    if (wet.x > 0.0) {
+        // Clear water over sand takes the red of its light first, and has some light of its own
+        float over = floor(sqrt(min(wet.x / $MOST_OVER_SAND_DP, 1.0)) * $SAND_STEPS + dither) / $SAND_STEPS;
+        over *= over * $MOST_OVER_SAND_DP;
+        float3 own = wet.y >= 0.0 ? color(wet.y).rgb : mix(uVeil[1], uVeil[0], exp(-over / $VEIL_DEEPENS_DP));
+        c.rgb = mix(own, c.rgb * exp(-uSandTakes * over), exp(-$SAND_VEILS * over));
+    }
+    // Behind white words all that is pale stays darker than they are
+    bool isQuiet = min(uWords.x - cell.x, uWords.y - cell.y) * uCard.z > $QUIET_EDGE_DP * dither;
+    if (isQuiet && index >= ${Tone.SAND}.0 && index < ${Tone.FOAM}.0) c.rgb *= min($QUIET_MOST / max(c.r, max(c.g, c.b)), 1.0);
+    if (index == ${Tone.GLOW}.0) c.rgb *= uBright.y;
+    if (index == ${Tone.GLOW_SOFT}.0) c.rgb *= uBright.z;
     float left = floor(through.z * uWords.w * $CLEAR_STEPS + dither) / $CLEAR_STEPS;
     if (left > 0.0) {
         float2 from = clamp(cell + floor(through.xy / uCard.z + 0.5), float2(0.0), uCard.xy - 1.0);
-        float3 sky = min(float3(uBehind.eval(from + 1.5).rgb), 1.0);
+        float3 sky = min(float3(uBehind.eval(from + 1.5).rgb), uBright.x);
         c.rgb = mix(c.rgb, sky * mix(float3($LEAVES_RED, $LEAVES_GREEN, $LEAVES_BLUE), float3(1.0), left), left);
     }
+    if (glows.y > 0.0 && uWords.w * (uDisc.w + uFlash.w) > 0.0) c.rgb = lit(c.rgb, cell, p, glows, through.z, isQuiet, dither);
     // White foam behind white words would hide them, so there it has little of its light
-    if (c.g >= ${(BRIGHT - 0.5f) / 255f} && min(uWords.x - cell.x, uWords.y - cell.y) * uCard.z > $QUIET_EDGE_DP * dither) {
+    if (c.g >= ${(BRIGHT - 0.5f) / 255f} && isQuiet) {
         c = mix(color(${WaterLight.DEPTHS / 2}.0), c, 0.25);
     }
     return half4(half3(c.rgb), 1.0);
@@ -443,6 +576,15 @@ internal class WaterMoment {
     private val lamp = FloatArray(4)
     private val sky = FloatArray(4)
     private val mirror = FloatArray(WaterLight.MIRRORS)
+    private val takes = FloatArray(3)
+    private val deepTakes = FloatArray(3)
+    private val veil = FloatArray(6)
+    private val sandTakes = FloatArray(3)
+    private var discShare = 1f
+
+    /** How bright the sun or moon is in the scene, 1 for white. */
+    var discBody = 1f
+        private set
     private var slices = 0f
 
     /** The left side of the card, dp in the tank. */
@@ -459,6 +601,12 @@ internal class WaterMoment {
         lamp.set(light.strength, light.height * 0.6f, light.lowAlong, light.bodyLight)
         sky.set(light.skyLow, light.skyHigh, s * 0.05f % 1f, -s * 0.35f % 1f)
         light.mirrorLight.copyInto(mirror)
+        light.takes.copyInto(takes)
+        light.deepTakes.copyInto(deepTakes)
+        light.veil.copyInto(veil)
+        light.sandTakes.copyInto(sandTakes)
+        discShare = light.discShare
+        discBody = light.discBody
         slices = tank.nx.toFloat()
     }
 
@@ -469,9 +617,9 @@ internal class WaterMoment {
     /**
      * Shows it in a card [width] by [height] dp inside its rim, that has gone [movedX] dp to the right since.
      * Words reach [right] and [bottom] dp from its upper left corner. If it [isClear], what is behind the
-     * card is to be seen in it.
+     * card is to be seen in it, and [behind] says what of that is a light.
      */
-    fun show(on: Uniforms, width: Float, height: Float, movedX: Float, cell: Float, radius: Float, right: Float, bottom: Float, isClear: Boolean) {
+    fun show(on: Uniforms, width: Float, height: Float, movedX: Float, cell: Float, radius: Float, right: Float, bottom: Float, isClear: Boolean, behind: LightBehind) {
         val columns = cellsIn(width, cell)
         val rows = cellsIn(height, cell)
         val fromX = cardLeft + movedX
@@ -481,6 +629,15 @@ internal class WaterMoment {
         put("uCard", columns.toFloat(), rows.toFloat(), cell, radius / cell)
         put("uFrom", fromX, tank[1] - height, ((fromX + tank[3]) / cell).roundToInt().mod(GRAIN_COLUMNS).toFloat(), across)
         put("uWords", min(ceil(right / cell), columns.toFloat()), min(ceil(bottom / cell), rows.toFloat()), slices, if (isClear) 1f else 0f)
+        fun put(name: String, light: FloatArray, share: Float) =
+            put(name, fromX + light[0], tank[1] - height + light[1], max(light[2], 1f), light[3] * share)
+        put("uDisc", behind.disc, discShare)
+        put("uFlash", behind.flash, 1f)
+        put("uBright", behind.most, behind.glint, 1f + (behind.glint - 1f) * SOFT_GLINT, 0f)
+        on.set("uTakes", takes)
+        on.set("uVeil", veil)
+        on.set("uSandTakes", sandTakes)
+        on.set("uDeepTakes", deepTakes)
         on.set("uTank", tank)
         on.set("uEye", eye)
         on.set("uGrid", grid)
@@ -494,6 +651,8 @@ internal class WaterMoment {
     private val scratch = FloatArray(4)
 
     companion object {
+        /** How much of what the brightest glints have over white those beside them have. */
+
         /** A cell that is only begun counts, but not for what rounding makes of it. */
         fun cellsIn(length: Float, cell: Float): Int = ceil(length / cell - 0.01f).toInt()
 
@@ -503,5 +662,51 @@ internal class WaterMoment {
             this[2] = c
             this[3] = d
         }
+    }
+}
+
+/**
+ * What is bright behind a card of water in this frame. Each light is where it stands, dp from the upper left
+ * corner of the water, its radius, dp, and how bright it is, 0 for none.
+ */
+internal class LightBehind {
+    val disc = FloatArray(4)
+    val flash = FloatArray(4)
+
+    /**
+     * The brightest that light through water may be, and the brightest glint of the sun or moon on a wave. Both
+     * are 1, white, without HDR. Foam, drops, sand and the sky on the waves never are above it.
+     */
+    var most = 1f
+        private set
+    var glint = 1f
+        private set
+
+    /**
+     * With [headroom] above white. The disc is as bright as [body] in the scene and as [shown] on the screen.
+     * No display has the room between a sun and a moon, so the glints of the two are told apart here.
+     */
+    fun giveRoom(headroom: Float, body: Float, shown: Float) {
+        // Without HDR this is exactly 1, and the picture the same to the last bit
+        most = if (headroom > 1f) LightThroughGlass.encoded(headroom) else 1f
+        val over = (min(shown, headroom) - 1f).coerceAtLeast(0f)
+        glint = if (headroom > 1f) max(LightThroughGlass.encoded(1f + over * GLINT_MIRRORS * sqrt(min(body / LightLevel.SUN, 1f))), 1f) else 1f
+    }
+
+    fun copyFrom(other: LightBehind) {
+        other.disc.copyInto(disc)
+        other.flash.copyInto(flash)
+        most = other.most
+        glint = other.glint
+    }
+
+    fun isSameAs(other: LightBehind): Boolean =
+        most == other.most && glint == other.glint && disc.contentEquals(other.disc) && flash.contentEquals(other.flash)
+
+    fun clear() {
+        disc.fill(0f)
+        flash.fill(0f)
+        most = 1f
+        glint = 1f
     }
 }

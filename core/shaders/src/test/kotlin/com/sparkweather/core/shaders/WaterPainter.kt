@@ -6,6 +6,9 @@ import com.sparkweather.core.shaders.WaterOptics.BRIGHT
 import com.sparkweather.core.shaders.WaterOptics.CLEAREST
 import com.sparkweather.core.shaders.WaterOptics.CLEAR_DP
 import com.sparkweather.core.shaders.WaterOptics.CLEAR_STEPS
+import com.sparkweather.core.shaders.WaterOptics.CREST_DP
+import com.sparkweather.core.shaders.WaterOptics.DEEPENS_DP
+import com.sparkweather.core.shaders.WaterOptics.DIFFUSE_DP
 import com.sparkweather.core.shaders.WaterOptics.DROP_BENDS
 import com.sparkweather.core.shaders.WaterOptics.EDGE_BENDS_DP
 import com.sparkweather.core.shaders.WaterOptics.EDGE_DP
@@ -13,35 +16,69 @@ import com.sparkweather.core.shaders.WaterOptics.EYE_AWAY
 import com.sparkweather.core.shaders.WaterOptics.FILM_DP
 import com.sparkweather.core.shaders.WaterOptics.FLECK_DP
 import com.sparkweather.core.shaders.WaterOptics.FOAM_DEEP_DP
+import com.sparkweather.core.shaders.WaterOptics.GATHERS
 import com.sparkweather.core.shaders.WaterOptics.GLITTERS
+import com.sparkweather.core.shaders.WaterOptics.GLOW_STEPS
 import com.sparkweather.core.shaders.WaterOptics.GRAIN_COLUMNS
+import com.sparkweather.core.shaders.WaterOptics.GRAIN_LIGHT
 import com.sparkweather.core.shaders.WaterOptics.GRAIN_ROWS
+import com.sparkweather.core.shaders.WaterOptics.GROUND_SHINES
+import com.sparkweather.core.shaders.WaterOptics.GROUND_SHINES_DP
+import com.sparkweather.core.shaders.WaterOptics.HALO_DP
+import com.sparkweather.core.shaders.WaterOptics.HALO_FAR
+import com.sparkweather.core.shaders.WaterOptics.HALO_NEAR
 import com.sparkweather.core.shaders.WaterOptics.HOLE_DP
 import com.sparkweather.core.shaders.WaterOptics.KEEPS_DP
 import com.sparkweather.core.shaders.WaterOptics.LARGE_FROM
 import com.sparkweather.core.shaders.WaterOptics.LEAVES_BLUE
 import com.sparkweather.core.shaders.WaterOptics.LEAVES_GREEN
 import com.sparkweather.core.shaders.WaterOptics.LEAVES_RED
+import com.sparkweather.core.shaders.WaterOptics.LONG_BENDS
 import com.sparkweather.core.shaders.WaterOptics.LONG_DP
 import com.sparkweather.core.shaders.WaterOptics.LONG_X
 import com.sparkweather.core.shaders.WaterOptics.LONG_Z
 import com.sparkweather.core.shaders.WaterOptics.LOOKS
 import com.sparkweather.core.shaders.WaterOptics.MIRRORS
+import com.sparkweather.core.shaders.WaterOptics.MORE_SHELLS_ACROSS
+import com.sparkweather.core.shaders.WaterOptics.MORE_SHELLS_DOWN
+import com.sparkweather.core.shaders.WaterOptics.MOST_OVER_SAND_DP
+import com.sparkweather.core.shaders.WaterOptics.NET_LIGHT
+import com.sparkweather.core.shaders.WaterOptics.NET_X
+import com.sparkweather.core.shaders.WaterOptics.NET_Z
 import com.sparkweather.core.shaders.WaterOptics.PATCHY
 import com.sparkweather.core.shaders.WaterOptics.PATCH_X
 import com.sparkweather.core.shaders.WaterOptics.PATCH_Z
 import com.sparkweather.core.shaders.WaterOptics.QUIET_EDGE_DP
+import com.sparkweather.core.shaders.WaterOptics.QUIET_MOST
 import com.sparkweather.core.shaders.WaterOptics.RAGGED_DP
+import com.sparkweather.core.shaders.WaterOptics.SAND_BEHIND
+import com.sparkweather.core.shaders.WaterOptics.SAND_DEEPENS
+import com.sparkweather.core.shaders.WaterOptics.SAND_DEEPENS_DP
+import com.sparkweather.core.shaders.WaterOptics.SAND_SHINES
+import com.sparkweather.core.shaders.WaterOptics.SAND_STEPS
+import com.sparkweather.core.shaders.WaterOptics.SAND_VEILS
+import com.sparkweather.core.shaders.WaterOptics.SCATTERS_DP
 import com.sparkweather.core.shaders.WaterOptics.SHEET_DP
+import com.sparkweather.core.shaders.WaterOptics.SHELLS_ACROSS
+import com.sparkweather.core.shaders.WaterOptics.SHELLS_DOWN
+import com.sparkweather.core.shaders.WaterOptics.SHELLS_FROM
+import com.sparkweather.core.shaders.WaterOptics.SHELL_WET
+import com.sparkweather.core.shaders.WaterOptics.SHORT_BENDS
 import com.sparkweather.core.shaders.WaterOptics.SHORT_DP
 import com.sparkweather.core.shaders.WaterOptics.SHORT_X
 import com.sparkweather.core.shaders.WaterOptics.SHORT_Z
 import com.sparkweather.core.shaders.WaterOptics.SKEW
+import com.sparkweather.core.shaders.WaterOptics.SOFTENS
+import com.sparkweather.core.shaders.WaterOptics.SOFT_DP
 import com.sparkweather.core.shaders.WaterOptics.THICK
 import com.sparkweather.core.shaders.WaterOptics.THIN_DP
+import com.sparkweather.core.shaders.WaterOptics.THROWS_OUT
 import com.sparkweather.core.shaders.WaterOptics.TORN_DP
 import com.sparkweather.core.shaders.WaterOptics.TORN_OVER_DP
+import com.sparkweather.core.shaders.WaterOptics.VEIL_DEEPENS_DP
 import com.sparkweather.core.shaders.WaterOptics.WAVES_BEND_DP
+import com.sparkweather.core.shaders.WaterOptics.WAVES_SHINE
+import com.sparkweather.core.shaders.WaterOptics.WAVES_STRAIGHT
 import com.sparkweather.core.shaders.WaterOptics.WETS_DP
 import com.sparkweather.core.shaders.WaterOptics.WET_DP
 import kotlin.math.abs
@@ -128,8 +165,15 @@ class WaterPainter(
     // The grain of the sand comes again after so many columns, without a seam
     private val grains = FloatArray(GRAIN_COLUMNS * GRAIN_ROWS).also {
         val across = max(1, (GRAIN_COLUMNS * cell * 0.013f).roundToInt()) / GRAIN_COLUMNS.toFloat()
-        for (at in it.indices) it[at] = WaterRipples.at(at % GRAIN_COLUMNS * across, at / GRAIN_COLUMNS * cell * 0.031f) * 0.12f
+        for (at in it.indices) it[at] = WaterRipples.at(at % GRAIN_COLUMNS * across, at / GRAIN_COLUMNS * cell * 0.031f) * GRAIN_LIGHT
     }
+
+    /** Dp of water that the light on the sand in the cell in work has come through. */
+    private var wet = 0f
+
+    /** The color of that water itself, or 0 for that of the shallows. */
+    private var wetColor = 0
+    private var isSand = false
     private var grainAt = 0
 
     /** In each column the row over which there is no water to be seen. */
@@ -139,6 +183,33 @@ class WaterPainter(
 
     /** The color of what lies behind a cell of the picture, or none for water that is opaque. */
     var behindCell: ((column: Int, row: Int) -> Int)? = null
+
+    /** The sun or moon behind the card: where it stands, dp from the card's upper left corner, how large it is and how bright, 0 for none. */
+    fun shineFrom(x: Float, y: Float, radius: Float, level: Float) {
+        discX = x
+        discY = y
+        discRadius = radius
+        discLevel = level
+    }
+
+    private var discX = 0f
+    private var discY = 0f
+    private var discRadius = 1f
+    private var discLevel = 0f
+
+    /** Dp of water over the cell in work, less than 0 where its light from behind does not come through. */
+    private var over = -1f
+
+    /** How much of what is glowing there is seen in it, and of what comes straight. */
+    private var shines = 1f
+    private var straightShines = 1f
+
+    private fun shine(over: Float, glowing: Float, straight: Float) {
+        if (behindCell == null) return
+        this.over = over
+        shines = glowing
+        straightShines = straight
+    }
 
     // What shows through the cell in work: from how far away, dp, and how much of it is left
     private var fromAcross = 0f
@@ -250,22 +321,29 @@ class WaterPainter(
                 val part = frontPart[x]
                 val d = bodyRow[i] + (bodyRow[i + 1] - bodyRow[i]) * part
                 left = 0f
+                over = -1f
+                wet = 0f
+                wetColor = 0
+                isSand = false
                 isOnSand = false
                 if (d < 0f && ty <= sandTop[x]) {
                     val l = litRow[i] + (litRow[i + 1] - litRow[i]) * part
                     // Most of it is only water
                     val color = if (d <= -FOAM_DEEP_DP && l <= 1f && ty <= sandBehind[x] && !isBubbled) {
-                        if (behindCell != null) clear(x, ty, d)
+                        if (behindCell != null) {
+                            clear(x, ty, d)
+                            shine(field.sample(under, field.mirrored(lookX[x * (LOOKS + 1)]), ty), 1f, 1f)
+                        }
                         deep[(min(l, 0.999f) * (WaterLight.DEPTHS - 1) + grain).toInt()]
                     } else {
                         inside(x, ty, d, at, l, light, grain)
                     }
-                    out[at] = seen(color, x, y, grain)
+                    out[at] = lit(seen(calmed(wetted(color, light, grain), x, y, grain), x, y, grain), x, y, ty, light, grain)
                     continue
                 }
                 var color = if (ty > sandTop[x]) ground(x, y, ty, light, grain) else if (ty > eyeY) behind(x, ty, d, lines, light, grain) else 0
                 if (color == 0 && ty > eyeY) color = bareSand(x, y, ty, light, grain, isOnSand)
-                out[at] = seen(color, x, y, grain)
+                out[at] = lit(seen(calmed(wetted(color, light, grain), x, y, grain), x, y, grain), x, y, ty, light, grain)
             }
             if (y < quietRows) keepQuiet(out, start, y, light)
         }
@@ -319,6 +397,56 @@ class WaterPainter(
         return OPAQUE or channel(16, LEAVES_RED) or channel(8, LEAVES_GREEN) or channel(0, LEAVES_BLUE)
     }
 
+    /**
+     * The color of a cell of water with the light in it of the sun or moon behind the card. What comes
+     * straight is the sky itself as the waves bend it, softer and with less of its red the more water there
+     * is. What the water has thrown out of its way glows around it.
+     */
+    private fun lit(color: Int, column: Int, row: Int, y: Float, light: WaterLight, grain: Float): Int {
+        val behind = behindCell
+        if (behind == null || over < 0f || discLevel <= 0f) return color
+        val x = fromX + (column + 0.5f) * cell
+        val water = THICK * (1f - exp(-over / DEEPENS_DP))
+        val there = x + travelled
+        val u = there * LONG_X - seconds * 0.055f
+        val v = y * (LONG_Z * 2f) + seconds * 0.012f
+        val s = there * SHORT_X + seconds * 0.043f + 0.4f
+        val t = y * (SHORT_Z * 2f) - seconds * 0.031f
+        val longBends = water * LONG_BENDS * LONG_DP
+        val shortBends = water * SHORT_BENDS * SHORT_DP
+        val across = WaterRipples.read(WaterRipples.across, u, v) * LONG_X * longBends + WaterRipples.read(WaterRipples.across, s, t) * SHORT_X * shortBends
+        val down = WaterRipples.read(WaterRipples.along, u, v) * LONG_Z * longBends + WaterRipples.read(WaterRipples.along, s, t) * SHORT_Z * shortBends
+        val dx = x + across - fromX - discX
+        val dy = y + down - fromY - discY
+        val away = sqrt(dx * dx + dy * dy)
+        val soft = SOFT_DP + SOFTENS * water
+        val gathers = clamp(1f + GATHERS * water / THICK * (WaterRipples.at(u, v) + WaterRipples.at(s, t)), 0.2f, 1f)
+        val thrown = 1f - exp(-water / SCATTERS_DP)
+        val straight = floor((1f - smoothstep(discRadius - soft, discRadius + soft, away)) * gathers * GLOW_STEPS + grain) / GLOW_STEPS * (1f - left) * straightShines * (1f - THROWS_OUT * thrown)
+        val wide = discRadius + 1.5f * soft
+        val around = thrown * discLevel * light.discShare * (HALO_NEAR * exp(-away * away / (2f * wide * wide)) + HALO_FAR * exp(-max(away - discRadius, 0f) / HALO_DP)) * (0.6f + 0.4f * gathers)
+        // In steps as the eye sees them
+        val glow = floor(sqrt(around * shines) * GLOW_STEPS * 2f + grain) / (GLOW_STEPS * 2f)
+        if (straight <= 0f && glow <= 0f) return color
+        val from = behind(
+            clamp(column + floor(across / cell + 0.5f).toInt(), 0, columns - 1),
+            clamp(row + floor(down / cell + 0.5f).toInt(), 0, rows - 1)
+        )
+        fun channel(k: Int): Float {
+            val c = (color ushr 16 - 8 * k and 0xFF) / 255f
+            val sky = (from ushr 16 - 8 * k and 0xFF) / 255f
+            val lamp = (light.glow ushr 16 - 8 * k and 0xFF) / 255f
+            return sqrt(c * c + exp(-light.takes[k] * water - light.deepTakes[k] * over) * (sky * sky * straight + lamp * lamp * glow * glow))
+        }
+        val red = channel(0)
+        val green = channel(1)
+        val blue = channel(2)
+        // Behind white words it stays darker than they are
+        val most = if (isQuiet(column, row, grain)) QUIET_MOST else 1f
+        val keeps = min(most / max(red, max(green, blue)), 1f) * 255f
+        return OPAQUE or ((red * keeps + 0.5f).toInt() shl 16) or ((green * keeps + 0.5f).toInt() shl 8) or (blue * keeps + 0.5f).toInt()
+    }
+
     private fun keepQuiet(out: IntArray, start: Int, y: Int, light: WaterLight) {
         for (x in 0 until quietColumns) {
             val color = out[start + x]
@@ -349,20 +477,67 @@ class WaterPainter(
         val top = sandTop[column]
         val up = top - y
         val back = (top - eyeY) * (1f - shrink[LOOKS])
-        if (up < back) {
-            val near = 1f - up / back
-            if (near * near * min(0.25f + 1.4f * l, 0.85f) > 1f - grain) {
-                val sun = field.sample(beam, field.mirrored(lookX[column * (LOOKS + 1)]), top - pitch)
-                val tone = (clamp(l * 0.55f + 0.14f + light.strength * 0.16f * min(sun, 2.4f), 0f, 0.999f) * (WaterLight.SANDS - 1) + grain * near).toInt()
-                return light.sand[min(tone, WaterLight.SANDS - 1)]
-            }
+        val across = field.mirrored(lookX[column * (LOOKS + 1)])
+        val water = field.sample(under, across, y)
+        if (behindCell != null) {
+            clear(column, y, d)
+            shine(water, 1f, 1f)
         }
-        if (behindCell != null) clear(column, y, d)
-        return light.deep[min((clamp(l, 0f, 0.999f) * (WaterLight.DEPTHS - 1) + grain).toInt(), WaterLight.DEPTHS - 1)]
+        val color = light.deep[min((clamp(l, 0f, 0.999f) * (WaterLight.DEPTHS - 1) + grain).toInt(), WaterLight.DEPTHS - 1)]
+        if (up >= back) return color
+        val sun = field.sample(beam, across, top - pitch)
+        val deep = up / back * THICK
+        val bright = 0.34f + l * 0.45f + light.strength * (0.10f * min(sun, 2.4f) + NET_LIGHT * exp(-water / DIFFUSE_DP) * lightNet(across + travelled, deep))
+        isSand = true
+        wet = water + deep * SAND_BEHIND
+        wetColor = color
+        val seen = exp(-SAND_VEILS * deep)
+        left *= 1f - seen
+        shine(water, 1f + (SAND_SHINES - 1f) * seen, 1f - seen)
+        return light.sand[min((clamp(bright, 0f, 0.999f) * (WaterLight.SANDS - 1) + grain).toInt(), WaterLight.SANDS - 1)]
     }
 
-    private fun grainOf(column: Int, row: Int): Float =
-        grains[(rows - 1 - row) % GRAIN_ROWS * GRAIN_COLUMNS + (column + grainAt and (GRAIN_COLUMNS - 1))]
+    private fun grainOf(column: Int, row: Int): Float = grains[(rows - 1 - row) % GRAIN_ROWS * GRAIN_COLUMNS + (column + grainAt and (GRAIN_COLUMNS - 1))]
+
+    private fun isShell(column: Int, row: Int): Boolean {
+        val x = (column + grainAt).toFloat()
+        val y = (rows - 1 - row).toFloat()
+        return WaterRipples.at(x * SHELLS_ACROSS, y * SHELLS_DOWN) + WaterRipples.at(y * MORE_SHELLS_DOWN, x * MORE_SHELLS_ACROSS) > SHELLS_FROM
+    }
+
+    /** The net of light on sand under water, 0 to 1. */
+    private fun lightNet(x: Float, deep: Float): Float {
+        val u = x * NET_X
+        val v = deep * NET_Z
+        val sum = WaterRipples.at(u - seconds * 0.11f, v + seconds * 0.024f) + WaterRipples.at(v * 0.83f + seconds * 0.086f + 0.8f, u * 0.83f - seconds * 0.062f)
+        val line = 1f - min(abs(sum) * 2.4f, 1f)
+        return line * line
+    }
+
+    /** Pale sand stays darker than the white words before it. */
+    private fun calmed(color: Int, column: Int, row: Int, grain: Float): Int {
+        if (!isSand || !isQuiet(column, row, grain)) return color
+        val red = color ushr 16 and 0xFF
+        val green = color ushr 8 and 0xFF
+        val blue = color and 0xFF
+        val keeps = min(QUIET_MOST * 255f / max(red, max(green, blue)), 1f)
+        return OPAQUE or ((red * keeps + 0.5f).toInt() shl 16) or ((green * keeps + 0.5f).toInt() shl 8) or (blue * keeps + 0.5f).toInt()
+    }
+
+    /** Clear water over sand takes the red of its light first, and has some light of its own. */
+    private fun wetted(color: Int, light: WaterLight, grain: Float): Int {
+        if (wet <= 0f || color == 0) return color
+        val step = floor(sqrt(min(wet / MOST_OVER_SAND_DP, 1f)) * SAND_STEPS + grain) / SAND_STEPS
+        val over = step * step * MOST_OVER_SAND_DP
+        val veiled = exp(-SAND_VEILS * over)
+        val shallow = exp(-over / VEIL_DEEPENS_DP)
+        fun channel(k: Int): Int {
+            val c = (color ushr 16 - 8 * k and 0xFF) * exp(-light.sandTakes[k] * over)
+            val own = if (wetColor != 0) (wetColor ushr 16 - 8 * k and 0xFF).toFloat() else (light.veil[k + 3] + (light.veil[k] - light.veil[k + 3]) * shallow) * 255f
+            return (own + (c - own) * veiled + 0.5f).toInt() shl 16 - 8 * k
+        }
+        return OPAQUE or channel(0) or channel(1) or channel(2)
+    }
 
     /** The sand at the front glass, lit through the water over it. */
     private fun ground(column: Int, row: Int, y: Float, light: WaterLight, grain: Float): Int {
@@ -370,12 +545,18 @@ class WaterPainter(
         val deep = y - top
         val x = field.mirrored(lookX[column * (LOOKS + 1)])
         val water = field.sample(under, x, top - pitch)
-        val dark = field.fade(water)
         val sun = field.sample(beam, x, top - pitch)
         // Its upper edge catches the light
-        val edge = if (deep < 2.2f) 0.16f else 0f
-        val l = (0.40f + 0.46f * dark + light.strength * 0.34f * min(sun, 2.2f)) * exp(-deep / 30f) + grainOf(column, row) + edge
+        val edge = if (deep < 2.2f) 0.14f else 0f
+        var l = (0.44f + 0.40f * exp(-water / DIFFUSE_DP) + light.strength * 0.30f * min(sun, 2.2f)) * (0.62f + 0.38f * exp(-deep / 40f)) + grainOf(column, row) + edge
+        isSand = true
+        wet = water * exp(-deep / 40f) + deep * deep / (deep + SAND_DEEPENS_DP) * SAND_DEEPENS
+        if (isShell(column, row)) {
+            l = 1f
+            wet *= SHELL_WET
+        }
         val tone = min((clamp(l, 0f, 0.999f) * (WaterLight.SANDS - 1) + grain).toInt(), WaterLight.SANDS - 1)
+        if (water > 0f) shine(water, GROUND_SHINES * exp(-deep / GROUND_SHINES_DP) * min(water / WET_DP, 1f), 0f)
         // Beside the water the sand is still wet for some way
         val around = (water + field.sample(under, x - WETS_DP, top - pitch) + field.sample(under, x + WETS_DP, top - pitch)) / 3f
         return if (around > WET_DP * grain) light.sand[tone] else light.drySand[tone]
@@ -386,7 +567,8 @@ class WaterPainter(
         val back = (sandTop[column] - eyeY) * (1f - shrink[LOOKS])
         val up = (sandTop[column] - y).let { if (isMet) min(it, back) else it }
         if (up < 0f || up > back) return 0
-        val l = 0.80f - 0.35f * up / back + grainOf(column, row) * 2f
+        isSand = true
+        val l = 0.88f - 0.34f * up / back + grainOf(column, row) * 1.6f
         return light.drySand[clamp((l * (WaterLight.SANDS - 1) + grain).toInt(), 0, WaterLight.SANDS - 1)]
     }
 
@@ -547,6 +729,9 @@ class WaterPainter(
         }
         if (torn > 0f && behindCell != null) torn *= clamp(1f + field.sample(skin, inTank, y + SHEET_DP) / SHEET_DP, 0f, 1f)
         through(sx * WAVES_BEND_DP, sz * WAVES_BEND_DP, torn * CLEAREST)
+        // Waves let through what they do not mirror
+        val opens = WAVES_SHINE * (1f - min(1f, fresnel * 1.7f))
+        shine(CREST_DP, opens, opens * WAVES_STRAIGHT)
         val tones = light.mirrorLight
         var k = 0
         while (k < tones.size - 2 && brightness > tones[k + 1]) k++

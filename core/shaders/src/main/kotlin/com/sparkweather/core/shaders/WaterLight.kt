@@ -24,16 +24,24 @@ class WaterLight private constructor() {
     internal val mirror = IntArray(MIRRORS)
     internal val mirrorLight = FloatArray(MIRRORS)
 
-    /** The bank of sand under water and out of it, from its shade to its light. */
+    /** The sand while it is wet and dry, from its shade to its light, without the water over it. */
     internal val sand = IntArray(SANDS)
     internal val drySand = IntArray(SANDS)
+
+    /** The light that water has of its own before the sand: at its edge, then in the deep. And what a dp of it takes of the light on the sand. */
+    internal val veil = FloatArray(6)
+    internal val sandTakes = FloatArray(3)
     private val single = IntArray(5)
     internal val foam: Int get() = single[0]
     internal val foamShade: Int get() = single[1]
     internal val foamDeep: Int get() = single[2]
     internal val glow: Int get() = single[3]
     internal val glowSoft: Int get() = single[4]
-    private val numbers = FloatArray(5)
+    private val numbers = FloatArray(7)
+
+    /** What a dp of water takes of the red, green and blue of a light behind it, and what each dp over that takes besides. */
+    internal val takes = FloatArray(3)
+    internal val deepTakes = FloatArray(3)
 
     /** 1 for a clear sun, 0 behind closed clouds. */
     internal val strength: Float get() = numbers[0]
@@ -43,6 +51,12 @@ class WaterLight private constructor() {
     internal val bodyLight: Float get() = numbers[2]
     internal val skyLow: Float get() = numbers[3]
     internal val skyHigh: Float get() = numbers[4]
+
+    /** How much light the sun or moon gives for its brightness: a thin crescent is bright and still lights nothing. */
+    internal val discShare: Float get() = numbers[5]
+
+    /** How bright it is itself, where 1 is white. */
+    internal val discBody: Float get() = numbers[6]
     internal var lowAlong = 1f
         private set
 
@@ -59,6 +73,13 @@ class WaterLight private constructor() {
         }
         for (i in single.indices) single[i] = blend(from.single[i], to.single[i], t)
         for (i in numbers.indices) numbers[i] = mix(from.numbers[i], to.numbers[i], t)
+        for (i in takes.indices) {
+            takes[i] = mix(from.takes[i], to.takes[i], t)
+            deepTakes[i] = mix(from.deepTakes[i], to.deepTakes[i], t)
+            veil[i] = mix(from.veil[i], to.veil[i], t)
+            veil[i + 3] = mix(from.veil[i + 3], to.veil[i + 3], t)
+            sandTakes[i] = mix(from.sandTakes[i], to.sandTakes[i], t)
+        }
         lowAlong = cosOf(height * 0.6f)
     }
 
@@ -70,7 +91,8 @@ class WaterLight private constructor() {
         val low = average(sky, SKY_HIGH * 2 / 3, SKY_HIGH)
         val open = if (SkyDisc.isShown(scene)) SkyDisc.openness(scene.cloudCover) else 0f
         val isMoon = SkyDisc.isMoon(scene)
-        val strength = if (isMoon) open * ((1f - cos(2f * PI.toFloat() * scene.moonPhase)) / 2f).coerceIn(0f, 1f).pow(1.5f) * 0.8f else open
+        val moonLit = ((1f - cos(2f * PI.toFloat() * scene.moonPhase)) / 2f).coerceIn(0f, 1f)
+        val strength = if (isMoon) open * moonLit.pow(1.5f) * 0.8f else open
         val height = if (isMoon) 0.62f else mix(0.16f, 0.95f, smoothstep(-1f, 45f, scene.solarElevationDeg))
 
         lowAlong = cosOf(height * 0.6f)
@@ -106,13 +128,27 @@ class WaterLight private constructor() {
             }
             deep[i] = pack(c)
         }
-        // Sand is light brown, and what the water leaves of that is a dull green
-        val brown = floatArrayOf(0.80f, 0.68f, 0.50f)
-        val daylight = mix(0.24f, 1f, day)
+        // Pale sand has the color of its light: white by day, golden under a low sun, silver under the moon
+        val moonlight = floatArrayOf(0.44f, 0.50f, 0.62f)
+        val sunlight = floatArrayOf(mix(1f, 0.96f, red), mix(1f, 0.75f, red), mix(1f, 0.58f, red))
+        val closed = if (isMoon) gray else max(gray, 0.75f * (1f - open)) * (1f - red)
+        val shown = max(day, 0.88f * red)
+        for (k in 0..2) sunlight[k] = mix(sunlight[k], 0.80f, closed * 0.85f)
+        val dim = if (isMoon) 0.70f + 0.45f * strength else 1f
         for (i in 0 until SANDS) {
             val t = i / (SANDS - 1f)
-            sand[i] = pack(FloatArray(3) { mix(body[it] * 0.62f, mix(thin[it], brown[it] * (0.40f + 0.65f * low[it]) * daylight, 0.62f), t) })
-            drySand[i] = pack(FloatArray(3) { mix(body[it] * 0.5f, brown[it] * (0.30f + 0.55f * low[it]) * daylight, 0.25f + 0.75f * t) })
+            val dry = FloatArray(3) {
+                val lights = mix(moonlight[it] * dim, sunlight[it], shown)
+                // A closed sky takes some of its gold, and the light in its shade comes from the blue one
+                val grain = mix(WaterOptics.SAND[it], 0.84f, 0.45f * closed + 0.35f * (1f - shown))
+                grain * lights * mix(0.60f + 0.05f * it, 1f, t)
+            }
+            drySand[i] = pack(dry)
+            sand[i] = pack(FloatArray(3) { dry[it] * (0.89f + 0.015f * it) })
+        }
+        for (k in 0..2) {
+            veil[k] = mix(body[k], thin[k], 0.80f)
+            veil[k + 3] = body[k] * 0.72f
         }
         val end = FloatArray(3) { max(low[it], middle[it]) }
         for (i in 0 until MIRRORS) {
@@ -136,7 +172,12 @@ class WaterLight private constructor() {
         val lamp = if (isMoon) floatArrayOf(0.86f, 0.92f, 1f) else floatArrayOf(1f, mix(0.97f, 0.78f, isLow), mix(0.90f, 0.46f, isLow))
         single[3] = pack(lamp)
         single[4] = pack(FloatArray(3) { mix(end[it], lamp[it], 0.55f) })
-        floatArrayOf(strength, height, light(body), light(low), light(top)).copyInto(numbers)
+        floatArrayOf(strength, height, light(body), light(low), light(top), if (isMoon) moonLit else 1f, if (isMoon) LightLevel.MOON * moonLit else LightLevel.SUN).copyInto(numbers)
+        for (i in 0..2) {
+            takes[i] = mix(WaterOptics.TAKES[i], WaterOptics.LOW_SUN_TAKES[i], red)
+            deepTakes[i] = mix(WaterOptics.DEEP_TAKES[i], WaterOptics.LOW_SUN_DEEP_TAKES[i], red)
+            sandTakes[i] = mix(WaterOptics.SAND_TAKES[i], WaterOptics.LOW_SUN_SAND_TAKES[i], red)
+        }
     }
 
     internal companion object {

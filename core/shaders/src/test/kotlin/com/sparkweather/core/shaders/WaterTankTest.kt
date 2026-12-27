@@ -119,7 +119,7 @@ class WaterTankTest {
         assertTrue("any sea fits into the tank", targets.last() < HEIGHT / 3f)
     }
 
-    /** Waves run in from the left, no two alike. A tank that rocks instead shows the same few pictures over and over. */
+    /** Waves run in from the right, no two alike. A tank that rocks instead shows the same few pictures over and over. */
     @Test
     fun `waves travel and do not repeat`() {
         inEach(SIZES.flatMap { size -> listOf(1f, 3f, 5f, 8f).map { size to it } }) { (size, meters) ->
@@ -288,8 +288,9 @@ class WaterTankTest {
                 }
                 assertAccounted(sea, start)
             }
-            sea.pull(card, 0.5f) {}
-            assertTrue("${squeezed(sea.tank)} is squeezed", squeezed(sea.tank) < 0.03f)
+            // A wall that comes in faster than any hand squeezes the deep water before it, but not for long
+            sea.pull(card, 1f) {}
+            assertTrue("${squeezed(sea.tank)} is squeezed", squeezed(sea.tank) < 0.01f)
             sea.meters = 0f
             sea.pull(card, 14f) {}
             assertTrue("still moves at ${sea.tank.motion()} after $seconds", sea.tank.motion() < 400f)

@@ -26,7 +26,7 @@ internal class WavePattern(sea: WaveTank, seconds: Float) {
     /** Of the motion in every mode of the tank the share of the two lowest, 0 to 1. */
     val rocking: Float
 
-    /** 1 where all waves run to the right, 0 where they stand, less where they run back. */
+    /** 1 where all waves run to the left, up the beach, 0 where they stand, less where they run back. */
     val running: Float
 
     /** How alike the surface is to what it was some time before, at the time when it is most so: 1 repeats. */
@@ -66,14 +66,14 @@ internal class WavePattern(sea: WaveTank, seconds: Float) {
         var both = 0.0
         var byTime = 0.0
         var byPlace = 0.0
-        for (m in 1 until moments - 1) for (i in 1 until columns * 3 / 4) {
+        for (m in 1 until moments - 1) for (i in columns / 4 until columns - 1) {
             val t = (heights[m + 1][i] - heights[m - 1][i]).toDouble()
             val x = (heights[m][i + 1] - heights[m][i - 1]).toDouble()
             both += t * x
             byTime += t * t
             byPlace += x * x
         }
-        running = (-both / sqrt(byTime * byPlace)).toFloat()
+        running = (both / sqrt(byTime * byPlace)).toFloat()
         var most = 0f
         var at = 0
         // From half a period of the quickest waves on

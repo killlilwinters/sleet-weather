@@ -83,7 +83,9 @@ fun WaterInCard(
     val isStill = style.reduceMotion || stage == null
     val graphics = LocalGraphicsContext.current
     val water = remember(seed, isStill, frame) { WaterView(seed, frame) }
-    val drawing = remember(graphics) { WaterDrawing(graphics) }
+    val hdr = LocalHdrLight.current
+    // A layer holds only the light there was room for when it was made
+    val drawing = remember(graphics, hdr.layerEpoch) { WaterDrawing(graphics) }
     water.meters = meters
     water.scene = scene
     // Reading this first composes it anew once the layout knows
@@ -107,14 +109,13 @@ fun WaterInCard(
         LaunchedEffect(water, stage) { water.run(checkNotNull(stage)) }
     }
     val clearTo = backdrop?.takeUnless { style.reduceTransparency }
-    val hdr = LocalHdrLight.current
     if (clearTo != null) LaunchedEffect(water, clearTo) { water.readSky(clearTo) { hdr.skyTextures++ } }
     val shown = animateFloatAsState(if (water.isThere) 1f else 0f, tween(COMES_MS), label = "water")
     Spacer(
         modifier
             .onGloballyPositioned { water.place(it) }
             .graphicsLayer { alpha = shown.value }
-            .drawBehind { water.draw(this, drawing, clearTo, pin) }
+            .drawBehind { water.draw(this, drawing, clearTo, pin, hdr) }
     )
 }
 
@@ -349,7 +350,7 @@ internal class WaterView(seed: Int, private val frame: GlassCardFrame?) {
         isThere = true
     }
 
-    fun draw(scope: DrawScope, drawing: WaterDrawing, clearTo: LiquidGlassBackdropState?, pin: CardPinState?) = with(scope) {
+    fun draw(scope: DrawScope, drawing: WaterDrawing, clearTo: LiquidGlassBackdropState?, pin: CardPinState?, hdr: HdrLight) = with(scope) {
         val picture = picture ?: return@with
         val cell = cellPx
         val card = frame.sizeOr(size)
@@ -359,7 +360,7 @@ internal class WaterView(seed: Int, private val frame: GlassCardFrame?) {
         val from = if (shift > 0f) shift + padding / 2f + pin!!.headerHeightPx else cell
         if (from >= card.height - cell) return@with
         clipRect(cell, from, max(cell, card.width - cell), card.height - cell) {
-            drawing.draw(this, picture, card, cell, radiusPx, place.left - picture.left, words, clearTo, corner - (clearTo?.rootOrigin ?: Offset.Zero))
+            drawing.draw(this, picture, card, cell, radiusPx, place.left - picture.left, words, clearTo, corner - (clearTo?.rootOrigin ?: Offset.Zero), hdr)
         }
     }
 
