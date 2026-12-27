@@ -5,11 +5,14 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -55,6 +58,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import com.sparkweather.app.detail.DetailSheetState
+import com.sparkweather.app.detail.KeepUp
+import com.sparkweather.app.detail.drawnAboveSheet
 import com.sparkweather.core.data.SearchResults
 import com.sparkweather.core.model.DefaultLocations
 import com.sparkweather.core.model.GeocodingResult
@@ -94,7 +100,11 @@ import kotlin.math.sin
  * moving frame never recomposes or relayouts anything.
  */
 @Stable
-internal class WeatherTransitionState(initialCityId: String = DefaultLocations.MY_LOCATION_ID) {
+internal class WeatherTransitionState(
+    initialCityId: String = DefaultLocations.MY_LOCATION_ID,
+    /** Moves the page while that [isSheet]. All else here is for a flight. */
+    val sheet: DetailSheetState
+) {
     // Discrete state. Flips at most twice per transition.
     var isShowingLocations by mutableStateOf(false)
         private set
@@ -102,9 +112,16 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
         private set
     var isPinching by mutableStateOf(false)
         private set
-    /** True from the first pinch/flight frame until everything is in its place. */
-    var inMotion by mutableStateOf(false)
-        private set
+    private var isUnderWay by mutableStateOf(false)
+
+    /** True from the first pinch/flight frame until everything is in its place, and while a sheet is on its way. */
+    val inMotion by derivedStateOf {
+        when {
+            !isSheet -> isUnderWay
+            isShowingLocations -> sheet.hidden < 1f
+            else -> sheet.hidden > 0f
+        }
+    }
     /** True after that, for as long as the city still gives a little and comes back, see [FlightSwell]. */
     var isSwelling by mutableStateOf(false)
         private set
@@ -113,6 +130,15 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
 
     val showLocationsLayer by derivedStateOf { isShowingLocations || inMotion }
     val showDetailLayer by derivedStateOf { !isShowingLocations || inMotion }
+
+    /** Between [readySheet] and [openSheet]: its page is made, and nothing of it is on screen. */
+    val isSheetWaiting: Boolean get() = isSheet && !showDetailLayer
+
+    /** The sheet lies still over the list. Not while it is waiting: all of the list is on screen then. */
+    val isListUnderSheet: Boolean get() = isSheet && !showLocationsLayer
+
+    /** The list can be seen above an open sheet too. */
+    val isListUncovered by derivedStateOf { showLocationsLayer || isSheet }
 
     /** 0 = fullscreen detail, 1 = settled in the city card. */
     var morphT by mutableFloatStateOf(0f)
@@ -250,6 +276,7 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
             }
         }
         isSheet = false
+        sheet.drop()
         activeCityId = cityId
         settle(toCard = false, isReleased = false)
     }
@@ -309,34 +336,49 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
 
     /** Before its page is made, which looks different for a sheet. [openSheet] then brings it up. */
     fun readySheet(cityId: String) {
-        if (cityId != activeCityId || !isSheet) {
-            restInCard()
-            sheetSpeed = 0f
-        }
+        land()
         isSheet = true
         activeCityId = cityId
     }
 
-    suspend fun openSheet() = slide(isUp = true)
+    /** Not after it has been closed again or another city has taken its place. */
+    suspend fun openSheet() {
+        if (!isSheet) return
+        isShowingLocations = false
+        // Drawn below the screen first, so that this is not paid on the way up. See WeatherDetailHost
+        repeat(2) { withFrameNanos { } }
+        if (isSheet && !isShowingLocations) sheet.animateTo(0f)
+    }
 
-    /** True once it is gone, false if something else has been opened meanwhile. */
-    suspend fun closeSheet(): Boolean {
-        slide(isUp = false)
-        val isGone = isShowingLocations && !inMotion
-        if (isGone) isSheet = false
-        return isGone
+    /** [onGone] is not called if something else is opened meanwhile. */
+    fun closeSheet(onGone: () -> Unit) {
+        isShowingLocations = true
+        sheet.animateTo(1f) {
+            isSheet = false
+            morphT = 1f
+            onGone()
+        }
     }
 
     /** The sheet is no longer one, at once and wherever it is, because another city takes its place. */
     fun dropSheet() {
         if (!isSheet) return
+        isSheet = false
+        sheet.drop()
+        land()
+    }
+
+    /** Ends a flight where it was going to. */
+    private fun land() {
         settleToken++
         settleJob?.cancel()
-        isSheet = false
+        isPinching = false
         isFading = false
-        inMotion = false
-        endSwell()
-        morphT = if (isShowingLocations) 1f else 0f
+        isUnderWay = false
+        leavingId = null
+        leavingT = 1f
+        restInCard()
+        if (!isShowingLocations) morphT = 0f
     }
 
     /** Waits until a city that has just been added has its card. Not for ever: the list may be scrolled. */
@@ -346,8 +388,6 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
             withFrameNanos { }
         }
     }
-
-    private var sheetSpeed = 0f
 
     /** True while cards are arranged: two fingers then do nothing. */
     var isHeld = false
@@ -366,7 +406,7 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
         velTurn = 0f
         if (!inMotion) skies?.takeFromPage(activeCityId)
         isPinching = true
-        inMotion = true
+        isUnderWay = true
         isSwelling = false
         isComingForward = false
     }
@@ -483,7 +523,7 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
         clock.start(movedAtNanos)
         isPinching = false
         isShowingLocations = toCard
-        inMotion = true
+        isUnderWay = true
         isSwelling = false
 
         // Child job: a newer gesture cancels this flight without cancelling the caller
@@ -513,7 +553,7 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
         leavingId = null
         leavingT = 1f
         isSwelling = true
-        inMotion = false
+        isUnderWay = false
     }
 
     private fun moveOn(frameNanos: Long) {
@@ -531,52 +571,13 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
         }
     }
 
-    /** Brings the page of a [CityPreview] up over the list, or takes it down again. */
-    private suspend fun slide(isUp: Boolean) {
-        if (reduceMotion) {
-            fade(toCard = !isUp)
-            return
-        }
-        val speed = if (inMotion && !isFading) sheetSpeed else 0f
-        val token = ++settleToken
-        settleJob?.cancel()
-        isPinching = false
-        isFading = false
-        isShowingLocations = !isUp
-        inMotion = true
-        endSwell()
-        pinchScale = 1f
-        pinchOffsetX = 0f
-        pinchOffsetY = 0f
-        pinchRotationDeg = 0f
-        leavingId = null
-        leavingT = 1f
-        val from = morphT
-        val goal = if (isUp) 0f else 1f
-        coroutineScope {
-            settleJob = launch {
-                animate(from, goal, speed, SheetSpring) { value, velocity ->
-                    if (token == settleToken) {
-                        morphT = value
-                        sheetSpeed = velocity
-                    }
-                }
-                if (token == settleToken) {
-                    morphT = goal
-                    sheetSpeed = 0f
-                    inMotion = false
-                }
-            }
-        }
-    }
-
     private suspend fun fade(toCard: Boolean) {
         val token = ++settleToken
         settleJob?.cancel()
         isPinching = false
         isShowingLocations = toCard
         isFading = true
-        inMotion = true
+        isUnderWay = true
         endSwell()
         pinchScale = 1f
         pinchOffsetX = 0f
@@ -593,7 +594,7 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
                 }
                 if (token == settleToken) {
                     morphT = goal
-                    inMotion = false
+                    isUnderWay = false
                     isFading = false
                 }
             }
@@ -604,15 +605,16 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
         const val FADE_MS = 180
         const val CARD_WAIT_FRAMES = 20
 
-        // The iPhone's sheet, as for the detail sheets
-        val SheetSpring = spring(dampingRatio = 1f, stiffness = 324f, visibilityThreshold = 0.0005f)
     }
 }
 
 @Composable
 internal fun rememberWeatherTransitionState(
     initialCityId: String = DefaultLocations.MY_LOCATION_ID
-): WeatherTransitionState = remember { WeatherTransitionState(initialCityId) }
+): WeatherTransitionState {
+    val scope = rememberCoroutineScope()
+    return remember { WeatherTransitionState(initialCityId, DetailSheetState(scope)) }
+}
 
 /**
  * Hosts the city list and the fullscreen detail view.
@@ -641,6 +643,7 @@ internal fun WeatherMorphHost(
     onAddCity: (GeocodingResult) -> Unit,
     /** True while such a city is shown: the search waits behind it with its words and results. */
     isLookingAt: () -> Boolean,
+    onClosePreview: () -> Unit,
     onSelectFahrenheit: (Boolean) -> Unit,
     onOpenUnits: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -715,6 +718,8 @@ internal fun WeatherMorphHost(
         { if (transitionState.showLocationsLayer) Int.MAX_VALUE else warmParts }
     }
 
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    transitionState.sheet.KeepUp(onDismiss = onClosePreview)
     KeepActiveCardOnScreen(transitionState, listState, activeLocation.id, locations)
 
     Box(
@@ -763,11 +768,12 @@ internal fun WeatherMorphHost(
                 isHidden = { !transitionState.showLocationsLayer },
                 modifier = Modifier
                     .placementZIndex { 0f }
+                    .drawnAboveSheet(statusBar) { transitionState.isListUnderSheet }
                     // Alpha only: the layer keeps its display lists and glass textures while hidden
                     .graphicsLayer {
-                        alpha = if (transitionState.showLocationsLayer || isWarmingUp) 1f else 0f
-                        // The search's glass is costly, and nothing in it changes while a sheet slides over it
-                        compositingStrategy = if (transitionState.isSheet && transitionState.inMotion) {
+                        alpha = if (transitionState.isListUncovered || isWarmingUp) 1f else 0f
+                        // The search's glass is costly, and nothing in it changes while a sheet lies over it
+                        compositingStrategy = if (transitionState.isSheet) {
                             LayerStrategy.Offscreen
                         } else {
                             LayerStrategy.Auto
@@ -812,7 +818,7 @@ internal fun WeatherMorphHost(
                 .placementZIndex { if (transitionState.isShowingLocations) -1f else 1f }
                 .recordInto(detailLayer)
         ) {
-            detailContent(pinchProgress)
+            CityPreviewSheet(transitionState, pixelSizePx) { detailContent(pinchProgress) }
         }
 
         // The only node invalidated by a moving frame. No pointer input: touches fall through it.
@@ -917,7 +923,7 @@ private fun DrawScope.drawFlight(
     isCardTaken: Boolean
 ) {
     val slot = state.targetRect
-    if (state.isFading || !state.isUnsettled || slot.width < 1f || size.width < 1f) {
+    if (state.isSheet || state.isFading || !state.isUnsettled || slot.width < 1f || size.width < 1f) {
         // All of them stay in the render tree, fully transparent. Whatever is taken out of it is
         // forgotten, and recording a page and its glass anew held up the first frames of every flight
         detailLayer.resetPose()
@@ -928,12 +934,6 @@ private fun DrawScope.drawFlight(
         }
         drawLayer(detailLayer)
         if (isCardTaken) return
-        drawUnseen(card)
-        return
-    }
-
-    if (state.isSheet) {
-        drawSheet(state, detailLayer)
         drawUnseen(card)
         return
     }
@@ -1086,19 +1086,6 @@ private fun DrawScope.drawCardBorder(geometry: FlightGeometry, rotationDeg: Floa
     }
 }
 
-/** All of the page, on its way over the list from below. */
-private fun DrawScope.drawSheet(state: WeatherTransitionState, detailLayer: GraphicsLayer) {
-    val t = state.morphT.coerceIn(0f, 1f)
-    drawRect(color = Color.Black, alpha = 0.6f * (1f - t))
-    detailLayer.resetPose()
-    // One texture that is only moved, unless the page itself changes
-    detailLayer.compositingStrategy = CompositingStrategy.Offscreen
-    detailLayer.translationY = (t * size.height).roundToInt().toFloat()
-    detailLayer.setRoundRectOutline(Offset.Zero, size, 40.dp.toPx() * smoothStep(0f, 0.08f, t))
-    detailLayer.clip = true
-    drawLayer(detailLayer)
-}
-
 /** Shows the [scale]d content through the container: its middle, from the top edge down. */
 private fun GraphicsLayer.applyPose(
     geometry: FlightGeometry,
@@ -1124,8 +1111,6 @@ private fun GraphicsLayer.applyPose(
         cornerRadius = maxOf(geometry.cornerPx, LEAST_CORNER_PX) / scale
     )
     clip = true
-    // The same layer may just have been a sheet, see drawSheet
-    compositingStrategy = CompositingStrategy.Auto
 }
 
 /**
