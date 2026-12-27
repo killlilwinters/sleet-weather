@@ -104,12 +104,12 @@ internal class WeatherTransitionState(
         private set
     var isPinching by mutableStateOf(false)
         private set
-    private var isFlying by mutableStateOf(false)
+    private var isUnderWay by mutableStateOf(false)
 
     /** True from the first pinch/flight frame until the spring has fully settled, and while a sheet is on its way. */
     val inMotion by derivedStateOf {
         when {
-            !isSheet -> isFlying
+            !isSheet -> isUnderWay
             isShowingLocations -> sheet.hidden < 1f
             else -> sheet.hidden > 0f
         }
@@ -225,7 +225,7 @@ internal class WeatherTransitionState(
         settleJob?.cancel()
         isPinching = false
         isFading = false
-        isFlying = false
+        isUnderWay = false
         morphT = if (isShowingLocations) 1f else 0f
         pinchScale = 1f
         pinchOffsetX = 0f
@@ -253,7 +253,7 @@ internal class WeatherTransitionState(
         velX = 0f
         velY = 0f
         isPinching = true
-        isFlying = true
+        isUnderWay = true
     }
 
     /**
@@ -324,7 +324,7 @@ internal class WeatherTransitionState(
         settleJob?.cancel()
         isPinching = false
         isShowingLocations = toCard
-        isFlying = true
+        isUnderWay = true
 
         val t0 = morphT
         val scale0 = pinchScale
@@ -355,7 +355,7 @@ internal class WeatherTransitionState(
                     pinchOffsetX = 0f
                     pinchOffsetY = 0f
                     pinchRotationDeg = 0f
-                    isFlying = false
+                    isUnderWay = false
                 }
             }
         }
@@ -367,7 +367,7 @@ internal class WeatherTransitionState(
         isPinching = false
         isShowingLocations = toCard
         isFading = true
-        isFlying = true
+        isUnderWay = true
         pinchScale = 1f
         pinchOffsetX = 0f
         pinchOffsetY = 0f
@@ -381,7 +381,7 @@ internal class WeatherTransitionState(
                 }
                 if (token == settleToken) {
                     morphT = goal
-                    isFlying = false
+                    isUnderWay = false
                     isFading = false
                 }
             }
