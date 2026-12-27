@@ -24,6 +24,10 @@ import java.util.concurrent.TimeUnit
 private const val PeriodicName = "widget-refresh"
 private const val NowName = "widget-refresh-now"
 private const val FilmName = "widget-film"
+private const val FilmAfterAllName = "widget-film-after-all"
+
+/** Longer than the films take that somebody waits for, on most phones. */
+private const val AfterAllSeconds = 30L
 private const val IsAsked = "asked"
 
 /** The app and the worker share the cache, so anything younger than this is not fetched again. */
@@ -121,13 +125,24 @@ internal object WidgetWork {
     /** @param isUrgent somebody has just placed or changed the widget and looks at it. */
     fun film(context: Context, isUrgent: Boolean) {
         // Whatever is under way is gone on with, see [WidgetStudio.Making]
-        if (isUrgent) return FilmReceiver.send(context)
+        if (isUrgent) {
+            FilmReceiver.send(context)
+            // A message is gone with the app, should Android end it, as it does on a full phone that has just started
+            val afterAll = OneTimeWorkRequestBuilder<WidgetFilmWorker>().setInitialDelay(AfterAllSeconds, TimeUnit.SECONDS).build()
+            WorkManager.getInstance(context).enqueueUniqueWork(FilmAfterAllName, ExistingWorkPolicy.KEEP, afterAll)
+            return
+        }
         val request = OneTimeWorkRequestBuilder<WidgetFilmWorker>()
             // The setup screen that asks for it is gone by then, and need not be spared
             .setInitialDelay(1, TimeUnit.SECONDS)
             .build()
         // One that is under way may have begun with older weather, so this one comes after it
         WorkManager.getInstance(context).enqueueUniqueWork(FilmName, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+    }
+
+    /** All that somebody waited for is there. */
+    fun filmsDone(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork(FilmAfterAllName)
     }
 
     fun cancel(context: Context) {

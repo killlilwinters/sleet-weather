@@ -38,7 +38,10 @@ internal class WidgetPreviewer(private val widgetId: Int, private val context: C
         val making = Widgets.films.getOrPut(FilmKey(widgetId, studio.filmContent(kind, subject, items, settings), sizes.toSet())) {
             studio.making(kind, subject, look, items, sizes) ?: return null
         }
-        return if (making.goOn(isUrgent = { true }, isWanted)) making.views(size, click = null) else null
+        making.goOn(isUrgent = { true }, isWanted)
+        val reel = making.reel ?: return null
+        val edge = reel.edges.first { it.size == size.dp() }
+        return reel.views(context, edge, look.material == WidgetMaterial.TINTED, describeWidget(kind, subject, items, units), click = null)
     }
 
     private suspend fun subject(location: SavedLocation, items: List<TileMetric>): WidgetSubject =

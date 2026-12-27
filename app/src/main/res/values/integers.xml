@@ -5,5 +5,5 @@
     <!-- One step of the spinner, as SPINNER_STEP_MS -->
     <integer name="widget_sign_step_ms">100</integer>
     <!-- After so long a widget says no longer that its film is being made, whatever has become of the app -->
-    <integer name="widget_sign_ms">60000</integer>
+    <integer name="widget_sign_ms">120000</integer>
 </resources>

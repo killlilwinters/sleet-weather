@@ -1,43 +1,47 @@
 package com.sparkweather.app.widget
 
+import com.sparkweather.core.model.DistanceUnit
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FilmPlanTest {
     private val shown = FilmStamp(place = 1, content = 10)
 
-    private fun plan(shown: FilmStamp?, wanted: FilmStamp, isReady: Boolean = false, isAwaited: Boolean = false) = FilmPlan.of(shown, wanted, isReady, isAwaited)
+    private fun plan(shown: FilmStamp?, wanted: FilmStamp, isReady: Boolean = false, hasWater: Boolean = false) = FilmPlan.of(shown, wanted, isReady, hasWater)
 
     @Test
     fun newWeatherOrLightNeverSaysThatItIsBeingMade() {
         val later = shown.copy(content = 11)
         assertEquals(FilmPlan.GO_ON, plan(shown, later))
-        // Not even right after the user has resized it
-        assertEquals(FilmPlan.GO_ON, plan(shown, later, isAwaited = true))
+        assertEquals("it still shows its water, so nothing is handed over twice", FilmPlan.GO_ON, plan(shown, later, hasWater = true))
         assertEquals(FilmPlan.SHOW, plan(shown, later, isReady = true))
         assertEquals(FilmPlan.DONE, plan(shown, shown))
     }
 
     @Test
-    fun aStartOfThePhoneOrAnUpdateOfTheAppLeavesAStillPicture() {
-        assertEquals(FilmPlan.STILL, plan(shown, shown.copy(place = 2)))
-        assertEquals(FilmPlan.STILL, plan(null, shown))
-        assertFalse(FilmPlan.isResized(before = 7, now = 7))
-        // Nor one that an older version has drawn
-        assertFalse(FilmPlan.isResized(before = null, now = 7))
+    fun aStartOfThePhoneOrAnUpdateOfTheAppGivesTheFilmBackAtOnce() {
+        val restarted = shown.copy(place = 2)
+        assertEquals("nothing else has changed", FilmPlan.SHOW, plan(shown, restarted, isReady = true, hasWater = true))
+        assertEquals("the weather has", FilmPlan.OLD_WATER, plan(shown, restarted.copy(content = 11), hasWater = true))
+        // From then on it is a widget with a film of older weather like any other
+        assertEquals(FilmPlan.GO_ON, plan(FilmStamp(2, 10), FilmStamp(2, 11), hasWater = true))
     }
 
     @Test
-    fun whoPlacesOrResizesAWidgetIsTold() {
-        assertTrue(FilmPlan.isResized(before = 7, now = 8))
-        assertEquals(FilmPlan.SIGN, plan(shown, shown.copy(place = 2), isAwaited = true))
-        assertEquals(FilmPlan.SIGN, plan(null, shown, isAwaited = true))
-        // A film that is there already needs no sign
-        assertEquals(FilmPlan.SHOW, plan(null, shown, isReady = true, isAwaited = true))
+    fun aWidgetWithoutAFilmSaysSoWhateverTheReason() {
+        assertEquals("no film on disk after a restart", FilmPlan.SIGN, plan(shown, shown.copy(place = 2)))
+        assertEquals("just placed, or never finished", FilmPlan.SIGN, plan(null, shown))
+        assertEquals("a film that is there already needs no sign", FilmPlan.SHOW, plan(null, shown, isReady = true))
+    }
+
+    @Test
+    fun aStampIsTheSameInEveryRunOfTheApp() {
+        // The hash of an enum is not, so it must be its name that counts
+        assertEquals("[KM, [1, 2], null, 2.5]".hashCode(), FilmStamp.numberOf(DistanceUnit.KM, listOf(1, 2), null, 2.5f))
+        assertNotEquals(FilmStamp.numberOf(DistanceUnit.KM), FilmStamp.numberOf(DistanceUnit.MI))
     }
 
     private fun key(sizes: Int, content: Int = 1, id: Int = 5) = FilmKey(id, content, setOf(sizes))

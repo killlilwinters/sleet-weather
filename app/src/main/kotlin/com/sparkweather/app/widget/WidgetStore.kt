@@ -21,11 +21,6 @@ internal class WidgetStore(private val prefs: SharedPreferences) {
 
     fun setFilmStamp(widgetId: Int, stamp: String?) = prefs.edit { putString(filmKey(widgetId), stamp) }
 
-    /** Which sizes a widget that moves was last drawn in, or null when that is not known. */
-    fun sizes(widgetId: Int): Int? = if (prefs.contains(sizesKey(widgetId))) prefs.getInt(sizesKey(widgetId), 0) else null
-
-    fun setSizes(widgetId: Int, sizes: Int) = prefs.edit { putInt(sizesKey(widgetId), sizes) }
-
     /** What the pictures in the widget picker were made of, see [WidgetPickerPreviews]. */
     var previewStamp: Int
         get() = prefs.getInt(PREVIEWS, 0)
@@ -36,7 +31,6 @@ internal class WidgetStore(private val prefs: SharedPreferences) {
             remove(it.toString())
             remove(lookKey(it))
             remove(filmKey(it))
-            remove(sizesKey(it))
         }
     }
 
@@ -48,7 +42,6 @@ internal class WidgetStore(private val prefs: SharedPreferences) {
                 remove(it.toString())
                 remove(lookKey(it))
                 remove(filmKey(it))
-                remove(sizesKey(it))
             }
             newIds.forEachIndexed { index, id ->
                 cities.getOrNull(index)?.let { putString(id.toString(), it) }
@@ -60,8 +53,6 @@ internal class WidgetStore(private val prefs: SharedPreferences) {
     private fun lookKey(widgetId: Int) = "$widgetId.look"
 
     private fun filmKey(widgetId: Int) = "$widgetId.film"
-
-    private fun sizesKey(widgetId: Int) = "$widgetId.sizes"
 
     private companion object {
         const val PREVIEWS = "previews"
