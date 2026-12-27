@@ -388,6 +388,10 @@ internal object Widgets {
                 strings.get(R.string.widget_location_off_detail)
             )
         }
+        // Being online would not help then
+        if (!DeviceLocationProvider(context).isPhoneLocating()) {
+            return WidgetContent.Message(strings.displayLocationName(location), strings.get(R.string.location_phone_off))
+        }
         return WidgetContent.Message(strings.displayLocationName(location), strings.get(R.string.widget_no_data_detail))
     }
 
