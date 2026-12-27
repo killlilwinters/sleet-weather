@@ -262,7 +262,7 @@ Holding a card picks it up, and from then on all cards can be moved, and resized
 - **What is in view stays.** When cards come or go above the window, such as the wave card's place, the page scrolls by as much in the same frame (`keepInView`).
 - **The glass itself stretches.** `GlassCardFrame` hands place and size to the card's own shader, clip, light and frost, and to whatever goes by a card's bounds, such as rain and the water on the glass. Never scale a card or a picture of one.
 - **Content is never squashed.** The small card stays in the upper left corner at every size. What a size adds is a `CardFace` beside it, below it or growing with the glass, laid out once for its size, which only fades and slides a little (`CardFaces.shown`). A larger size must earn its room with real data (`NextHours`, `CardChart`), and leaves out what the forecast lacks.
-- **Touches.** `arrangesCards` sees every touch first and takes it only once it is a hold. A control on a card that is held or dragged itself needs `keepsTouches`.
+- **Touches.** `arrangesCards` sees every touch first and takes it only once it is a hold. A control on a card that is held or dragged itself needs `keepsTouches`. The grips keep Android's gesture for Back away (`systemGestureExclusion`), or a card pulled in from the edge of the screen would end the arranging.
 - **Without a drag**, `arrangedByActions` on a card's title gives screen readers "move up", "move down" and the sizes, and says the result. Under Reduce Motion cards fade out and in again at their new place.
 
 ## Data and wording
