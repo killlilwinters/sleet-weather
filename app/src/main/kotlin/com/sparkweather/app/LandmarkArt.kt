@@ -146,7 +146,26 @@ internal enum class Landmark(val latitude: Double, val longitude: Double, val ra
     GOLD_COAST(-28.0, 153.431, 12),
     NEWCASTLE(-32.93, 151.78, 8),
     WOLLONGONG(-34.424, 150.893, 8),
-    SUNSHINE_COAST(-26.657, 153.08, 7);
+    SUNSHINE_COAST(-26.657, 153.08, 7),
+    YOKOHAMA(35.433, 139.65, 9),
+    NAGOYA(35.181, 136.906, 10),
+    SAPPORO(43.067, 141.35, 9),
+    FUKUOKA(33.6, 130.417, 10),
+    KOBE(34.691, 135.183, 9),
+    KAWASAKI(35.521, 139.717, 0),
+    KYOTO(35.021, 135.754, 10),
+    SAITAMA(35.908, 139.657, 6),
+    HIROSHIMA(34.4, 132.45, 9),
+    SENDAI(38.267, 140.867, 10),
+    CHIBA(35.6, 140.117, 8),
+    KITAKYUSHU(33.852, 130.85, 9),
+    SAGAMIHARA(35.572, 139.373, 7),
+    NIIGATA(37.923, 139.041, 9),
+    HAMAMATSU(34.7, 137.733, 10),
+    OKAYAMA(34.65, 133.933, 9),
+    SHIZUOKA(34.983, 138.383, 9),
+    KUMAMOTO(32.806, 130.692, 9),
+    SAKAI(34.582, 135.467, 0);
 
     companion object {
         // A saved city's coordinates mark its centre, not an arbitrary GPS fix in its suburbs.
@@ -377,6 +396,25 @@ internal val Landmark.rows: List<String> get() = when (this) {
     Landmark.NEWCASTLE -> NewcastleArt.rows
     Landmark.WOLLONGONG -> WollongongArt.rows
     Landmark.SUNSHINE_COAST -> SunshineCoastArt.rows
+    Landmark.YOKOHAMA -> YokohamaArt.rows
+    Landmark.NAGOYA -> NagoyaArt.rows
+    Landmark.SAPPORO -> SapporoArt.rows
+    Landmark.FUKUOKA -> FukuokaArt.rows
+    Landmark.KOBE -> KobeArt.rows
+    Landmark.KAWASAKI -> KawasakiArt.rows
+    Landmark.KYOTO -> KyotoArt.rows
+    Landmark.SAITAMA -> SaitamaArt.rows
+    Landmark.HIROSHIMA -> HiroshimaArt.rows
+    Landmark.SENDAI -> SendaiArt.rows
+    Landmark.CHIBA -> ChibaArt.rows
+    Landmark.KITAKYUSHU -> KitakyushuArt.rows
+    Landmark.SAGAMIHARA -> SagamiharaArt.rows
+    Landmark.NIIGATA -> NiigataArt.rows
+    Landmark.HAMAMATSU -> HamamatsuArt.rows
+    Landmark.OKAYAMA -> OkayamaArt.rows
+    Landmark.SHIZUOKA -> ShizuokaArt.rows
+    Landmark.KUMAMOTO -> KumamotoArt.rows
+    Landmark.SAKAI -> SakaiArt.rows
 }
 
 /** Backlit stone, copper and windows. Distant buildings pick up some of the real sky behind them. */

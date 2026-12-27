@@ -68,7 +68,8 @@ Swipe across your saved cities and the sky transforms in stages with your finger
 - **United Kingdom** — Belfast, Birmingham, Bristol, Cardiff, Edinburgh, Glasgow, Leeds, Liverpool, London, Manchester, Newcastle upon Tyne, Nottingham, Sheffield.
 - **United States** — Atlanta, Baltimore, Boston, Charlotte, Chicago, Dallas, Denver, Detroit, Houston, Los Angeles, Miami, Minneapolis, New York, Orlando, Philadelphia, Phoenix, Portland, Riverside, San Antonio, San Diego, San Francisco, Seattle, St. Louis, Tampa, Washington, DC.
 - **Australia** — Adelaide, Brisbane, Canberra, Darwin, Gold Coast, Hobart, Melbourne, Newcastle, Perth, Sunshine Coast, Sydney, Wollongong.
-- **Other cities** — Osaka, Reykjavík, Rio de Janeiro, Seoul, Shanghai, Tokyo, Varna.
+- **Japan** — Chiba, Fukuoka, Hamamatsu, Hiroshima, Kawasaki, Kitakyushu, Kobe, Kumamoto, Kyoto, Nagoya, Niigata, Okayama, Osaka, Sagamihara, Saitama, Sakai, Sapporo, Sendai, Shizuoka, Tokyo, Yokohama.
+- **Other cities** — Reykjavík, Rio de Janeiro, Seoul, Shanghai, Varna.
 
 City center coordinates adapted from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
