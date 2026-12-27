@@ -3,7 +3,7 @@ package com.sparkweather.core.shaders
 import kotlin.math.roundToInt
 
 /**
- * The sea behind the glass of the wave card: [WaterTank] with its bank of sand, the [WaterWaves] that
+ * The sea behind the glass of the wave card: [WaterTank] with its beach, the [WaterWaves] that
  * come in, the [WaterFroth] on them, the [WaterSurface] over all and the light in it, a [WaterField].
  *
  * The card can become as large as [mostWidth] and [mostHeight], dp, and everything is made for that
@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
  */
 class WaveTank(width: Float, height: Float, seed: Int = 5, mostWidth: Float = width, mostHeight: Float = height) {
     val tank = WaterTank(
-        mostWidth, mostHeight, WaterBed.shoal(USUAL_DP, 1f - LEVEL, SHALLOW_DP),
+        mostWidth, mostHeight, WaterBed.beach(USUAL_DP, 1f - LEVEL),
         // On a wide screen the cells are larger and not more: the work stays the same
         h = mostWidth / (WaterTank.COLUMNS * mostWidth / USUAL_DP).roundToInt().coerceIn(FEWEST_COLUMNS, MOST_COLUMNS),
         width = width, height = height
@@ -62,9 +62,6 @@ class WaveTank(width: Float, height: Float, seed: Int = 5, mostWidth: Float = wi
     companion object {
         /** Where still water stands, as a share of the height from the top: words have room above it. */
         const val LEVEL = 0.58f
-
-        /** How deep the water still is over the highest sand: waves break there in a tank of any height, dp. */
-        private const val SHALLOW_DP = 39.5f
 
         /** The width everything was tuned at, that of a card on most phones. */
         private const val USUAL_DP = 352f

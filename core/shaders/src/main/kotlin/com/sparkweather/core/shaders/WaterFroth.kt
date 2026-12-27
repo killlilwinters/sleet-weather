@@ -62,7 +62,6 @@ class WaterFroth(private val tank: WaterTank, private val surface: WaterSurface,
         val gy = tank.pullY
         val right = tank.width - 0.5f
         val ceiling = tank.top + 0.5f
-        val ground = tank.floor - 0.5f
         val shifted = tank.shifted
         var i = 0
         while (i < count) {
@@ -110,7 +109,13 @@ class WaterFroth(private val tank: WaterTank, private val surface: WaterSurface,
             if (x[i] < 0.5f) { x[i] = 0.5f; vx[i] = abs(vx[i]) * 0.2f }
             if (x[i] > right) { x[i] = right; vx[i] = -abs(vx[i]) * 0.2f }
             if (y[i] < ceiling) { y[i] = ceiling; vy[i] = abs(vy[i]) * 0.2f }
-            if (y[i] > ground) { y[i] = ground; vy[i] = -abs(vy[i]) * 0.2f }
+            val ground = tank.groundAt(x[i]) - 0.5f
+            if (y[i] > ground) {
+                // The sand drinks what falls onto it, and bubbles stay over it
+                if (kind[i] == SPRAY) left[i] = 0f
+                y[i] = ground
+                vy[i] = -abs(vy[i]) * 0.2f
+            }
             if (left[i] <= 0f) {
                 count--
                 x[i] = x[count]; y[i] = y[count]; z[i] = z[count]
@@ -255,8 +260,11 @@ class WaterFroth(private val tank: WaterTank, private val surface: WaterSurface,
             val c = tank.at(i, j)
             // Only near the air: deep down water rubs against the bed, and that makes no foam
             if (!tank.wet[c] || surface.awayFromAir(c) > TAKES_AIR) continue
-            val hit = min(tank.struck[c] - BLOWS, 400f)
-            val torn = sqrt(tank.torn[c] / 4f) - TEARS
+            // Where a wave runs out over the sand its last water is thin. It parts all the time, but quietly
+            val thin = clamp(1f - (tank.groundAt((i + 0.5f) * tank.h) - (j + 0.5f) * tank.h) / SHALLOW_DP, 0f, 1f)
+            val calm = thin * QUIET
+            val hit = min(tank.struck[c] - BLOWS - calm * 1.5f, 400f)
+            val torn = sqrt(tank.torn[c] / 4f) - TEARS - calm
             if (hit <= 0f && torn <= 0f) continue
             owed += (max(0f, hit) * PER_HIT + max(0f, torn) * PER_TEAR) * dt
             while (owed >= 1f) {
@@ -314,5 +322,9 @@ class WaterFroth(private val tank: WaterTank, private val surface: WaterSurface,
         private const val TEARS = 16f
         private const val BLOWS = 55f
         private const val TAKES_AIR = 4
+
+        /** In water less deep than this, dp, it takes up to so much more to make foam. */
+        private const val SHALLOW_DP = 14f
+        private const val QUIET = 32f
     }
 }
