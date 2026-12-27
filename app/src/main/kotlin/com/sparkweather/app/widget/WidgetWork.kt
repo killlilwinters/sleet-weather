@@ -10,14 +10,21 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import com.sparkweather.app.RequestHold
+import com.sparkweather.core.data.RefreshGate
 import com.sparkweather.core.data.WeatherCacheDatabase
 import com.sparkweather.core.data.WeatherRepository
 import com.sparkweather.core.data.isAwayFrom
+import com.sparkweather.core.model.SavedLocation
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 private const val PeriodicName = "widget-refresh"
 private const val NowName = "widget-refresh-now"
 private const val FilmName = "widget-film"
+private const val IsAsked = "asked"
 
 /** The app and the worker share the cache, so anything younger than this is not fetched again. */
 private const val FreshForMs = 25 * 60_000L
@@ -42,7 +49,7 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
             val snapshot = cache.getSnapshot(location.id)
             val fresh = snapshot != null && !snapshot.location.isAwayFrom(location) &&
                 System.currentTimeMillis() - snapshot.fetchedAtEpochMs < FreshForMs
-            if (!fresh && repository.refresh(location).isFailure) failed = true
+            if (!fresh && !fetch(repository, location)) failed = true
         }
         Widgets.update(context, ids)
         // Only now, as the weather never waits for the server of the waves
@@ -54,6 +61,28 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
         // A periodic run just waits for its next turn; a one-off has no other.
         return if (failed && NowName in tags && runAttemptCount < 3) Result.retry() else Result.success()
     }
+
+    /**
+     * As in the app, nothing is asked while the server or a failure says to wait, unless somebody has just
+     * set up the widget. The gate is that of the app, so each knows what the other has been told.
+     */
+    private suspend fun fetch(repository: WeatherRepository, location: SavedLocation): Boolean =
+        withContext(Dispatchers.Main) {
+            RequestHold.restore(applicationContext)
+            val gate = RefreshGate.ofThisRun
+            val isAsked = inputData.getBoolean(IsAsked, false) && runAttemptCount == 0
+            if (gate.isAsking(location.id)) return@withContext true
+            if (!isAsked && gate.isHeld(location.id, System.currentTimeMillis())) return@withContext false
+            gate.started(location.id)
+            try {
+                repository.refresh(location)
+                    .onSuccess { gate.succeeded(location.id) }
+                    .onFailure { gate.failed(location.id, it, System.currentTimeMillis()) }
+                    .isSuccess
+            } finally {
+                gate.ended(location.id)
+            }
+        }
 }
 
 /**
@@ -79,9 +108,11 @@ internal object WidgetWork {
             .enqueueUniquePeriodicWork(PeriodicName, ExistingPeriodicWorkPolicy.KEEP, request)
     }
 
-    fun refreshNow(context: Context) {
+    /** [isAsked]: somebody has just set up a widget, which waits for no earlier refusal. */
+    fun refreshNow(context: Context, isAsked: Boolean = false) {
         val request = OneTimeWorkRequestBuilder<WidgetRefreshWorker>()
             .setConstraints(online)
+            .setInputData(workDataOf(IsAsked to isAsked))
             .addTag(NowName)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(NowName, ExistingWorkPolicy.REPLACE, request)

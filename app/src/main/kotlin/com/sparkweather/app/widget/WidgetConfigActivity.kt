@@ -129,7 +129,7 @@ class WidgetConfigActivity : ComponentActivity() {
     private fun askForWeather(kind: WidgetKind) {
         if (kind == WidgetKind.MOON) return
         WidgetWork.ensurePeriodic(applicationContext)
-        WidgetWork.refreshNow(applicationContext)
+        WidgetWork.refreshNow(applicationContext, isAsked = true)
     }
 
     override fun onStop() {
