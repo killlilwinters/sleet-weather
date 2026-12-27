@@ -539,7 +539,7 @@ private fun LocationsScene(
                     }
                     if (hasControls && !isMine) {
                         Box(Modifier.editSlot(editMotion, isAtStart = false)) {
-                            DragHandle(location, locations, reorder, onEditLocations)
+                            if (locations.size > 1) DragHandle(location, locations, reorder, onEditLocations)
                         }
                     }
                 }
