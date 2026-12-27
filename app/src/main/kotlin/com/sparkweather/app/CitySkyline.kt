@@ -19,7 +19,9 @@ internal data class CitySkyline(val landmark: Landmark?, val seed: Int = 0) {
         Landmark.TORUN, Landmark.KIELCE, Landmark.OPOLE,
         Landmark.GORZOW_WIELKOPOLSKI, Landmark.HAMBURG, Landmark.COLOGNE,
         Landmark.FRANKFURT_AM_MAIN, Landmark.DUSSELDORF, Landmark.DORTMUND,
-        Landmark.BREMEN, Landmark.HANOVER, Landmark.DUISBURG -> true
+        Landmark.BREMEN, Landmark.HANOVER, Landmark.DUISBURG,
+        Landmark.LYON, Landmark.NICE, Landmark.MONTPELLIER,
+        Landmark.BORDEAUX, Landmark.RENNES -> true
         null -> seed and 2 != 0
         else -> false
     }

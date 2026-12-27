@@ -63,7 +63,17 @@ internal enum class Landmark(val latitude: Double, val longitude: Double, val ra
     HANOVER(52.371, 9.733, 7),
     NUREMBERG(49.454, 11.078, 7),
     DUISBURG(51.432, 6.765, 7),
-    BOCHUM(51.482, 7.216, 6);
+    BOCHUM(51.482, 7.216, 6),
+    LYON(45.749, 4.848, 10),
+    TOULOUSE(43.604, 1.444, 7),
+    NICE(43.703, 7.266, 7),
+    NANTES(47.217, -1.553, 7),
+    MONTPELLIER(43.611, 3.876, 7),
+    STRASBOURG(48.584, 7.746, 7),
+    BORDEAUX(44.841, -0.58, 7),
+    LILLE(50.634, 3.055, 7),
+    RENNES(48.111, -1.674, 7),
+    REIMS(49.265, 4.029, 7);
 
     companion object {
         // A saved city's coordinates mark its centre, not an arbitrary GPS fix in its suburbs.
@@ -211,6 +221,16 @@ internal val Landmark.rows: List<String> get() = when (this) {
     Landmark.NUREMBERG -> NurembergArt.rows
     Landmark.DUISBURG -> DuisburgArt.rows
     Landmark.BOCHUM -> BochumArt.rows
+    Landmark.LYON -> LyonArt.rows
+    Landmark.TOULOUSE -> ToulouseArt.rows
+    Landmark.NICE -> NiceArt.rows
+    Landmark.NANTES -> NantesArt.rows
+    Landmark.MONTPELLIER -> MontpellierArt.rows
+    Landmark.STRASBOURG -> StrasbourgArt.rows
+    Landmark.BORDEAUX -> BordeauxArt.rows
+    Landmark.LILLE -> LilleArt.rows
+    Landmark.RENNES -> RennesArt.rows
+    Landmark.REIMS -> ReimsArt.rows
 }
 
 /** Backlit stone, copper and windows. Distant buildings pick up some of the real sky behind them. */
