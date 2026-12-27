@@ -7,7 +7,7 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /** Match the city centre, not the translated name or the position of a particular building. */
-internal enum class Landmark(private val latitude: Double, private val longitude: Double, private val radiusKm: Int) {
+internal enum class Landmark(val latitude: Double, val longitude: Double, val radiusKm: Int) {
     TOKYO_TOWER(35.69, 139.69, 18),
     EIFFEL_TOWER(48.86, 2.35, 10),
     ELIZABETH_TOWER(51.51, -0.13, 14),
@@ -15,23 +15,47 @@ internal enum class Landmark(private val latitude: Double, private val longitude
     GRIFFITH_OBSERVATORY(34.05, -118.24, 18),
     VARNA_CATHEDRAL(43.21, 27.92, 7),
     SAINT_SOPHIA(50.45, 30.52, 14),
-    HALLGRIMSKIRKJA(64.15, -21.94, 8);
+    HALLGRIMSKIRKJA(64.15, -21.94, 8),
+    ANNUNCIATION_CATHEDRAL(49.994, 36.230, 12),
+    LVIV_TOWN_HALL(49.839, 24.030, 8),
+    ODESA_OPERA(46.482, 30.724, 10),
+    ROYAL_CASTLE(52.230, 21.012, 12),
+    FERNSEHTURM(52.520, 13.405, 14),
+    NOTRE_DAME_DE_LA_GARDE(43.297, 5.381, 10),
+    SCOTT_MONUMENT(55.953, -3.189, 8),
+    GOLDEN_GATE(37.775, -122.419, 8),
+    SYDNEY_OPERA_HOUSE(-33.869, 151.209, 13),
+    OSAKA_CASTLE(34.694, 135.502, 12),
+    ORIENTAL_PEARL(31.230, 121.474, 15),
+    CHRIST_THE_REDEEMER(-22.907, -43.173, 11),
+    N_SEOUL_TOWER(37.566, 126.978, 12);
 
     companion object {
         // A saved city's coordinates mark its centre, not an arbitrary GPS fix in its suburbs.
         private const val CENTRE_KM = 4
 
-        fun near(lat: Double, lon: Double, current: Boolean): Landmark? = entries.firstOrNull {
-            // Local tangent plane; even the widest scene covers less than 20 km from its centre.
-            val north = lat - it.latitude
-            val east = (lon - it.longitude) * cos(Math.toRadians(it.latitude))
-            hypot(north, east) * 111.2 <= if (current) it.radiusKm else CENTRE_KM
+        fun near(lat: Double, lon: Double, current: Boolean): Landmark? {
+            var nearest: Landmark? = null
+            var bestKm = Double.POSITIVE_INFINITY
+            val longitudeScale = cos(Math.toRadians(lat))
+            for (place in entries) {
+                val limit = if (current) place.radiusKm else CENTRE_KM
+                val north = (lat - place.latitude) * 111.2
+                if (abs(north) > limit) continue
+                val east = (lon - place.longitude) * 111.2 * longitudeScale
+                val km = hypot(north, east)
+                if (km <= limit && km < bestKm) {
+                    nearest = place
+                    bestKm = km
+                }
+            }
+            return nearest
         }
     }
 }
 
 /** Each row is centred on the spire. Dots leave the sky (or the more distant roofs) showing. */
-private val Landmark.rows: List<String> get() = when (this) {
+internal val Landmark.rows: List<String> get() = when (this) {
     Landmark.TOKYO_TOWER -> listOf(
         "*", "r", "w", "w", "r", "r", "w", "w", "r", "rrs", "rrs", "wws", "wws",
         "ggrrs", "rddds", "rrs", "rrs", "w.w", "w.w", "r.r", "rrs", "r.r", "rr.rs",
@@ -104,6 +128,19 @@ private val Landmark.rows: List<String> get() = when (this) {
         "wbwbwbswbbwbbwbbbwbbwbbssbwbwbs", "wwwwwwswbbwbbwbdbwbbwbbsswwwwws", "wbbbbbwwwwwwwbdddbwwwwwwwbbbbbs",
         "wbbbbbwwbbbbbbdddbbbbbbwwbbbbbs", "wbbbbbwwbbbbbbdddbbbbbbwwbbbbbs"
     )
+    Landmark.ANNUNCIATION_CATHEDRAL -> annunciationCathedralRows
+    Landmark.LVIV_TOWN_HALL -> lvivTownHallRows
+    Landmark.ODESA_OPERA -> odesaOperaRows
+    Landmark.ROYAL_CASTLE -> royalCastleRows
+    Landmark.FERNSEHTURM -> fernsehturmRows
+    Landmark.NOTRE_DAME_DE_LA_GARDE -> notreDameDeLaGardeRows
+    Landmark.SCOTT_MONUMENT -> scottMonumentRows
+    Landmark.GOLDEN_GATE -> goldenGateRows
+    Landmark.SYDNEY_OPERA_HOUSE -> sydneyOperaHouseRows
+    Landmark.OSAKA_CASTLE -> osakaCastleRows
+    Landmark.ORIENTAL_PEARL -> orientalPearlRows
+    Landmark.CHRIST_THE_REDEEMER -> christTheRedeemerRows
+    Landmark.N_SEOUL_TOWER -> nSeoulTowerRows
 }
 
 /** Backlit stone, copper and windows. Distant buildings pick up some of the real sky behind them. */

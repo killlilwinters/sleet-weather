@@ -10,12 +10,18 @@ import kotlin.math.roundToInt
 internal data class CitySkyline(val landmark: Landmark?, val seed: Int = 0) {
     // A landmark belongs to the city. Crossing solar noon must not move it across the screen.
     val onRight = when (landmark) {
-        Landmark.TOKYO_TOWER, Landmark.GRIFFITH_OBSERVATORY -> true
+        Landmark.TOKYO_TOWER, Landmark.GRIFFITH_OBSERVATORY,
+        Landmark.LVIV_TOWN_HALL, Landmark.ROYAL_CASTLE, Landmark.FERNSEHTURM,
+        Landmark.NOTRE_DAME_DE_LA_GARDE, Landmark.SYDNEY_OPERA_HOUSE, Landmark.ORIENTAL_PEARL,
+        Landmark.CHRIST_THE_REDEEMER -> true
         null -> seed and 2 != 0
         else -> false
     }
     val highRise = when (landmark) {
-        Landmark.TOKYO_TOWER, Landmark.EMPIRE_STATE -> true
+        Landmark.TOKYO_TOWER, Landmark.EMPIRE_STATE,
+        Landmark.ROYAL_CASTLE, Landmark.GOLDEN_GATE, Landmark.SYDNEY_OPERA_HOUSE,
+        Landmark.OSAKA_CASTLE, Landmark.ORIENTAL_PEARL, Landmark.CHRIST_THE_REDEEMER,
+        Landmark.N_SEOUL_TOWER -> true
         null -> seed and 1 == 0
         else -> false
     }

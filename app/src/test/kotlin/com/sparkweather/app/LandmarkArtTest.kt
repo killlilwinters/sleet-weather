@@ -10,10 +10,46 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 class LandmarkArtTest {
     private val skylines = Landmark.entries.map { CitySkyline(it) } + listOf(CitySkyline(null, 42), CitySkyline(null, 43))
+
+    @Test
+    fun handDrawnBuildingsFitTheOriginalCanvasAndKeepTheirPeak() {
+        val pictures = mutableSetOf<List<String>>()
+        for (place in Landmark.entries) {
+            val rows = place.rows
+            assertTrue(place.name, pictures.add(rows))
+            assertTrue(place.name, rows.size in 1 until LandmarkArt.HEIGHT)
+            assertTrue(place.name, rows.all { row ->
+                row.length in 1..49 && row.all { it in ".gbsdwtro*" }
+            })
+            assertTrue(place.name, rows.first().let { it[it.length / 2] != '.' })
+        }
+    }
+
+    @Test
+    fun eachCentreHasItsOwnLandmarkAndSearchAreasAreSeparate() {
+        for (place in Landmark.entries) {
+            for (gps in listOf(false, true)) {
+                assertEquals(place, Landmark.near(place.latitude, place.longitude, gps))
+            }
+            for (other in Landmark.entries.take(place.ordinal)) {
+                val scale = cos(Math.toRadians((place.latitude + other.latitude) / 2))
+                val km = hypot(place.latitude - other.latitude, (place.longitude - other.longitude) * scale) * 111.2
+                assertTrue("$place and $other", km > place.radiusKm + other.radiusKm)
+            }
+        }
+        for (gps in listOf(false, true)) {
+            assertNull(Landmark.near(37.456, 126.705, gps)) // Incheon
+            assertNull(Landmark.near(37.264, 127.029, gps)) // Suwon
+            assertNull(Landmark.near(37.804, -122.271, gps)) // Oakland
+            assertNull(Landmark.near(0.0, 0.0, gps))
+        }
+    }
 
     @Test
     fun offByDefaultWithCustomArtNearKnownCityCentres() {
@@ -41,11 +77,11 @@ class LandmarkArtTest {
 
     @Test
     fun smallFixesAcrossCellBoundariesKeepTheFirstStreetUntilThePhoneMovesAway() {
-        val first = SavedLocation("current", "Berlin", latitude = 52.54999, longitude = 13.41, isCurrentLocation = true)
-        val drift = first.copy(latitude = 52.55001)
+        val first = SavedLocation("current", "Madrid", latitude = 40.44999, longitude = -3.70, isCurrentLocation = true)
+        val drift = first.copy(latitude = 40.45001)
         assertFalse(first.skyline() == drift.skyline())
         assertEquals(first, drift.skylineAnchor(first))
-        val moved = first.copy(latitude = 52.62)
+        val moved = first.copy(latitude = 40.52)
         assertEquals(moved, moved.skylineAnchor(first))
         val invalid = first.copy(latitude = Double.NaN)
         assertNull(invalid.skylineAnchor(first).skyline())
@@ -54,19 +90,19 @@ class LandmarkArtTest {
 
     @Test
     fun otherCitiesGetStableIllustrationsRegardlessOfLanguage() {
-        val city = SavedLocation("geo_2950159", "Berlin", latitude = 52.52, longitude = 13.41)
+        val city = SavedLocation("geo_3117735", "Madrid", latitude = 40.42, longitude = -3.70)
         fun image(place: SavedLocation): IntArray {
             val skyline = checkNotNull(place.skyline())
             assertNull(skyline.landmark)
             return LandmarkArt.raster(skyline, LandmarkLight.DAY, 144, 40)
         }
-        val berlin = image(city)
-        assertTrue(berlin.take(144 * 16).any { it != 0 })
-        assertArrayEquals(berlin, image(city.copy(name = "Берлін", sortOrder = 2)))
-        assertFalse(berlin.contentEquals(image(SavedLocation("geo_3117735", "Madrid", latitude = 40.42, longitude = -3.70))))
+        val madrid = image(city)
+        assertTrue(madrid.take(144 * 16).any { it != 0 })
+        assertArrayEquals(madrid, image(city.copy(name = "Мадрид", sortOrder = 2)))
+        assertFalse(madrid.contentEquals(image(SavedLocation("geo_3143244", "Oslo", latitude = 59.91, longitude = 10.75))))
         val current = city.copy(id = "current", isCurrentLocation = true)
-        assertArrayEquals(image(current), image(current.copy(latitude = 52.521, longitude = 13.411)))
-        assertNull(city.copy(airportCode = "BER").skyline())
+        assertArrayEquals(image(current), image(current.copy(latitude = 40.421, longitude = -3.701)))
+        assertNull(city.copy(airportCode = "MAD").skyline())
         assertNull(city.copy(latitude = Double.NaN).skyline())
     }
 
@@ -152,7 +188,7 @@ class LandmarkArtTest {
             val snowy = art(WeatherCondition.SNOW)
             assertTrue(clear.indices.any { clear[it] != snowy[it] })
             assertTrue(clear.indices.all { clear[it] != 0 || snowy[it] == 0 })
-            assertTrue((0 until 144 * 3).all { clear[it] == snowy[it] })
+            assertTrue(city.toString(), (0 until 144 * 3).all { clear[it] == snowy[it] })
         }
     }
 
