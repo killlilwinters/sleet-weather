@@ -419,6 +419,8 @@
     <string name="locations_in_list">Už je ve vašem seznamu</string>
     <string name="locations_you_are_here">Už je ve vašem seznamu jako „Moje poloha“</string>
     <string name="locations_airport_cd">Letiště</string>
+    <string name="locations_add_cd">Přidat %1$s</string>
+    <string name="locations_open_action">zobrazit počasí</string>
     <string name="locations_reorder_cd">Přesunout: %1$s</string>
     <string name="locations_move_up">Nahoru</string>
     <string name="locations_move_down">Dolů</string>

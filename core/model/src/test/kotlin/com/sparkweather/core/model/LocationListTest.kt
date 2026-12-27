@@ -74,6 +74,8 @@ class LocationListTest {
     private val london = place("geo_2643743").copy(name = "London", latitude = 51.51, longitude = -0.13)
     private val here = place("my_location", current = true).copy(name = "Paris", latitude = 48.86, longitude = 2.35)
     private val city = DefaultLocations.defaultCity
+    private val kyiv = place("kyiv_ua").copy(name = "Kyiv", latitude = 50.45, longitude = 30.52)
+    private val tokyo = place("tokyo_jp").copy(name = "Tokyo", latitude = 35.68, longitude = 139.65)
 
     @Test
     fun aNewPhoneHasNoPlaceUntilItIsFound() {
@@ -127,15 +129,15 @@ class LocationListTest {
 
     @Test
     fun aPhoneThatWasLocatedByAnOlderVersionStaysLocated() {
-        val stored = listOf(here, DefaultLocations.kyiv, DefaultLocations.tokyo)
+        val stored = listOf(here, kyiv, tokyo)
         assertEquals(stored, LocationList.withHere(stored, zone))
     }
 
     @Test
     fun theCitiesOfAnOlderVersionAllStay() {
-        val stored = listOf(DefaultLocations.losAngeles, DefaultLocations.kyiv, DefaultLocations.tokyo)
+        val stored = listOf(DefaultLocations.losAngeles, kyiv, tokyo)
         val off = LocationList.withoutHere(LocationList.withHere(stored, zone))
-        assertEquals(listOf(city.id, DefaultLocations.kyiv.id, DefaultLocations.tokyo.id), off.ids())
+        assertEquals(listOf(city.id, kyiv.id, tokyo.id), off.ids())
         // Los Angeles was in the list as well: once is enough
         assertEquals(1, LocationList.withoutHere(stored + city).count { it.name == city.name })
     }

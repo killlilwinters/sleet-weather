@@ -134,7 +134,9 @@ internal class HeaderPlacement(
     /** What the dock and the navigation bar cover at the foot of the window. */
     val bottomCover: Dp,
     /** Foot of the status bar, where the open sky starts. */
-    val skyTop: Dp
+    val skyTop: Dp,
+    /** What the pinned lines leave free at each side for buttons. */
+    val sideRoom: Dp = 0.dp
 )
 
 /** Heights of the hero's parts. Written during layout, read while drawing. */
@@ -310,6 +312,7 @@ internal fun CollapsingWeatherHeader(
                         coarsest = if (splitsTitle) null else Dp.Infinity,
                         modifier = Modifier
                             .follows()
+                            .padding(horizontal = placement.sideRoom)
                             .clearAndSetSemantics {
                                 heading()
                                 contentDescription = spoken
@@ -318,7 +321,7 @@ internal fun CollapsingWeatherHeader(
                         val country = @Composable {
                             Text(text = label, style = typo.kicker.copy(shadow = shadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        val name = @Composable { CityName(cityName, typo.cityTitle.copy(shadow = shadow)) }
+                        val name = @Composable { CityName(cityName, typo.cityTitle.copy(shadow = shadow), isNarrow = placement.sideRoom > 0.dp) }
                         if (splitsTitle) {
                             QuantizedLine(FinePixels.SmallText, country)
                             Spacer(modifier = Modifier.height(2.dp))
@@ -380,6 +383,7 @@ internal fun CollapsingWeatherHeader(
                             // Starts as the card passes the temperature's last line, never over it
                             alpha = HeaderCollapse.fade(-gapBelow(heights.title + heights.temperature), compactFade)
                         }
+                        .padding(horizontal = placement.sideRoom)
                         .clearAndSetSemantics { }
                 ) {
                     Text(
@@ -442,18 +446,24 @@ private fun Modifier.bleed(room: Dp): Modifier = layout { measurable, constraint
 
 /** One line. A name too long for the display size is set smaller, and only then cut short. */
 @Composable
-private fun CityName(name: String, style: TextStyle) {
-    var isLong by remember(name, style.fontFamily) { mutableStateOf(false) }
+private fun CityName(name: String, style: TextStyle, isNarrow: Boolean) {
+    val sizes = if (isNarrow) NarrowNameSizes else NameSizes
+    var step by remember(name, style.fontFamily, isNarrow) { mutableIntStateOf(-1) }
     Text(
         text = name,
         // The line height stays, so every city's header is the same height
-        style = if (isLong) style.copy(fontSize = 25.sp) else style,
+        style = if (step >= 0) style.copy(fontSize = sizes[step]) else style,
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,
-        onTextLayout = { if (!isLong && it.isLineEllipsized(0)) isLong = true }
+        onTextLayout = { if (step < sizes.lastIndex && it.isLineEllipsized(0)) step++ }
     )
 }
+
+private val NameSizes = listOf(25.sp)
+
+/** Between two buttons there is less room, and a name should still be read in full. */
+private val NarrowNameSizes = listOf(25.sp, 20.sp)
 
 /** "-3°" as a screen reader should say it. */
 internal fun spokenTemp(temperature: String, strings: AppStrings): String =

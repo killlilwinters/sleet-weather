@@ -417,6 +417,8 @@
     <string name="locations_in_list">Juba sinu loendis</string>
     <string name="locations_you_are_here">Juba sinu loendis kui „Minu asukoht“</string>
     <string name="locations_airport_cd">Lennujaam</string>
+    <string name="locations_add_cd">Lisa %1$s</string>
+    <string name="locations_open_action">näita ilma</string>
     <string name="locations_reorder_cd">Muuda järjekorda: %1$s</string>
     <string name="locations_move_up">Üles</string>
     <string name="locations_move_down">Alla</string>

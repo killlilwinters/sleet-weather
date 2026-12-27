@@ -418,6 +418,8 @@
     <string name="locations_in_list">Ya está en tu lista</string>
     <string name="locations_you_are_here">Ya está en tu lista como “Mi ubicación”</string>
     <string name="locations_airport_cd">Aeropuerto</string>
+    <string name="locations_add_cd">Agregar %1$s</string>
+    <string name="locations_open_action">mostrar el clima</string>
     <string name="locations_reorder_cd">Mover %1$s</string>
     <string name="locations_move_up">Subir</string>
     <string name="locations_move_down">Bajar</string>

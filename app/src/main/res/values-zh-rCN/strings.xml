@@ -416,6 +416,8 @@
     <string name="locations_in_list">已在列表中</string>
     <string name="locations_you_are_here">已在列表中，显示为“我的位置”</string>
     <string name="locations_airport_cd">机场</string>
+    <string name="locations_add_cd">添加%1$s</string>
+    <string name="locations_open_action">显示天气</string>
     <string name="locations_reorder_cd">调整%1$s的顺序</string>
     <string name="locations_move_up">上移</string>
     <string name="locations_move_down">下移</string>

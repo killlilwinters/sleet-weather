@@ -419,6 +419,8 @@
     <string name="locations_in_list">Jau yra jūsų sąraše</string>
     <string name="locations_you_are_here">Jau yra jūsų sąraše kaip „Mano vieta“</string>
     <string name="locations_airport_cd">Oro uostas</string>
+    <string name="locations_add_cd">Pridėti: %1$s</string>
+    <string name="locations_open_action">rodyti orus</string>
     <string name="locations_reorder_cd">Perkelti: %1$s</string>
     <string name="locations_move_up">Aukštyn</string>
     <string name="locations_move_down">Žemyn</string>

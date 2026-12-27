@@ -419,6 +419,8 @@
     <string name="locations_in_list">Ужо ёсць у вашым спісе</string>
     <string name="locations_you_are_here">Ужо ёсць у вашым спісе як «Маё месца»</string>
     <string name="locations_airport_cd">Аэрапорт</string>
+    <string name="locations_add_cd">Дадаць: %1$s</string>
+    <string name="locations_open_action">паказаць надвор’е</string>
     <string name="locations_reorder_cd">Перамясціць: %1$s</string>
     <string name="locations_move_up">Вышэй</string>
     <string name="locations_move_down">Ніжэй</string>
