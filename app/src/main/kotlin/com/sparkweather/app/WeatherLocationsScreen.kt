@@ -542,7 +542,7 @@ private fun LocationsScene(
                     }
                     if (hasControls && !isMine) {
                         Box(Modifier.editSlot(editMotion, isAtStart = false)) {
-                            DragHandle(location, locations, reorder, onEditLocations)
+                            if (locations.size > 1) DragHandle(location, locations, reorder, onEditLocations)
                         }
                     }
                 }
@@ -642,7 +642,7 @@ private fun LocationsSearchLayer(
         launch {
             snapshotFlow { isActive() }.drop(1).collect { active -> if (!active) focusManager.clearFocus() }
         }
-        snapshotFlow { keepsSearch() }.drop(1).collect { keeps -> if (!keeps) searchFieldState.clearText() }
+        snapshotFlow { keepsSearch() }.collect { keeps -> if (!keeps) searchFieldState.clearText() }
     }
 
     val navBarPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()

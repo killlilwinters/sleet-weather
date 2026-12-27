@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -355,7 +356,13 @@ internal fun CollapsingWeatherHeader(
                             }
                             .clearAndSetSemantics { }
                     ) {
-                        Text(text = underLine, style = metaStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            text = underLine,
+                            style = metaStyle.copy(textAlign = TextAlign.Center),
+                            // Why there is nothing has to be read to its end, in large text too
+                            maxLines = if (missing == null) 1 else 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     QuantizedPart(
                         onHeight = { heights.details = it },

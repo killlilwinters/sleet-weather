@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,10 +76,18 @@ internal class CityPreview {
     }
 
     companion object {
-        /** A screen that is made anew forgets the city, but not where to go back to. */
-        val Saver = Saver<CityPreview, String>(
-            save = { it.returnTo },
-            restore = { CityPreview().apply { returnTo = it } }
+        /**
+         * A screen that is made anew forgets the city, but not where to go back to. It goes on counting, or
+         * the next city would open where the last one had been scrolled to.
+         */
+        val Saver = listSaver<CityPreview, Any?>(
+            save = { listOf(it.returnTo, it.visit) },
+            restore = { (returnTo, visit) ->
+                CityPreview().also {
+                    it.returnTo = returnTo as String?
+                    it.visit = visit as Int
+                }
+            }
         )
     }
 }
