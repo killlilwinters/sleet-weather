@@ -895,7 +895,12 @@ internal fun Phase1ShowcaseScreen(
                                             if (if (isArranging) cardLayout.isStandard else mapLocations.isEmpty()) disabled()
                                         }
                                 ) {
-                                    DockIcons("map", "restore", isFaint = cardLayout.isStandard) { arranging }
+                                    DockIcons(
+                                        usual = "map",
+                                        arranging = "restore",
+                                        isFaint = cardLayout.isStandard,
+                                        usualAlpha = if (mapLocations.isEmpty()) 0.4f else 1f
+                                    ) { arranging }
                                 }
 
                                 FreezableGlassCircleButton(

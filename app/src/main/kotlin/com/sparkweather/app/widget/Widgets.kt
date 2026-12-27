@@ -373,7 +373,7 @@ internal object Widgets {
     }
 
     /** Why there is no weather to show at all, or null. */
-    fun problem(context: Context, cityId: String?, location: SavedLocation?, strings: AppStrings): WidgetContent.Message? {
+    suspend fun problem(context: Context, cityId: String?, location: SavedLocation?, strings: AppStrings): WidgetContent.Message? {
         if (cityId == null) {
             return WidgetContent.Message(strings.get(R.string.widget_app_name), strings.get(R.string.widget_choose_city))
         }
@@ -381,8 +381,10 @@ internal object Widgets {
             return WidgetContent.Message(strings.get(R.string.widget_city_removed), strings.get(R.string.widget_choose_another))
         }
         if (location?.isLocated == true) return null
-        // With the location off there is no such place in the list
-        if (location == null || !DeviceLocationProvider(context).hasLocationPermission()) {
+        // With the location off there is no such place in the list, except for a widget that is being set up
+        if (location == null || !DeviceLocationProvider(context).hasLocationPermission() ||
+            PreferencesRepository(context).locationAnswers()?.isTurnedOff == true
+        ) {
             return WidgetContent.Message(
                 strings.get(R.string.widget_location_off),
                 strings.get(R.string.widget_location_off_detail)

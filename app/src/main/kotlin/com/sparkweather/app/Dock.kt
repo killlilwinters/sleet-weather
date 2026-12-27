@@ -99,8 +99,8 @@ internal const val DockTurnMs = 180
 
 /** The icon of a dock button, [usual], and the one it has while cards are arranged, which [turned] fades between. */
 @Composable
-internal fun DockIcons(usual: String, arranging: String, isFaint: Boolean = false, turned: () -> Float) {
-    PixelTinyIcon(type = usual, modifier = Modifier.size(24.dp).graphicsLayer { alpha = (1f - 2f * turned()).coerceIn(0f, 1f) })
+internal fun DockIcons(usual: String, arranging: String, isFaint: Boolean = false, usualAlpha: Float = 1f, turned: () -> Float) {
+    PixelTinyIcon(type = usual, modifier = Modifier.size(24.dp).graphicsLayer { alpha = usualAlpha * (1f - 2f * turned()).coerceIn(0f, 1f) })
     PixelTinyIcon(
         type = arranging,
         tint = if (isFaint) PixelWeatherPalette.TextFaint else PixelWeatherPalette.TextPrimary,
