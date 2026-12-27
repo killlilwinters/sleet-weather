@@ -13,12 +13,12 @@ import java.util.zip.CRC32
 
 /**
  * The film of each widget on disk. Android forgets what widgets show when the phone starts and when the app
- * is updated, and with this they move again at once. It is not in the cache, which Android empties when room
- * is short: just such a phone takes longest to make a film. Nor is it backed up, as another phone has other
- * widgets.
+ * is updated, and with this they move again at once. All of it is in the cache, as it can be made again from
+ * what is stored: Android or the user may empty that at any moment, and a widget without its film then says
+ * that it is being made.
  */
 internal class FilmArchive(private val folder: File) {
-    constructor(context: Context) : this(File(context.noBackupFilesDir, "films"))
+    constructor(context: Context) : this(File(context.cacheDir, "widget_films"))
 
     private fun file(widgetId: Int) = File(folder, "$widgetId$FILM")
 

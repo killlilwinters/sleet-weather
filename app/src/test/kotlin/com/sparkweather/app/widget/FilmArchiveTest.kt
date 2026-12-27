@@ -126,6 +126,27 @@ class FilmArchiveTest {
     }
 
     @Test
+    fun theCacheMayBeEmptiedAtAnyMoment() {
+        archive.write(1, roll(), setOf(1))
+        val part = archive.part(1, key = 7)
+        part.add(0, listOf(bytes(0)))
+        folder.deleteRecursively()
+        assertFalse(archive.has(1))
+        assertNull(archive.read(1))
+        part.add(1, listOf(bytes(1)))
+        assertEquals(0, archive.part(1, key = 7).frames.size)
+        archive.write(1, roll(content = 6), setOf(1))
+        assertSame(roll(content = 6), archive.read(1))
+
+        // Only the file, while the film is being made
+        val next = archive.part(1, key = 8)
+        next.add(0, listOf(bytes(0)))
+        folder.listFiles().orEmpty().filter { it.name.startsWith("1-") }.forEach(File::delete)
+        next.add(1, listOf(bytes(1)))
+        assertEquals(0, archive.part(1, key = 8).frames.size)
+    }
+
+    @Test
     fun partsOfTwoFilmsNeverMix() {
         archive.part(7, 1).add(0, listOf(bytes(0)))
         assertTrue("other weather", archive.part(7, 2).frames.isEmpty())
