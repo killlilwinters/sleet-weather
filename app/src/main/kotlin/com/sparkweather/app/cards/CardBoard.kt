@@ -123,6 +123,8 @@ internal class BoardCard(val card: PageCard, size: CardSize, private val board: 
     /** The width of the glass. Read it only where it is drawn. */
     val widthNow: Float get() = if (frame.isLive) frame.widthPx else if (size.columns == 2) fullPx.toFloat() else cellPx.toFloat()
 
+    val isFixed: Boolean get() = board.isFixed
+
     fun resizeTo(size: CardSize) = board.resize(card, size)
 
     /** One step up (-1) or down (1). Gives the card's new place among how many, or null if there was no further to go. */
@@ -196,6 +198,9 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
 
     /** The user has made these rows, and [moved] is the card that was in hand. */
     var onArranged: (List<SizedCard>, moved: PageCard) -> Unit = { _, _ -> }
+
+    /** The page of a city that is only looked at: nothing on it changes the order of all cities. */
+    var isFixed = false
 
     private var hand: Hand? = null
     private val marksValue = SpringValue(0f)

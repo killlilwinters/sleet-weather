@@ -106,7 +106,7 @@ internal fun CityPage(
     val parts = assembly.parts(isScrolled = { scroll.value > 0 })
         .coerceAtMost(if (hasWeather) PageAssembly.COMPLETE else PagePlan.HEADER)
 
-    val board = remember(scroll) { CardBoard(content.rows, scroll) }
+    val board = remember(scroll) { CardBoard(content.rows, scroll).also { it.isFixed = visit > 0 } }
     val view = LocalView.current
     val dockTop = with(LocalDensity.current) { windowHeight - Dock.cover(navigationBar).toPx() }
     val arranged by rememberUpdatedState { cards: List<SizedCard>, moved: PageCard -> onArrange(content.toStore(cards), moved) }
