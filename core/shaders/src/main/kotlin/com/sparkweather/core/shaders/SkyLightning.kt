@@ -157,6 +157,11 @@ internal class SkyLightning(hasBolts: Boolean = true) {
         }
     }
 
+    /** The clouds are others from now on, and what was made for the old ones is of no use. */
+    fun startAnew() {
+        lastTime = Float.NaN
+    }
+
     /** Sets the light of the moment on a sky made [withStrikes]. */
     fun applyTo(shader: RuntimeShader, has: StrikeInputs) {
         val strike = current

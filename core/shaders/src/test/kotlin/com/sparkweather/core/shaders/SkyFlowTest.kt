@@ -64,4 +64,21 @@ class SkyFlowTest {
             snowBefore = flow.snowAcross to flow.snowDown
         }
     }
+
+    @Test
+    fun `a sky goes on with the clouds of another at its own pace`() {
+        val card = SkyFlow()
+        val page = SkyFlow()
+        card.advance(400f, wind = 0.3f, precip = 0f)
+        page.advance(2f, wind = 0.3f, precip = 0f)
+        page.goOnFrom(card.clouds)
+        // Painted anew at the same moment
+        page.advance(2f, wind = 0.3f, precip = 0f)
+        assertEquals(card.clouds, page.clouds, 0f)
+        for (i in 1..30) {
+            card.advance(400f + i / 30f, wind = 0.3f, precip = 0f)
+            page.advance(2f + i / 30f, wind = 0.3f, precip = 0f)
+        }
+        assertEquals(card.clouds, page.clouds, 1e-3f)
+    }
 }

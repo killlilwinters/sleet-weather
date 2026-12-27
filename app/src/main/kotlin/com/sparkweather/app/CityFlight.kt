@@ -140,11 +140,15 @@ internal object FlightMotion {
     /** The text of the card is gone before the page's own comes out from under its sky. */
     fun cardTextAlpha(t: Float): Float = smoothStep(0.70f, 0.96f, t)
 
-    /** Hides the page for the first two frames, in which its sky is painted. */
-    fun cardSkyAlpha(t: Float): Float = smoothStep(0.44f, 0.86f, t)
+    /**
+     * How far the sky is from what the card shows of it to what the page does. It is there by the time the
+     * page can be seen through it: both then have the same clouds and the same sun in the same place, and
+     * only the page's text and cards seem to come out.
+     */
+    fun skyShare(t: Float): Float = 1f - smoothStep(0.60f, 1f, t)
 
-    /** The sun or moon of the card is on the page's by the time that can be seen through the card's sky. */
-    fun discShare(t: Float): Float = 1f - smoothStep(0.66f, 0.98f, t)
+    /** Hides the page for the first frames, in which its sky is painted. */
+    fun cardSkyAlpha(t: Float): Float = smoothStep(0.30f, 0.72f, t)
 
     fun borderAlpha(t: Float): Float = smoothStep(0.55f, 1f, t)
 

@@ -144,6 +144,7 @@ import com.sparkweather.core.shaders.PixelLiquidGlassControl
 import com.sparkweather.core.shaders.PixelLiquidGlassPanel
 import com.sparkweather.core.shaders.PixelLiquidGlassSlider
 import com.sparkweather.core.shaders.RecordedBackdropProvider
+import com.sparkweather.core.shaders.SkyHandover
 import com.sparkweather.core.shaders.ScreenGravity
 import com.sparkweather.core.shaders.rememberScreenGravity
 import com.sparkweather.core.shaders.recordBackdropOnce
@@ -617,6 +618,7 @@ internal fun Phase1ShowcaseScreen(
             }
         }
     }
+    val skyHandover = remember { SkyHandover() }
     val lightning = remember(pagerState, thunder) {
         LightningControl().apply {
             mayBeFelt = {
@@ -707,7 +709,8 @@ internal fun Phase1ShowcaseScreen(
                 onAddCity = { addCity(it.asPlace()) },
                 isLookingAt = { preview.city != null },
                 onOpenLab = { showTuningDrawer = true },
-                awaitDetailBuilt = assemblies::awaitDone
+                awaitDetailBuilt = assemblies::awaitDone,
+                skyHandover = skyHandover
             ) { pinchProgress ->
                 val stretch = rememberSceneStretch()
                 HoistedBackdropHost(
@@ -720,6 +723,7 @@ internal fun Phase1ShowcaseScreen(
                     isMoving = { pagerState.isScrollInProgress || mapMorph.isOnItsWay || transitionState.isUnsettled },
                     isFading = { mapMorph.isPageFaded },
                     isFlying = { transitionState.isFlying },
+                    isCovered = { transitionState.paintsSky },
                     skyAim = pagerSky,
                     gravity = gravity,
                     gravityEffects = prefs.gravityEffects,
@@ -727,6 +731,7 @@ internal fun Phase1ShowcaseScreen(
                     compassEffects = prefs.compassEffects && (gravity.hasCompass || labPose != null),
                     stretch = stretch,
                     lightning = lightning,
+                    handover = skyHandover,
                     scrollableContent = {
                         // White text over a bright daytime sky needs the sky turned down
                         if (accessibility.increaseContrast) {

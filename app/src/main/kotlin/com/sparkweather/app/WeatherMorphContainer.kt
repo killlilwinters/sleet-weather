@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -60,10 +61,13 @@ import com.sparkweather.core.model.GeocodingResult
 import com.sparkweather.core.model.SavedLocation
 import com.sparkweather.core.model.WeatherSceneState
 import com.sparkweather.core.model.WeatherSnapshot
-import com.sparkweather.core.shaders.CitySkyFlight
-import com.sparkweather.core.shaders.DiscAim
+import com.sparkweather.core.shaders.CitySkies
+import com.sparkweather.core.shaders.HdrLight
+import com.sparkweather.core.shaders.KeepCitySky
+import com.sparkweather.core.shaders.LocalAccessibilityStyle
 import com.sparkweather.core.shaders.LocalHdrLight
 import com.sparkweather.core.shaders.PrecipitationWarmUp
+import com.sparkweather.core.shaders.SkyHandover
 import com.sparkweather.core.shaders.rememberCitySkies
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -198,28 +202,11 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
     /** The card of [id] is in the air, and its place in the list empty. */
     fun isAway(id: String): Boolean = isUnsettled && !isFading && !isSheet && (id == activeCityId || id == leavingId)
 
-    private val discGeometry = FlightGeometry()
-
-    /** Where the page's sun or moon is on the card of [id], see [CitySkyFlight]. */
-    fun aimDisc(id: String, card: Size, into: DiscAim) {
-        if (!isAway(id) || card.width < 1f || viewport.width < 1f) return
-        val isLeaving = id != activeCityId
-        val t = if (isLeaving) leavingT else morphT
-        if (FlightMotion.cardSkyAlpha(t) <= 0f && !isLeaving) return // Not in sight: nothing to paint
-        into.share = FlightMotion.discShare(t)
-        if (into.share <= 0f) return
-        if (isLeaving) {
-            poseLeaving(discGeometry, leavingRect ?: return, 0f, 0f)
-        } else {
-            discGeometry.update(this, targetRect, 0f, 0f)
-        }
-        val scale = discGeometry.cardSkyScale(card.width, card.height)
-        into.across = discGeometry.width / (scale * card.width)
-        into.down = viewport.height * discGeometry.width / (viewport.width * scale)
-    }
-
     /** True while the page flies by itself, and not under a finger or in a cross-fade. */
     val isFlying: Boolean get() = isUnsettled && !isPinching && !isFading
+
+    /** True while the sky of a flying card is painted over the page's. All other skies stand still for that. */
+    val paintsSky: Boolean get() = inMotion && !isFading && !isSheet && !isPinching && FlightMotion.cardSkyAlpha(morphT) > 0f
 
     /**
      * Fades the dock under a pinch. A flight leaves it alone: it is a part of the page there, which the
@@ -227,12 +214,17 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
      */
     fun pinchProgress(): Float = ((1f - pinchScale) / 0.35f).coerceIn(0f, 1f)
 
+    /** Keeps the clouds the same on a city's card and its page, see [SkyHandover]. Null where nothing is drawn. */
+    var skies: CitySkies? = null
+
     suspend fun closeToLocations(cityId: String) {
+        if (!inMotion) skies?.takeFromPage(cityId)
         activeCityId = cityId
         settle(toCard = true, isReleased = false)
     }
 
     suspend fun openFromCard(cityId: String) {
+        if (!inMotion || isSheet || cityId != activeCityId) skies?.giveToPage(cityId)
         // Redirecting to another city mid-flight: that card is still sitting in its slot, unless it is
         // the one that was let go before
         if (cityId != activeCityId || isSheet) {
@@ -353,6 +345,7 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
         velX = 0f
         velY = 0f
         velTurn = 0f
+        if (!inMotion) skies?.takeFromPage(activeCityId)
         isPinching = true
         inMotion = true
         isSwelling = false
@@ -630,6 +623,8 @@ internal fun WeatherMorphHost(
     sceneOf: (SavedLocation, WeatherSnapshot?) -> WeatherSceneState,
     /** True while a sheet lies over the list: its skies then stand still. */
     isListCovered: () -> Boolean,
+    /** Shared with the sky of the page. */
+    skyHandover: SkyHandover,
     detailContent: @Composable (pinchProgress: () -> Float) -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -645,12 +640,14 @@ internal fun WeatherMorphHost(
     val rehearsal = rememberFlightRehearsal()
     val citySkies = rememberCitySkies(
         // Still behind a sheet that slides over them, so that the list is one picture meanwhile
-        isRunning = { transitionState.isShowingLocations && !transitionState.isSheet && !isListCovered() },
-        isMoving = { transitionState.isUnsettled || listState.isScrollInProgress }
+        isRunning = { transitionState.isShowingLocations && !transitionState.isSheet && !isListCovered() && !transitionState.paintsSky },
+        isMoving = { transitionState.isUnsettled || listState.isScrollInProgress },
+        handover = skyHandover
     )
-    val cardFlight = remember(transitionState) {
-        CitySkyFlight { id, card, into -> transitionState.aimDisc(id, card, into) }
-    }
+    SideEffect { transitionState.skies = citySkies }
+    val hdr = LocalHdrLight.current
+    val isStill = LocalAccessibilityStyle.current.reduceMotion
+    val skyBrush = remember(citySkies, hdr, isStill, pixelSizePx) { FlightSky(citySkies, hdr, isStill, pixelSizePx) }
     val listSkies = remember(citySkies, sceneOf) { ListSkies(citySkies, sceneOf) }
     val currentActiveId = rememberUpdatedState(activeLocation.id)
     val onCardBoundsChanged = remember(transitionState) {
@@ -707,16 +704,19 @@ internal fun WeatherMorphHost(
             // On the untransformed parent, so pinch coordinates never move with the view
             .twoFingerPinchToClose(transitionState, scope) { currentActiveId.value }
     ) {
-        // Source of the flying card: bottom-most, exact slot size, never drawn in place. The sky and the
-        // text are two pictures, because the sky grows with the flight and the text does not
+        // Source of the flying card's text: bottom-most, exact slot size, never drawn in place. Its sky is
+        // painted for every frame of the flight, see FlightSky
         // There are two of them, so that a city on its way home keeps its own when another is tapped
         val leaving = transitionState.leavingId?.let { id -> locations.find { it.id == id } }
         cards.forEachIndexed { turn, card ->
             val location = if (turn == transitionState.turnOfCard) activeLocation else leaving
             if (location != null) {
-                FlyingCardSource(card.sky) {
-                    CityCardSky(location, snapshots[location.id], pixelSizePx, listSkies, Modifier.fillMaxSize(), cardFlight)
+                val scene = remember(listSkies, location, snapshots[location.id]) { sceneOf(location, snapshots[location.id]) }
+                SideEffect {
+                    card.id = location.id
+                    card.scene = scene
                 }
+                KeepCitySky(citySkies, location.id)
                 FlyingCardSource(card.text) {
                     CityCardText(
                         location = location,
@@ -795,21 +795,35 @@ internal fun WeatherMorphHost(
                 .graphicsLayer { }
                 .drawBehind {
                     val card = cards[transitionState.turnOfCard]
-                    val isRehearsal = drawRehearsal(rehearsal, transitionState, geometry, detailLayer, card)
-                    drawFlight(transitionState, geometry, detailLayer, card, cards[1 - transitionState.turnOfCard], isRehearsal)
+                    val isRehearsal = drawRehearsal(rehearsal, transitionState, geometry, detailLayer, card, skyBrush)
+                    drawFlight(transitionState, geometry, detailLayer, card, cards[1 - transitionState.turnOfCard], skyBrush, isRehearsal)
                 }
         )
     }
 }
 
-/** The two pictures of a card in flight. The sky's carries light, like the page's. */
-private class FlyingCard(val sky: GraphicsLayer, val text: GraphicsLayer)
+/** A card in flight: the picture of its text, and whose sky it has. */
+@Stable
+private class FlyingCard(val text: GraphicsLayer) {
+    var id by mutableStateOf("")
+    var scene by mutableStateOf<WeatherSceneState?>(null)
+}
+
+/** Paints the sky between a card and its page, see [CitySkies.inFlight]. */
+private class FlightSky(private val skies: CitySkies, private val hdr: HdrLight, private val isStill: Boolean, private val pixelSizePx: Float) {
+    /** Null for a city that has gone meanwhile. */
+    fun DrawScope.of(card: FlyingCard, geometry: FlightGeometry, t: Float, slot: Rect, hasPage: Boolean): GraphicsLayer? {
+        val scene = card.scene ?: return null
+        return with(skies) {
+            inFlight(card.id, scene, FlightMotion.skyShare(t), slot.size, size, Size(geometry.width, geometry.height), pixelSizePx, isStill, hdr, hasPage)
+        }
+    }
+}
 
 @Composable
 private fun rememberFlyingCard(): FlyingCard {
-    val sky = key(LocalHdrLight.current.layerEpoch) { rememberGraphicsLayer() }
     val text = rememberGraphicsLayer()
-    return remember(sky, text) { FlyingCard(sky, text) }
+    return remember(text) { FlyingCard(text) }
 }
 
 @Composable
@@ -838,12 +852,6 @@ internal class FlightGeometry {
     var width = 0f
     var height = 0f
     var cornerPx = 0f
-
-    /**
-     * The card's sky fills the container at any height, so it comes closer as that grows. When it is as
-     * high as the page's own, its clouds are as large as well.
-     */
-    fun cardSkyScale(cardWidth: Float, cardHeight: Float): Float = maxOf(width / cardWidth, height / cardHeight)
 
     /** Nothing but the page is to be seen, as far as an eye can tell. */
     fun isPage(full: Size): Boolean = centerX - width * 0.5f < PAGE_WITHIN_PX && centerX + width * 0.5f > full.width - PAGE_WITHIN_PX &&
@@ -877,6 +885,7 @@ private fun DrawScope.drawFlight(
     detailLayer: GraphicsLayer,
     card: FlyingCard,
     leavingCard: FlyingCard,
+    sky: FlightSky,
     isCardTaken: Boolean
 ) {
     val slot = state.targetRect
@@ -906,7 +915,7 @@ private fun DrawScope.drawFlight(
     state.leavingRect?.let { home ->
         // The page belongs to the next city by now, so the sky of this one's card hides it all the way
         state.poseLeaving(geometry, home, fullCornerPx = 40.dp.toPx(), cardCornerPx = CityCardCorner.toPx())
-        drawCard(leavingCard, geometry, state.leavingT, state.leavingTurnDeg, home, skyAlpha = 1f)
+        drawCard(leavingCard, sky, geometry, state.leavingT, state.leavingTurnDeg, home, skyAlpha = 1f, hasPage = false)
     }
     geometry.update(state, slot, fullCornerPx = 40.dp.toPx(), cardCornerPx = CityCardCorner.toPx())
     if (state.isFlying && state.pinchRotationDeg == 0f && geometry.isPage(size)) {
@@ -917,7 +926,7 @@ private fun DrawScope.drawFlight(
         drawUnseen(card)
         return
     }
-    drawPose(state.morphT, state.pinchRotationDeg, slot, geometry, detailLayer, card)
+    drawPose(state.morphT, state.pinchRotationDeg, slot, geometry, detailLayer, card, sky)
 }
 
 private fun DrawScope.drawPose(
@@ -926,29 +935,32 @@ private fun DrawScope.drawPose(
     slot: Rect,
     geometry: FlightGeometry,
     detailLayer: GraphicsLayer,
-    card: FlyingCard
+    card: FlyingCard,
+    sky: FlightSky
 ) {
     // The page keeps its proportions, pinned to the container's top edge and clipped by its height:
     // text is never squashed while the container changes aspect ratio.
     val skyAlpha = FlightMotion.cardSkyAlpha(t)
     detailLayer.applyPose(geometry, turn, size.width, size.height, geometry.width / size.width, if (skyAlpha < 1f) 1f else 0f)
     drawLayer(detailLayer)
-    drawCard(card, geometry, t, turn, slot, skyAlpha)
+    drawCard(card, sky, geometry, t, turn, slot, skyAlpha)
 }
 
-private fun DrawScope.drawCard(card: FlyingCard, geometry: FlightGeometry, t: Float, turn: Float, slot: Rect, skyAlpha: Float) {
-    val skyScale = geometry.cardSkyScale(slot.width, slot.height)
-    card.sky.applyPose(geometry, turn, slot.width, slot.height, skyScale, skyAlpha)
-    drawLayer(card.sky)
+private fun DrawScope.drawCard(card: FlyingCard, sky: FlightSky, geometry: FlightGeometry, t: Float, turn: Float, slot: Rect, skyAlpha: Float, hasPage: Boolean = true) {
+    if (skyAlpha > 0f) {
+        with(sky) { of(card, geometry, t, slot, hasPage) }?.let { picture ->
+            val width = picture.size.width.toFloat()
+            picture.applyPose(geometry, turn, width, picture.size.height.toFloat(), geometry.width / width, skyAlpha)
+            drawLayer(picture)
+        }
+    }
     card.text.applyPose(geometry, turn, slot.width, slot.height, geometry.width / slot.width, FlightMotion.cardTextAlpha(t))
     drawLayer(card.text)
     drawCardBorder(geometry, turn, FlightMotion.borderAlpha(t))
 }
 
-/** Keeps the pictures of [card] in the render tree. */
+/** Keeps the picture of [card] in the render tree. */
 private fun DrawScope.drawUnseen(card: FlyingCard) {
-    card.sky.alpha = 0f
-    drawLayer(card.sky)
     card.text.alpha = 0f
     drawLayer(card.text)
 }
@@ -1003,7 +1015,8 @@ private fun DrawScope.drawRehearsal(
     state: WeatherTransitionState,
     geometry: FlightGeometry,
     detailLayer: GraphicsLayer,
-    flyingCard: FlyingCard
+    flyingCard: FlyingCard,
+    sky: FlightSky
 ): Boolean {
     val scene = rehearsal.current ?: return false
     val card = state.targetRect
@@ -1022,7 +1035,7 @@ private fun DrawScope.drawRehearsal(
         drawLayer(rehearsal.stage)
         return false
     }
-    drawPose(scene.t, scene.turn, slot, geometry, rehearsal.stage, flyingCard)
+    drawPose(scene.t, scene.turn, slot, geometry, rehearsal.stage, flyingCard, sky)
     return true
 }
 

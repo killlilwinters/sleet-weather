@@ -4,10 +4,15 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.RuntimeShader
 import android.graphics.Shader
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import com.sparkweather.core.model.PixelScale
 import com.sparkweather.core.model.WeatherSceneState
 import kotlin.math.abs
@@ -462,7 +467,7 @@ internal val SDR_SKY_AGSL = WEATHER_SKY_AGSL.replace(EMIT_AGSL, "float3 emit(flo
 const val FALL_UNIT_PX = 5f
 
 /** One compiled sky. [hasStrikes] if it was made [withStrikes]. */
-internal class SkyProgram(agsl: String, val hasStrikes: Boolean = false) {
+internal class SkyProgram(agsl: String, val hasStrikes: Boolean = false, val isCard: Boolean = false) {
     val shader = hdrAwareShader(agsl, rawInputs = setOf("uStars", "uStrikeLight", "uBoltCells"))
     val brush = ShaderBrush(shader)
     private var stars: BitmapShader? = null
@@ -481,13 +486,15 @@ internal class SkyProgram(agsl: String, val hasStrikes: Boolean = false) {
  * The compiled skies: SDR and HDR, each with and without lightning, made when first needed. Skies
  * that come in numbers share one, see [CitySkies]: each sets all it has right before it draws.
  */
-internal class SkyPrograms(change: (String) -> String = { it }) {
-    private val sdr by lazy(LazyThreadSafetyMode.NONE) { SkyProgram(change(SDR_SKY_AGSL)) }
-    private val hdr by lazy(LazyThreadSafetyMode.NONE) { SkyProgram(change(WEATHER_SKY_AGSL)) }
+internal class SkyPrograms(isCard: Boolean = false) {
+    private val change: (String) -> String = if (isCard) ::asCardSky else { sky -> sky }
+
+    private val sdr by lazy(LazyThreadSafetyMode.NONE) { SkyProgram(change(SDR_SKY_AGSL), isCard = isCard) }
+    private val hdr by lazy(LazyThreadSafetyMode.NONE) { SkyProgram(change(WEATHER_SKY_AGSL), isCard = isCard) }
 
     // The same skies with lightning in them, drawn only while something is lit
-    private val sdrStrikes by lazy(LazyThreadSafetyMode.NONE) { SkyProgram(withStrikes(change(SDR_SKY_AGSL)), hasStrikes = true) }
-    private val hdrStrikes by lazy(LazyThreadSafetyMode.NONE) { SkyProgram(withStrikes(change(WEATHER_SKY_AGSL)), hasStrikes = true) }
+    private val sdrStrikes by lazy(LazyThreadSafetyMode.NONE) { SkyProgram(withStrikes(change(SDR_SKY_AGSL)), hasStrikes = true, isCard = isCard) }
+    private val hdrStrikes by lazy(LazyThreadSafetyMode.NONE) { SkyProgram(withStrikes(change(WEATHER_SKY_AGSL)), hasStrikes = true, isCard = isCard) }
     private val areStrikesWarm = BooleanArray(2)
 
     /**
@@ -538,6 +545,12 @@ internal class SkyFlow {
     var rainNearer = 0f
         private set
     private var at = Float.NaN
+    private var taken = Float.NaN
+
+    /** The next picture has the clouds of another sky, [clouds], and goes on from there. */
+    fun goOnFrom(clouds: Float) {
+        taken = clouds
+    }
 
     /**
      * The sky at [t] seconds. Rain and snow fall along ([rainX], [rainY]) and ([snowX], [snowY]), see
@@ -580,6 +593,10 @@ internal class SkyFlow {
             snowWind += dt * snowWindSpeed
             rainNearer += dt * towards * RAIN_ARRIVES_PER_S
         }
+        if (!taken.isNaN()) {
+            clouds = taken
+            taken = Float.NaN
+        }
         at = t
     }
 
@@ -595,12 +612,66 @@ internal class SkyFlow {
     }
 }
 
+/**
+ * A sky on its way between a card and the full screen: how much of it is seen, and with how large
+ * clouds. At a [share] of 0 it is the card's, at 1 the page's, cell for cell.
+ */
+internal class SkyView {
+    var share = 0f
+
+    /** All of this sky, in cells. The picture may show less of it. */
+    var gridW = 1f
+    var gridH = 1f
+
+    /** The sky of the page, whose stars it has in the end. */
+    var pageStars: SkyHandover? = null
+}
+
+/**
+ * Ties the sky of the main screen to those of the city list, so that a city has the same clouds on its
+ * card and on its page: whichever of the two is opened goes on with the clouds of the other.
+ */
+@Stable
+class SkyHandover {
+    internal var stars: WeatherSkyShaderHolder? = null
+
+    /** Counts what the page is given, for the draw that shows it. */
+    internal var revision by mutableIntStateOf(0)
+        private set
+    private var clouds = Float.NaN
+
+    /** The sky of the page as it is on the screen, one pixel to a cell, and whether it is that of a scene. */
+    internal var picture: GraphicsLayer? = null
+    internal var isAt: (WeatherSceneState) -> Boolean = { false }
+
+    internal val pageClouds: Float get() = stars?.clouds ?: Float.NaN
+
+    internal fun giveToPage(clouds: Float) {
+        // A flight that only turns round has the same ones: nothing to paint anew
+        if (abs(clouds - pageClouds) < SAME_CLOUDS) return
+        this.clouds = clouds
+        revision++
+    }
+
+    internal fun applyTo(page: WeatherSkyShaderHolder) {
+        if (!clouds.isNaN()) page.takeClouds(clouds)
+        clouds = Float.NaN
+    }
+
+    private companion object {
+        /** About a cell. */
+        const val SAME_CLOUDS = 0.006f
+    }
+}
+
 class WeatherSkyShaderHolder internal constructor(
     hasLightning: Boolean,
     private val programs: SkyPrograms,
     /** Another sky, other stars. */
     private val starSeed: Int = StarField.SEED,
-    hasBolts: Boolean = true
+    hasBolts: Boolean = true,
+    /** How its stars go on past the last row and column, where more of the sky is shown than it was made for. */
+    private val starTiles: Shader.TileMode = Shader.TileMode.CLAMP
 ) {
     constructor(
         /** False for a sky that only ever shows one moment, such as a preview: nothing is made ready for lightning. */
@@ -613,7 +684,8 @@ class WeatherSkyShaderHolder internal constructor(
     /** The brightest things in the sky, for the glass in front of it. */
     val lights = SkyLights()
     private var stars: StarField? = null
-    private var starMap: BitmapShader? = null
+    internal var starMap: BitmapShader? = null
+        private set
     private val lightning = if (hasLightning) SkyLightning(hasBolts) else null
 
     /** What the screen has to say about lightning, see [LightningControl]. */
@@ -621,6 +693,15 @@ class WeatherSkyShaderHolder internal constructor(
         get() = lightning?.control
         set(value) { lightning?.control = value }
     private val flow = SkyFlow()
+
+    /** How far the clouds have come, see [SkyFlow]. */
+    internal val clouds: Float get() = flow.clouds
+
+    /** The next picture has [clouds] of another sky. A strike that was made for its own is given up. */
+    internal fun takeClouds(clouds: Float) {
+        flow.goOnFrom(clouds)
+        lightning?.startAnew()
+    }
     private val ofScene = SkyFrame()
 
     /** Scattered once per grid size. */
@@ -633,7 +714,7 @@ class WeatherSkyShaderHolder internal constructor(
                 if (width * height < KEPT_WITH_GPU_FROM) map else map.copy(Bitmap.Config.HARDWARE, false) ?: map
             }
             // A buffer, not a picture: raw values, one per cell
-            starMap = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            starMap = BitmapShader(bitmap, starTiles, starTiles)
         }
 
     private companion object {
@@ -642,6 +723,7 @@ class WeatherSkyShaderHolder internal constructor(
     }
 
     private var prepared: SkyProgram? = null
+    private var view: SkyView? = null
 
     // What the lights of the prepared sky are made from, kept until that sky is shown
     private val preparedFrame = SkyFrame()
@@ -706,8 +788,11 @@ class WeatherSkyShaderHolder internal constructor(
         /** The share of the fall that comes out of the picture, see [DropTilt]. */
         towards: Float = 0f,
         /** False where the rain and snow are those around the viewer, see [FallAround], and not the sky's own. */
-        falls: Boolean = true
+        falls: Boolean = true,
+        /** Another part of this sky than all of its [gridW] by [gridH] cells. Only for the sky of a card. */
+        view: SkyView? = null
     ) {
+        this.view = view
         val field = starField(gridW.toInt(), gridH.toInt())
         events.advance(timeSeconds, field, isStill)
         flow.advance(
@@ -755,7 +840,18 @@ class WeatherSkyShaderHolder internal constructor(
         val (flareA, flareB) = events.flares
         val fall = events.fallingStar
         val shader = sky.shader
-        starMap?.let(sky::setStars)
+        val view = view
+        val otherStars = view?.takeIf { it.share > 0.5f }?.pageStars?.stars
+        (otherStars?.starMap ?: starMap)?.let(sky::setStars)
+        if (sky.isCard) {
+            val share = view?.share ?: 0f
+            shader.setFloatUniform("uLit", maxOf(frame.discShown, share))
+            // The stars of the card are gone before those of the page come out
+            shader.setFloatUniform("uStarLight", if (view != null && share > 0.5f && otherStars == null) 0f else abs(1f - 2f * share))
+            // What falls on the page falls by itself, and is not a part of this picture. So it stays
+            // here until the page is about to show through, or a dark sky would be bare for a moment
+            shader.setFloatUniform("uFallLight", 1f - share * share * share * share)
+        }
         shader.setFloatUniform(
             "uEmission",
             LightLevel.shown(if (frame.discIsSun) LightLevel.SUN else LightLevel.MOON, calm, preparedIntensity),
@@ -770,7 +866,7 @@ class WeatherSkyShaderHolder internal constructor(
         shader.setFloatUniform("uFlareB", flareB.x, flareB.y, flareB.light)
         shader.setFloatUniform("uFallingStar", fall.x, fall.y, fall.dirX, fall.dirY)
         shader.setFloatUniform("uFallingTail", fall.tail, fall.light)
-        shader.setFloatUniform("uResolution", gridW, gridH)
+        shader.setFloatUniform("uResolution", view?.gridW ?: gridW, view?.gridH ?: gridH)
         shader.setFloatUniform("uTime", timeSeconds)
         shader.setFloatUniform("uUnit", pixelSizePx / FALL_UNIT_PX)
         shader.setFloatUniform("uCloudFlow", flow.clouds)
