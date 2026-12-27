@@ -3,6 +3,7 @@ package com.sparkweather.core.shaders
 import android.graphics.RenderEffect
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -36,7 +38,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.toArgb
@@ -163,16 +169,21 @@ class GlassTouchState {
     /** How far the finger has moved since it landed. */
     var drag by mutableStateOf(Offset.Zero)
         internal set
+
+    /**
+     * Where the tracked area is in the root. Kept here because the gesture outlives the modifier that made
+     * it: held by that, it stayed at the first place when glass moved or grew, and so did the light.
+     */
+    internal var areaOrigin = Offset.Zero
 }
 
 /** Follows the finger for the glass without consuming anything, so clicks and scrolling still work. */
-fun Modifier.trackGlassTouch(state: GlassTouchState): Modifier {
-    var origin = Offset.Zero
-    return onGloballyPositioned { origin = it.positionInRoot() }
+fun Modifier.trackGlassTouch(state: GlassTouchState): Modifier =
+    onGloballyPositioned { state.areaOrigin = it.positionInRoot() }
         .pointerInput(state) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                state.position = origin + down.position
+                state.position = state.areaOrigin + down.position
                 state.drag = Offset.Zero
                 state.isPressed = true
                 try {
@@ -181,7 +192,7 @@ fun Modifier.trackGlassTouch(state: GlassTouchState): Modifier {
                         val event = awaitPointerEvent(PointerEventPass.Final)
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) break
-                        state.position = origin + change.position
+                        state.position = state.areaOrigin + change.position
                         state.drag = change.position - down.position
                     }
                 } finally {
@@ -190,7 +201,6 @@ fun Modifier.trackGlassTouch(state: GlassTouchState): Modifier {
                 }
             }
         }
-}
 
 private val PullSpring = spring<Float>(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium)
 
@@ -309,6 +319,9 @@ fun PixelLiquidGlassControl(
  * Thick glass that carries text: menus, result lists and drawers. The backdrop is frosted before it
  * is refracted and its brightness is capped, so colours and shapes come through and bend at the rim
  * while white text stays easy to read anywhere on it.
+ *
+ * With [touchGlow] it lights up under the finger and gives a little towards it, as much as a
+ * [PixelGlassControlPanel]. What a list on it scrolls by does not pull at the glass.
  */
 @Composable
 fun PixelLiquidGlassPanel(
@@ -328,6 +341,25 @@ fun PixelLiquidGlassPanel(
     val glow = light.amount
     var origin by remember { mutableStateOf(Offset.Zero) }
     val tint = (tintAmountOverride ?: LocalGlassBackdrop.current?.tintAmount ?: 0.5f).coerceIn(0f, 1f)
+    // Reduce Motion: the finger still lights the glass, but nothing stretches or swells
+    val isStill = LocalAccessibilityStyle.current.reduceMotion
+    val scrolled = remember { ScrolledUnderFinger() }
+    // On letting go, so that the next touch starts from nothing
+    LaunchedEffect(touch.isPressed) { if (!touch.isPressed) scrolled.by = Offset.Zero }
+    val pull by animateOffsetAsState(
+        targetValue = if (isStill) Offset.Zero else with(density) {
+            PanelGive.damped(if (touch.isPressed) touch.drag - scrolled.by else Offset.Zero, MAX_PULL.toPx())
+        },
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium),
+        label = "glassPanelPull"
+    )
+    val swell = animateFloatAsState(
+        targetValue = if (touch.isPressed && !isStill) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
+        label = "glassPanelSwell"
+    )
+    fun GraphicsLayerScope.stretchX() = PanelGive.stretch(pull.x, pull.y, size.width, SWELL.toPx() * swell.value)
+    fun GraphicsLayerScope.stretchY() = PanelGive.stretch(pull.y, pull.x, size.height, SWELL.toPx() * swell.value)
 
     PixelLiquidGlassSurface(
         cornerRadius = cornerRadius,
@@ -348,11 +380,48 @@ fun PixelLiquidGlassPanel(
         customTint = GlassPanelStyle.tint(tint),
         specularBoost = 0.8f,
         frostRadius = frostRadius ?: GlassPanelStyle.frost(tint),
+        visualOffset = pull * PULL_SHIFT,
         modifier = modifier
+            .then(
+                if (touchGlow) {
+                    Modifier.graphicsLayer {
+                        scaleX = stretchX()
+                        scaleY = stretchY()
+                        translationX = pull.x * PULL_SHIFT
+                        translationY = pull.y * PULL_SHIFT
+                    }
+                } else {
+                    Modifier
+                }
+            )
             .onGloballyPositioned { origin = it.positionInRoot() }
-            .then(if (touchGlow) Modifier.trackGlassTouch(touch) else Modifier),
-        content = content
-    )
+            .then(if (touchGlow) Modifier.trackGlassTouch(touch).nestedScroll(scrolled) else Modifier)
+    ) {
+        if (!touchGlow) {
+            content()
+        } else {
+            // Text keeps its shape on glass that stretches
+            Box(
+                propagateMinConstraints = true,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = 1f / stretchX()
+                    scaleY = 1f / stretchY()
+                },
+                content = content
+            )
+        }
+    }
+}
+
+/** How far a list on glass has gone along with the finger since it landed. */
+@Stable
+internal class ScrolledUnderFinger : NestedScrollConnection {
+    var by by mutableStateOf(Offset.Zero)
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (source == NestedScrollSource.UserInput) by += consumed
+        return Offset.Zero
+    }
 }
 
 /** What makes panel glass thicker than a button's. */

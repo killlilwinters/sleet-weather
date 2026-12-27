@@ -30,7 +30,7 @@
     <string name="action_try_again">다시 시도</string>
     <string name="state_loading">불러오는 중…</string>
     <string name="state_updating">업데이트 중</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">로스앤젤레스</string>
     <string name="my_location">나의 위치</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -281,6 +281,9 @@
     <string name="status_demo_preview">데모 미리보기 · %1$s  ·  Lab에서 Live를 탭하세요</string>
     <string name="status_saved_forecast">%1$s에 저장된 예보를 표시합니다.</string>
 
+    <string name="location_searching">위치를 찾는 중…</string>
+    <string name="location_phone_off">휴대전화의 위치가 꺼져 있음</string>
+
     <string name="dock_weather_map_cd">날씨 지도</string>
     <string name="dock_pages_cd">도시 %2$d곳 중 %1$d번째, %3$s. 나의 위치 및 새로고침</string>
     <string name="cards_restore_cd">기본 카드로 되돌리기</string>
@@ -289,6 +292,7 @@
     <string name="cards_size_large">큰 크기</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
+    <string name="dock_pages_no_location_cd">도시 %2$d곳 중 %1$d번째, %3$s. 첫 번째 도시 및 새로고침</string>
     <string name="dock_your_cities_cd">내 도시</string>
 
     <string name="footer_report_issue_title">문제 신고</string>
@@ -384,9 +388,8 @@
     <string name="card_pressure_trend_cd">기압 %1$s, %2$s</string>
 
     <string name="card_wave_height">파고</string>
-    <string name="waves_switch">바닷가에서 표시</string>
-    <string name="waves_place_off">모든 도시에서 꺼져 있습니다.</string>
-    <string name="waves_place_inland">이 도시 근처에는 바다가 없습니다. 카드는 해안 도시에 나타납니다.</string>
+    <string name="waves_switch">파도 데이터가 없는 도시에서도 이 카드를 표시합니다.</string>
+    <string name="waves_none">이 도시의 파도 데이터가 없습니다.</string>
     <string name="waves_place_no_reading">지금은 파도 높이가 없습니다. 카드는 저절로 돌아옵니다.</string>
     <string name="card_wind_map_title">바람 지도</string>
 
@@ -431,6 +434,8 @@
     <string name="locations_in_list">이미 목록에 있습니다</string>
     <string name="locations_you_are_here">이미 목록에 ‘나의 위치’로 있습니다</string>
     <string name="locations_airport_cd">공항</string>
+    <string name="locations_add_cd">%1$s 추가</string>
+    <string name="locations_open_action">날씨 보기</string>
     <string name="locations_reorder_cd">%1$s 순서 변경</string>
     <string name="locations_move_up">위로 이동</string>
     <string name="locations_move_down">아래로 이동</string>
@@ -449,6 +454,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">설정</string>
+    <string name="settings_location_title">위치</string>
+    <string name="settings_location_summary">지금 있는 곳의 날씨를 보여 줍니다.</string>
+    <string name="settings_location_blocked">Android 설정에서 Spark의 위치가 꺼져 있습니다. 켜려면 설정 &gt; 앱 &gt; Spark &gt; 권한 &gt; 위치(으)로 이동하세요.</string>
+    <string name="settings_location_phone_off">휴대전화 전체의 위치가 꺼져 있습니다. 켜려면 설정 &gt; 위치(으)로 이동하세요.</string>
+    <string name="settings_location_open">설정 열기</string>
     <string name="settings_easier_text_title">읽기 쉬운 텍스트</string>
     <string name="settings_easier_text_summary">작은 글씨에 일반 서체를 사용합니다. 제목은 픽셀 서체로 유지됩니다.</string>
     <string name="settings_hdr_title">HDR (실험적 기능)</string>
@@ -1001,6 +1011,7 @@
     <string name="widget_setup_moving">움직이는 물</string>
     <string name="widget_setup_moving_note">절전 모드이거나 애니메이션이 꺼져 있으면 멈춥니다</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">처리 중…</string>
     <string name="widget_choose_city">탭하여 도시 선택</string>
     <string name="widget_city_removed">도시가 제거됨</string>
     <string name="widget_choose_another">탭하여 다른 도시 선택</string>

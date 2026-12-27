@@ -47,23 +47,20 @@ internal class SeaWindow(
     /** The water at its first moment, over [sky]; 0 where the sky is seen. */
     fun still(sky: IntArray): IntArray = open(sky).next(1).copyOf()
 
-    /** The water in motion: the same first moment, then on through a loop. */
-    fun open(sky: IntArray): Water = Water(sky)
+    /** The water in motion: the same first moment, then on through a loop. [from] a later moment, it is as if all before had been painted. */
+    fun open(sky: IntArray, from: Int = 0): Water = Water(sky, from)
 
-    inner class Water(private val sky: IntArray) {
+    inner class Water(private val sky: IntArray, from: Int) {
         // Waves that differ by less than this look the same, and the picture need not be made again
         private val surface = SeaSurface((heightM * 10f).roundToInt().coerceAtLeast(1) / 10f, seed, LOOP_S)
         private val painting = ArrayList<StillSea>()
         private val nextColumn = AtomicInteger()
         private val out = IntArray(columns * rows)
-        private var frame = 0
+        private var frame = from
 
         init {
             // Foam that is already there when the loop begins
-            for (i in FRAMES - WARM_UP until FRAMES) {
-                surface.moveTo(i / FRAMES.toFloat())
-                surface.foamAfter(LOOP_S / FRAMES)
-            }
+            for (i in FRAMES - WARM_UP until FRAMES + from) surface.passBy(i % FRAMES / FRAMES.toFloat(), LOOP_S / FRAMES)
         }
 
         /** Painted by this many [painters] at once. Overwritten by the next one. */

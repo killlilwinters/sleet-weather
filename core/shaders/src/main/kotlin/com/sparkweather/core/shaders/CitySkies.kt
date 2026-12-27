@@ -1,5 +1,7 @@
 package com.sparkweather.core.shaders
 
+import android.graphics.RuntimeShader
+import android.graphics.Shader
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
@@ -32,6 +34,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.ceil
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.random.Random
 
 /**
@@ -44,14 +47,15 @@ import kotlin.random.Random
  * moves they take turns, so that no frame has to paint them all.
  */
 @Stable
-class CitySkies internal constructor(private val graphics: GraphicsContext) : RememberObserver {
+class CitySkies internal constructor(private val graphics: GraphicsContext, private val handover: SkyHandover?) : RememberObserver {
     private val skies = LinkedHashMap<String, CitySky>()
-    internal val programs = SkyPrograms(::asCardSky)
-    internal val upscale = android.graphics.RuntimeShader(NEAREST_UPSCALE_AGSL)
+    internal val programs = SkyPrograms(isCard = true)
+    internal val upscale = RuntimeShader(NEAREST_UPSCALE_AGSL)
 
     /** Seconds the skies have been seen for. Stands still while they are not. */
     internal var time = 0f
         private set
+
     private val turns = ArrayList<CitySky>()
     private var isTouched = false
     private var touchedAtMs = Long.MIN_VALUE / 2
@@ -65,6 +69,34 @@ class CitySkies internal constructor(private val graphics: GraphicsContext) : Re
     private fun isAfterTouch(): Boolean = isTouched || SystemClock.uptimeMillis() - touchedAtMs < TOUCH_LASTS_MS
 
     internal fun of(id: String): CitySky = skies.getOrPut(id) { CitySky(id, programs, graphics) }
+
+    /** The page of [id] is about to be opened, and has the clouds of its card. */
+    fun giveToPage(id: String) {
+        val sky = skies[id] ?: return
+        if (sky.hasClouds) handover?.giveToPage(sky.clouds)
+    }
+
+    /** The page of [id] is about to go back into its card, which has the page's clouds from now on. */
+    fun takeFromPage(id: String) {
+        val clouds = handover?.pageClouds ?: return
+        if (!clouds.isNaN()) of(id).takeClouds(clouds)
+    }
+
+    /**
+     * The sky of the city [id] on its way between its card and its page, as a layer to be drawn into a
+     * container of the shape of [container]. [share] is how far it is: 0 is what the card shows, 1 what
+     * the page shows, and between them the same sky comes closer, with its clouds and its sun or moon.
+     */
+    fun DrawScope.inFlight(
+        id: String, scene: WeatherSceneState, share: Float, card: Size, page: Size, container: Size, pixelSizePx: Float, isStill: Boolean, hdr: HdrLight,
+        /** False for a city whose page has gone to another one. */
+        hasPage: Boolean
+    ): GraphicsLayer {
+        val sky = of(id)
+        return with(sky) {
+            drawFlight(scene, time, share, card, page, container, pixelSizePx.coerceAtLeast(2f), CardSky.Height.toPx(), isStill, hdr, upscale, handover, hasPage)
+        }
+    }
 
     internal fun leave(sky: CitySky) {
         if (--sky.places > 0) return
@@ -130,68 +162,163 @@ internal class CitySky(val id: String, programs: SkyPrograms, private val graphi
         programs = programs,
         starSeed = id.hashCode(),
         // Only the light of a storm: a bolt would come down through the card's text
-        hasBolts = false
+        hasBolts = false,
+        starTiles = Shader.TileMode.REPEAT
     )
     private val director = SkyDirector()
     private val aim = SkyAim()
     private val frame = SkyFrame()
-    private var picture: GraphicsLayer? = null
-    private var isPainted = false
-    private var paintedTick = 0L
-    private var paintedEpoch = -1
-    private var paintedAt = 0f
-    private var paintedPx = 0f
-    private var paintedSize = Size.Zero
-    private var paintedHeadroom = 0f
-    private var paintedIntensity = 0f
+    private val view = SkyView()
 
-    fun DrawScope.draw(scene: WeatherSceneState, time: Float, pixelSizePx: Float, skyHeightPx: Float, isStill: Boolean, hdr: HdrLight) {
-        val tickNow = tick.longValue
-        val epoch = hdr.layerEpoch
-        val isOther = !isPainted || epoch != paintedEpoch || pixelSizePx != paintedPx || size != paintedSize ||
-            hdr.headroom != paintedHeadroom || hdr.intensity != paintedIntensity
-        val isNextTick = tickNow != paintedTick
-        if (isOther || isNextTick || !isNextTick && !director.isAt(scene) && !director.isChanging) {
-            // Weather that changes in sight goes through the same stages as on the main screen.
-            // Anything else, such as a city that has just come into view, is simply there.
-            if (isPainted && isNextTick && !isStill && time - paintedAt < LONGEST_STEP_S) {
-                aim.rest(scene, place = this@CitySky)
-                director.advance(aim, time)
-            } else if (!director.isAt(scene)) {
-                director.snapTo(scene, place = this@CitySky)
-            }
-            paint(time, pixelSizePx, skyHeightPx, isStill, hdr, epoch)
-            paintedTick = tickNow
-            paintedAt = time
-        }
-        picture?.let { drawLayer(it) }
+    /** What the card in the list shows, and what is on its way between it and the page. */
+    private val resting = Picture()
+    private val flying = Picture()
+
+    /** Enlarges [flying] to the screen's pixels. */
+    private var enlarged: GraphicsLayer? = null
+    private val enlarging = UpscaleEffectCache()
+
+    /** False before its first picture. */
+    var hasClouds = false
+        private set
+    val clouds: Float get() = holder.clouds
+
+    fun takeClouds(clouds: Float) {
+        holder.takeClouds(clouds)
+        revision++
     }
 
-    private fun DrawScope.paint(time: Float, pixelSizePx: Float, skyHeightPx: Float, isStill: Boolean, hdr: HdrLight, epoch: Int) {
-        if (epoch != paintedEpoch) release()
-        val layer = picture ?: graphics.createGraphicsLayer().also { picture = it }
-        isPainted = true
-        paintedEpoch = epoch
-        paintedPx = pixelSizePx
-        paintedSize = size
-        paintedHeadroom = hdr.headroom
-        paintedIntensity = hdr.intensity
-        val columns = ceil(size.width / pixelSizePx).toInt().coerceAtLeast(1)
-        val rows = ceil(size.height / pixelSizePx).toInt().coerceAtLeast(1)
+    // When the weather was last looked at, and how often the sky has changed since
+    private var isDirected = false
+    private var directedTick = 0L
+    private var directedAt = 0f
+    private var revision = 0
+
+    /** A picture of this sky, and what it was painted for. */
+    private class Picture {
+        var layer: GraphicsLayer? = null
+        var revision = -1
+        var epoch = -1
+        var pixelSizePx = 0f
+        var size = Size.Zero
+        var headroom = 0f
+        var intensity = 0f
+        var share = 0f
+        var rows = 0
+    }
+
+    fun DrawScope.draw(scene: WeatherSceneState, time: Float, pixelSizePx: Float, skyHeightPx: Float, isStill: Boolean, hdr: HdrLight) {
+        direct(scene, time, isStill)
+        if (resting.isOld(pixelSizePx, size, hdr)) {
+            resting.isPaintedFor(pixelSizePx, size, hdr)
+            val columns = ceil(size.width / pixelSizePx).toInt().coerceAtLeast(1)
+            val rows = ceil(size.height / pixelSizePx).toInt().coerceAtLeast(1)
+            paint(resting, columns, rows, columns.toFloat(), pixelSizePx, skyHeightPx, isStill, hdr, null)
+        }
+        resting.layer?.let { drawLayer(it) }
+    }
+
+    /** See [CitySkies.inFlight]. */
+    fun DrawScope.drawFlight(
+        scene: WeatherSceneState, time: Float, share: Float, card: Size, page: Size, container: Size,
+        pixelSizePx: Float, skyHeightPx: Float, isStill: Boolean, hdr: HdrLight, upscale: RuntimeShader, handover: SkyHandover?, hasPage: Boolean
+    ): GraphicsLayer {
+        direct(scene, time, isStill)
+        // Drawn as wide as the card or the page and then made as wide as the container, as they are
+        val width = SkyMath.mix(card.width, page.width, share)
+        val height = width * container.height / container.width.coerceAtLeast(1f)
+        val columns = ceil(width / pixelSizePx).toInt().coerceAtLeast(1)
+        val rows = ceil(height / pixelSizePx).toInt().coerceAtLeast(1)
+        val shown = Size(width, height)
+        val layer = enlarged ?: graphics.createGraphicsLayer().also { enlarged = it }
+        val enlargedTo = IntSize(ceil(width).toInt().coerceAtLeast(1), ceil(height).toInt().coerceAtLeast(1))
+        // For all of the page, so that it stays the same effect while the picture grows
+        layer.renderEffect = enlarging.getOrCreate(upscale, pixelSizePx, ceil(page.width / pixelSizePx), ceil(page.height / pixelSizePx))
+        // From here on it is the page's sky cell for cell. That has been painted already
+        val pagePicture = handover?.takeIf { hasPage && share >= 1f && it.isAt(scene) }?.picture
+        if (pagePicture != null) {
+            layer.record(this, layoutDirection, enlargedTo) { drawLayer(pagePicture) }
+            flying.revision = -1
+            return layer
+        }
+        val isOther = flying.isOld(pixelSizePx, shown, hdr) || flying.share != share || flying.rows != rows
+        if (isOther) {
+            flying.isPaintedFor(pixelSizePx, shown, hdr)
+            flying.share = share
+            flying.rows = rows
+            val cardColumns = ceil(card.width / pixelSizePx)
+            val cardRows = ceil(skyHeightPx / pixelSizePx)
+            view.share = share
+            view.gridW = SkyMath.mix(cardColumns, ceil(page.width / pixelSizePx), share)
+            // By the same factor for each part of the way, or the clouds would rush at its start
+            view.gridH = cardRows * (ceil(page.height / pixelSizePx) / cardRows).pow(share)
+            view.pageStars = handover
+            paint(flying, columns, rows, cardColumns, pixelSizePx, skyHeightPx, isStill, hdr, view)
+        }
+        if (isOther) layer.record(this, layoutDirection, enlargedTo) { flying.layer?.let { drawLayer(it) } }
+        return layer
+    }
+
+    /** The weather of this tick, the same for both places that show it. */
+    private fun direct(scene: WeatherSceneState, time: Float, isStill: Boolean) {
+        val tickNow = tick.longValue
+        val isNextTick = !isDirected || tickNow != directedTick
+        if (!isNextTick && (director.isAt(scene) || director.isChanging)) return
+        // Weather that changes in sight goes through the same stages as on the main screen.
+        // Anything else, such as a city that has just come into view, is simply there.
+        if (isDirected && isNextTick && !isStill && time - directedAt < LONGEST_STEP_S) {
+            aim.rest(scene, place = this)
+            director.advance(aim, time)
+        } else if (!director.isAt(scene)) {
+            director.snapTo(scene, place = this)
+        }
+        isDirected = true
+        directedTick = tickNow
+        directedAt = time
+        revision++
+    }
+
+    private fun Picture.isOld(pixelSizePx: Float, size: Size, hdr: HdrLight): Boolean =
+        revision != this@CitySky.revision || hdr.layerEpoch != epoch || pixelSizePx != this.pixelSizePx ||
+            size != this.size || hdr.headroom != headroom || hdr.intensity != intensity
+
+    private fun Picture.isPaintedFor(pixelSizePx: Float, size: Size, hdr: HdrLight) {
+        if (hdr.layerEpoch != epoch) release(this)
+        revision = this@CitySky.revision
+        epoch = hdr.layerEpoch
+        this.pixelSizePx = pixelSizePx
+        this.size = size
+        headroom = hdr.headroom
+        intensity = hdr.intensity
+    }
+
+    /** [columns] by [rows] cells from the top left of this sky, as the card has it or as [view] says. */
+    private fun DrawScope.paint(
+        picture: Picture, columns: Int, rows: Int, gridW: Float, pixelSizePx: Float, skyHeightPx: Float, isStill: Boolean, hdr: HdrLight, view: SkyView?
+    ) {
+        val layer = picture.layer ?: graphics.createGraphicsLayer().also { picture.layer = it }
         frame.copyFrom(director.frame)
+        val pageX = frame.discX
+        val pageY = frame.discY
         CardSky.fit(frame, chance)
+        if (view != null) {
+            frame.discX = SkyMath.mix(frame.discX, pageX, view.share)
+            frame.discY = SkyMath.mix(frame.discY, pageY, view.share)
+        }
         holder.intensity = hdr.intensity
         holder.prepare(
-            gridW = columns.toFloat(),
+            gridW = gridW,
             gridH = ceil(skyHeightPx / pixelSizePx),
             frame = frame,
             // Each at another time, or every overcast city would have the same clouds
-            timeSeconds = chance * CardSky.LARGEST_HEAD_START_S + if (isStill) 0f else time,
+            timeSeconds = chance * CardSky.LARGEST_HEAD_START_S + if (isStill) 0f else directedAt,
             // Everything that falls is as much smaller as the card is than the screen
             pixelSizePx = pixelSizePx * CardSky.FALL_SCALE,
             isStill = isStill,
-            headroom = min(hdr.headroom, LightLevel.atIntensity(ownRoom(), hdr.intensity))
+            headroom = min(hdr.headroom, LightLevel.atIntensity(ownRoom(), hdr.intensity)),
+            view = view
         )
+        hasClouds = true
         layer.record(this, layoutDirection, IntSize(columns, rows)) { holder.drawPrepared(this) }
     }
 
@@ -203,9 +330,17 @@ internal class CitySky(val id: String, programs: SkyPrograms, private val graphi
     }
 
     fun release() {
-        picture?.let(graphics::releaseGraphicsLayer)
-        picture = null
-        isPainted = false
+        release(resting)
+        release(flying)
+        enlarged?.let(graphics::releaseGraphicsLayer)
+        enlarged = null
+        isDirected = false
+    }
+
+    private fun release(picture: Picture) {
+        picture.layer?.let(graphics::releaseGraphicsLayer)
+        picture.layer = null
+        picture.revision = -1
     }
 
     private companion object {
@@ -261,26 +396,30 @@ internal object CardSky {
 /**
  * The main sky leaves near rain to a simulation of its own. A card has only what its shader draws,
  * so there the far rain is denser and brighter. And a card is wide and low: under a closed sky the
- * hidden light reaches the clouds on all of it, not only one of them in the middle.
+ * hidden light reaches the clouds on all of it, not only one of them in the middle. On the way to
+ * the page that is lost again, by uLit.
  */
 internal fun asCardSky(agsl: String): String = agsl
     .replace("float2(46.0, 120.0), 0.14 * uPrecip", "float2(15.0, 62.0), 0.08 + 0.42 * uPrecip")
     .replace("float2(58.0, 148.0), 0.15 * uPrecip", "float2(21.0, 84.0), 0.08 + 0.42 * uPrecip")
-    .replace("rFar * 0.15 + rMid * 0.26, 0.0, 0.26", "rFar * 0.38 + rMid * 0.66, 0.0, 0.66")
+    .replace("rFar * 0.15 + rMid * 0.26, 0.0, 0.26)", "rFar * 0.38 + rMid * 0.66, 0.0, 0.66) * uFallLight")
     // Flakes as large as the letters would cover them
     .replace("(i == 2) ? 0.13 : 0.085", "(i == 2) ? 0.08 : 0.07")
-    .replace("exp(-distCel * 3.2)", "exp(-distCel * mix(1.1, 3.2, uDiscShown))")
-    .replace("1.0 - distCel * 1.85", "1.0 - distCel * mix(0.75, 1.85, uDiscShown)")
-    .replace(AMBIENT, "($AMBIENT + (1.0 - uDiscShown) * 0.26 * (1.0 - d1))")
+    .replace("exp(-distCel * 3.2)", "exp(-distCel * mix(1.1, 3.2, uLit))")
+    .replace("1.0 - distCel * 1.85", "1.0 - distCel * mix(0.75, 1.85, uLit)")
+    .replace(AMBIENT, "($AMBIENT + (1.0 - uLit) * 0.26 * (1.0 - d1))")
+    .replace("float starAlpha = float(star.r);", "float starAlpha = float(star.r) * uStarLight;")
+    .replace("clamp(snowHit, 0.0, 0.94)", "clamp(snowHit, 0.0, 0.94) * uFallLight")
+    .replace("//@strike:uniforms\n", "uniform float uLit;          // As uDiscShown in a card, 1 on the page\nuniform float uStarLight;    // SkyView: 0 where the stars change over\nuniform float uFallLight;    // 1 in a card, 0 on the page\n//@strike:uniforms\n")
 
 /**
  * The skies of a list of cities, moving while [isRunning]. They stand still under Reduce Motion.
  * [isMoving] says that something moves over the screen, whose frames must not wait for them.
  */
 @Composable
-fun rememberCitySkies(isRunning: () -> Boolean, isMoving: () -> Boolean): CitySkies {
+fun rememberCitySkies(isRunning: () -> Boolean, isMoving: () -> Boolean, handover: SkyHandover? = null): CitySkies {
     val graphics = LocalGraphicsContext.current
-    val skies = remember(graphics) { CitySkies(graphics) }
+    val skies = remember(graphics, handover) { CitySkies(graphics, handover) }
     val view = LocalView.current
     val isStill = LocalAccessibilityStyle.current.reduceMotion
     val currentRunning by rememberUpdatedState(isRunning)
@@ -294,14 +433,26 @@ fun rememberCitySkies(isRunning: () -> Boolean, isMoving: () -> Boolean): CitySk
     return skies
 }
 
-/** The sky of the city [id] with the weather [scene]. Its ticks redraw this one node and nothing else. */
+/** Keeps the sky of the city [id] ticking while this is composed, for whoever draws it with [CitySkies.inFlight]. */
 @Composable
-fun CitySkyPicture(skies: CitySkies, id: String, scene: WeatherSceneState, pixelSizePx: Float, modifier: Modifier = Modifier) {
+fun KeepCitySky(skies: CitySkies, id: String) {
+    rememberCitySky(skies, id)
+}
+
+@Composable
+private fun rememberCitySky(skies: CitySkies, id: String): CitySky {
     val sky = remember(skies, id) { skies.of(id) }
     DisposableEffect(sky) {
         sky.places++
         onDispose { skies.leave(sky) }
     }
+    return sky
+}
+
+/** The sky of the city [id] with the weather [scene]. Its ticks redraw this one node and nothing else. */
+@Composable
+fun CitySkyPicture(skies: CitySkies, id: String, scene: WeatherSceneState, pixelSizePx: Float, modifier: Modifier = Modifier) {
+    val sky = rememberCitySky(skies, id)
     val hdr = LocalHdrLight.current
     val isStill = LocalAccessibilityStyle.current.reduceMotion
     val skyHeightPx = with(LocalDensity.current) { CardSky.Height.toPx() }

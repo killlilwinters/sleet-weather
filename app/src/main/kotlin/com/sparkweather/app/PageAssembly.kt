@@ -116,13 +116,24 @@ internal data class PageContent(
     val hasWeather: Boolean get() = demoOverride != null || snapshot.isLive
 
     /** The cards this city has something to show on, as they lie. */
-    val rows: List<CardRow> by lazy(LazyThreadSafetyMode.NONE) { cards.cards.filter { shows(it.card) }.inRows() }
+    val rows: List<CardRow> by lazy(LazyThreadSafetyMode.NONE) { cards.cards.filter { shows(it.card) }.map(::asShown).inRows() }
 
     /** The same while the cards are arranged: the waves have a place there even without a card, see [WaveHeightCard]. */
     val rowsToArrange: List<CardRow> by lazy(LazyThreadSafetyMode.NONE) {
-        cards.cards.filter { it.card == PageCard.WAVES || shows(it.card) }.inRows()
+        cards.cards.filter { it.card == PageCard.WAVES || shows(it.card) }.map(::asShown).inRows()
     }
-    val waveCard: WaveCardState get() = WaveCardState.of(snapshot.waves.takeIf { demoOverride == null }, hasWaves, cards.showsWaves)
+
+    /** Whether there is a wave card that can be resized, and not only an empty place, which has one size. */
+    val hasWaveCard: Boolean get() = cards.keepsWaves || hasWaves
+
+    private fun asShown(card: SizedCard): SizedCard =
+        if (card.card == PageCard.WAVES && !hasWaveCard) card.copy(size = card.card.standardSize) else card
+
+    /** What to store of [shown], cards as they lie on this page: the wave card keeps its size while it is not there. */
+    fun toStore(shown: List<SizedCard>): List<SizedCard> =
+        if (hasWaveCard) shown else shown.map { if (it.card == PageCard.WAVES) it.copy(size = cards.sizeOf(it.card)) else it }
+
+    val waveCard: WaveCardState get() = WaveCardState.of(snapshot.waves.takeIf { demoOverride == null }, hasWaves)
     val plan: PagePlan by lazy(LazyThreadSafetyMode.NONE) { PagePlan(rows, windowHeightDp) }
 
     /**
@@ -130,7 +141,7 @@ internal data class PageContent(
      * which waits for the end of a swipe.
      */
     fun shows(card: PageCard): Boolean = when (card) {
-        PageCard.WAVES -> cards.showsWaves && hasWaves
+        PageCard.WAVES -> hasWaveCard
         PageCard.AIR_QUALITY -> snapshot.airQuality != null
         else -> true
     }
@@ -186,7 +197,13 @@ internal class PageAssembly(startsInView: Boolean, first: PageContent, private v
  * pager rests, the nearest first, and stand ready before anybody swipes to them.
  */
 @Stable
-internal class PageAssemblies(private val pager: PagerState) {
+internal class PageAssemblies(
+    private val pager: PagerState,
+    /** True while a page flies out of its card or back: it shows only what fills the screen, and needs all of the time. */
+    private val isInFlight: () -> Boolean = { false },
+    /** True while the current page is made ready and cannot be seen yet, so that it too has its time. */
+    val isBehindScenes: () -> Boolean = { false }
+) {
     private val pages = mutableStateMapOf<Int, PageAssembly>()
 
     fun add(page: Int, assembly: PageAssembly) {
@@ -197,11 +214,18 @@ internal class PageAssemblies(private val pager: PagerState) {
         if (pages[page] === assembly) pages.remove(page)
     }
 
-    private fun next(): PageAssembly? = nextPage(pages, pager.currentPage, pager.isScrollInProgress)
+    private fun next(): PageAssembly? = nextPage(pages, pager.currentPage, isMoving())
+
+    private fun isMoving(): Boolean = pager.isScrollInProgress || isInFlight()
 
     /** Returns once there is nothing left to build and the pages stand still. */
     suspend fun awaitDone() {
-        snapshotFlow { !pager.isScrollInProgress && next() == null }.first { it }
+        snapshotFlow { !isMoving() && next() == null }.first { it }
+    }
+
+    /** Returns once [page] has all that its first picture shows. */
+    suspend fun awaitFirstPicture(page: Int) {
+        snapshotFlow { pages[page]?.let { it.fillsScreen && !it.isOutdated } == true }.first { it }
     }
 
     suspend fun run() {
@@ -237,8 +261,12 @@ internal class PageAssemblies(private val pager: PagerState) {
 }
 
 @Composable
-internal fun rememberPageAssemblies(pager: PagerState): PageAssemblies {
-    val assemblies = remember(pager) { PageAssemblies(pager) }
+internal fun rememberPageAssemblies(
+    pager: PagerState,
+    isInFlight: () -> Boolean,
+    isBehindScenes: () -> Boolean
+): PageAssemblies {
+    val assemblies = remember(pager) { PageAssemblies(pager, isInFlight, isBehindScenes) }
     LaunchedEffect(assemblies) { assemblies.run() }
     return assemblies
 }
@@ -248,9 +276,9 @@ internal fun rememberPageAssemblies(pager: PagerState): PageAssemblies {
 internal fun PageAssemblies.rememberPage(page: Int, pager: PagerState, content: PageContent): PageAssembly {
     // Its cards come with the first forecast, one after another like those of a new page
     val assembly = remember(page, pager, content.hasWeather) {
-        val isInView by derivedStateOf { pager.layoutInfo.visiblePagesInfo.any { it.index == page } }
+        val isInView by derivedStateOf { !isBehindScenes() && pager.layoutInfo.visiblePagesInfo.any { it.index == page } }
         PageAssembly(
-            startsInView = Snapshot.withoutReadObservation { pager.currentPage == page },
+            startsInView = Snapshot.withoutReadObservation { pager.currentPage == page && !isBehindScenes() },
             first = content
         ) { isInView }
     }

@@ -13,7 +13,7 @@ class PageCardsTest {
         assertEquals(CardLayout.Standard, CardLayout.of(null).cards)
         assertEquals(CardLayout.Standard, CardLayout.of("").cards)
         assertTrue(CardLayout.of(null).isStandard)
-        assertFalse(CardLayout.of(null, showsWaves = false).isStandard)
+        assertFalse(CardLayout.of(null, keepsWaves = false).isStandard)
     }
 
     @Test
@@ -66,5 +66,23 @@ class PageCardsTest {
         val atEnd = order(CardLayout().with(shown - map + map, moved = PageCard.MAP))
         assertEquals(atEnd.indexOf(PageCard.DAYS) + 1, atEnd.indexOf(PageCard.WAVES))
         assertEquals(PageCard.MAP, atEnd.last())
+    }
+
+    @Test
+    fun `the wave card keeps its size and old layouts are read as before`() {
+        // Before the card had sizes nothing was stored, or a size that it could not have
+        assertEquals(CardSize.WIDE, CardLayout.of("hours,days,map,waves,uv:large").sizeOf(PageCard.WAVES))
+        assertEquals(CardSize.WIDE, CardLayout.of(null).sizeOf(PageCard.WAVES))
+        assertEquals(CardSize.WIDE, CardLayout.of("waves:huge").sizeOf(PageCard.WAVES))
+        for (size in CardSize.entries) {
+            val stored = CardLayout(CardLayout.Standard.map { if (it.card == PageCard.WAVES) it.copy(size = size) else it })
+            val read = CardLayout.of(stored.text())
+            assertEquals(stored, read)
+            assertEquals(size, read.sizeOf(PageCard.WAVES))
+            // Hiding the card and showing it again does not lose it
+            assertEquals(size, read.copy(keepsWaves = false).copy(keepsWaves = true).sizeOf(PageCard.WAVES))
+        }
+        assertTrue(CardLayout().isStandard)
+        assertEquals(CardSize.WIDE, CardLayout().sizeOf(PageCard.WAVES))
     }
 }

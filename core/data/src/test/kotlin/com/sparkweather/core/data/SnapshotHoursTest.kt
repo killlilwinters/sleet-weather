@@ -13,7 +13,7 @@ class SnapshotHoursTest {
 
     /** Now is 13:20 on the second of three days; the sun is up from 08:00 to 15:59. */
     private val snapshot = OpenMeteoClient().toSnapshot(
-        DefaultLocations.kyiv,
+        kyiv,
         OpenMeteoForecastDto(
             timezone = "Europe/Kyiv",
             current = OpenMeteoCurrentDto(time = "2026-12-25T13:15", windSpeed = 4f),

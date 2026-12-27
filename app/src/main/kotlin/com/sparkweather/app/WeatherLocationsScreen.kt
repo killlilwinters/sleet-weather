@@ -14,6 +14,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +32,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -101,6 +103,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -152,11 +155,14 @@ import kotlin.random.Random
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 
 /** Shared by the list and the flying card so both are pixel-identical at the hand-over frame. */
 internal val CityCardHeight = 121.dp
 internal val CityCardCorner = 24.dp
 internal val CityCardSidePadding = 16.dp
+internal val CityCardBorder = 1.dp
+internal val CityCardBorderColor = Color(0x38FFFFFF)
 private val CardSpacing = 12.dp
 
 /**
@@ -175,7 +181,7 @@ internal object CityListPart {
 
 /**
  * Saved cities + search. Stays composed underneath the detail view, so anything that changes per
- * frame ([searchBarMorphProvider], [hiddenLocationId]) comes in as a lambda that is only read while
+ * frame ([searchBarMorphProvider], [isAway]) comes in as a lambda that is only read while
  * drawing.
  */
 @Composable
@@ -188,13 +194,19 @@ internal fun WeatherLocationsScreen(
     pixelSizePx: Float = 2f,
     tintAmount: Float = 0.5f,
     isActive: () -> Boolean,
-    hiddenLocationId: () -> String?,
+    /** True from the tap on a search result until its sheet lies still. */
+    isSheetComing: () -> Boolean,
+    /** False once a city of the list opens: the search is over then. */
+    keepsSearch: () -> Boolean,
+    /** True for a city whose card is in the air: its place in the list is empty then. */
+    isAway: (String) -> Boolean,
     searchBarMorphProvider: () -> Float,
     skies: ListSkies,
     onCardBoundsChanged: (String, Rect?) -> Unit,
     onSelectLocation: (Int, String) -> Unit,
     onEditLocations: (List<SavedLocation>) -> Unit,
     onSearch: (String) -> Flow<SearchResults>,
+    onLookAt: (GeocodingResult) -> Unit,
     onAddCity: (GeocodingResult) -> Unit,
     onSelectFahrenheit: (Boolean) -> Unit,
     onOpenUnits: () -> Unit,
@@ -231,17 +243,16 @@ internal fun WeatherLocationsScreen(
     // recomposes them and nothing else; morph and pinch frames leave it untouched.
     val currentLocations by rememberUpdatedState(locations)
     val currentFahrenheit by rememberUpdatedState(useFahrenheit)
-    val backdropRevision = remember(listState, snapshots, hiddenLocationId, epochMinute) {
+    val backdropRevision = remember(listState, snapshots, isAway, epochMinute) {
         {
             var key = listState.firstVisibleItemIndex.toLong()
             key = key * 31L + listState.firstVisibleItemScrollOffset
-            key = key * 31L + (hiddenLocationId()?.hashCode() ?: 0)
             key = key * 31L + epochMinute.value
             key = key * 31L + if (currentFahrenheit) 1L else 0L
             key = key * 31L + (editMotion.shown * 1000f).toInt()
             currentLocations.fold(key) { acc, loc ->
                 // By instance: a stored forecast reads anew as time passes, without a new fetch
-                (acc * 31L + loc.id.hashCode()) * 31L + System.identityHashCode(snapshots[loc.id])
+                ((acc * 31L + loc.id.hashCode()) * 31L + if (isAway(loc.id)) 1L else 0L) * 31L + System.identityHashCode(snapshots[loc.id])
             }
         }
     }
@@ -253,7 +264,7 @@ internal fun WeatherLocationsScreen(
             useFahrenheit = useFahrenheit,
             epochMinute = epochMinute,
             listState = listState,
-            hiddenLocationId = hiddenLocationId,
+            isAway = isAway,
             skies = skies,
             onCardBoundsChanged = onCardBoundsChanged,
             onSelectLocation = onSelectLocation,
@@ -355,9 +366,12 @@ internal fun WeatherLocationsScreen(
                 pixelSizePx = pixelSizePx,
                 tintAmount = tintAmount,
                 isActive = isActive,
+                isSheetComing = isSheetComing,
+                keepsSearch = keepsSearch,
                 morphProvider = searchBarMorphProvider,
                 locations = locations,
                 onSearch = onSearch,
+                onLookAt = onLookAt,
                 onAddCity = onAddCity
             )
         }
@@ -374,7 +388,7 @@ private fun LocationsScene(
     useFahrenheit: Boolean,
     epochMinute: State<Long>,
     listState: LazyListState,
-    hiddenLocationId: () -> String?,
+    isAway: (String) -> Boolean,
     skies: ListSkies,
     onCardBoundsChanged: (String, Rect?) -> Unit,
     onSelectLocation: (Int, String) -> Unit,
@@ -444,13 +458,14 @@ private fun LocationsScene(
             val isDragged = reorder.draggingId == location.id
             val name = strings.displayLocationName(location)
             val isMine = location.isCurrentLocation
+            val isRemovable = LocationList.isRemovable(locations, location)
             val deleteCd = stringResource(R.string.locations_delete_cd, name)
             fun delete() = onEditLocations(LocationList.remove(locations, location.id))
             SwipeToDelete(
                 cityId = location.id,
                 name = name,
                 // In edit mode the minus opens the bin; a swipe can only close it again
-                isEnabled = !isMine && (!isEditing || binOf == location.id),
+                isEnabled = isRemovable && (!isEditing || binOf == location.id),
                 openId = binOf,
                 onOpen = onOpenBin,
                 onDelete = ::delete,
@@ -463,14 +478,25 @@ private fun LocationsScene(
                             else -> Modifier.animateItem()
                         }
                     )
+                    // Nothing to delete here, but a swipe is still no tap that opens the city
+                    .then(
+                        if (isRemovable) Modifier
+                        else Modifier.draggable(
+                            state = rememberDraggableState { },
+                            orientation = Orientation.Horizontal,
+                            onDragStarted = { onOpenBin(null) }
+                        )
+                    )
                     .fillMaxWidth()
                     .cityRowHeight(editMotion)
             ) { aside ->
                 Row(aside.fillMaxSize()) {
                     if (hasControls && !isMine) {
                         Box(Modifier.editSlot(editMotion, isAtStart = true)) {
-                            RemoveButton(name, editBackdrop) {
-                                onOpenBin(location.id.takeIf { it != binOf })
+                            if (isRemovable) {
+                                RemoveButton(name, editBackdrop) {
+                                    onOpenBin(location.id.takeIf { it != binOf })
+                                }
                             }
                         }
                     }
@@ -486,7 +512,7 @@ private fun LocationsScene(
                                 )
                             }
                             .graphicsLayer {
-                                alpha = if (hiddenLocationId() == location.id) 0f else 1f
+                                alpha = if (isAway(location.id)) 0f else 1f
                                 shape = CityCardShape
                                 clip = true
                             }
@@ -497,7 +523,7 @@ private fun LocationsScene(
                                 }
                             }
                             .semantics {
-                                if (!isMine) {
+                                if (isRemovable) {
                                     customActions = listOf(CustomAccessibilityAction(deleteCd) { delete(); true })
                                 }
                             }
@@ -517,7 +543,7 @@ private fun LocationsScene(
                     }
                     if (hasControls && !isMine) {
                         Box(Modifier.editSlot(editMotion, isAtStart = false)) {
-                            DragHandle(location, locations, reorder, onEditLocations)
+                            if (locations.size > 1) DragHandle(location, locations, reorder, onEditLocations)
                         }
                     }
                 }
@@ -555,9 +581,12 @@ private fun LocationsSearchLayer(
     pixelSizePx: Float,
     tintAmount: Float,
     isActive: () -> Boolean,
+    isSheetComing: () -> Boolean,
+    keepsSearch: () -> Boolean,
     morphProvider: () -> Float,
     locations: List<SavedLocation>,
     onSearch: (String) -> Flow<SearchResults>,
+    onLookAt: (GeocodingResult) -> Unit,
     onAddCity: (GeocodingResult) -> Unit
 ) {
     val typo = PixelTheme.typography
@@ -609,17 +638,18 @@ private fun LocationsSearchLayer(
         }
     }
 
-    // The screen outlives a visit, so drop the keyboard and the query when a city opens
-    LaunchedEffect(isActive) {
-        snapshotFlow { isActive() }.drop(1).collect { active ->
-            if (!active) {
-                focusManager.clearFocus()
-                searchFieldState.clearText()
-            }
+    // The screen outlives a visit, so drop the keyboard when a city opens, and the query with it unless
+    // that is one of the results
+    LaunchedEffect(isActive, isSheetComing, keepsSearch) {
+        launch {
+            // At the tap for a sheet: a keyboard that goes while the sheet comes takes time from its frames
+            snapshotFlow { isActive() && !isSheetComing() }.drop(1).collect { active -> if (!active) focusManager.clearFocus() }
         }
+        snapshotFlow { keepsSearch() }.collect { keeps -> if (!keeps) searchFieldState.clearText() }
     }
 
     val navBarPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val keyboard = rememberHeldKeyboard(isHeld = isSheetComing, isSeen = isActive)
     Box(modifier = Modifier.fillMaxSize()) {
         // Full-screen dark scrim + bounded scrollable Open-Meteo Geocoding search results
         AnimatedVisibility(
@@ -639,7 +669,7 @@ private fun LocationsSearchLayer(
                         onClick = {}
                     )
                     .statusBarsPadding()
-                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+                    .windowInsetsPadding(WindowInsets.navigationBars.union(keyboard))
                     .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 72.dp),
                 contentAlignment = Alignment.BottomCenter
             ) {
@@ -662,12 +692,10 @@ private fun LocationsSearchLayer(
                             locations = locations,
                             addGlass = { touch ->
                                 AddGlass(touch, sceneLayer, sceneOriginInRoot, pixelSizePx, tintAmount)
-                            }
-                        ) { result ->
-                            searchFieldState.clearText()
-                            results = null
-                            onAddCity(result)
-                        }
+                            },
+                            onLookAt = onLookAt,
+                            onAdd = onAddCity
+                        )
                     }
                 }
             }
@@ -690,7 +718,7 @@ private fun LocationsSearchLayer(
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(
                     WindowInsets(bottom = Dock.bottom(navBarPad))
-                        .union(WindowInsets.ime.add(WindowInsets(bottom = 10.dp)))
+                        .union(keyboard.add(WindowInsets(bottom = 10.dp)))
                 )
                 .padding(horizontal = Dock.Side)
                 .fillMaxWidth()
@@ -791,6 +819,10 @@ private fun LocationsSearchLayer(
     }
 }
 
+/** The "+" of a search result, and the room in which a finger finds it. */
+private val AddSize = 30.dp
+private val AddTarget = 48.dp
+
 @Composable
 private fun AddGlass(
     touch: GlassTouchState,
@@ -806,22 +838,23 @@ private fun AddGlass(
         customBackdropRootOrigin = sceneOriginInRoot,
         pixelSizePxOverride = pixelSizePx,
         tintAmountOverride = tintAmount,
-        modifier = Modifier.size(30.dp)
+        modifier = Modifier.size(AddSize)
     ) {
         PixelTinyIcon(type = "plus", tint = Color.White, modifier = Modifier.size(14.5.dp))
     }
 }
 
 /**
- * [addGlass] draws the "+" of a row; it lights up wherever on the row the finger is. A place that is among
- * the [locations] already has a check mark instead, says so, and only opens.
+ * A row opens its place with [onLookAt]; only its "+", drawn by [addGlass], adds it. A place that is among
+ * the [locations] already has a check mark instead and says so.
  */
 @Composable
 private fun SearchResultRows(
     results: SearchResults?,
     locations: List<SavedLocation>,
     addGlass: @Composable (GlassTouchState) -> Unit,
-    onPick: (GeocodingResult) -> Unit
+    onLookAt: (GeocodingResult) -> Unit,
+    onAdd: (GeocodingResult) -> Unit
 ) {
     val typo = PixelTheme.typography
 
@@ -844,6 +877,7 @@ private fun SearchResultRows(
         return
     }
     val airportCd = stringResource(R.string.locations_airport_cd)
+    val openLabel = stringResource(R.string.locations_open_action)
     results.items.forEachIndexed { index, result ->
         if (index > 0) HorizontalDivider(color = PixelWeatherPalette.Divider, thickness = 1.dp)
         val touch = remember { GlassTouchState() }
@@ -851,12 +885,16 @@ private fun SearchResultRows(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .trackGlassTouch(touch)
-                .clickable(interactionSource = null, indication = null) { onPick(result) }
-                .padding(horizontal = 16.dp, vertical = 11.dp),
+                .clickable(
+                    interactionSource = null,
+                    indication = null,
+                    onClickLabel = openLabel,
+                    role = Role.Button
+                ) { onLookAt(result) }
+                .padding(start = 16.dp, end = 16.dp - (AddTarget - AddSize) / 2),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f).padding(vertical = 11.dp)) {
                 Text(
                     text = result.name,
                     style = typo.metricValue.copy(color = PixelWeatherPalette.TextPrimary),
@@ -895,11 +933,18 @@ private fun SearchResultRows(
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(8.dp))
             if (existing == null) {
-                addGlass(touch)
+                val addCd = stringResource(R.string.locations_add_cd, result.name)
+                Box(
+                    modifier = Modifier
+                        .size(AddTarget)
+                        .trackGlassTouch(touch)
+                        .clickable(interactionSource = null, indication = null, role = Role.Button) { onAdd(result) }
+                        .semantics { contentDescription = addCd },
+                    contentAlignment = Alignment.Center
+                ) { addGlass(touch) }
             } else {
-                Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(AddTarget), contentAlignment = Alignment.Center) {
                     PixelTinyIcon(
                         type = "check",
                         tint = PixelWeatherPalette.TextSecondary,
@@ -957,18 +1002,67 @@ internal fun CityCardSummaryContent(
     /** Without them the card has a still picture of its weather, as the widget it stands for does. */
     skies: ListSkies? = null
 ) {
-    val typo = PixelTheme.typography
-    val strings = rememberAppStrings()
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .clip(CityCardShape)
+            .border(CityCardBorder, CityCardBorderColor, CityCardShape)
+    ) {
+        val whole = if (isCutShort) {
+            Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(CityCardHeight)
+        } else {
+            Modifier.fillMaxSize()
+        }
+        CityCardSky(location, snapshot, pixelSizePx, skies, whole)
+        CityCardText(location, snapshot, useFahrenheit, epochMinute, pixelSizePx, whole)
+    }
+}
+
+/** What a city's card has behind its text. The flying card shows the two apart, see [WeatherMorphHost]. */
+@Composable
+internal fun CityCardSky(
+    location: SavedLocation,
+    snapshot: WeatherSnapshot?,
+    pixelSizePx: Float,
+    skies: ListSkies?,
+    modifier: Modifier
+) {
+    if (skies != null) {
+        val scene = remember(skies, location, snapshot) { skies.sceneOf(location, snapshot) }
+        CitySkyPicture(skies.skies, location.id, scene, pixelSizePx, modifier.asWideAsAFullCard())
+        return
+    }
     val condition = snapshot?.current?.condition ?: WeatherCondition.PARTLY_CLOUDY_NIGHT
     val isDaylight = snapshot?.current?.isDay ?: !condition.isNight
-    val citySeed = location.id.hashCode()
+    MiniPixelSky(
+        condition = condition,
+        isDaylight = isDaylight,
+        citySeed = location.id.hashCode(),
+        modifier = modifier
+    )
+    // Subtle readability veil (lighter in daylight so daytime cities pop). The living skies are
+    // dark enough by themselves, and their sun must stay white
+    Box(modifier = modifier.background(if (isDaylight) Color(0x1C08131E) else Color(0x28060B12)))
+}
+
+@Composable
+internal fun CityCardText(
+    location: SavedLocation,
+    snapshot: WeatherSnapshot?,
+    useFahrenheit: Boolean,
+    epochMinute: State<Long>,
+    pixelSizePx: Float,
+    modifier: Modifier
+) {
+    val typo = PixelTheme.typography
+    val strings = rememberAppStrings()
     val known = snapshot?.takeIf { it.isLive }
     val tempStr = HeaderText.temperature(known?.current?.tempC, useFahrenheit)
     val highStr = HeaderText.temperature(known?.current?.highC, useFahrenheit)
     val lowStr = HeaderText.temperature(known?.current?.lowC, useFahrenheit)
     val label = known?.current?.conditionLabel?.let(strings::displayCondition)
         ?: stringResource(R.string.no_data_yet)
-    val subLine = if (location.isCurrentLocation) {
+    val subLine = if (location.isCurrentLocation && location.isLocated) {
         stringResource(R.string.my_location)
     } else {
         val minute = epochMinute.value
@@ -979,92 +1073,59 @@ internal fun CityCardSummaryContent(
         if (location.airportCode.isEmpty()) time else "${location.airportCode} · $time"
     }
 
-    Box(
+    // The iPhone's lines: name and place at the left, the temperature large and thin at the right
+    Row(
         modifier = modifier
-            .fillMaxSize()
-            .clip(CityCardShape)
-            .border(1.dp, Color(0x38FFFFFF), CityCardShape)
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        val whole = if (isCutShort) {
-            Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(CityCardHeight)
-        } else {
-            Modifier.fillMaxSize()
-        }
-        if (skies != null) {
-            val scene = remember(skies, location, snapshot) { skies.sceneOf(location, snapshot) }
-            CitySkyPicture(skies.skies, location.id, scene, pixelSizePx, whole.asWideAsAFullCard())
-        } else {
-            MiniPixelSky(
-                condition = condition,
-                isDaylight = isDaylight,
-                citySeed = citySeed,
-                modifier = whole
-            )
-        }
-
-        // Subtle readability veil (lighter in daylight so daytime cities pop). The living skies are
-        // dark enough by themselves, and their sun must stay white
-        if (skies == null) {
-            Box(
-                modifier = whole
-                    .background(if (isDaylight) Color(0x1C08131E) else Color(0x28060B12))
-            )
-        }
-
-        // The iPhone's lines: name and place at the left, the temperature large and thin at the right
-        Row(
-            modifier = whole
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .padding(top = 9.dp, bottom = 13.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .padding(top = 9.dp, bottom = 13.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(
-                        text = strings.displayLocationName(location),
-                        style = typo.metricValueLarge.copy(fontSize = 23.sp, lineHeight = 26.sp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = withSmallPeriod(subLine),
-                        style = typo.body.copy(lineHeight = 18.sp, color = Color(0xDDE0EAF5)),
-                        maxLines = 1
-                    )
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
-                    text = label,
-                    style = typo.body.copy(lineHeight = 18.sp, color = Color(0xFFEAF2FA)),
+                    text = strings.displayLocationName(location),
+                    style = typo.metricValueLarge.copy(fontSize = 23.sp, lineHeight = 26.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-
-            Column(
-                modifier = Modifier.fillMaxHeight().padding(top = 5.dp, bottom = 13.dp),
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                PixelQuantizedBox(cell = pixelSizePx) {
-                    Text(
-                        text = tempStr,
-                        style = typo.heroTemp.copy(fontSize = 53.sp, lineHeight = 58.sp, letterSpacing = (-1.5).sp),
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
                 Text(
-                    text = stringResource(R.string.header_high_low, highStr, lowStr),
-                    style = typo.body.copy(lineHeight = 18.sp, color = Color(0xFFEAF2FA)),
+                    text = withSmallPeriod(subLine),
+                    style = typo.body.copy(lineHeight = 18.sp, color = Color(0xDDE0EAF5)),
+                    maxLines = 1
+                )
+            }
+            Text(
+                text = label,
+                style = typo.body.copy(lineHeight = 18.sp, color = Color(0xFFEAF2FA)),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Column(
+            modifier = Modifier.fillMaxHeight().padding(top = 5.dp, bottom = 13.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            PixelQuantizedBox(cell = pixelSizePx) {
+                Text(
+                    text = tempStr,
+                    style = typo.heroTemp.copy(fontSize = 53.sp, lineHeight = 58.sp, letterSpacing = (-1.5).sp),
                     maxLines = 1,
                     softWrap = false
                 )
             }
+            Text(
+                text = stringResource(R.string.header_high_low, highStr, lowStr),
+                style = typo.body.copy(lineHeight = 18.sp, color = Color(0xFFEAF2FA)),
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }

@@ -8,6 +8,7 @@ import com.sparkweather.core.model.SavedLocation
 import com.sparkweather.core.shaders.SeaLight
 import java.time.ZoneId
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Everything a widget can show: a forecast, or an honest reason why there is none. */
 internal sealed interface WidgetSubject {
@@ -53,6 +54,9 @@ internal enum class WidgetKind {
  */
 internal class WidgetPicture(val width: Int, val height: Int, val ground: IntArray, val content: IntArray?, val film: WidgetFilm? = null)
 
+/** The water of a film that is kept while the words on it are drawn anew. [light] is that of its [WidgetFilm]. */
+internal class OldWater(val light: ByteArray?)
+
 /** What the phone and the app's settings say about all widgets. */
 internal data class WidgetSurroundings(
     val density: Float,
@@ -71,7 +75,12 @@ internal class WidgetPainter(
     private val units: UnitFormat,
     private val around: WidgetSurroundings
 ) {
-    /** @param items what the user picked for this widget: the lines of the details, or the one card of a tile. */
+    /**
+     * @param items what the user picked for this widget: the lines of the details, or the one card of a tile.
+     * @param cutRight how many pixels wider than this one the widget is that both are pictures of, and
+     * [cutBottom] how many higher. This one is the same picture, cut off sooner and with corners of its own.
+     * @param water that of an older film which is there already: only what stands on it is drawn, as the content.
+     */
     fun draw(
         kind: WidgetKind,
         content: WidgetSubject,
@@ -79,26 +88,28 @@ internal class WidgetPainter(
         items: List<TileMetric>,
         width: Int,
         height: Int,
-        isMoving: Boolean = false
+        isMoving: Boolean = false,
+        cutRight: Int = 0,
+        cutBottom: Int = 0,
+        water: OldWater? = null
     ): WidgetPicture {
         val layout = TileLayout.of(width / around.density, height / around.density).takeIf { kind.isTile && content !is WidgetSubject.Message }
         // Round things are round in every launcher's cell, however tall
         val isBead = layout == TileLayout.BEAD
         val w = if (isBead) min(width, height) else width
         val h = if (isBead) min(width, height) else height
+        val right = if (isBead) 0 else cutRight
+        val bottom = if (isBead) 0 else cutBottom
 
-        val ink = when (look.material) {
-            WidgetMaterial.SKY -> WidgetInk()
-            WidgetMaterial.GLASS -> GlassInk
-            WidgetMaterial.TINTED -> GlassInk.copy(isTinted = true)
-        }.let { if (around.increaseContrast) it.strong() else it }
-        val canvas = WidgetCanvas(w, h, around.density, look.cell(around.pixelSizePx), glyphs, ink, around.isEasyToRead)
+        val canvas = WidgetCanvas(w + right, h + bottom, around.density, look.cell(around.pixelSizePx), glyphs, inkOf(look), around.isEasyToRead)
         val parts = WidgetParts(canvas, units, (content as? WidgetSubject.Weather)?.reading?.plainHours)
         val ground = WidgetGround(
             material = look.material,
             opacity = if (around.reduceTransparency) 1f else look.opacity,
             isWallpaperBright = around.isWallpaperBright,
-            cornerDp = if (layout == TileLayout.BEAD || layout == TileLayout.PILL) min(w, h) / 2f / around.density else around.cornerDp
+            cornerDp = if (layout == TileLayout.BEAD || layout == TileLayout.PILL) min(w, h) / 2f / around.density else around.cornerDp,
+            cutRight = right,
+            cutBottom = bottom
         )
         var film: WidgetFilm? = null
         when (content) {
@@ -111,15 +122,43 @@ internal class WidgetPainter(
                 MoonFace(parts, MoonReading.at(content.place, content.zone, content.nowMs, content.is24Hour, units.strings)).draw(layout ?: TileLayout.CARD)
                 with(ground) { if (isBead) canvas.leaveOut() else canvas.paint(MoonFace.Night, DiscPlace.OUTSIDE, content.place.name.hashCode()) }
             }
-            is WidgetSubject.Weather -> film = weather(kind, content, items, layout ?: TileLayout.CARD, parts, ground, isMoving)
+            is WidgetSubject.Weather -> film = weather(kind, content, items, layout ?: TileLayout.CARD, parts, ground, isMoving, water)
         }
-        val isApart = look.material == WidgetMaterial.TINTED || film != null
+        val isApart = look.material == WidgetMaterial.TINTED || film != null || water != null
         return WidgetPicture(
             width, height,
-            (if (isApart) canvas.ground else canvas.flattened()).centred(w, h, width, height),
-            if (isApart) canvas.front.centred(w, h, width, height) else null,
+            (if (isApart) canvas.ground else canvas.flattened()).cut(canvas.width, w, h).centred(w, h, width, height),
+            if (isApart) canvas.front.cut(canvas.width, w, h).centred(w, h, width, height) else null,
             film?.placed((width - w) / 2, (height - h) / 2)
         )
+    }
+
+    private fun inkOf(look: WidgetLook): WidgetInk = when (look.material) {
+        WidgetMaterial.SKY -> WidgetInk()
+        WidgetMaterial.GLASS -> GlassInk
+        WidgetMaterial.TINTED -> GlassInk.copy(isTinted = true)
+    }.let { if (around.increaseContrast) it.strong() else it }
+
+    /** The sign for a widget of [width] x [height] pixels whose film is being made. [text] is said and, where it fits, shown. */
+    fun sign(look: WidgetLook, width: Int, height: Int, text: String): WidgetSign {
+        val layout = TileLayout.of(width / around.density, height / around.density)
+        val isBead = layout == TileLayout.BEAD
+        val w = if (isBead) min(width, height) else width
+        val h = if (isBead) min(width, height) else height
+        val corner = if (isBead || layout == TileLayout.PILL) min(w, h) / 2 else min((around.cornerDp * around.density).roundToInt(), min(w, h) / 2)
+        val sign = WidgetSign.draw(
+            { wide, high -> WidgetCanvas(wide, high, around.density, look.cell(around.pixelSizePx), glyphs, inkOf(look), around.isEasyToRead) },
+            text, w, h, corner,
+            plate = WidgetCanvas.faded(
+                SIGN_PLATE,
+                when {
+                    around.reduceTransparency -> 255
+                    around.increaseContrast -> 230
+                    else -> 184
+                }
+            )
+        )
+        return if (w == width && h == height) sign else WidgetSign(sign.left + (width - w) / 2, sign.top + (height - h) / 2, sign.width, sign.height, sign.text, sign.ground, sign.turns)
     }
 
     private fun weather(
@@ -129,7 +168,8 @@ internal class WidgetPainter(
         layout: TileLayout,
         parts: WidgetParts,
         ground: WidgetGround,
-        isMoving: Boolean
+        isMoving: Boolean,
+        water: OldWater?
     ): WidgetFilm? {
         val canvas = parts.canvas
         val seed = content.city.hashCode()
@@ -164,6 +204,10 @@ internal class WidgetPainter(
                     with(ground) { canvas.paint(scene, DiscPlace.OUTSIDE, seed) }
                 } else {
                     WaveFace(parts, content, waves).draw(layout)
+                    if (water != null) {
+                        with(ground) { canvas.paintWords(water.light) }
+                        return null
+                    }
                     val sea = SeaWindow(canvas, layout, waves.nowM, scene, content.seaLight ?: SeaLight(-90f, 0f, isMoon = true), seed)
                     return with(ground) { canvas.paint(scene, sea.disc, seed, SEA_CEILING, sea, isMoving) }
                 }
@@ -171,6 +215,10 @@ internal class WidgetPainter(
         }
         return null
     }
+
+    /** The upper left [w] x [h] of a picture that is [from] wide. */
+    private fun IntArray.cut(from: Int, w: Int, h: Int): IntArray =
+        if (size == w * h) this else IntArray(w * h) { this[it / w * from + it % w] }
 
     /** A picture of [w] x [h] in the middle of a clear one. */
     private fun IntArray.centred(w: Int, h: Int, width: Int, height: Int): IntArray {
@@ -203,6 +251,8 @@ internal class WidgetPainter(
 
         /** Over the sea the sky may glow: its text is large and stands away from the sun. */
         private const val SEA_CEILING = 0.72f
+
+        private const val SIGN_PLATE = 0xFF0B1420.toInt()
 
         /** On glass everything is white, as on Apple's clear widgets: the wallpaper brings the color. */
         val GlassInk = WidgetInk(

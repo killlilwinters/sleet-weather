@@ -4,16 +4,22 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -30,33 +36,43 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
+import com.sparkweather.app.cards.BoardCard
 import com.sparkweather.app.cards.CardCorner
+import com.sparkweather.app.cards.CardFace
+import com.sparkweather.app.cards.CardFaces
+import com.sparkweather.app.cards.CardFigures
+import com.sparkweather.app.cards.FaceArea
+import com.sparkweather.app.cards.HourSpan
 import com.sparkweather.app.cards.LocalBoardCard
+import com.sparkweather.app.cards.SquareCardColumn
 import com.sparkweather.app.cards.keepsTouches
+import com.sparkweather.app.cards.spanFigures
 import com.sparkweather.app.detail.UnitFormat
 import com.sparkweather.app.detail.cornerInsets
 import com.sparkweather.core.designsystem.PixelTheme
 import com.sparkweather.core.designsystem.PixelWeatherPalette
+import com.sparkweather.core.model.CardSize
 import com.sparkweather.core.model.WaveForecast
 import com.sparkweather.core.shaders.GlassCardFrame
 import com.sparkweather.core.shaders.LocalGlassBackdrop
 import com.sparkweather.core.shaders.LocalGlassCardFrame
-import com.sparkweather.core.shaders.PinnedCardColumn
 import com.sparkweather.core.shaders.PixelLiquidGlassCard
 import com.sparkweather.core.shaders.PixelLiquidGlassSwitch
 import com.sparkweather.core.shaders.cutUnderPinnedHeader
+import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
-/** Whether the wave card is shown, and if not, why. */
+/** Whether the wave card has a height to show, and if not, why. */
 internal enum class WaveCardState {
-    SHOWN,
-
-    /** The user does not want it. */
-    OFF,
+    READING,
 
     /** The city has no sea nearby. */
     INLAND,
@@ -65,9 +81,8 @@ internal enum class WaveCardState {
     NO_READING;
 
     companion object {
-        fun of(waves: WaveForecast?, hasReading: Boolean, isWanted: Boolean): WaveCardState = when {
-            !isWanted -> OFF
-            hasReading -> SHOWN
+        fun of(waves: WaveForecast?, hasReading: Boolean): WaveCardState = when {
+            hasReading -> READING
             waves != null && !waves.isCoastal -> INLAND
             else -> NO_READING
         }
@@ -75,50 +90,81 @@ internal enum class WaveCardState {
 }
 
 /**
- * The waves of this hour. The card is there only while it has something to show, so it is the one
- * card with a switch. While the cards are arranged the switch stands on it ([onSwitch] is not null), and
- * where there is no card, an empty place says why and has the same switch.
+ * The waves of this hour, over a line of small crests. Words and places are the same at every size: the small
+ * card stands in the upper left square, a larger one has more of the waves, and the large one also says how
+ * high they get in the next 24 hours.
+ *
+ * Few cities have a sea, so it is the one card with a switch. On, it [isKept] in every city and says where there
+ * are no waves. Off, it is only where there are some. The switch is there while the cards are arranged
+ * ([onKeep] is not null) and only in a city without a sea: by the sea it would change nothing one can see.
+ * It stands on the card, or in an empty place as wide as the page and only as high as its words.
  */
 @Composable
 internal fun WaveHeightCard(
     waves: WaveForecast?,
     state: WaveCardState,
+    isKept: Boolean,
     units: UnitFormat,
-    onSwitch: ((Boolean) -> Unit)?,
+    onKeep: ((Boolean) -> Unit)?,
     onOpen: () -> Unit
 ) {
+    val isCard = isKept || state == WaveCardState.READING
+    val now = WavesNow(waves.takeIf { state == WaveCardState.READING }, state)
     // A card that is just leaving keeps its last figures
-    var shown by remember { mutableStateOf(waves) }
-    if (state == WaveCardState.SHOWN && shown != waves) shown = waves
-    val switch: @Composable () -> Unit = { onSwitch?.let { WaveSwitch(state != WaveCardState.OFF, it) } }
+    var shown by remember { mutableStateOf(now) }
+    if (isCard && shown != now) shown = now
+    val item = LocalBoardCard.current
+    val switch: (@Composable () -> Unit)? = onKeep?.takeIf { state == WaveCardState.INLAND }?.let { keep -> { WaveSwitch(isKept, keep) } }
 
-    // From one to the other: the card grows or shrinks to the height of what comes, and they fade
-    val isCard = state == WaveCardState.SHOWN
-    val share = animateFloatAsState(if (isCard) 1f else 0f, tween(EXCHANGE_MS), label = "wave card")
-    val hasCard by remember { derivedStateOf { share.value > 0f } }
-    val hasPlace by remember { derivedStateOf { share.value < 1f } }
+    // From one to the other: the glass grows or shrinks to the height of what comes, and that fades in
+    val cardShare = animateFloatAsState(if (isCard) 1f else 0f, tween(EXCHANGE_MS), label = "wave card")
+    val hasCard by remember { derivedStateOf { cardShare.value > 0f } }
+    val hasPlace by remember { derivedStateOf { cardShare.value < 1f } }
+    val faces = listOf(true, false).filter { if (it) hasCard || isCard else hasPlace || !isCard }
     Layout(
         content = {
-            if (isCard || hasCard) Box(Modifier.graphicsLayer { alpha = share.value }) {
-                WaveCard(shown, units, switch.takeIf { onSwitch != null }, onOpen)
-            }
-            if (!isCard || hasPlace) Box(
-                Modifier.graphicsLayer {
-                    alpha = 1f - share.value
-                    compositingStrategy = CompositingStrategy.ModulateAlpha
+            for (card in faces) key(card) {
+                if (card) {
+                    Box(Modifier.graphicsLayer { alpha = cardShare.value }) { WaveCard(shown, units, switch, onOpen) }
+                } else {
+                    Box(
+                        Modifier.graphicsLayer {
+                            alpha = 1f - cardShare.value
+                            compositingStrategy = CompositingStrategy.ModulateAlpha
+                        }
+                    ) { WavePlace(state) { switch?.invoke() } }
                 }
-            ) { WavePlace(state, switch) }
+            }
         }
     ) { measurables, constraints ->
-        val placeables = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
-        // The card comes first if both are there
-        layout(constraints.maxWidth, (if (isCard) placeables.first() else placeables.last()).height) {
-            placeables.forEach { it.place(0, 0) }
+        // Another size, or on the way to one: the glass is as large as its frame says and not as this is
+        val isSized = constraints.hasBoundedHeight
+        val width = item?.fullPx?.takeIf { it > 0 } ?: constraints.maxWidth
+        val square = item?.cellPx?.takeIf { it > 0 } ?: ((width - CardGap.roundToPx()) / 2)
+        val placeables = measurables.mapIndexed { index, measurable ->
+            measurable.measure(
+                when {
+                    !faces[index] -> Constraints.fixedWidth(width)
+                    isSized -> Constraints.fixed(constraints.maxWidth, constraints.maxHeight)
+                    else -> Constraints.fixed(width, square)
+                }
+            )
+        }
+        // As high as its neighbors would be, which a card as wide as the page has to say itself
+        val height = if (isCard) square else placeables[faces.indexOf(false)].height
+        if (isSized) item?.hasOwnHeight(height)
+        layout(constraints.maxWidth, if (isSized) constraints.maxHeight else height) {
+            placeables.forEachIndexed { index, placeable -> placeable.place(0, 0, zIndex = if (faces[index] == isCard) 1f else 0f) }
         }
     }
 }
 
 private const val EXCHANGE_MS = 220
+
+/** What the switch does takes more words than the note of any other card. */
+private const val NOTE_LINES = 4
+
+private data class WavesNow(val waves: WaveForecast?, val state: WaveCardState)
 
 @Composable
 private fun WaveSwitch(isOn: Boolean, onSwitch: (Boolean) -> Unit) {
@@ -131,40 +177,154 @@ private fun WaveSwitch(isOn: Boolean, onSwitch: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun WaveCard(waves: WaveForecast?, units: UnitFormat, switch: (@Composable () -> Unit)?, onOpen: () -> Unit) {
+private fun WaveCard(
+    now: WavesNow,
+    units: UnitFormat,
+    switch: (@Composable () -> Unit)?,
+    onOpen: () -> Unit
+) {
+    val waves = now.waves
+    val item = LocalBoardCard.current
     val minute by rememberEpochMinute()
-    // The page leaves the card out in an hour without a reading. "--" is only for the moment until it does
+    // Null for the moment until the page leaves the card out
     val height = waves?.heightAt(minute * 60)
     val value = remember(units, height) { units.waveHeight(height) }
-    val typo = PixelTheme.typography
-    val cell = LocalGlassBackdrop.current?.pixelSizePx ?: 2f
-    PixelLiquidGlassCard(cornerRadius = CardCorner.WIDE.dp, modifier = Modifier.fillMaxWidth().quietClickable(onOpen)) {
-        PinnedCardColumn(
-            header = { BentoHeader("wave", stringResource(R.string.card_wave_height)) },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = WaveStyle.Side, vertical = 16.dp)
+    val next24 = CardFace(CardSize.LARGE, FaceArea.BESIDE) {
+        val hour = minute / 60
+        val span = remember(waves, hour) { waves?.nextHours(hour * 3600L) }
+        CardFigures(spanFigures(span, units::waveHeight), stringResource(R.string.precip_next_24h))
+    }
+    PixelLiquidGlassCard(cornerRadius = CardCorner.SQUARE.dp, modifier = Modifier.fillMaxSize().then(if (now.state == WaveCardState.INLAND) Modifier else Modifier.quietClickable(onOpen))) {
+        SquareCardColumn(
+            padding = MetricCardStyle.Padding,
+            headerPadding = MetricCardStyle.FoldedPadding,
+            faces = if (now.state == WaveCardState.READING) listOf(next24) else emptyList(),
+            header = {
+                Box(Modifier.padding(horizontal = MetricCardStyle.Side)) { BentoHeader("wave", stringResource(R.string.card_wave_height)) }
+            },
+            behind = if (height != null) ({ WaveCrests(height, item) }) else null
         ) {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(value, style = typo.metricValueLarge.copy(fontSize = 26.sp))
-                Spacer(Modifier.weight(1f).padding(horizontal = 16.dp).height(28.dp).drawBehind {
-                    if (height == null) return@drawBehind
-                    // A repeating pixel crest, not a time series. Only its amplitude changes.
-                    val amplitude = (height / 3f).coerceIn(0f, 1f) * size.height * 0.35f
-                    val columns = (size.width / cell).toInt()
-                    for (i in 0 until columns) {
-                        val offset = kotlin.math.sin(i * cell / 36.dp.toPx() * 2 * Math.PI)
-                        val y = kotlin.math.round((size.height * 0.5f + offset * amplitude) / cell).toFloat() * cell
-                        drawRect(Color(0xFFA3EDFF), Offset(i * cell, y), Size(cell, cell))
-                        drawRect(Color(0xFF38B9EC), Offset(i * cell, y + cell), Size(cell, cell))
+            Spacer(Modifier.height(MetricCardStyle.gap(6.dp)))
+            BoxWithConstraints(MetricCardStyle.Inset.fillMaxWidth()) {
+                val style = PixelTheme.typography.metricValueLarge.copy(fontSize = 26.sp)
+                if (switch == null) {
+                    WaveFigure(value, style, isNow = height != null)
+                } else {
+                    // Beside the switch on a small card
+                    val fitted = style.fittedTo(value, maxWidth - WaveStyle.SwitchRoom)
+                    Box(Modifier.fillMaxWidth().height(WaveStyle.FigureHeight), contentAlignment = Alignment.CenterStart) {
+                        Text(value, style = fitted, maxLines = 1, softWrap = false)
+                        Box(Modifier.align(Alignment.CenterEnd).atRightEnd(item)) { switch() }
                     }
-                })
-                if (switch != null) switch() else Text(stringResource(R.string.time_now), style = typo.caption)
+                }
+            }
+            if (now.state != WaveCardState.READING) {
+                Spacer(Modifier.weight(1f))
+                val note = when {
+                    switch != null -> R.string.waves_switch
+                    now.state == WaveCardState.INLAND -> R.string.waves_none
+                    else -> R.string.waves_empty
+                }
+                CardNote(stringResource(note), maxLines = NOTE_LINES)
             }
         }
     }
 }
 
+/** The figure and "Now", which stands below it where a long unit leaves no room. */
+@Composable
+private fun WaveFigure(value: String, style: TextStyle, isNow: Boolean) {
+    FlowRow(
+        Modifier.heightIn(min = WaveStyle.FigureHeight).wrapContentHeight(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(value, style = style, maxLines = 1, softWrap = false)
+        if (isNow) Text(stringResource(R.string.time_now), style = PixelTheme.typography.caption, maxLines = 1, softWrap = false)
+    }
+}
+
+/**
+ * Takes what stands at the right end of the small card along to that of a wide one, where the empty place
+ * has its switch too. On a large card the figures of the day stand there, and it comes back.
+ */
+private fun Modifier.atRightEnd(item: BoardCard?): Modifier = if (item == null) this else graphicsLayer {
+    translationX = (item.fullPx - item.cellPx) * CardFaces.shown(CardSize.WIDE, item.wideness, item.tallness)
+}
+
+/**
+ * A repeating pixel crest, not a time series: only its height says how high the waves are, up to 3 m. It
+ * lies in what the words leave of the card, larger on a large one, and a wider card has more crests.
+ */
+@Composable
+private fun WaveCrests(meters: Float, item: BoardCard?) {
+    val cell = LocalGlassBackdrop.current?.pixelSizePx ?: 2f
+    Spacer(
+        Modifier.fillMaxSize().drawBehind {
+            val width = item?.widthNow ?: size.width
+            val height = item?.heightNow ?: size.height
+            val crests = Crests.on(
+                heightDp = height / density,
+                squareDp = (item?.cellPx?.toFloat() ?: size.height) / density,
+                tallness = item?.tallness ?: 0f,
+                meters = meters
+            ) ?: return@drawBehind
+            val side = MetricCardStyle.Side.toPx()
+            val line = crests.line.dp.toPx().let { max(1, (it / cell).roundToInt()) } * cell
+            val turn = 2f * PI.toFloat() * cell / crests.length.dp.toPx()
+            for (i in 0 until ((width - 2f * side) / cell).toInt()) {
+                val x = side + i * cell
+                val y = ((crests.middle + sin(i * turn) * crests.height) * density / cell).roundToInt() * cell
+                drawRect(Color(0xFFA3EDFF), Offset(x, y), Size(cell, line))
+                drawRect(Color(0xFF38B9EC), Offset(x, y + line), Size(cell, line))
+            }
+        }
+    )
+}
+
+/** How the crests lie on a card, in dp: around [middle], each [length] long and [height] high to either side, drawn with two lines of [line]. */
+internal class Crests private constructor(val middle: Float, val length: Float, val height: Float, val line: Float) {
+    companion object {
+        private const val LENGTH = 36f
+        private const val HEIGHT = 28f * 0.35f
+        private const val LINE = 0.7f
+
+        /** Above them is the figure, or the lower edge of the small card, and below them the edge. */
+        private const val FOOT = 12f
+
+        // As the whole is enlarged for a small and for a large card
+        private const val SMALL = 1.6f
+        private const val LARGE = 2.6f
+
+        /** Null while a card that is just coming has no room for them. */
+        fun on(heightDp: Float, squareDp: Float, tallness: Float, meters: Float): Crests? {
+            val tall = tallness.coerceIn(0f, 1f)
+            val top = lerp(WaveStyle.WORDS_BOTTOM, squareDp, tall)
+            val bottom = heightDp - FOOT
+            val room = (bottom - top) / 2f
+            if (room <= 0f) return null
+            val scale = lerp(SMALL, LARGE, tall)
+            val height = HEIGHT * scale * (meters / 3f).coerceIn(0f, 1f)
+            return Crests((top + bottom) / 2f, LENGTH * scale, height.coerceAtMost(room), LINE * scale)
+        }
+    }
+}
+
+/** Lowest, highest and mean of the 24 hours from [fromEpochSec] on, or null without two readings among them. */
+internal fun WaveForecast.nextHours(fromEpochSec: Long): HourSpan? {
+    val heights = (0L until 24L).mapNotNull { heightAt(fromEpochSec + it * 3600L) }
+    return if (heights.size < 2) null else HourSpan(heights.min(), heights.max(), heights.average().toFloat())
+}
+
 private object WaveStyle {
     val Side = 18.dp
+
+    /** Dp from the top of the card to the end of its words. */
+    const val WORDS_BOTTOM = 84f
+
+    /** The line of the figure, and what of its width the switch takes. */
+    val FigureHeight = 40.dp
+    val SwitchRoom = 72.dp
 
     /** Length of a dash around the place of a card that is not there, and of the gap after it. */
     val Dash = 6.dp
@@ -191,11 +351,7 @@ private fun WavePlace(state: WaveCardState, switch: @Composable () -> Unit) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     stringResource(
-                        when (state) {
-                            WaveCardState.OFF -> R.string.waves_place_off
-                            WaveCardState.INLAND -> R.string.waves_place_inland
-                            WaveCardState.NO_READING, WaveCardState.SHOWN -> R.string.waves_place_no_reading
-                        }
+                        if (state == WaveCardState.INLAND) R.string.waves_switch else R.string.waves_place_no_reading
                     ),
                     style = MetricText.note.copy(color = PixelWeatherPalette.TextSecondary)
                 )

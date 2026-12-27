@@ -30,7 +30,7 @@
     <string name="action_try_again">Reintentar</string>
     <string name="state_loading">Cargando…</string>
     <string name="state_updating">Actualizando</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">Los Ángeles</string>
     <string name="my_location">Mi ubicación</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -283,6 +283,9 @@
     <string name="status_demo_preview">Demo · %1$s  ·  Toca Live en Lab</string>
     <string name="status_saved_forecast">Se muestra el pronóstico guardado (%1$s).</string>
 
+    <string name="location_searching">Buscando tu ubicación…</string>
+    <string name="location_phone_off">Ubicación desactivada en el teléfono</string>
+
     <string name="dock_weather_map_cd">Mapa del clima</string>
     <string name="dock_pages_cd">Ciudad %1$d de %2$d, %3$s. Mi ubicación y actualizar</string>
     <string name="cards_restore_cd">Restaurar las tarjetas estándar</string>
@@ -291,6 +294,7 @@
     <string name="cards_size_large">Tamaño grande</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d de %3$d</string>
+    <string name="dock_pages_no_location_cd">Ciudad %1$d de %2$d, %3$s. Primera ciudad y actualizar</string>
     <string name="dock_your_cities_cd">Tus ciudades</string>
 
     <string name="footer_report_issue_title">Reportar un problema</string>
@@ -386,9 +390,8 @@
     <string name="card_pressure_trend_cd">Presión %1$s, %2$s</string>
 
     <string name="card_wave_height">ALTURA DE LAS OLAS</string>
-    <string name="waves_switch">Mostrar junto al mar</string>
-    <string name="waves_place_off">Desactivada en todas las ciudades.</string>
-    <string name="waves_place_inland">No hay mar cerca de esta ciudad. La tarjeta aparece en la costa.</string>
+    <string name="waves_switch">Mostrar esta tarjeta en todas las ciudades, aunque no haya datos de olas.</string>
+    <string name="waves_none">No hay datos de olas para esta ciudad.</string>
     <string name="waves_place_no_reading">Ahora no hay altura de olas. La tarjeta volverá sola.</string>
     <string name="card_wind_map_title">MAPA DE VIENTO</string>
 
@@ -433,6 +436,8 @@
     <string name="locations_in_list">Ya está en tu lista</string>
     <string name="locations_you_are_here">Ya está en tu lista como “Mi ubicación”</string>
     <string name="locations_airport_cd">Aeropuerto</string>
+    <string name="locations_add_cd">Agregar %1$s</string>
+    <string name="locations_open_action">mostrar el clima</string>
     <string name="locations_reorder_cd">Mover %1$s</string>
     <string name="locations_move_up">Subir</string>
     <string name="locations_move_down">Bajar</string>
@@ -451,6 +456,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Configuración</string>
+    <string name="settings_location_title">Ubicación</string>
+    <string name="settings_location_summary">Muestra el clima del lugar donde estás.</string>
+    <string name="settings_location_blocked">La ubicación está desactivada para Spark en la configuración de Android. Para activarla, ve a Configuración &gt; Apps &gt; Spark &gt; Permisos &gt; Ubicación.</string>
+    <string name="settings_location_phone_off">La ubicación está desactivada en todo el teléfono. Para activarla, ve a Configuración &gt; Ubicación.</string>
+    <string name="settings_location_open">Abrir configuración</string>
     <string name="settings_easier_text_title">Texto más legible</string>
     <string name="settings_easier_text_summary">Usa una letra normal para el texto pequeño. Los títulos siguen pixelados.</string>
     <string name="settings_hdr_title">HDR (experimental)</string>
@@ -1015,6 +1025,7 @@
     <string name="widget_setup_moving">Agua en movimiento</string>
     <string name="widget_setup_moving_note">Se queda quieta con el ahorro de batería o sin animaciones</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Procesando…</string>
     <string name="widget_choose_city">Toca para elegir ciudad</string>
     <string name="widget_city_removed">Ciudad eliminada</string>
     <string name="widget_choose_another">Toca para elegir otra</string>

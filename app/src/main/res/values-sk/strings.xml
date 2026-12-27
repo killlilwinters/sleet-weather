@@ -30,7 +30,7 @@
     <string name="action_try_again">Skúsiť znova</string>
     <string name="state_loading">Načítava sa…</string>
     <string name="state_updating">Aktualizuje sa</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">Los Angeles</string>
     <string name="my_location">Moja poloha</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -284,6 +284,9 @@
     <string name="status_demo_preview">Demo · %1$s  ·  Ťuknite na Live v Display Lab</string>
     <string name="status_saved_forecast">Zobrazuje sa uložená predpoveď (%1$s).</string>
 
+    <string name="location_searching">Hľadá sa vaša poloha…</string>
+    <string name="location_phone_off">Poloha je v telefóne vypnutá</string>
+
     <string name="dock_weather_map_cd">Mapa počasia</string>
     <string name="dock_pages_cd">Mesto %1$d z %2$d, %3$s. Moja poloha a aktualizácia</string>
     <string name="cards_restore_cd">Obnoviť predvolené karty</string>
@@ -292,6 +295,7 @@
     <string name="cards_size_large">Veľká veľkosť</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d z %3$d</string>
+    <string name="dock_pages_no_location_cd">Mesto %1$d z %2$d, %3$s. Prvé mesto a aktualizácia</string>
     <string name="dock_your_cities_cd">Vaše mestá</string>
 
     <string name="footer_report_issue_title">Nahlásiť problém</string>
@@ -387,9 +391,8 @@
     <string name="card_pressure_trend_cd">Tlak %1$s, %2$s</string>
 
     <string name="card_wave_height">VÝŠKA VĹN</string>
-    <string name="waves_switch">Zobraziť pri mori</string>
-    <string name="waves_place_off">Vypnuté vo všetkých mestách.</string>
-    <string name="waves_place_inland">Blízko tohto mesta nie je more. Karta sa zobrazuje na pobreží.</string>
+    <string name="waves_switch">Zobraziť túto kartu vo všetkých mestách, aj keď chýbajú údaje o vlnách.</string>
+    <string name="waves_none">Pre toto mesto nie sú údaje o vlnách.</string>
     <string name="waves_place_no_reading">Výška vĺn teraz nie je k dispozícii. Karta sa sama vráti.</string>
     <string name="card_wind_map_title">MAPA VETRA</string>
 
@@ -434,6 +437,8 @@
     <string name="locations_in_list">Už je vo vašom zozname</string>
     <string name="locations_you_are_here">Už je vo vašom zozname ako „Moja poloha“</string>
     <string name="locations_airport_cd">Letisko</string>
+    <string name="locations_add_cd">Pridať %1$s</string>
+    <string name="locations_open_action">zobraziť počasie</string>
     <string name="locations_reorder_cd">Zmeniť poradie: %1$s</string>
     <string name="locations_move_up">Posunúť nahor</string>
     <string name="locations_move_down">Posunúť nadol</string>
@@ -452,6 +457,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Nastavenia</string>
+    <string name="settings_location_title">Poloha</string>
+    <string name="settings_location_summary">Ukazuje počasie tam, kde práve ste.</string>
+    <string name="settings_location_blocked">Poloha je pre Spark vypnutá v nastaveniach Androidu. Zapnete ju v Nastavenia &gt; Aplikácie &gt; Spark &gt; Povolenia &gt; Poloha.</string>
+    <string name="settings_location_phone_off">Poloha je vypnutá pre celý telefón. Zapnete ju v Nastavenia &gt; Poloha.</string>
+    <string name="settings_location_open">Otvoriť nastavenia</string>
     <string name="settings_easier_text_title">Čitateľnejší text</string>
     <string name="settings_easier_text_summary">Drobný text používa bežné písmo. Nadpisy zostanú pixelové.</string>
     <string name="settings_hdr_title">HDR (experimentálne)</string>
@@ -1022,6 +1032,7 @@
     <string name="widget_setup_moving">Pohyblivá voda</string>
     <string name="widget_setup_moving_note">Stojí pri šetrení batérie a pri vypnutých animáciách</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Spracúva sa…</string>
     <string name="widget_choose_city">Ťuknutím vyberte mesto</string>
     <string name="widget_city_removed">Mesto odstránené</string>
     <string name="widget_choose_another">Ťuknutím vyberte iné</string>

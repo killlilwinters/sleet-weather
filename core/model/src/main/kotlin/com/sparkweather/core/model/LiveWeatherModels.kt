@@ -43,7 +43,7 @@ data class SavedLocation(
     /** 0 if the search does not know it. Null in places saved by older versions, and for where the phone is. */
     val population: Int? = null
 ) {
-    /** False for "My Location" until the phone has been located: then it is only a stand-in. */
+    /** False for "My Location" until the phone has been located: then it is nowhere, and has no weather. */
     val isLocated: Boolean
         get() = !isCurrentLocation ||
             latitude != DefaultLocations.losAngeles.latitude || longitude != DefaultLocations.losAngeles.longitude
@@ -254,7 +254,10 @@ object DefaultLocations {
     /** The name of the phone's place when Android has none for it. Shown translated. */
     const val UNNAMED = "My Location"
 
-    /** Stands in for the user's own place until the phone has been located. */
+    /**
+     * "My Location" before the phone has been located. It is stored like this since the first version, but
+     * never shown as Los Angeles: see [SavedLocation.isLocated] and, for the city itself, [defaultCity].
+     */
     val losAngeles = SavedLocation(
         id = MY_LOCATION_ID,
         name = "Los Angeles",
@@ -267,48 +270,27 @@ object DefaultLocations {
         sortOrder = 0
     )
 
-    val kyiv = SavedLocation(
-        id = "kyiv_ua",
-        name = "Kyiv",
-        admin1 = "Kyiv",
-        country = "Ukraine",
-        latitude = 50.4501,
-        longitude = 30.5234,
-        timezoneId = "Europe/Kyiv",
-        sortOrder = 1
-    )
+    /** What there is without a location and without any other city. A city like any other, with the search's id. */
+    val defaultCity = losAngeles.copy(id = "geo_5368361", isCurrentLocation = false, population = 3_820_914)
 
-    val tokyo = SavedLocation(
-        id = "tokyo_jp",
-        name = "Tokyo",
-        admin1 = "Tokyo",
-        country = "Japan",
-        latitude = 35.6762,
-        longitude = 139.6503,
-        timezoneId = "Asia/Tokyo",
-        sortOrder = 2
-    )
-
-    val reykjavik = SavedLocation(
-        id = "reykjavik_is",
-        name = "Reykjavik",
-        admin1 = "Capital Region",
-        country = "Iceland",
-        latitude = 64.1466,
-        longitude = -21.9426,
-        timezoneId = "Atlantic/Reykjavik",
-        sortOrder = 3
-    )
-
-    /** The id the search has for a city: those of the first list have ids of their own. */
+    /**
+     * The id the search has for a city. Up to version 1.3 the first list had three cities with ids of
+     * their own, which are still stored on many phones and in their widgets.
+     */
     fun searchId(id: String): String = when (id) {
-        kyiv.id -> "geo_703448"
-        tokyo.id -> "geo_1850147"
-        reykjavik.id -> "geo_3413829"
+        "kyiv_ua" -> "geo_703448"
+        "tokyo_jp" -> "geo_1850147"
+        "reykjavik_is" -> "geo_3413829"
         else -> id
     }
 
-    fun initialList(): List<SavedLocation> = listOf(losAngeles, kyiv, tokyo, reykjavik)
+    /**
+     * What a new user starts with: only their own place. All other cities are theirs to choose. It has no
+     * name, as one called Los Angeles is how older versions stored a city that was seen, see
+     * [LocationList.withoutHere].
+     */
+    fun initialList(): List<SavedLocation> =
+        listOf(losAngeles.copy(name = UNNAMED, admin1 = "", country = ""))
 
     fun fallbackSnapshot(
         location: SavedLocation = losAngeles,

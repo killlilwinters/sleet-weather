@@ -15,6 +15,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.Snapshot
@@ -80,10 +81,14 @@ internal fun CityPage(
     /** Null where nothing stretches. Drawn around the whole pager, not here. */
     overscroll: OverscrollEffect?,
     onArrange: (cards: List<SizedCard>, moved: PageCard) -> Unit,
-    onShowWaves: (Boolean) -> Unit,
+    onKeepWaves: (Boolean) -> Unit,
     onSelectTab: (ForecastTab) -> Unit,
     onOpenDetail: (DetailRequest) -> Unit,
-    onOpenMap: (MapOrigin, WeatherMapLayer) -> Unit
+    onOpenMap: (MapOrigin, WeatherMapLayer) -> Unit,
+    /** Not 0 for a city that is only looked at, see [CityPreview.visit]. */
+    visit: Int = 0,
+    /** How much of the page's foot is off the screen, on a [CityPreviewSheet]. */
+    cutOff: Dp = 0.dp
 ) {
     val hours = remember(demoOverride, snapshot) { demoOverride?.let { SampleWeatherData.hourlyFor(it) } ?: snapshot.hourly }
     val days = remember(demoOverride, snapshot) { demoOverride?.let { SampleWeatherData.dailyFor(it) } ?: snapshot.daily }
@@ -91,7 +96,8 @@ internal fun CityPage(
     val strings = rememberAppStrings()
     val units = remember(prefs, strings) { prefs.unitFormat(strings) }
     val windowHeight = LocalWindowInfo.current.containerSize.height
-    val scroll = rememberScrollState()
+    val cutOffPx = with(LocalDensity.current) { cutOff.roundToPx() }
+    val scroll = key(visit) { rememberScrollState() }
     val pinLine = remember(scroll) { CardPinLine { scroll.value } }
 
     val hasWeather = content.hasWeather
@@ -99,13 +105,14 @@ internal fun CityPage(
     val parts = assembly.parts(isScrolled = { scroll.value > 0 })
         .coerceAtMost(if (hasWeather) PageAssembly.COMPLETE else PagePlan.HEADER)
 
-    val board = remember(scroll) { CardBoard(content.rows, scroll) }
+    val board = remember(scroll) { CardBoard(content.rows, scroll).also { it.isFixed = visit > 0 } }
     val view = LocalView.current
     val dockTop = with(LocalDensity.current) { windowHeight - Dock.cover(navigationBar).toPx() }
-    val arranged by rememberUpdatedState(onArrange)
+    val arranged by rememberUpdatedState { cards: List<SizedCard>, moved: PageCard -> onArrange(content.toStore(cards), moved) }
     SideEffect {
         board.viewTop = { pinLine.linePx }
         board.viewBottom = { dockTop }
+        board[PageCard.WAVES].sizes = if (content.hasWaveCard) PageCard.WAVES.sizes else listOf(PageCard.WAVES.standardSize)
         // Somebody sees it only on a page in view that is not still being put together
         board.update(if (board.isEditing) content.rowsToArrange else content.rows, moves = assembly.isComplete && assembly.isSeen)
     }
@@ -132,7 +139,7 @@ internal fun CityPage(
                 .then(room)
                 .onPlaced { pinLine.content = it }
                 .then(if (hasWeather) Modifier.arrangesCards(board, editing) else Modifier)
-                .padding(top = statusBar + 18.dp, bottom = Dock.cover(navigationBar), start = CardSide, end = CardSide),
+                .padding(top = statusBar + 18.dp, bottom = Dock.cover(navigationBar) + cutOff, start = CardSide, end = CardSide),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (parts >= PagePlan.HEADER) {
@@ -143,13 +150,14 @@ internal fun CityPage(
                     useFahrenheit = prefs.useFahrenheit,
                     scrollState = scroll,
                     pinLine = pinLine,
-                    placement = remember(windowHeight, statusBar, navigationBar) {
+                    placement = remember(windowHeight, statusBar, navigationBar, visit, cutOff) {
                         HeaderPlacement(
-                            windowHeightPx = windowHeight,
+                            windowHeightPx = windowHeight - cutOffPx,
                             columnTop = statusBar + 18.dp,
                             pinnedTop = statusBar + 6.dp,
                             bottomCover = Dock.cover(navigationBar),
-                            skyTop = statusBar
+                            skyTop = statusBar,
+                            sideRoom = if (visit > 0) PreviewButtons.Room - CardSide else 0.dp
                         )
                     }
                 )
@@ -198,8 +206,9 @@ internal fun CityPage(
                             PageCard.WAVES -> WaveHeightCard(
                                 waves = snapshot.waves,
                                 state = content.waveCard,
+                                isKept = content.cards.keepsWaves,
                                 units = units,
-                                onSwitch = onShowWaves.takeIf { board.isEditing },
+                                onKeep = onKeepWaves.takeIf { board.isEditing },
                                 onOpen = { onOpenDetail(DetailRequest(DetailMetric.WAVES)) }
                             )
                             else -> MetricPageCard(
@@ -219,7 +228,8 @@ internal fun CityPage(
                     ReportIssueCard()
                     Spacer(modifier = Modifier.height(20.dp))
                     FooterRows {
-                        ArrangeCardsRow { if (editing.mayStart()) editing.start(board) }
+                        // The cards are arranged with the dock's buttons, which a city that is only looked at lacks
+                        if (visit == 0) ArrangeCardsRow { if (editing.mayStart()) editing.start(board) }
                         OpenInMapsRow(location)
                     }
                     Spacer(modifier = Modifier.height(20.dp))

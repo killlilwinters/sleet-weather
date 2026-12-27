@@ -398,7 +398,7 @@ class LocalizationResourcesTest {
 
         // Widget timeline in Ukrainian
         val kyivSnapshot = DefaultLocations
-            .fallbackSnapshot(DefaultLocations.kyiv, WeatherCondition.CLEAR_DAY)
+            .fallbackSnapshot(kyiv, WeatherCondition.CLEAR_DAY)
             .let { base ->
                 base.copy(
                     fetchedAtEpochMs = fetchedMs,

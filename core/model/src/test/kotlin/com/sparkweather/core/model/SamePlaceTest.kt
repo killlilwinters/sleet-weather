@@ -81,20 +81,22 @@ class SamePlaceTest {
     fun thePlaceholderIsNotWhereThePhoneIs() {
         assertFalse(DefaultLocations.losAngeles.isLocated)
         assertFalse(SamePlace.isIn(DefaultLocations.losAngeles, losAngeles))
-        assertTrue(DefaultLocations.kyiv.isLocated)
+        assertTrue(kyiv.isLocated)
     }
 
     @Test
-    fun theCitiesOfTheFirstListAreFoundInAnyLanguage() {
-        assertTrue(SamePlace.isSameCity(DefaultLocations.tokyo, tokyo.copy(name = "東京")))
-        assertTrue(SamePlace.isSameCity(DefaultLocations.kyiv, city(703448, "Київ", 50.45466, 30.5238, 2_952_301)))
-        assertTrue(SamePlace.isSameCity(DefaultLocations.reykjavik, city(3413829, "Reykjavík", 64.13548, -21.89541, 118_918)))
+    fun theCitiesOfTheOldFirstListAreFoundInAnyLanguage() {
+        val oldTokyo = SavedLocation("tokyo_jp", "Tokyo", latitude = 35.6762, longitude = 139.6503)
+        val reykjavik = SavedLocation("reykjavik_is", "Reykjavik", latitude = 64.1466, longitude = -21.9426)
+        assertTrue(SamePlace.isSameCity(oldTokyo, tokyo.copy(name = "東京")))
+        assertTrue(SamePlace.isSameCity(kyiv, city(703448, "Київ", 50.45466, 30.5238, 2_952_301)))
+        assertTrue(SamePlace.isSameCity(reykjavik, city(3413829, "Reykjavík", 64.13548, -21.89541, 118_918)))
     }
 
     // What both rules are for: the order in which things happen
 
     private val me = here("Los Angeles", 34.10, -118.33)
-    private val kyiv = DefaultLocations.kyiv
+    private val kyiv = SavedLocation("kyiv_ua", "Kyiv", latitude = 50.4501, longitude = 30.5234)
     private fun List<SavedLocation>.ids() = map { it.id }
 
     @Test

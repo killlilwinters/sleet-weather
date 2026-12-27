@@ -48,7 +48,17 @@ import kotlin.math.roundToInt
 internal object Widgets {
     private const val TAG = "PixelWidgets"
     private const val TABLET_DP = 600
+
+    /** For a foldable of whose sizes some are there twice. A widget can hold sixteen. */
+    private const val MOST_SIZES = 8
+    private const val MOST_CLASSIC_SIZES = 4
     private const val WATCHED_MS = 60_000L
+
+    /** The launcher takes the sign off by itself, see `widget_sign_ms`. Well before that it is told again that it stays. */
+    private const val SIGN_STAYS_MS = 45_000L
+
+    /** For [update]: whoever calls it has all the time a film takes. */
+    const val UNTIL_READY = Long.MAX_VALUE
     private val lock = Mutex()
 
     /**
@@ -57,9 +67,8 @@ internal object Widgets {
      */
     private val wantedFilms = ConcurrentHashMap<Int, Film>()
 
-    /** What the setup screen has made for its preview. */
-    @Volatile
-    var offer: FilmOffer? = null
+    /** Those made lately, also for the preview of the setup screen. */
+    val films = FilmShelf<WidgetStudio.Making>(bytes = { it.heldBytes })
 
     /** Until when somebody is likely to look at a widget and wait for it to move. */
     @Volatile
@@ -101,18 +110,29 @@ internal object Widgets {
         return providers.firstOrNull { it.first.name == name }?.second ?: WidgetKind.FORECAST
     }
 
-    /** Stops whatever is being made for widgets that are gone. */
-    fun forget(ids: IntArray) = ids.forEach(wantedFilms::remove)
+    /** Stops whatever is being made for widgets that are gone, and throws away what was kept for them. */
+    fun forget(context: Context, ids: IntArray) {
+        val archive = FilmArchive(context)
+        ids.forEach {
+            wantedFilms.remove(it)
+            films.forget(it)
+            archive.delete(it)
+        }
+    }
 
     suspend fun updateAll(context: Context) = update(context, placedIds(context))
 
     /**
-     * Draws the widgets with these [ids]. A film takes seconds, which is more than Android gives to whoever
-     * calls for an update, so only [WidgetFilmWorker] asks for them [withFilms]. Otherwise it is sent for,
-     * and meanwhile a widget goes on with the film it has, or shows a still picture.
+     * Draws the widgets with these [ids]. A film takes seconds, which is more than some callers have, so they
+     * say for how long they can work: [filmMs]. For the films that are left then, somebody else is sent for,
+     * and meanwhile a widget goes on with the film it has, or says that it is being made.
+     *
+     * The first call after the phone or the app has started finds widgets that Android has emptied. Those with
+     * a film on disk get it back before anything is painted, also when the call is about others.
      */
-    suspend fun update(context: Context, ids: IntArray, withFilms: Boolean = false) = withContext(Dispatchers.Default) {
+    suspend fun update(context: Context, ids: IntArray, filmMs: Long = 0L) = withContext(Dispatchers.Default) {
         if (ids.isEmpty()) return@withContext
+        val started = SystemClock.elapsedRealtime()
         val app = context.applicationContext
         val manager = AppWidgetManager.getInstance(app) ?: return@withContext
         val films = ArrayList<Film>()
@@ -123,7 +143,7 @@ internal object Widgets {
             val renderer = WidgetRenderer(app, units)
             val studio by lazy { WidgetStudio(app, prefs, units) }
             val store = WidgetStore(app)
-            ids.forEach { id ->
+            (emptied(app, manager, store).asList() + ids.asList()).distinct().forEach { id ->
                 runCatching {
                     val kind = kindOf(app, id)
                     val settings = store.settings(id)
@@ -135,21 +155,61 @@ internal object Widgets {
             }
         }
         if (films.isEmpty()) return@withContext
-        if (!withFilms) return@withContext WidgetWork.film(app, isWatched)
+        fun hasTime() = SystemClock.elapsedRealtime() - started < filmMs
+        // Somebody may resize it while this is at work, and Android tells that only once this is done
+        fun isWanted(film: Film) = (wantedFilms[film.id] === film && film.fits()).also { if (it) film.keepSign() }
         // Without the lock, or whoever has a few pictures to draw would wait for seconds
         val job = currentCoroutineContext().job
-        films.forEach { film ->
+        // Whoever waits for one widget does not wait for others as well
+        val (asked, others) = films.partition { it.id in ids }
+        if (filmMs > 0L) asked.forEach { film ->
             runCatching {
-                fun isWanted() = wantedFilms[film.id] === film
-                val views = film.make { job.isActive && isWanted() } ?: return@runCatching
+                fun mayGoOn() = job.isActive && hasTime() && isWanted(film)
+                // Setting it up takes a while too
+                if (!mayGoOn()) return@runCatching
+                val roll = film.make(::mayGoOn) ?: return@runCatching
                 lock.withLock {
-                    if (!isWanted()) return@withLock
-                    film.show(views)
-                    wantedFilms.remove(film.id)
+                    if (wantedFilms.remove(film.id, film)) film.show(roll)
                 }
-            }.onFailure { Log.w(TAG, "No film", it) }
+            }.onFailure {
+                job.ensureActive()
+                Log.w(TAG, "No film", it)
+                lock.withLock {
+                    if (wantedFilms.remove(film.id, film) && film.sign != null) film.giveUp()
+                }
+            }
             job.ensureActive()
         }
+        val left = (if (filmMs == UNTIL_READY) others else films).filter(::isWanted)
+        if (left.isNotEmpty()) WidgetWork.film(app, isUrgent = isWatched || left.any { it.sign != null })
+        else if (filmMs in 1 until UNTIL_READY) WidgetWork.filmsDone(app)
+    }
+
+    @Volatile
+    private var hasLooked = false
+
+    /** Those that moved and show nothing any more, although there is a film for them. Only a new process can find any. */
+    private fun emptied(context: Context, manager: AppWidgetManager, store: WidgetStore): IntArray {
+        if (hasLooked) return IntArray(0)
+        hasLooked = true
+        val archive = FilmArchive(context)
+        return idsThatMove(context).filter { id ->
+            val shown = FilmStamp.decode(store.filmStamp(id))
+            val sizes = sizes(manager.getAppWidgetOptions(id), MOST_SIZES)
+            shown != null && archive.has(id) && shown.place != placeOf(context, sizes, moving(context, sizes))
+        }.toIntArray()
+    }
+
+    /** See [FilmStamp.place]. Android forgets what widgets show when the phone starts and when the app is updated. */
+    private fun placeOf(context: Context, sizes: List<SizeF>, filmed: List<List<SizeF>>): Int {
+        // Launchers may report the same ones in another order
+        fun List<SizeF>.sorted() = map { it.toString() }.toSet().sorted()
+        return FilmStamp.numberOf(
+            Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0),
+            context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime,
+            sizes.sorted(),
+            filmed.map { it.sorted() }
+        )
     }
 
     /** True when a placed widget's city has nothing cached, or the cache is for a place it has left. */
@@ -157,7 +217,7 @@ internal object Widgets {
         val locations = WeatherCacheDatabase.get(context).getSavedLocations()
         val store = WidgetStore(context)
         return idsWithForecast(context).any { id ->
-            val location = locations.firstOrNull { it.id == store.locationId(id) } ?: return@any false
+            val location = locations.firstOrNull { it.id == store.locationId(id) && it.isLocated } ?: return@any false
             val snapshot = WeatherCacheDatabase.get(context).getSnapshot(location.id)
             snapshot == null || snapshot.location.isAwayFrom(location)
         }
@@ -175,12 +235,12 @@ internal object Widgets {
         val cityId = WidgetStore(context).locationId(id)
         val location = locations.firstOrNull { it.id == cityId }
         val content = content(context, cityId, location, strings)
-        val click = if (location == null) configureIntent(context, id) else openAppIntent(context, id, location.id)
+        val click = if (cityId == null || isGone(cityId, location)) configureIntent(context, id) else openAppIntent(context, id, cityId)
         val description = describeWidget(content, units)
         val density = context.resources.displayMetrics.density
         val cellPx = density.roundToInt().coerceAtLeast(2)
 
-        val views = sizes(manager.getAppWidgetOptions(id)).associateWith { size ->
+        val views = sizes(manager.getAppWidgetOptions(id), MOST_CLASSIC_SIZES).associateWith { size ->
             val width = (size.width * density).roundToInt()
             val height = (size.height * density).roundToInt()
             val image = renderer.encode(content, width, height, cellPx, units.useFahrenheit)
@@ -207,11 +267,16 @@ internal object Widgets {
         }
     }
 
-    /** The size a placed widget has on an upright phone, in dp. */
-    fun uprightSize(context: Context, id: Int): SizeF {
+    /** The size a placed widget has on an upright phone, in dp, and then those that share its film. */
+    fun uprightSizes(context: Context, id: Int): List<SizeF> {
         val options = AppWidgetManager.getInstance(context)?.getAppWidgetOptions(id) ?: Bundle()
-        val sizes = sizes(options)
-        return upright(options, sizes) ?: sizes.first()
+        val sizes = sizes(options, MOST_SIZES)
+        val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toFloat()
+        val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toFloat()
+        // Only for the preview: which of several that are nearly alike makes no difference
+        val upright = sizes.minBy { hypot(it.width - width, it.height - height) }
+        val together = moving(context, sizes).firstOrNull { upright in it }.orEmpty()
+        return listOf(upright) + (together - upright)
     }
 
     /** The same in one of the looks that came after version 1.2. Returns what is left to do for a widget that moves. */
@@ -232,89 +297,134 @@ internal object Widgets {
         val problem = problem(context, cityId, location, strings)
         val subject = problem?.let { WidgetSubject.Message(it.title, it.detail) } ?: studio.subject(kind, items, checkNotNull(location))
         // A widget of the sea in a city without one is set up anew, not opened
-        val isMisplaced = location == null || subject is WidgetSubject.Message && kind == WidgetKind.WAVES && problem == null && studio.isInland(location)
-        val click = if (isMisplaced) configureIntent(context, id) else openAppIntent(context, id, checkNotNull(location).id)
-        val options = manager.getAppWidgetOptions(id)
-        val sizes = sizes(options)
-        fun views(moving: Map<SizeF, WidgetStudio.Making> = emptyMap()): RemoteViews {
-            val views = sizes.associateWith { moving[it]?.views(click) ?: studio.views(kind, subject, look, items, it, click) }
+        val isMisplaced = isGone(cityId, location) ||
+            subject is WidgetSubject.Message && kind == WidgetKind.WAVES && problem == null && studio.isInland(checkNotNull(location))
+        val click = if (isMisplaced) configureIntent(context, id) else openAppIntent(context, id, checkNotNull(cityId))
+        val sizes = sizes(manager.getAppWidgetOptions(id), MOST_SIZES)
+        val filmed = if (studio.isMoving(kind, subject, settings)) moving(context, sizes) else emptyList()
+        val store = WidgetStore(context)
+        val archive = FilmArchive(context)
+        /** Without a film. While it is being made, the sizes that never move can wait: a phone shows them only when it is turned. */
+        fun views(hasSign: Boolean = false): RemoteViews {
+            val views = sizes.filter { size -> !hasSign || filmed.any { size in it } }.associateWith { size ->
+                studio.views(kind, subject, look, items, size, click, filmed.firstOrNull { size in it } ?: listOf(size), sign = hasSign)
+            }
             return views.values.singleOrNull() ?: RemoteViews(views)
         }
         if (!studio.isMoving(kind, subject, settings)) {
             wantedFilms.remove(id)
-            WidgetStore(context).setFilmStamp(id, null)
-            manager.updateAppWidget(id, views())
-            return null
-        }
-        // Android forgets what widgets show when the phone starts and when the app is updated
-        val store = WidgetStore(context)
-        val stamp = FilmStamp(
-            place = listOf(
-                Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0),
-                context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime,
-                sizes
-            ).hashCode(),
-            content = studio.filmContent(kind, subject, items, settings)
-        )
-        val shown = FilmStamp.decode(store.filmStamp(id))
-        if (stamp == shown) {
-            wantedFilms.remove(id)
-            return null
-        }
-        wantedFilms[id]?.takeIf { it.stamp == stamp }?.let { return it }
-        val offered = offer?.takeIf { it.widgetId == id && it.content == stamp.content }
-        val filmed = moving(context, options, sizes)
-        if (offered != null && offered.making.isReady() && filmed == setOf(offered.size)) {
-            wantedFilms.remove(id)
-            manager.updateAppWidget(id, views(mapOf(offered.size to offered.making)))
-            store.setFilmStamp(id, stamp.encode())
-            return null
-        }
-        // A widget that already moves goes on until its new film is ready
-        if (shown?.place != stamp.place) {
-            manager.updateAppWidget(id, views())
             store.setFilmStamp(id, null)
+            manager.updateAppWidget(id, views())
+            return null
+        }
+        val stamp = FilmStamp(placeOf(context, sizes, filmed), studio.filmContent(kind, subject, items, settings))
+        val shown = FilmStamp.decode(store.filmStamp(id))
+        val keys = filmed.map { FilmKey(id, stamp.content, it.toSet()) }
+        val filmLook = studio.filmLook(settings, cityId)
+        val inPlace = sizes - filmed.flatten().toSet()
+        val description = describeWidget(kind, subject, items, studio.units)
+        /** Null unless all films are there, be it that another screen needs one the setup screen has not made. */
+        fun ready(): FilmRoll? {
+            val reels = keys.map { films[it]?.reel ?: return null }
+            return FilmRoll(filmLook, stamp.content, look.material == WidgetMaterial.TINTED, description, reels, inPlace.map { studio.still(kind, subject, look, items, it) })
+        }
+        fun show(roll: FilmRoll) {
+            manager.updateAppWidget(id, roll.views(context, click))
+            store.setFilmStamp(id, FilmStamp(stamp.place, roll.content).encode())
+        }
+        val hasFilms = keys.all { films[it]?.reel != null }
+        val kept = if (hasFilms || shown?.place == stamp.place) null else {
+            archive.read(id)?.takeIf { it.look == filmLook && it.fits(filmed.map { film -> film.map(SizeF::dp).toSet() }, inPlace.map(SizeF::dp).toSet()) }
+        }
+        val plan = FilmPlan.of(shown, stamp, isReady = hasFilms || kept?.content == stamp.content, hasWater = kept != null)
+        var sign: RemoteViews? = null
+        when (plan) {
+            FilmPlan.DONE, FilmPlan.SHOW -> {
+                if (plan == FilmPlan.SHOW) {
+                    val roll = kept ?: checkNotNull(ready())
+                    show(roll)
+                    if (kept == null) archive.write(id, roll, placedIds(context).toSet())
+                }
+                wantedFilms.remove(id)
+                return null
+            }
+            FilmPlan.GO_ON -> wantedFilms[id]?.takeIf { it.stamp == stamp }?.let { return it }
+            FilmPlan.OLD_WATER -> {
+                val roll = checkNotNull(kept)
+                show(roll.with(description) { edge -> studio.words(kind, subject, look, items, edge, roll.reels.first { edge in it.edges }) })
+            }
+            FilmPlan.SIGN -> {
+                wantedFilms[id]?.takeIf { it.stamp == stamp && it.sign != null }?.let { return it }
+                sign = views(hasSign = true)
+                manager.updateAppWidget(id, sign)
+                store.setFilmStamp(id, null)
+            }
         }
         val makings by lazy {
-            filmed.mapNotNull { size ->
-                (offered?.takeIf { it.size == size }?.making ?: studio.making(kind, subject, look, items, size))?.let { size to it }
-            }.toMap()
+            val parts = filmed.map { FilmStamp.numberOf(stamp.content, it.map(SizeF::toString)) }
+            archive.dropPartsBut(id, parts)
+            // Not to be taken for a widget that moves if one of them cannot be made
+            filmed.indices.map { i -> films.getOrPut(keys[i]) { checkNotNull(studio.making(kind, subject, look, items, filmed[i]) { archive.part(id, parts[i]) }) } }
         }
         return Film(
             id = id,
             stamp = stamp,
-            make = { isWanted -> if (makings.values.all { it.goOn(::isWatched, isWanted) }) views(makings) else null },
+            sign = sign,
+            fits = { sizes(manager.getAppWidgetOptions(id), MOST_SIZES).toSet() == sizes.toSet() },
+            make = { isWanted -> if (makings.all { it.goOn(::isWatched, isWanted) }) ready() else null },
             show = {
-                manager.updateAppWidget(id, it)
-                store.setFilmStamp(id, stamp.encode())
-            }
+                show(it)
+                archive.write(id, it, placedIds(context).toSet())
+                films.tidy()
+            },
+            say = { manager.updateAppWidget(id, it) },
+            giveUp = { manager.updateAppWidget(id, views()) }
         ).also { wantedFilms[id] = it }
     }
 
     /** A widget that is to move, once somebody has the time to [make] its film. That is null if it was told to stop. */
-    private class Film(val id: Int, val stamp: FilmStamp, val make: (isWanted: () -> Boolean) -> RemoteViews?, val show: (RemoteViews) -> Unit)
+    private class Film(
+        val id: Int,
+        val stamp: FilmStamp,
+        /** What the widget shows meanwhile, if that says that it is being made. */
+        val sign: RemoteViews?,
+        /** False once the widget has other sizes than those it is made for. */
+        val fits: () -> Boolean,
+        val make: (isWanted: () -> Boolean) -> FilmRoll?,
+        val show: (FilmRoll) -> Unit,
+        private val say: (RemoteViews) -> Unit,
+        /** Takes the sign off again. */
+        val giveUp: () -> Unit
+    ) {
+        private var saidMs = SystemClock.elapsedRealtime()
 
-    /**
-     * The sizes worth a film. Launchers report one for upright and one for sideways, and a phone's home
-     * screen hardly ever turns; the picture for the other way stands still.
-     */
-    private fun moving(context: Context, options: Bundle, sizes: List<SizeF>): Set<SizeF> =
-        if (context.resources.configuration.smallestScreenWidthDp >= TABLET_DP) sizes.take(2).toSet()
-        else setOfNotNull(upright(options, sizes))
-
-    private fun upright(options: Bundle, sizes: List<SizeF>): SizeF? {
-        val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toFloat()
-        val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toFloat()
-        return sizes.minByOrNull { hypot(it.width - width, it.height - height) }
+        /** The launcher takes the sign off after a while, in case that nobody comes to do it. Whoever is at work says that it stays. */
+        @Synchronized
+        fun keepSign() {
+            val now = SystemClock.elapsedRealtime()
+            if (sign == null || now - saidMs < SIGN_STAYS_MS) return
+            saidMs = now
+            say(sign)
+        }
     }
 
-    /** The sizes the launcher reports in dp: usually one for portrait and one for landscape. */
-    private fun sizes(options: Bundle): List<SizeF> {
+    /** The sizes worth a film, one list for each film. */
+    private fun moving(context: Context, sizes: List<SizeF>): List<List<SizeF>> = FilmSizes.of(
+        sizes.map { WidgetDp(it.width, it.height) },
+        context.resources.displayMetrics.density,
+        isLargeScreen = context.resources.configuration.smallestScreenWidthDp >= TABLET_DP
+    ).map { film -> film.map { SizeF(it.width, it.height) } }
+
+    /**
+     * The sizes the launcher reports in dp: one for portrait and one for landscape, more where screens
+     * differ or their edges do.
+     */
+    private fun sizes(options: Bundle, most: Int): List<SizeF> {
         val reported = options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)
             .orEmpty()
             .filter { it.width >= 40f && it.height >= 40f }
             .distinct()
-        if (reported.isNotEmpty()) return reported.take(4)
+        if (reported.isNotEmpty()) return reported.take(most)
         val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
         val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
         return listOf(SizeF(if (width > 0) width.toFloat() else 160f, if (height > 0) height.toFloat() else 160f))
@@ -361,24 +471,33 @@ internal object Widgets {
     }
 
     /** Why there is no weather to show at all, or null. */
-    fun problem(context: Context, cityId: String?, location: SavedLocation?, strings: AppStrings): WidgetContent.Message? {
+    suspend fun problem(context: Context, cityId: String?, location: SavedLocation?, strings: AppStrings): WidgetContent.Message? {
         if (cityId == null) {
             return WidgetContent.Message(strings.get(R.string.widget_app_name), strings.get(R.string.widget_choose_city))
         }
-        if (location == null) {
+        if (isGone(cityId, location)) {
             return WidgetContent.Message(strings.get(R.string.widget_city_removed), strings.get(R.string.widget_choose_another))
         }
-        // Without permission the seeded entry was never located, so it is not where the user is.
-        val neverLocated = location.latitude == DefaultLocations.losAngeles.latitude &&
-            location.longitude == DefaultLocations.losAngeles.longitude
-        if (location.isCurrentLocation && neverLocated && !DeviceLocationProvider(context).hasLocationPermission()) {
+        if (location?.isLocated == true) return null
+        // With the location off there is no such place in the list, except for a widget that is being set up
+        if (location == null || !DeviceLocationProvider(context).hasLocationPermission() ||
+            PreferencesRepository(context).locationAnswers()?.isTurnedOff == true
+        ) {
             return WidgetContent.Message(
                 strings.get(R.string.widget_location_off),
                 strings.get(R.string.widget_location_off_detail)
             )
         }
-        return null
+        // Being online would not help then
+        if (!DeviceLocationProvider(context).isPhoneLocating()) {
+            return WidgetContent.Message(strings.displayLocationName(location), strings.get(R.string.location_phone_off))
+        }
+        return WidgetContent.Message(strings.displayLocationName(location), strings.get(R.string.widget_no_data_detail))
     }
+
+    /** Whether the user has removed the city. "My Location" only goes with the location, and may come back. */
+    private fun isGone(cityId: String?, location: SavedLocation?): Boolean =
+        location == null && cityId != DefaultLocations.MY_LOCATION_ID
 
     private fun openAppIntent(context: Context, widgetId: Int, locationId: String): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)
@@ -431,6 +550,3 @@ internal fun describeWidget(content: WidgetContent, units: UnitFormat): String =
         }
     }
 }
-
-/** A film that the setup screen has begun, and what it is of. */
-internal class FilmOffer(val widgetId: Int, val content: Int, val size: SizeF, val making: WidgetStudio.Making)

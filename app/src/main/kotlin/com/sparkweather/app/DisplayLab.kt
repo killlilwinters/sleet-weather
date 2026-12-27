@@ -39,6 +39,7 @@ import com.sparkweather.core.model.AppPreferences
 import com.sparkweather.core.model.FallRate
 import com.sparkweather.core.model.PixelScale
 import com.sparkweather.core.model.TypographyMode
+import com.sparkweather.core.model.WaveForecast
 import com.sparkweather.core.model.WeatherCondition
 import com.sparkweather.core.model.WeatherSceneState
 import com.sparkweather.core.model.WindUnit
@@ -49,9 +50,11 @@ import com.sparkweather.core.shaders.PixelLiquidGlassSegmentedPill
 import com.sparkweather.core.shaders.PixelLiquidGlassSlider
 import com.sparkweather.core.shaders.ScreenGravity
 import com.sparkweather.core.shaders.trackGlassTouch
+import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 
 /**
@@ -78,6 +81,8 @@ internal fun ShaderTuningSheet(
     gravity: ScreenGravity,
     pose: ScreenGravity.Pose?,
     onPoseChange: (ScreenGravity.Pose?) -> Unit,
+    waves: Float?,
+    onWaves: (Float?) -> Unit,
     onStrikeBolt: () -> Unit,
     onFlashCloud: () -> Unit,
     motionReducedBySystem: Boolean,
@@ -144,6 +149,7 @@ internal fun ShaderTuningSheet(
             }
 
             LabFallSection(fall, onFall, prefs.compassEffects, onCompass, gravity, pose, onPoseChange)
+            LabWaterSection(waves, onWaves, gravity)
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(text = "Lightning (under a thunderstorm sky)", style = typo.caption)
@@ -402,6 +408,35 @@ internal fun LabFallSection(
         LabLine("Lean ${held.lean.roundToInt()}°", held.lean / 180f + 0.5f) { onPose(held.copy(lean = ((it - 0.5f) * 180f).roundToInt().toFloat())) }
         LabLine("Walks ${tenths(held.walk)} m/s", held.walk / FASTEST_WALK) { onPose(held.copy(walk = it * FASTEST_WALK)) }
     }
+}
+
+/** The wave card with any height of waves, and the phone moved without anybody touching it. */
+@Composable
+private fun LabWaterSection(waves: Float?, onWaves: (Float?) -> Unit, gravity: ScreenGravity) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(text = "Waves (in all cities), and a push for the water in the card", style = PixelTheme.typography.caption)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            items(LabSeas, key = { it ?: -1f }) { LabChip(it?.let { m -> "$m m" } ?: "Forecast", active = waves == it, onClick = { onWaves(it) }) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for ((name, jolt) in LabJolts) LabChip(name, active = false, onClick = { gravity.jolt(jolt) })
+        }
+    }
+}
+
+private val LabSeas = listOf(null, 0.2f, 1f, 2.5f, 5f)
+
+/** In g. A second and a half pass first, to put the drawer away. */
+private val LabJolts = listOf(
+    "Swerve" to ScreenGravity.Jolt(LAB_WAITS_S + 0.44f) { if (it < LAB_WAITS_S) 0f else if (it < LAB_WAITS_S + 0.22f) -1.2f else 1.2f },
+    "Shake" to ScreenGravity.Jolt(LAB_WAITS_S + 1.2f) { if (it < LAB_WAITS_S) 0f else 1.4f * sin((it - LAB_WAITS_S) * 6f * PI.toFloat()) }
+)
+private const val LAB_WAITS_S = 1.5f
+
+/** Two days of the same sea. */
+internal fun labSea(meters: Float): WaveForecast {
+    val nowMs = System.currentTimeMillis()
+    return WaveForecast(nowMs, (nowMs / 3_600_000L - 24) * 3600L, List(72) { meters })
 }
 
 /** What the phone's own sensors say, a few times a second. */

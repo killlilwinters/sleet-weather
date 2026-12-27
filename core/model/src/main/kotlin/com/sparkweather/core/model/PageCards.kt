@@ -17,7 +17,7 @@ enum class PageCard(val id: String, val standardSize: CardSize, val sizes: List<
     HOURS("hours", CardSize.WIDE, listOf(CardSize.WIDE)),
     DAYS("days", CardSize.WIDE, listOf(CardSize.WIDE)),
     MAP("map", CardSize.WIDE, listOf(CardSize.WIDE)),
-    WAVES("waves", CardSize.WIDE, listOf(CardSize.WIDE)),
+    WAVES("waves", CardSize.WIDE, CardSize.entries),
     AIR_QUALITY("air_quality", CardSize.WIDE, CardSize.entries),
     FEELS_LIKE("feels_like", CardSize.SMALL, CardSize.entries),
     WIND("wind", CardSize.SMALL, CardSize.entries),
@@ -48,12 +48,18 @@ data class SizedCard(val card: PageCard, val size: CardSize = card.standardSize)
 @Serializable
 data class CardLayout(
     val cards: List<SizedCard> = Standard,
-    /** Off hides the wave card for good. On shows it wherever there is a reading. */
-    val showsWaves: Boolean = true,
+    /** On keeps the wave card in every city, so that no other card moves from one to the next. Off shows it only where there are waves. */
+    val keepsWaves: Boolean = true,
     /** Cards of a later version of the app and what they stand behind, so that going back to it loses nothing. */
     private val unknown: List<Pair<String, String?>> = emptyList()
 ) {
-    val isStandard: Boolean get() = cards == Standard && showsWaves
+    val isStandard: Boolean get() = hasStandardCards && keepsWaves
+
+    /** The size of [card], which the wave card also keeps while there is only its empty place. */
+    fun sizeOf(card: PageCard): CardSize = cards.firstOrNull { it.card == card }?.size ?: card.standardSize
+
+    /** Order and sizes alone, which is what [text] says. */
+    val hasStandardCards: Boolean get() = cards == Standard
 
     /**
      * This layout after a page showed only some of its cards and [shown] is what became of those. A
@@ -84,8 +90,8 @@ data class CardLayout(
          * Reads [text]. A card that is missing in it, because it is newer than the stored layout,
          * comes behind the card it stands behind in the standard order.
          */
-        fun of(text: String?, showsWaves: Boolean = true): CardLayout {
-            if (text.isNullOrBlank()) return CardLayout(showsWaves = showsWaves)
+        fun of(text: String?, keepsWaves: Boolean = true): CardLayout {
+            if (text.isNullOrBlank()) return CardLayout(keepsWaves = keepsWaves)
             val cards = mutableListOf<SizedCard>()
             val unknown = mutableListOf<Pair<String, String?>>()
             var before: String? = null
@@ -104,7 +110,7 @@ data class CardLayout(
                 val previous = PageCard.entries.getOrNull(index - 1)
                 cards.add(cards.indexOfFirst { it.card == previous } + 1, SizedCard(card))
             }
-            return CardLayout(cards, showsWaves, unknown)
+            return CardLayout(cards, keepsWaves, unknown)
         }
 
         private fun idOf(entry: String): String = entry.substringBefore(':')

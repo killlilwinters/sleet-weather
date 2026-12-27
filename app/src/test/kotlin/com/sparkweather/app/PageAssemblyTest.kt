@@ -18,8 +18,8 @@ import kotlin.random.Random
 
 class PageAssemblyTest {
     private val conditions = PageContent(
-        location = DefaultLocations.tokyo,
-        snapshot = DefaultLocations.fallbackSnapshot(DefaultLocations.tokyo),
+        location = tokyo,
+        snapshot = DefaultLocations.fallbackSnapshot(tokyo),
         demoOverride = null,
         forecastTab = ForecastTab.CONDITIONS,
         note = null,

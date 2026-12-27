@@ -510,9 +510,12 @@ class StillSea(private val surface: SeaSurface, private val view: SeaView, scene
 
 /** A net of bubbles, the same again after every whole number: 0 on its threads and 1 in the middle of its holes. */
 internal object FoamNet {
-    private const val SIZE = 128
+    const val SIZE = 128
     private const val HOLES = 8
-    private val net = FloatArray(SIZE * SIZE)
+
+    /** Points of the net from one hole to the next. */
+    const val PER_HOLE = SIZE / HOLES
+    internal val net = FloatArray(SIZE * SIZE)
 
     init {
         val random = SeaRandom(7)

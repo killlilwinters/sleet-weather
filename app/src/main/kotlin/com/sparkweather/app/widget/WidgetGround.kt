@@ -40,7 +40,10 @@ internal class WidgetGround(
     private val opacity: Float,
     /** Android says that the wallpaper is so bright that dark text would suit it. */
     private val isWallpaperBright: Boolean,
-    private val cornerDp: Float
+    private val cornerDp: Float,
+    /** Pixels at the right and at the bottom that do not belong to the widget, see [WidgetPainter.draw]. */
+    private val cutRight: Int = 0,
+    private val cutBottom: Int = 0
 ) {
     /**
      * Paints the ground behind everything drawn so far, so call it last. No [scene] is no sky: a plain dark
@@ -92,7 +95,8 @@ internal class WidgetGround(
         val shade = if (material == WidgetMaterial.SKY || opacity <= 0f) NO_SHADE else behindText(columns, rows)
         val isInside = corners()
         sea?.fall?.draw(sky, 0f, isCalm)
-        val film = if (sea != null && isMoving) film(sea, open, plain, isCalm, shade, isInside) else null
+        val shine = if (sea != null && isMoving && material == WidgetMaterial.TINTED) ByteArray(columns * rows) else null
+        val film = if (sea != null && isMoving) film(sea, open, plain, isCalm, shade, isInside, shine) else null
         soften(calm, columns, rows, isCalm)
         for (row in 0 until rows) for (column in 0 until columns) {
             val i = row * columns + column
@@ -106,6 +110,7 @@ internal class WidgetGround(
             }
             // The launcher gives all of the ground one dark color, so what shines belongs to the front
             val light = if (material == WidgetMaterial.TINTED && !isBare) shineOf(color, solid != null && solid[i] != 0) else 0
+            shine?.set(i, (light ushr 24).toByte())
             for (y in row * cell until min(height, (row + 1) * cell)) for (x in column * cell until min(width, (column + 1) * cell)) {
                 val at = y * width + x
                 if (film == null) ground[at] = WidgetCanvas.over(argb, shadow[at]) else ground[at] = argb
@@ -117,15 +122,30 @@ internal class WidgetGround(
         return film
     }
 
+    /**
+     * What stands on a film when its water is older than the words: these are drawn anew, as [paint] would
+     * have put them there, and nothing is painted behind them. [light] is that of the film.
+     */
+    fun WidgetCanvas.paintWords(light: ByteArray?) {
+        val columns = (width + cell - 1) / cell
+        for (y in 0 until height) for (x in 0 until width) {
+            val at = y * width + x
+            front[at] = WidgetCanvas.over(shadow[at], front[at])
+            val shine = light?.getOrNull(y / cell * columns + x / cell)?.toInt() ?: 0
+            if (shine != 0) front[at] = WidgetCanvas.over((shine shl 24) or WHITE_RGB, front[at])
+        }
+        finish(corners(), onTop = true)
+    }
+
     /** The moving part of the picture: all below the reach of the highest wave. */
-    private fun WidgetCanvas.film(sea: SeaWindow, open: IntArray, plain: IntArray, isCalm: BooleanArray, shade: FloatArray, isInside: (Int, Int) -> Boolean): WidgetFilm {
+    private fun WidgetCanvas.film(sea: SeaWindow, open: IntArray, plain: IntArray, isCalm: BooleanArray, shade: FloatArray, isInside: (Int, Int) -> Boolean, light: ByteArray?): WidgetFilm {
         val columns = sea.columns
         val rows = sea.rows
         val first = sea.top
-        return WidgetFilm(0, first * cell, width, height - first * cell, cell, columns, { x, y -> isInside(x, y + first * cell) }) {
-            val water = sea.open(plain)
+        return WidgetFilm(0, first * cell, width - cutRight, height - cutBottom - first * cell, cell, columns, { x, y -> isInside(x, y + first * cell) }, light) { from ->
+            val water = sea.open(plain, from)
             val picture = IntArray(columns * rows)
-            var frame = 0
+            var frame = from
             val next: (Int) -> IntArray = { painters ->
                 val now = water.next(painters)
                 for (i in picture.indices) picture[i] = if (now[i] != 0) now[i] else if (isCalm[i]) plain[i] else open[i]
@@ -269,11 +289,13 @@ internal class WidgetGround(
 
     /** Whether a pixel lies within the stepped corners. */
     private fun WidgetCanvas.corners(): (Int, Int) -> Boolean {
-        val corner = min(px(cornerDp), min(width, height) / 2)
+        val right = width - cutRight
+        val bottom = height - cutBottom
+        val corner = min(px(cornerDp), min(right, bottom) / 2)
         val radius = max(1, (corner / cell.toFloat()).roundToInt())
         return { x, y ->
-            val fromLeft = min(x, width - 1 - x)
-            val fromTop = min(y, height - 1 - y)
+            val fromLeft = min(x, right - 1 - x)
+            val fromTop = min(y, bottom - 1 - y)
             val dx = radius - fromLeft / cell - 0.5f
             val dy = radius - fromTop / cell - 0.5f
             fromLeft >= 0 && fromTop >= 0 && (dx <= 0f || dy <= 0f || dx * dx + dy * dy <= radius * radius + 0.25f)
@@ -282,23 +304,25 @@ internal class WidgetGround(
 
     /** Cuts the stepped corners out of both layers and lays the light along the edge. */
     private fun WidgetCanvas.finish(isInside: (Int, Int) -> Boolean, onTop: Boolean) {
-        val corner = min(px(cornerDp), min(width, height) / 2)
+        val right = width - cutRight
+        val bottom = height - cutBottom
+        val corner = min(px(cornerDp), min(right, bottom) / 2)
         val rim = fine
         val strength = when (material) {
             WidgetMaterial.SKY -> 0.55f
             else -> 1f
         }
         for (y in 0 until height) {
-            val fromTop = min(y, height - 1 - y)
+            val fromTop = min(y, bottom - 1 - y)
             // A glint along the top and a weaker one along the bottom, with little at the sides
-            val share = y / height.toFloat()
+            val share = y / bottom.toFloat()
             val glint = when {
                 share < 0.5f -> 0.10f + 0.36f * (1f - share * 2f).let { it * it }
                 else -> 0.10f + 0.20f * (share * 2f - 1f).let { it * it }
             }
             for (x in 0 until width) {
                 val i = y * width + x
-                val fromLeft = min(x, width - 1 - x)
+                val fromLeft = min(x, right - 1 - x)
                 if (!isInside(x, y)) {
                     ground[i] = 0
                     front[i] = 0

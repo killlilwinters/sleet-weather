@@ -50,6 +50,10 @@ class HdrLight {
      * older layer would go on clipping light at white. Use it as a composition key.
      */
     var layerEpoch by mutableIntStateOf(0)
+
+    /** Counts up when the sky gets a texture while it is on screen. That holds only the room of the moment. */
+    var skyTextures by mutableIntStateOf(0)
+        internal set
 }
 
 val LocalHdrLight = staticCompositionLocalOf { HdrLight() }

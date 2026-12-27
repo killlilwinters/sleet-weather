@@ -30,7 +30,7 @@
     <string name="action_try_again">Prøv igjen</string>
     <string name="state_loading">Laster inn…</string>
     <string name="state_updating">Oppdaterer</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">Los Angeles</string>
     <string name="my_location">Min posisjon</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -282,6 +282,9 @@
     <string name="status_demo_preview">Demo · %1$s  ·  Trykk på Live i Lab</string>
     <string name="status_saved_forecast">Viser det lagrede værvarselet (%1$s).</string>
 
+    <string name="location_searching">Finner posisjonen din…</string>
+    <string name="location_phone_off">Posisjon er av på telefonen</string>
+
     <string name="dock_weather_map_cd">Værkart</string>
     <string name="dock_pages_cd">Sted %1$d av %2$d, %3$s. Min posisjon og oppdatering</string>
     <string name="cards_restore_cd">Gjenopprett standardkortene</string>
@@ -290,6 +293,7 @@
     <string name="cards_size_large">Stor størrelse</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d av %3$d</string>
+    <string name="dock_pages_no_location_cd">Sted %1$d av %2$d, %3$s. Første sted og oppdatering</string>
     <string name="dock_your_cities_cd">Dine steder</string>
 
     <string name="footer_report_issue_title">Rapporter et problem</string>
@@ -385,9 +389,8 @@
     <string name="card_pressure_trend_cd">Lufttrykk %1$s, %2$s</string>
 
     <string name="card_wave_height">BØLGEHØYDE</string>
-    <string name="waves_switch">Vis ved havet</string>
-    <string name="waves_place_off">Slått av i alle byer.</string>
-    <string name="waves_place_inland">Ikke noe hav nær denne byen. Kortet vises ved kysten.</string>
+    <string name="waves_switch">Vis dette kortet i alle byer, også når bølgedata mangler.</string>
+    <string name="waves_none">Ingen bølgedata for denne byen.</string>
     <string name="waves_place_no_reading">Ingen bølgehøyde akkurat nå. Kortet kommer tilbake av seg selv.</string>
     <string name="card_wind_map_title">VINDKART</string>
 
@@ -432,6 +435,8 @@
     <string name="locations_in_list">Finnes allerede i listen din</string>
     <string name="locations_you_are_here">Finnes allerede i listen din som «Min posisjon»</string>
     <string name="locations_airport_cd">Flyplass</string>
+    <string name="locations_add_cd">Legg til %1$s</string>
+    <string name="locations_open_action">vis været</string>
     <string name="locations_reorder_cd">Flytt %1$s</string>
     <string name="locations_move_up">Flytt opp</string>
     <string name="locations_move_down">Flytt ned</string>
@@ -450,6 +455,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Innstillinger</string>
+    <string name="settings_location_title">Posisjon</string>
+    <string name="settings_location_summary">Viser været der du er.</string>
+    <string name="settings_location_blocked">Posisjon er slått av for Spark i Android-innstillingene. Slå den på under Innstillinger &gt; Apper &gt; Spark &gt; Tillatelser &gt; Posisjon.</string>
+    <string name="settings_location_phone_off">Posisjon er slått av for hele telefonen. Slå den på under Innstillinger &gt; Posisjon.</string>
+    <string name="settings_location_open">Åpne innstillinger</string>
     <string name="settings_easier_text_title">Mer lesbar tekst</string>
     <string name="settings_easier_text_summary">Bruker en vanlig skrift for liten tekst. Overskriftene er fortsatt pikselerte.</string>
     <string name="settings_hdr_title">HDR (eksperimentelt)</string>
@@ -1008,6 +1018,7 @@
     <string name="widget_setup_moving">Vann i bevegelse</string>
     <string name="widget_setup_moving_note">Står stille ved batterisparing og når animasjoner er av</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Behandler…</string>
     <string name="widget_choose_city">Trykk for å velge sted</string>
     <string name="widget_city_removed">Stedet er fjernet</string>
     <string name="widget_choose_another">Trykk for å velge et annet</string>

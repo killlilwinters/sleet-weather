@@ -28,6 +28,52 @@ class ScreenGravityTest {
         return gravity.read(now)
     }
 
+    private class Pusher : ScreenGravity.Source {
+        var isOn = false
+        override fun turn(on: Boolean, to: ScreenGravity) {
+            isOn = on
+        }
+    }
+
+    @Test
+    fun whatPushesThePhoneIsHeardOnlyByWhoeverAsksForIt() {
+        val pusher = Pusher()
+        val held = ScreenGravity(source, pusher = pusher).apply { isInFront = true }
+        held.listen("rain", true)
+        assertTrue(!pusher.isOn)
+        assertNull(held.readPush(now))
+        held.listenToPush("water", true)
+        assertTrue(pusher.isOn)
+        // Pushed to the right and up, seen by a picture that stands as the phone does, and by one turned with it
+        held.hearPush(g, g / 2f, now, quarterTurns = 0)
+        held.readPush(now)!!.let { assertEquals(1f, it.x, 1e-3f); assertEquals(-0.5f, it.y, 1e-3f) }
+        held.hearPush(g, g / 2f, now, quarterTurns = 2)
+        held.readPush(now)!!.let { assertEquals(-1f, it.x, 1e-3f); assertEquals(0.5f, it.y, 1e-3f) }
+        // A sensor that has fallen silent pushes no more
+        held.readPush(now + 400_000_000L)!!.let { assertEquals(0f, it.x, 0f); assertEquals(0f, it.y, 0f) }
+        held.isEnabled = false
+        assertTrue(!pusher.isOn)
+        assertNull(held.readPush(now))
+        held.isEnabled = true
+        held.isInFront = false
+        assertTrue(!pusher.isOn)
+        held.isInFront = true
+        assertTrue(pusher.isOn)
+        held.isCompassOn = true
+        assertTrue(pusher.isOn)
+        held.listenToPush("water", false)
+        assertTrue(!pusher.isOn)
+    }
+
+    @Test
+    fun theLabCanPushThePhone() {
+        gravity.jolt(ScreenGravity.Jolt(0.2f) { if (it < 0.1f) 1f else -1f })
+        assertEquals(1f, gravity.readPush(now)!!.x, 0f)
+        assertEquals(-1f, gravity.readPush(now + 150_000_000L)!!.x, 0f)
+        assertEquals(0f, gravity.readPush(now + 250_000_000L)!!.x, 0f)
+        assertNull(gravity.readPush(now + 260_000_000L))
+    }
+
     private fun assertDown(x: Float, y: Float, z: Float, down: ScreenGravity.Down?, within: Float = 1e-3f) {
         assertNotNull(down)
         assertEquals(x, down!!.x, within)
@@ -56,6 +102,23 @@ class ScreenGravityTest {
         assertTrue(!isOn)
         gravity.override = null
         assertTrue(isOn)
+    }
+
+    @Test
+    fun theCompassRunsOnlyForWhatFallsAndNothingIsForgottenWhenItTakesOver() {
+        val compass = Pusher()
+        val held = ScreenGravity(source, compass = compass).apply { isInFront = true; isCompassOn = true }
+        held.listen("water", true)
+        assertTrue(isOn && !compass.isOn)
+        held.hear(0.5f, 0.8f, 0f)
+        held.listen("rain", true, needsNorth = true)
+        assertTrue(!isOn && compass.isOn)
+        assertNotNull(held.read(now))
+        held.listen("rain", false)
+        assertTrue(isOn && !compass.isOn)
+        assertNotNull(held.read(now + 16_666_667L))
+        held.listen("water", false)
+        assertTrue(!isOn && !compass.isOn)
     }
 
     @Test

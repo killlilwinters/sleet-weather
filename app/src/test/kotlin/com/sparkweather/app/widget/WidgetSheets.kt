@@ -45,7 +45,9 @@ internal class Shown(
     val heightDp: Float,
     val look: WidgetLook = WidgetLook(),
     val wallpaper: TestWallpaper = TestWallpaper.DUSK,
-    val items: List<TileMetric> = TileMetric.Usual
+    val items: List<TileMetric> = TileMetric.Usual,
+    /** With the sign that its film is being made, after so many steps of the spinner. */
+    val turn: Int? = null
 )
 
 /** Contact sheets of widgets in real pixels. */
@@ -77,6 +79,16 @@ internal object WidgetSheets {
         for (i in 0 until w * h) {
             val ground = if (content == null) picture.ground[i] else tint(picture.ground[i], tintDark)
             image.setRGB(i % w, i / w, if (content == null) ground else WidgetCanvas.over(ground, tint(content[i], tintLight)))
+        }
+        if (shown.turn != null) {
+            val sign = WidgetPainter(glyphs, units, around).sign(shown.look, w, h, units.strings.get(com.sparkweather.app.R.string.widget_processing))
+            val turn = sign.turns[shown.turn]
+            for (i in turn.indices) {
+                val x = sign.left + i % sign.width
+                val y = sign.top + i / sign.width
+                val above = sign.ground?.let { WidgetCanvas.over(tint(it[i], tintDark), tint(turn[i], tintLight)) } ?: turn[i]
+                image.setRGB(x, y, WidgetCanvas.over(image.getRGB(x, y), above))
+            }
         }
         return image
     }

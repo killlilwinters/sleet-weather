@@ -30,7 +30,7 @@
     <string name="action_try_again">再試行</string>
     <string name="state_loading">読み込み中…</string>
     <string name="state_updating">更新中</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">ロサンゼルス</string>
     <string name="my_location">現在地</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -281,6 +281,9 @@
     <string name="status_demo_preview">デモ · %1$s  ·  LabでLiveをタップ</string>
     <string name="status_saved_forecast">%1$sに保存した予報を表示しています。</string>
 
+    <string name="location_searching">現在地を検索中…</string>
+    <string name="location_phone_off">端末の位置情報がオフです</string>
+
     <string name="dock_weather_map_cd">天気マップ</string>
     <string name="dock_pages_cd">%2$d都市中%1$d番目、%3$s。現在地と更新</string>
     <string name="cards_restore_cd">標準のカードに戻す</string>
@@ -289,6 +292,7 @@
     <string name="cards_size_large">大サイズ</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
+    <string name="dock_pages_no_location_cd">%2$d都市中%1$d番目、%3$s。最初の都市と更新</string>
     <string name="dock_your_cities_cd">登録した都市</string>
 
     <string name="footer_report_issue_title">問題を報告</string>
@@ -384,9 +388,8 @@
     <string name="card_pressure_trend_cd">気圧%1$s、%2$s</string>
 
     <string name="card_wave_height">波の高さ</string>
-    <string name="waves_switch">海の近くで表示</string>
-    <string name="waves_place_off">すべての都市でオフになっています。</string>
-    <string name="waves_place_inland">この都市の近くに海はありません。カードは海沿いの都市で表示されます。</string>
+    <string name="waves_switch">波のデータがない都市でも、このカードを表示します。</string>
+    <string name="waves_none">この都市の波のデータはありません。</string>
     <string name="waves_place_no_reading">現在、波の高さのデータがありません。カードは自動的に戻ります。</string>
     <string name="card_wind_map_title">風マップ</string>
 
@@ -431,6 +434,8 @@
     <string name="locations_in_list">リストに追加済みです</string>
     <string name="locations_you_are_here">「現在地」としてリストに表示されています</string>
     <string name="locations_airport_cd">空港</string>
+    <string name="locations_add_cd">%1$sを追加</string>
+    <string name="locations_open_action">天気を表示</string>
     <string name="locations_reorder_cd">%1$sを並べ替え</string>
     <string name="locations_move_up">上へ移動</string>
     <string name="locations_move_down">下へ移動</string>
@@ -449,6 +454,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">設定</string>
+    <string name="settings_location_title">位置情報</string>
+    <string name="settings_location_summary">今いる場所の天気を表示します。</string>
+    <string name="settings_location_blocked">Androidの設定でSparkの位置情報がオフになっています。オンにするには、設定 &gt; アプリ &gt; Spark &gt; 権限 &gt; 位置情報 を開いてください。</string>
+    <string name="settings_location_phone_off">端末全体の位置情報がオフになっています。オンにするには、設定 &gt; 位置情報 を開いてください。</string>
+    <string name="settings_location_open">設定を開く</string>
     <string name="settings_easier_text_title">読みやすい文字</string>
     <string name="settings_easier_text_summary">小さな文字を通常のフォントで表示します。見出しはピクセル文字のままです。</string>
     <string name="settings_hdr_title">HDR（試験的）</string>
@@ -1001,6 +1011,7 @@
     <string name="widget_setup_moving">動く水面</string>
     <string name="widget_setup_moving_note">バッテリーセーバー中とアニメーションがオフの間は止まります</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">処理中…</string>
     <string name="widget_choose_city">タップして 都市を選択</string>
     <string name="widget_city_removed">都市は削除済み</string>
     <string name="widget_choose_another">タップして 別の都市を 選択</string>
