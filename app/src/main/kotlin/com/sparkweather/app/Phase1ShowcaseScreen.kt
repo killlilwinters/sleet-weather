@@ -718,6 +718,7 @@ internal fun Phase1ShowcaseScreen(
                     isFading = { mapMorph.isPageFaded },
                     isFlying = { transitionState.isFlying },
                     isCovered = { transitionState.paintsSky },
+                    isHeld = { transitionState.isSheetMoving },
                     skyAim = pagerSky,
                     gravity = gravity,
                     gravityEffects = prefs.gravityEffects,

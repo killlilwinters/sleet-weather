@@ -137,6 +137,9 @@ internal class WeatherTransitionState(
     /** From the tap until the sheet lies still. What is under it needs no new layout until then. */
     val isSheetComing: Boolean get() = isSheet && (isSheetWaiting || !isShowingLocations && inMotion)
 
+    /** On its way up or down, or under a finger that pulls it. Its sky stands still for that long. */
+    val isSheetMoving: Boolean get() = isSheet && inMotion
+
     /** The sheet lies still over the list. Not while it is waiting: all of the list is on screen then. */
     val isListUnderSheet: Boolean get() = isSheet && !showLocationsLayer
 

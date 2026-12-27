@@ -99,8 +99,10 @@ class CityPreviewSheetTest {
         assertEquals(1f, sheet.hidden)
         bringUp()
         assertTrue(state.inMotion)
+        assertTrue(state.isSheetMoving)
         assertTrue(state.showLocationsLayer)
         frames(120)
+        assertFalse(state.isSheetMoving)
         assertEquals(0f, sheet.hidden)
         assertFalse(state.inMotion)
         // For a screen reader the list is gone, but above the sheet it can be seen

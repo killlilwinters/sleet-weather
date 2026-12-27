@@ -692,6 +692,7 @@ class WeatherSkyShaderHolder internal constructor(
     var lightningControl: LightningControl?
         get() = lightning?.control
         set(value) { lightning?.control = value }
+    internal val isLit: Boolean get() = lightning?.isLit == true
     private val flow = SkyFlow()
 
     /** How far the clouds have come, see [SkyFlow]. */

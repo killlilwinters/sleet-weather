@@ -101,6 +101,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 
 /**
  * Shared triple-layer hoisted rendering state (zero CPU readback, zero glass recursion):
@@ -269,6 +270,12 @@ fun HoistedBackdropHost(
      */
     isCovered: () -> Boolean = { false },
     /**
+     * True while all of this moves over something else, such as a sheet that comes up. The sky is painted
+     * once and then stands still, so that every frame is the motion's; what falls goes on. A sky lit by
+     * lightning goes dark first.
+     */
+    isHeld: () -> Boolean = { false },
+    /**
      * Says on every tick which sky to show, so that the weather can change with the pages as they
      * move, see [SkyAim]. Without it the sky is [scene]'s, and changes to a new one in its own time.
      */
@@ -343,6 +350,7 @@ fun HoistedBackdropHost(
     val currentlyFading by rememberUpdatedState(isFading)
     val currentlyFlying by rememberUpdatedState(isFlying)
     val currentlyCovered by rememberUpdatedState(isCovered)
+    val currentlyHeld by rememberUpdatedState(isHeld)
     val currentAim by rememberUpdatedState(skyAim)
     val graphics = LocalGraphicsContext.current
     val bands = remember(graphics, layerEpoch) { SkyBands(graphics) }
@@ -456,6 +464,11 @@ fun HoistedBackdropHost(
                 }
                 val spent = if (parts > 1) (System.nanoTime() - tick) / 1_000_000L else 0L
                 delay(pace.pauseMs(spent))
+                if (currentlyHeld() && !skyHolder.isLit) {
+                    snapshotFlow { currentlyHeld() }.first { !it }
+                    // It goes on from the moment it stopped at
+                    startNanos = -1L
+                }
             }
         } finally {
             gpu.listen(false)
