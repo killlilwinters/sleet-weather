@@ -105,6 +105,10 @@ internal class SkyDirector {
     /** True if the sky at rest is [scene]'s. */
     fun isAt(scene: WeatherSceneState): Boolean = !isChanging && to == scene
 
+    /** Counts the skies that came at once: what was made of the sky before is no longer true. */
+    var jumps = 0
+        private set
+
     /** [scene] at once, with no change to see. */
     fun snapTo(scene: WeatherSceneState, place: Any? = this.place) {
         from = scene
@@ -116,6 +120,7 @@ internal class SkyDirector {
         settleStart = Float.NaN
         frame.set(scene)
         noteWeather(scene, scene, 2f)
+        jumps++
     }
 
     fun snapTo(aim: SkyAim) {

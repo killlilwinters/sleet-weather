@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
@@ -32,6 +35,7 @@ import com.sparkweather.core.model.CardSize
 import com.sparkweather.core.model.PageCard
 import com.sparkweather.core.shaders.LocalAccessibilityStyle
 import com.sparkweather.core.shaders.LocalGlassBackdrop
+import com.sparkweather.core.shaders.LocalCatchesWeather
 import com.sparkweather.core.shaders.LocalGlassCardFrame
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -130,7 +134,8 @@ private data class CardFormModifier(val form: CardForm) : ParentDataModifier {
 private fun CardSlotOnBoard(board: CardBoard, item: BoardCard, content: @Composable (PageCard) -> Unit) {
     Box(CardFormModifier(CardForm(item.size, item.hasRoom))) {
         if (item.isOnTop) CardShadow(board, item)
-        content(item.card)
+        val isFirst by remember(board, item) { derivedStateOf { board.isInFirstRow(item.card) } }
+        CompositionLocalProvider(LocalCatchesWeather provides isFirst) { content(item.card) }
         if (board.isEditing || board.isLive) CardHandle(board, item)
     }
 }

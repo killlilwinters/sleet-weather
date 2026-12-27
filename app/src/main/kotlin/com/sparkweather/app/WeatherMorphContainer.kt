@@ -1023,6 +1023,8 @@ private fun GraphicsLayer.applyPose(
         cornerRadius = maxOf(geometry.cornerPx, LEAST_CORNER_PX) / scale
     )
     clip = true
+    // The same layer may just have been a sheet, see drawSheet
+    compositingStrategy = CompositingStrategy.Auto
 }
 
 private fun GraphicsLayer.resetPose() {

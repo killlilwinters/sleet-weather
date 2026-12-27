@@ -57,14 +57,14 @@ internal class FlightPath {
  */
 internal object FlightMotion {
     /** From the card to the page or back. */
-    const val FLIGHT_S = 0.36f
+    const val FLIGHT_S = 0.3f
 
     /** From where the fingers let go, which is part of the way already. */
-    const val AFTER_PINCH_S = 0.32f
+    const val AFTER_PINCH_S = 0.27f
 
     /**
      * A tap is answered at this share of the way per flight's length, so it is a third of the way in the
-     * first 70 ms. More looks like a cut at 60 Hz, less like a late start.
+     * first 60 ms. More looks like a cut at 60 Hz, less like a late start.
      */
     const val PUSH = 1.7f
 

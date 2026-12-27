@@ -580,6 +580,10 @@ internal fun Phase1ShowcaseScreen(
 
     // Comes last, so it is asked first
     BackHandler(enabled = editing.isActive) { editing.stop() }
+    // Nobody can swipe meanwhile, but a widget's tap or a new location can bring another page
+    LaunchedEffect(pagerState, editing) {
+        snapshotFlow { pagerState.currentPage to pages.getOrNull(pagerState.currentPage)?.id }.drop(1).collect { editing.stop() }
+    }
 
     val statusBarPad = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()

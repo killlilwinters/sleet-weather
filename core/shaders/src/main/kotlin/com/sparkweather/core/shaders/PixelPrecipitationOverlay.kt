@@ -76,7 +76,7 @@ internal fun PixelPrecipitationOverlay(
             simulation.wake()
             try {
                 while (simulation.isActive) {
-                    gravity.listen(simulation, simulation.isFalling)
+                    gravity.listen(simulation, simulation.isFalling, needsNorth = true)
                     withFrameNanos(onFrame)
                 }
             } finally {
@@ -484,6 +484,8 @@ internal class PrecipitationSimulation(private val registry: WeatherCardBoundsRe
             val card = cards[i]
             if (card.bounds.collidesWithWeather) {
                 busy = card.stepSnow(dt, snowing, raining, density, px) or busy
+            } else {
+                card.dropSnow()
             }
         }
         isActive = busy
@@ -494,7 +496,7 @@ internal class PrecipitationSimulation(private val registry: WeatherCardBoundsRe
         for (i in 0 until cards.size) {
             val card = cards[i]
             if (!card.visible || !card.bounds.collidesWithWeather) continue
-            card.drawSnow(out, px)
+            card.drawSnow(out, px, carried = cards.firstOrNull { it.bounds.isCarried && it.visible && it !== card })
         }
         if (isAround) {
             field?.draw(out, ground = this)
@@ -1118,12 +1120,17 @@ internal class CardPhysics(val bounds: CardWeatherBounds, private val seed: Int)
         }
     }
 
+    /** The card is no longer one that snow lies on, and starts anew when it is again. */
+    fun dropSnow() {
+        if (hasSnow) snow.fill(0f)
+        hasSnow = false
+        wasSnowing = false
+    }
+
     fun stepSnow(dt: Float, snowing: Boolean, raining: Boolean, density: Float, px: Float): Boolean {
         if (isBeside) {
             // On another city's page. Its snow starts to settle as the page comes into view
-            if (hasSnow) snow.fill(0f)
-            hasSnow = false
-            wasSnowing = false
+            dropSnow()
             return false
         }
         val settles = snowing && isInSnow
@@ -1171,7 +1178,8 @@ internal class CardPhysics(val bounds: CardWeatherBounds, private val seed: Int)
         return hasSnow
     }
 
-    fun drawSnow(out: PixelQuadBatch, px: Float) {
+    /** Not where [carried], a card in somebody's hand, is held over it. */
+    fun drawSnow(out: PixelQuadBatch, px: Float, carried: CardPhysics? = null) {
         if (!hasSnow || top + radius < 0f) return
         val n = snow.size
         var runStart = 0
@@ -1180,7 +1188,7 @@ internal class CardPhysics(val bounds: CardWeatherBounds, private val seed: Int)
         for (i in 0..n) {
             var cells = 0
             var base = 0
-            if (i < n) {
+            if (i < n && carried?.contains(left + (i + 0.5f) * binWidth, top) != true) {
                 cells = (snow[i] / px).roundToInt()
                 base = floor(cornerInset((i + 0.5f) * binWidth) / px).toInt()
             }
