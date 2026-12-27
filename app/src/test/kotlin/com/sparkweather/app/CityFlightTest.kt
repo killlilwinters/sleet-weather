@@ -168,4 +168,65 @@ class CityFlightTest {
         clock.start(movedAtNanos = 1_000_000_000L)
         assertEquals(FlightClock.FRAME_S, clock.advance(3_000_000_000L), 1e-6f)
     }
+
+    private fun swelling(toCard: Boolean) = FlightSwell().apply {
+        start(0f, 0f, FlightMotion.swellOf(toCard, 1f), FlightMotion.FLIGHT_S)
+    }
+
+    @Test
+    fun `a city swells once and comes back for good`() {
+        for (toCard in listOf(false, true)) {
+            val most = FlightMotion.swellOf(toCard, 1f)
+            val swell = swelling(toCard)
+            val values = (0..700).map { swell.at(it * step) / most }
+            val peak = values.indexOf(values.max())
+            assertEquals(1f, values[peak], 1e-3f)
+            assertTrue("peak at $peak ms", peak in 300..340)
+            for (i in 1..700) {
+                assertTrue("other side at $i ms", values[i] >= 0f)
+                if (i <= peak) assertTrue(values[i] >= values[i - 1] - 1e-6f) else assertTrue("again at $i ms", values[i] <= values[i - 1] + 1e-6f)
+            }
+            assertEquals(0f, swell.at(swell.seconds), 0f)
+            assertTrue(swell.seconds in 0.5f..0.6f)
+        }
+    }
+
+    @Test
+    fun `the quick part of the way is as it was`() {
+        val swell = swelling(false)
+        for (i in 0..150) assertEquals(0f, swell.at(i * step), 0f)
+    }
+
+    @Test
+    fun `the page never stops on its way into the swell`() {
+        val path = fromRest(1f, 0f)
+        val swell = swelling(false)
+        // Its height, from a card's to a little more than the screen's
+        fun height(time: Float) = (852f - 731f * path.at(time)) * (1f + swell.at(time))
+        var fastest = 0f
+        for (i in 1..310) {
+            val now = (height(i * step) - height((i - 1) * step)) / step
+            assertTrue("stands still at $i ms", now > 0f)
+            if (i > 90) assertTrue("pushed again at $i ms", now <= fastest + 1f)
+            fastest = if (i > 90) minOf(fastest, now) else maxOf(fastest, now)
+        }
+        assertTrue(height(0.31f) > 852f)
+    }
+
+    @Test
+    fun `the speed of a swell is the change of its value`() {
+        val swell = FlightSwell().apply { start(0.01f, -0.05f, FlightMotion.CARD_SWELL, FlightMotion.FLIGHT_S) }
+        for (i in 1..600) {
+            val time = i * step
+            val measured = (swell.at(time + step) - swell.at(time - step)) / (2 * step)
+            assertEquals("at $i ms", measured, swell.speedAt(time), 0.004f)
+        }
+    }
+
+    @Test
+    fun `who turns round near the goal hardly swells`() {
+        assertEquals(0f, FlightMotion.swellOf(false, 0f), 0f)
+        assertEquals(FlightMotion.PAGE_SWELL * 0.1f, FlightMotion.swellOf(false, 0.1f), 1e-6f)
+        assertEquals(FlightMotion.CARD_SWELL, FlightMotion.swellOf(true, 1.4f), 0f)
+    }
 }
