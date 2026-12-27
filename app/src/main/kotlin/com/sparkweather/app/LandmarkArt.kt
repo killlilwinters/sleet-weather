@@ -165,7 +165,27 @@ internal enum class Landmark(val latitude: Double, val longitude: Double, val ra
     OKAYAMA(34.65, 133.933, 9),
     SHIZUOKA(34.983, 138.383, 9),
     KUMAMOTO(32.806, 130.692, 9),
-    SAKAI(34.582, 135.467, 0);
+    SAKAI(34.582, 135.467, 0),
+    BEIJING(39.907, 116.397, 9),
+    TIANJIN(39.142, 117.177, 9),
+    CHONGQING(29.56, 106.558, 10),
+    GUANGZHOU(23.117, 113.25, 12),
+    SHENZHEN(22.546, 114.068, 10),
+    HARBIN(45.75, 126.65, 8),
+    CHANGCHUN(43.88, 125.323, 9),
+    SHENYANG(41.792, 123.433, 9),
+    DALIAN(38.912, 121.602, 9),
+    JINAN(36.668, 116.997, 8),
+    QINGDAO(36.065, 120.38, 8),
+    NANJING(32.062, 118.778, 11),
+    HANGZHOU(30.294, 120.161, 9),
+    NINGBO(29.878, 121.549, 8),
+    XIAMEN(24.48, 118.082, 9),
+    WUHAN(30.583, 114.267, 10),
+    CHENGDU(30.667, 104.067, 9),
+    XIAN(34.258, 108.929, 9),
+    HONG_KONG(22.278, 114.175, 10),
+    MACAO(22.201, 113.546, 9);
 
     companion object {
         // A saved city's coordinates mark its centre, not an arbitrary GPS fix in its suburbs.
@@ -415,6 +435,26 @@ internal val Landmark.rows: List<String> get() = when (this) {
     Landmark.SHIZUOKA -> ShizuokaArt.rows
     Landmark.KUMAMOTO -> KumamotoArt.rows
     Landmark.SAKAI -> SakaiArt.rows
+    Landmark.BEIJING -> BeijingArt.rows
+    Landmark.TIANJIN -> TianjinArt.rows
+    Landmark.CHONGQING -> ChongqingArt.rows
+    Landmark.GUANGZHOU -> GuangzhouArt.rows
+    Landmark.SHENZHEN -> ShenzhenArt.rows
+    Landmark.HARBIN -> HarbinArt.rows
+    Landmark.CHANGCHUN -> ChangchunArt.rows
+    Landmark.SHENYANG -> ShenyangArt.rows
+    Landmark.DALIAN -> DalianArt.rows
+    Landmark.JINAN -> JinanArt.rows
+    Landmark.QINGDAO -> QingdaoArt.rows
+    Landmark.NANJING -> NanjingArt.rows
+    Landmark.HANGZHOU -> HangzhouArt.rows
+    Landmark.NINGBO -> NingboArt.rows
+    Landmark.XIAMEN -> XiamenArt.rows
+    Landmark.WUHAN -> WuhanArt.rows
+    Landmark.CHENGDU -> ChengduArt.rows
+    Landmark.XIAN -> XianArt.rows
+    Landmark.HONG_KONG -> HongKongArt.rows
+    Landmark.MACAO -> MacaoArt.rows
 }
 
 /** Backlit stone, copper and windows. Distant buildings pick up some of the real sky behind them. */
