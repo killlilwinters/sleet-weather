@@ -304,6 +304,7 @@
     <string name="footer_credits_prefix">Ауа райы:\u0020</string>
     <string name="footer_credits_middle">\u0020· Астрономия:\u0020</string>
     <string name="footer_credits_detail">Ауа райы деректері: Open-Meteo.com</string>
+    <string name="footer_credits_map">Карта © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

@@ -304,6 +304,7 @@
     <string name="footer_credits_prefix">Weergegevens van\u0020</string>
     <string name="footer_credits_middle">\u0020· Astronomie van\u0020</string>
     <string name="footer_credits_detail">Weergegevens van Open-Meteo.com</string>
+    <string name="footer_credits_map">Kaart © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

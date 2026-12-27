@@ -305,6 +305,7 @@
     <string name="footer_credits_prefix">Datos del tiempo:\u0020</string>
     <string name="footer_credits_middle">\u0020· Astronomía:\u0020</string>
     <string name="footer_credits_detail">Datos del tiempo: Open-Meteo.com</string>
+    <string name="footer_credits_map">Mapa © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

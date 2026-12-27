@@ -298,6 +298,7 @@
     <string name="footer_credits_prefix">Погода:\u0020</string>
     <string name="footer_credits_middle">\u0020· Астрономія:\u0020</string>
     <string name="footer_credits_detail">Дані про погоду: Open-Meteo.com</string>
+    <string name="footer_credits_map">Мапа © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

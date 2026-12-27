@@ -304,6 +304,7 @@
     <string name="footer_credits_prefix">Hava durumu:\u0020</string>
     <string name="footer_credits_middle">\u0020· Astronomi:\u0020</string>
     <string name="footer_credits_detail">Hava durumu verileri: Open-Meteo.com</string>
+    <string name="footer_credits_map">Harita © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

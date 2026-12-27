@@ -306,6 +306,7 @@
     <string name="footer_credits_prefix">Počasie:\u0020</string>
     <string name="footer_credits_middle">\u0020· Astronómia:\u0020</string>
     <string name="footer_credits_detail">Údaje o počasí: Open-Meteo.com</string>
+    <string name="footer_credits_map">Mapa © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

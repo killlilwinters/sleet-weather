@@ -305,6 +305,7 @@
     <string name="footer_credits_prefix">Dati meteo:\u0020</string>
     <string name="footer_credits_middle">\u0020· Astronomia:\u0020</string>
     <string name="footer_credits_detail">Dati meteo: Open-Meteo.com</string>
+    <string name="footer_credits_map">Mappa © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

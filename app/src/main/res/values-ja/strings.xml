@@ -303,6 +303,7 @@
     <string name="footer_credits_prefix">気象データ:\u0020</string>
     <string name="footer_credits_middle">\u0020· 天文データ:\u0020</string>
     <string name="footer_credits_detail">気象データ: Open-Meteo.com</string>
+    <string name="footer_credits_map">地図 © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

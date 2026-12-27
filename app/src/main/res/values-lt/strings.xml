@@ -306,6 +306,7 @@
     <string name="footer_credits_prefix">Orų duomenys:\u0020</string>
     <string name="footer_credits_middle">\u0020· Astronomija:\u0020</string>
     <string name="footer_credits_detail">Orų duomenys: Open-Meteo.com</string>
+    <string name="footer_credits_map">Žemėlapis © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

@@ -303,6 +303,7 @@
     <string name="footer_credits_prefix">날씨 데이터:\u0020</string>
     <string name="footer_credits_middle">\u0020· 천문 계산:\u0020</string>
     <string name="footer_credits_detail">날씨 데이터: Open-Meteo.com</string>
+    <string name="footer_credits_map">지도 © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

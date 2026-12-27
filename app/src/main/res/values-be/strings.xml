@@ -306,6 +306,7 @@
     <string name="footer_credits_prefix">Надвор’е:\u0020</string>
     <string name="footer_credits_middle">\u0020· Астраномія:\u0020</string>
     <string name="footer_credits_detail">Даныя пра надвор’е: Open-Meteo.com</string>
+    <string name="footer_credits_map">Карта © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

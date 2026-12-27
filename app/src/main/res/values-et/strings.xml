@@ -304,6 +304,7 @@
     <string name="footer_credits_prefix">Ilmaandmed:\u0020</string>
     <string name="footer_credits_middle">\u0020· Astronoomia:\u0020</string>
     <string name="footer_credits_detail">Ilmaandmed: Open-Meteo.com</string>
+    <string name="footer_credits_map">Kaart © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

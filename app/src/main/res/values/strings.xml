@@ -310,6 +310,7 @@
     <string name="footer_credits_prefix">Weather data by\u0020</string>
     <string name="footer_credits_middle">\u0020· Astronomy by\u0020</string>
     <string name="footer_credits_detail">Weather data by Open-Meteo.com</string>
+    <string name="footer_credits_map">Map © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

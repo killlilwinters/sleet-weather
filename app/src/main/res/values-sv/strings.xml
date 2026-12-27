@@ -304,6 +304,7 @@
     <string name="footer_credits_prefix">Väderdata från\u0020</string>
     <string name="footer_credits_middle">\u0020· Astronomi från\u0020</string>
     <string name="footer_credits_detail">Väderdata från Open-Meteo.com</string>
+    <string name="footer_credits_map">Karta © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->
