@@ -25,15 +25,20 @@ import com.sparkweather.core.shaders.WaterOptics.MOST_WATER_DP
 import com.sparkweather.core.shaders.WaterOptics.RIPPLES_DP
 import com.sparkweather.core.shaders.WaterOptics.SAND_REACHES
 import com.sparkweather.core.shaders.WaterOptics.SAND_SENDS
+import com.sparkweather.core.shaders.WaterOptics.SEA_FROM_DP
+import com.sparkweather.core.shaders.WaterOptics.SEA_TO_DP
 import com.sparkweather.core.shaders.WaterOptics.SHEET_POINTS
 import com.sparkweather.core.shaders.WaterOptics.SHORT_DP
 import com.sparkweather.core.shaders.WaterOptics.SHORT_X
 import com.sparkweather.core.shaders.WaterOptics.SHORT_Z
 import com.sparkweather.core.shaders.WaterOptics.SOFTER_DP
+import com.sparkweather.core.shaders.WaterOptics.STANDS_FROM_DP
+import com.sparkweather.core.shaders.WaterOptics.STANDS_TO_DP
 import com.sparkweather.core.shaders.WaterOptics.THIN_TO_DP
 import com.sparkweather.core.shaders.WaterOptics.TONGUES_DP
 import com.sparkweather.core.shaders.WaterOptics.TONGUES_X
 import com.sparkweather.core.shaders.WaterOptics.TONGUES_Z
+import com.sparkweather.core.shaders.SkyMath.smoothstep
 import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan
@@ -227,7 +232,8 @@ class WaterField(private val tank: WaterTank, private val surface: WaterSurface,
         var i = from
         while (i != to) {
             i += step
-            least = min(least, lies[i])
+            // Where it is as deep as a sea it is one, and has nothing to do with what lies on the way
+            least = max(min(least, lies[i]), lies[i] * smoothstep(SEA_FROM_DP, SEA_TO_DP, lies[i]))
             lies[i] = min(lies[i], if (least < 0f) least else least * (HOLDS + HOLDS_MORE * least))
         }
     }
@@ -237,23 +243,23 @@ class WaterField(private val tank: WaterTank, private val surface: WaterSurface,
         val ground = min((sand / pitch).toInt(), high - 2)
         var top = ground
         while (top > topPoint && skin[top * wide + point] < 0f) top--
-        var surface = sand + pitch
-        if (thick > 0f) {
-            // Towards deeper water it goes over into the surface that is there
-            val over = skin[top * wide + point]
-            val under = skin[(top + 1) * wide + point]
-            val there = if (over >= 0f && under < 0f) (top + over / (over - under)) * pitch else sand
-            val share = clamp(thick / LAID_DP, 0f, 1f)
-            surface = sand - thick
-            surface += (there - surface) * share * share * (3f - 2f * share)
-        }
+        val over = skin[top * wide + point]
+        val under = skin[(top + 1) * wide + point]
+        val there = if (over >= 0f && under < 0f) (top + over / (over - under)) * pitch else if (top == topPoint && over < 0f) tank.top else sand
+        // What stands high over the sand is no sheet, however little of it is near the sand
+        val stands = smoothstep(STANDS_FROM_DP, STANDS_TO_DP, sand - there)
+        if (stands >= 1f) return
+        // Towards deeper water it goes over into the surface that is there
+        val share = clamp(thick / LAID_DP, 0f, 1f)
+        var surface = if (thick > 0f) sand - thick else sand + pitch
+        surface += (there - surface) * max(share * share * (3f - 2f * share), stands)
         for (j in max(min(top, (surface / pitch).toInt()) - SHEET_POINTS, topPoint)..ground) {
             val at = j * wide + point
             val distance = surface - j * pitch
             skin[at] = if (j > top) distance else min(skin[at], distance)
         }
         // A look that ends in the sand below it has come through it
-        for (j in ground + 1..min(ground + GAP_POINTS, high - 1)) skin[j * wide + point] = if (thick > 0f) min(skin[j * wide + point], surface - j * pitch) else pitch
+        for (j in ground + 1..min(ground + GAP_POINTS, high - 1)) skin[j * wide + point] = if (surface < sand) min(skin[j * wide + point], surface - j * pitch) else pitch
     }
 
     /** From which place on the beach the edge of the water has come to [x], as far back as [deep]. */

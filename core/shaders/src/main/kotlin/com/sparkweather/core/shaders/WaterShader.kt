@@ -345,7 +345,7 @@ float2 depthAt(float2 p, float small, float look) {
 // As in the sea of the widget: how near the slope is to the one that mirrors the sun or moon
 float glitter(float side, float2 view, float2 steep) {
     float along = uLamp.z / sqrt(1.0 + side * side);
-    float high = uLamp.y + view.x;
+    float high = uLamp.y + max(view.x, 0.0);
     float2 off = steep + float2(-side * along, along + view.y) / high;
     return exp(-dot(off, off) / ${2f * GLITTERS}) * uLamp.x * 1.6;
 }
@@ -518,8 +518,6 @@ float toneOf(float2 cell, float2 p, float dither, inout float3 through, inout fl
     if (p.y > top) return ground(cell, x, p.y - top, sand, dither, glows, wet);
     float3 here = waterAt(float2(x, p.y));
     if (here.x < 0.0) return inside(float2(x, p.y), here.x, here.y + (found.x == 2.0 ? 0.16 : 0.0), here.z, top, sand.b, dither, through, glows, wet);
-    // Whatever is higher than the eye has nothing behind its edge
-    if (p.y <= uEye.y) return NONE;
     return behind(cell, p, x, top, here.x, dither, through, glows, wet, film);
 }
 
