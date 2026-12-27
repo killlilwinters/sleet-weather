@@ -73,13 +73,7 @@ class WeatherCacheDatabase(context: Context) :
                     ?.let(list::add)
             }
         }
-        if (list.isEmpty()) {
-            val defaults = DefaultLocations.initialList()
-            defaults.forEach { upsertLocationLocked(it) }
-            defaults
-        } else {
-            list
-        }
+        storedOrFirst(list) { upsertLocationLocked(it) }
     }
 
     suspend fun upsertLocation(location: SavedLocation) = withContext(Dispatchers.IO) {
@@ -251,3 +245,7 @@ internal fun pruneStatements(nowMs: Long): List<String> = listOf(
     )
     """.trimIndent()
 )
+
+/** The cities as [stored]. Only where nothing is stored yet, the first list, which is then to [store]. */
+internal fun storedOrFirst(stored: List<SavedLocation>, store: (SavedLocation) -> Unit): List<SavedLocation> =
+    stored.ifEmpty { DefaultLocations.initialList().onEach(store) }

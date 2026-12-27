@@ -133,7 +133,6 @@ class ForecastNowTest {
     @Test
     fun hoursAndDaysAreTheCitysWhateverThePhoneThinks() {
         // 23:40 in Tokyo is the morning before in Los Angeles
-        val tokyo = DefaultLocations.tokyo
         val shown = fetched(tokyo, "2026-12-25T23:40").readAt(epochMs(tokyo, "2026-12-26T02:15"), night)
         assertEquals(listOf("Now", "3AM"), shown.labels(2))
         assertEquals("Today", shown.daily[0].day)

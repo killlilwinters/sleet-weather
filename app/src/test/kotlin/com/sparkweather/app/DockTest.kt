@@ -1,6 +1,7 @@
 package com.sparkweather.app
 
 import androidx.compose.ui.unit.dp
+import com.sparkweather.core.model.DefaultLocations
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,6 +18,8 @@ class DockTest {
     @Test
     fun onePageIsARoundButton() {
         assertEquals(Dock.Height, Dock.pagesWidth(0))
+        // What a new user has: only the arrow of their own place
+        assertEquals(Dock.Height, Dock.pagesWidth(DefaultLocations.initialList(), 0))
         assertTrue(Dock.pagesWidth(1) > Dock.Height)
     }
 

@@ -38,6 +38,23 @@ class LocationListTest {
     }
 
     @Test
+    fun aSinglePlaceCanNeitherMoveNorGo() {
+        val single = DefaultLocations.initialList()
+        assertEquals(single, LocationList.move(single, from = 0, to = 1))
+        assertEquals(single, LocationList.remove(single, DefaultLocations.MY_LOCATION_ID))
+        assertEquals(single, LocationList.afterEdit(single, single))
+    }
+
+    @Test
+    fun removingTheOnlyOtherCityLeadsBackToOnesOwnPlace() {
+        val two = list.take(2)
+        val left = LocationList.afterEdit(two, LocationList.remove(two, "a"))
+        assertEquals(listOf("me"), left.ids())
+        assertEquals(0, LocationList.pageAfterChange(two, left, page = 1))
+        assertEquals(listOf("me", "b"), LocationList.add(left, place("b")).ids())
+    }
+
+    @Test
     fun thePagerFollowsItsCity() {
         assertEquals(1, LocationList.pageAfterChange(list, LocationList.move(list, 3, 1), page = 3))
     }

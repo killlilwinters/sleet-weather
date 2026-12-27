@@ -104,7 +104,7 @@ class PresentForecastTest {
         holder.addWaves(id, waves())
         holder.moveTo(snapshot.location.copy(latitude = snapshot.location.latitude + 0.001))
         assertEquals(waves(), holder.shown.getValue(id).waves)
-        holder.moveTo(DefaultLocations.tokyo.copy(id = id))
+        holder.moveTo(tokyo.copy(id = id))
         assertNull(holder.shown.getValue(id).waves)
         assertNull(holder.fetched(id)?.waves)
     }

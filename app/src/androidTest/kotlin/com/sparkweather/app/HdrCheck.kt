@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.sparkweather.core.data.PreferencesRepository
+import com.sparkweather.core.data.WeatherCacheDatabase
 import com.sparkweather.core.model.MapRamps
 import com.sparkweather.core.model.WeatherCondition
 import com.sparkweather.core.shaders.HDR_MIN_SDK
@@ -79,9 +80,10 @@ class HdrCheck : Instrumentation() {
         val prefs = PreferencesRepository(targetContext.applicationContext)
         val before = runBlocking { prefs.preferences.first() }.hdrEnabled
         try {
-            for (city in listOf("tokyo_jp", "reykjavik_is", "kyiv_ua", "my_location")) {
+            val cities = runBlocking { WeatherCacheDatabase.get(targetContext).getSavedLocations() }.map { it.id }
+            for (city in cities) {
                 val activity = open(city)
-                if (city == "tokyo_jp") describe(activity)
+                if (city == cities.first()) describe(activity)
                 if (isBrief) break
                 say("\n$city")
                 for (isOn in listOf(true, false)) {
