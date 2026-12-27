@@ -7,6 +7,7 @@ import com.sparkweather.core.model.AirQualityInfo
 import com.sparkweather.core.model.ClimateNormals
 import com.sparkweather.core.model.DailyForecastItem
 import com.sparkweather.core.model.DefaultLocations
+import com.sparkweather.core.model.FallRate
 import com.sparkweather.core.model.HourlyForecastItem
 import com.sparkweather.core.model.HourlyIconKind
 import com.sparkweather.core.model.MonthNormal
@@ -85,7 +86,7 @@ internal object InventedWeather {
                 tempC = tempC, tempExactC = tempC.toFloat(), feelsLikeC = tempC + 2, highC = highC, lowC = lowC,
                 wmoCode = codes[0], isDay = isDay, conditionLabel = mapped.label, condition = mapped.condition,
                 cloudCoverFraction = when (codes[0]) { 0 -> 0.05f; 1 -> 0.2f; 2 -> 0.45f; 45 -> 0.6f; else -> 0.92f },
-                precipMmHr = mm[0], precipIntensityNorm = WmoCodeMapper.precipIntensityNorm(mm[0], mapped.condition.isSnow),
+                precipMmHr = mm[0], precipIntensityNorm = FallRate.share(mm[0], mapped.condition.isSnow),
                 precip24hMm = 4.2f, windSpeedMs = 4.4f, windGustMs = 9.1f, windDirDeg = 240f,
                 uvIndex = (astronomy.solarElevationDeg / 12f).coerceAtLeast(0f), uvMaxToday = 7f, humidityPct = 64, dewPointC = tempC - 7,
                 visibilityKm = 16f, pressureHpa = 1019, pressureTrend = "Rising"
