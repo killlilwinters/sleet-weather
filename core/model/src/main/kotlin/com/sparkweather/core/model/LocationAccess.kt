@@ -56,8 +56,11 @@ data class LocationAnswers(
     )
 
     companion object {
-        /** Nobody reads and dismisses a question faster, and Android needs less to refuse without one. */
-        const val SEEN_MS = 500L
+        /**
+         * Nobody waits for a question to appear and dismisses it faster. To refuse without one takes
+         * Android 0.2 to 0.4 seconds on a phone of 2018.
+         */
+        const val SEEN_MS = 800L
     }
 }
 

@@ -139,7 +139,7 @@ class WeatherRepository(
 
     /** Where the phone is; [known] is where it was, and [cities] the stored list. */
     suspend fun refreshCurrentGpsLocation(known: SavedLocation, cities: List<SavedLocation>): SavedLocation? {
-        val found = locationProvider.fetchCurrentLocation(if (known.isLocated) RELOCATE_MS else LOCATE_MS) ?: return null
+        val found = locationProvider.fetchCurrentLocation(nothingYet = !known.isLocated) ?: return null
         val gps = LocationList.named(found.orNamedAs(known), cities)
         // An older version has kept the weather of Los Angeles for a phone it had not located
         if (!known.isLocated) cache.deleteSnapshot(known.id)
@@ -176,10 +176,6 @@ class WeatherRepository(
     companion object {
         private const val TAG = "SparkData"
         private const val SEARCH_DEBOUNCE_MS = 200L
-        private const val RELOCATE_MS = 3_500L
-
-        /** Nothing is on screen that could do meanwhile, and a phone that has just been allowed to may take long. */
-        private const val LOCATE_MS = 12_000L
     }
 }
 
