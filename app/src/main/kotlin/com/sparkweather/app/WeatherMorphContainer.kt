@@ -157,6 +157,13 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
     private val yPath = FlightPath()
     private val turnPath = FlightPath()
     private val swellPath = FlightSwell()
+
+    /**
+     * After a pinch: the width as a share of the card's, one curve from the fingers until all is still.
+     * The pose then only gives the proportions and the place, and [swell] is what is between the two.
+     */
+    private val forwardPath = FlightPath()
+    private var isComingForward = false
     private var movedAtNanos = FlightClock.NEVER
 
     /** A city that was on its way home when another was tapped: it goes on by itself, as its card. */
@@ -232,14 +239,14 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
             val t = leavingT
             val speed = leavingPath.speedAt(clock.seconds)
             val lastSwell = leavingSwell
-            val swellSpeed = leavingSwellPath.speedAt(clock.seconds)
+            val leavingSwellSpeed = leavingSwellPath.speedAt(clock.seconds)
             if (isUnsettled && !isFading && !reduceMotion && !isSheet) letGoHome(activeCityId)
             restInCard()
             if (isBack) {
                 morphT = t
                 morphPath.start(t, 1f, speed, FlightMotion.FLIGHT_S)
                 swell = lastSwell
-                swellPath.start(lastSwell, swellSpeed, 0f, FlightMotion.FLIGHT_S)
+                swellPath.start(lastSwell, leavingSwellSpeed, 0f, FlightMotion.FLIGHT_S)
             }
         }
         isSheet = false
@@ -254,7 +261,7 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
     private fun letGoHome(cityId: String) {
         leavingPath.start(morphT, 1f, morphPath.speedAt(clock.seconds), FlightMotion.FLIGHT_S)
         leavingT = morphT
-        leavingSwellPath.start(swell, swellPath.speedAt(clock.seconds), 0f, FlightMotion.FLIGHT_S)
+        leavingSwellPath.start(swell, swellSpeed(clock.seconds), 0f, FlightMotion.FLIGHT_S)
         leavingSwell = swell
         leavingScale = pinchScale
         leavingX = pinchOffsetX
@@ -282,7 +289,19 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
         pinchRotationDeg = 0f
     }
 
+    /** The width of the pose without its swell. */
+    private fun poseWidth(): Float = lerpFloat(viewport.width * pinchScale, targetRect.width, morphT)
+
+    private fun swellSpeed(time: Float): Float {
+        if (!isComingForward) return swellPath.speedAt(time)
+        val pose = poseWidth()
+        val poseSpeed = viewport.width * scalePath.speedAt(time) * (1f - morphT) +
+            (targetRect.width - viewport.width * pinchScale) * morphPath.speedAt(time)
+        return (forwardPath.speedAt(time) * targetRect.width - (1f + swell) * poseSpeed) / pose
+    }
+
     private fun endSwell() {
+        isComingForward = false
         swellPath.start(0f, 0f, 0f, 0f)
         swell = 0f
         isSwelling = false
@@ -349,6 +368,7 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
         isPinching = true
         inMotion = true
         isSwelling = false
+        isComingForward = false
     }
 
     /**
@@ -442,12 +462,20 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
             xPath.coast(pinchOffsetX, xSpeed, most)
             yPath.coast(pinchOffsetY, ySpeed, most)
         } else {
-            scalePath.start(pinchScale, 1f, scaleSpeed, most)
+            if (isReleased) scalePath.carryOn(pinchScale, 1f, scaleSpeed, most) else scalePath.start(pinchScale, 1f, scaleSpeed, most)
             xPath.start(pinchOffsetX, 0f, xSpeed, most)
             yPath.start(pinchOffsetY, 0f, ySpeed, most)
         }
         val way = if (toCard) 1f - morphT else maxOf(morphT, 1f - pinchScale)
-        swellPath.start(swell, if (isReleased) 0f else swellPath.speedAt(time), FlightMotion.swellOf(toCard, way), most)
+        // The speed of the fingers takes the page past the screen by itself
+        val isCarried = !toCard && isReleased && scaleSpeed * most > 3f * (1f - pinchScale)
+        val cardWidth = targetRect.width
+        val width = if (cardWidth < 1f) 1f else poseWidth() * (1f + swell) / cardWidth
+        val widthSpeed = if (cardWidth < 1f) 0f else scaleSpeed * viewport.width * (1f - morphT) * (1f + swell) / cardWidth
+        swellPath.start(swell, if (isReleased) 0f else swellSpeed(time), if (isCarried) 0f else FlightMotion.swellOf(toCard, way), most)
+        isComingForward = toCard && isReleased && FlightMotion.comesForward(width, widthSpeed)
+        if (isComingForward) forwardPath.startFor(FlightMotion.FORWARD_S, width, 1f, FlightMotion.backSpeed(width, widthSpeed))
+        val still = maxOf(most, if (isComingForward) forwardPath.seconds else swellPath.seconds)
         if (leavingId != null) {
             leavingPath.start(leavingT, 1f, leavingPath.speedAt(time), most)
             leavingSwellPath.start(leavingSwell, leavingSwellPath.speedAt(time), 0f, most)
@@ -464,7 +492,7 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
                 do {
                     withFrameNanos { frameNanos -> if (token == settleToken) moveOn(frameNanos) }
                     if (token == settleToken && inMotion && clock.seconds >= most) land(goal)
-                } while (token == settleToken && clock.seconds < maxOf(most, swellPath.seconds))
+                } while (token == settleToken && clock.seconds < still)
                 if (token == settleToken) endSwell()
             }
         }
@@ -496,7 +524,7 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
         pinchOffsetX = xPath.at(time)
         pinchOffsetY = yPath.at(time)
         pinchRotationDeg = turnPath.at(time)
-        swell = swellPath.at(time)
+        swell = if (isComingForward) forwardPath.at(time) * targetRect.width / poseWidth() - 1f else swellPath.at(time)
         if (leavingId != null) {
             leavingT = leavingPath.at(time)
             leavingSwell = leavingSwellPath.at(time)
