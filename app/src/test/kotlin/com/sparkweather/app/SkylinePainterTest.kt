@@ -136,6 +136,10 @@ class SkylinePainterTest {
         assertEquals(1, SkylineGrid.fit(849, 235, 252, 5)?.scale)
         assertEquals(2, SkylineGrid.fit(849, 235, 252, 3)?.scale)
         assertTrue(checkNotNull(SkylineGrid.fit(849, 235, 252, 8)).isReduced)
+        // A 1440 px screen has room for the art twice as large at the usual Pixel Size, with fewer houses
+        assertEquals(SkylineGrid(252, 80, 5, 2), SkylineGrid.fit(1260, 404, 425, 5))
+        // but not where the text would be in its way
+        assertEquals(1, SkylineGrid.fit(1260, 360, 381, 5)?.scale)
     }
 
     @Test

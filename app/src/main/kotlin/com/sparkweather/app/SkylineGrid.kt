@@ -19,21 +19,16 @@ internal data class SkylineGrid(val columns: Int, val rows: Int, val cell: Int, 
         /** Room for the widest building and some houses at both sides. */
         private const val FEWEST_COLUMNS = 100
 
-        /** A whole number of times may come out this much larger than what the room would give. */
-        private const val MOST_OVER = 1.06f
-
         /** Null if it has no place in [width] by [room] px. The picture is never higher than [most] px. */
         fun fit(width: Int, room: Int, most: Int, cell: Int): SkylineGrid? {
             if (cell <= 0 || width <= 0) return null
             val height = minOf(room, width * SkylinePainter.HEIGHT / SkylinePainter.WIDTH)
             val whole = height / (SkylinePainter.HEIGHT * cell).toFloat()
-            fun fits(scale: Int) = scale * SkylinePainter.HEIGHT * cell <= most
-            val scale = when {
-                // The art as it is, with fewer houses beside it, is better than a part of its rows
-                whole < 1f && fits(1) && width / cell >= FEWEST_COLUMNS -> 1
-                ceil(whole) <= whole * MOST_OVER && fits(ceil(whole).toInt()) -> ceil(whole).toInt()
-                else -> whole.toInt()
-            }
+            fun fits(scale: Int) = scale * SkylinePainter.HEIGHT * cell <= most && width / cell / scale >= FEWEST_COLUMNS
+            // Rather larger with fewer houses beside it than so small that nobody knows the building,
+            // and rather the art as it is than a part of its rows
+            val larger = ceil(whole).toInt()
+            val scale = if (fits(larger)) larger else whole.toInt()
             if (scale >= 1) return SkylineGrid(width / cell / scale * scale, SkylinePainter.HEIGHT * scale, cell, scale)
             val rows = height / cell
             if (rows < FEWEST_ROWS) return null
