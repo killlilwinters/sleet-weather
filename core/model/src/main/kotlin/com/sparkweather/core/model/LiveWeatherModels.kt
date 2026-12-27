@@ -284,8 +284,13 @@ object DefaultLocations {
         else -> id
     }
 
-    /** What a new user starts with: only their own place. All other cities are theirs to choose. */
-    fun initialList(): List<SavedLocation> = listOf(losAngeles)
+    /**
+     * What a new user starts with: only their own place. All other cities are theirs to choose. It has no
+     * name, as one called Los Angeles is how older versions stored a city that was seen, see
+     * [LocationList.withoutHere].
+     */
+    fun initialList(): List<SavedLocation> =
+        listOf(losAngeles.copy(name = UNNAMED, admin1 = "", country = ""))
 
     fun fallbackSnapshot(
         location: SavedLocation = losAngeles,
