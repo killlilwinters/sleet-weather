@@ -40,7 +40,10 @@ internal class StartState(
             val repository = WeatherRepository(context)
             val stored = repository.getSavedLocations()
             val here = stored.firstOrNull { it.isCurrentLocation }
-            val answers = prefsRepository.locationAnswers().upToDate(permission, wasLocated = here?.isLocated == true)
+            val remembered = prefsRepository.locationAnswers()
+            val answers = (remembered ?: LocationAnswers.ofOlderVersion(wasLocated = here?.isLocated == true)).upToDate(permission)
+            // The next start may no longer have what this follows from
+            if (answers != remembered) prefsRepository.setLocationAnswers(answers)
             val locations = if (locationAccess(permission, answers).hasPlace) {
                 LocationList.withHere(stored, ZoneId.systemDefault().id)
             } else {
