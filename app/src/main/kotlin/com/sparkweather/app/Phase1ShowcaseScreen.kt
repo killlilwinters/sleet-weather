@@ -98,6 +98,7 @@ import com.sparkweather.app.detail.AppSettingsSheet
 import com.sparkweather.app.detail.UnitsSheet
 import com.sparkweather.app.detail.drawnAboveSheet
 import com.sparkweather.app.cards.CardEditing
+import com.sparkweather.app.detail.sheetTop
 import com.sparkweather.app.map.MapOrigin
 import com.sparkweather.app.map.WeatherMapHost
 import com.sparkweather.app.map.pinSpaces
@@ -264,7 +265,11 @@ internal fun Phase1ShowcaseScreen(
             preview.close()?.let { pagerState.requestScrollToPage(LocationList.pageOf(allLocations, it).coerceAtLeast(0)) }
         }
     }
-    val assemblies = rememberPageAssemblies(pagerState) { transitionState.isUnsettled }
+    val assemblies = rememberPageAssemblies(
+        pagerState,
+        isInFlight = { transitionState.isUnsettled },
+        isBehindScenes = { transitionState.isSheetWaiting }
+    )
     val windowHeightDp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp().value }
     SideEffect {
         editing.mayStart = { transitionState.showDetailLayer && !transitionState.isSheet && !transitionState.inMotion && !pagerState.isScrollInProgress && !mapMorph.isOnItsWay }
@@ -459,19 +464,23 @@ internal fun Phase1ShowcaseScreen(
         if (city.id !in snapshotsById) forecasts[city.id] = repository.clearSky(city)
         transitionState.readySheet(city.id)
         scope.launch {
-            pagerState.scrollToPage(pages.indexOfFirst { it.id == city.id }.coerceAtLeast(0))
+            val page = pages.indexOfFirst { it.id == city.id }.coerceAtLeast(0)
+            pagerState.scrollToPage(page)
             if (!forecasts.fetched(city.id).isRecent(nowMs) && !gate.isAsking(city.id)) {
                 launch { fetch(city, isAsked = true) }
             }
-            transitionState.openSheet()
+            // All of it in one frame was a tap without an answer for a tenth of a second
+            assemblies.awaitFirstPicture(page)
+            if (preview.city?.id == city.id) transitionState.openSheet()
         }
     }
 
     /** Back to the search, or to the list if the city was added. */
     fun closePreview() {
-        scope.launch {
-            if (!transitionState.closeSheet()) return@launch
-            preview.close()?.let { pagerState.scrollToPage(LocationList.pageOf(allLocations, it).coerceAtLeast(0)) }
+        transitionState.closeSheet {
+            preview.close()?.let {
+                scope.launch { pagerState.scrollToPage(LocationList.pageOf(allLocations, it).coerceAtLeast(0)) }
+            }
         }
     }
 
@@ -692,6 +701,7 @@ internal fun Phase1ShowcaseScreen(
                 onLookAt = { lookAt(it.asPlace()) },
                 onAddCity = { addCity(it.asPlace()) },
                 isLookingAt = { preview.city != null },
+                onClosePreview = ::closePreview,
                 onOpenLab = { showTuningDrawer = true },
                 awaitDetailBuilt = assemblies::awaitDone,
                 skyHandover = skyHandover
@@ -783,7 +793,7 @@ internal fun Phase1ShowcaseScreen(
                                 forecastTab = content.forecastTab,
                                 detailStore = detailStore,
                                 mapMorph = mapMorph,
-                                statusBar = statusBarPad,
+                                statusBar = if (isPreview) PreviewButtons.TopRoom else statusBarPad,
                                 navigationBar = navBarPad,
                                 note = content.note,
                                 overscroll = remember(stretch) { stretch?.ofPage() },
@@ -796,13 +806,14 @@ internal fun Phase1ShowcaseScreen(
                                     mapLayer = layer
                                     showMap = true
                                 },
-                                visit = if (isPreview) preview.visit else 0
+                                visit = if (isPreview) preview.visit else 0,
+                                cutOff = if (isPreview) sheetTop(statusBarPad) else 0.dp
                             )
                         }
                     },
                     overlayChrome = {
-                        // Top status-bar gradient scrim
-                        Box(
+                        // Top status-bar gradient scrim. A sheet begins below that bar
+                        if (!transitionState.isSheet) Box(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
                                 .fillMaxWidth()

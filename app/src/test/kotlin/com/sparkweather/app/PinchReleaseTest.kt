@@ -4,7 +4,9 @@ import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import com.sparkweather.app.detail.DetailSheetState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -35,7 +37,7 @@ class PinchReleaseTest {
     private fun framesOf(pinch: Pinch, check: suspend CoroutineScope.(WeatherTransitionState, suspend () -> FlightGeometry) -> Unit = { _, _ -> }): List<FlightGeometry> {
         val frames = ArrayList<FlightGeometry>()
         val clock = BroadcastFrameClock()
-        val state = WeatherTransitionState("tokyo")
+        val state = WeatherTransitionState("tokyo", DetailSheetState(CoroutineScope(Dispatchers.Unconfined)))
         state.viewport = page
         state.setCardBounds("tokyo", slot)
         fun window() = FlightGeometry().also { it.update(state, slot, 0f, 40f) }

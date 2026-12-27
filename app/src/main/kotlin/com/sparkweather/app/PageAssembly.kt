@@ -200,7 +200,9 @@ internal class PageAssembly(startsInView: Boolean, first: PageContent, private v
 internal class PageAssemblies(
     private val pager: PagerState,
     /** True while a page flies out of its card or back: it shows only what fills the screen, and needs all of the time. */
-    private val isInFlight: () -> Boolean = { false }
+    private val isInFlight: () -> Boolean = { false },
+    /** True while the current page is made ready and cannot be seen yet, so that it too has its time. */
+    val isBehindScenes: () -> Boolean = { false }
 ) {
     private val pages = mutableStateMapOf<Int, PageAssembly>()
 
@@ -219,6 +221,11 @@ internal class PageAssemblies(
     /** Returns once there is nothing left to build and the pages stand still. */
     suspend fun awaitDone() {
         snapshotFlow { !isMoving() && next() == null }.first { it }
+    }
+
+    /** Returns once [page] has all that its first picture shows. */
+    suspend fun awaitFirstPicture(page: Int) {
+        snapshotFlow { pages[page]?.let { it.fillsScreen && !it.isOutdated } == true }.first { it }
     }
 
     suspend fun run() {
@@ -254,8 +261,12 @@ internal class PageAssemblies(
 }
 
 @Composable
-internal fun rememberPageAssemblies(pager: PagerState, isInFlight: () -> Boolean): PageAssemblies {
-    val assemblies = remember(pager) { PageAssemblies(pager, isInFlight) }
+internal fun rememberPageAssemblies(
+    pager: PagerState,
+    isInFlight: () -> Boolean,
+    isBehindScenes: () -> Boolean
+): PageAssemblies {
+    val assemblies = remember(pager) { PageAssemblies(pager, isInFlight, isBehindScenes) }
     LaunchedEffect(assemblies) { assemblies.run() }
     return assemblies
 }
@@ -265,9 +276,9 @@ internal fun rememberPageAssemblies(pager: PagerState, isInFlight: () -> Boolean
 internal fun PageAssemblies.rememberPage(page: Int, pager: PagerState, content: PageContent): PageAssembly {
     // Its cards come with the first forecast, one after another like those of a new page
     val assembly = remember(page, pager, content.hasWeather) {
-        val isInView by derivedStateOf { pager.layoutInfo.visiblePagesInfo.any { it.index == page } }
+        val isInView by derivedStateOf { !isBehindScenes() && pager.layoutInfo.visiblePagesInfo.any { it.index == page } }
         PageAssembly(
-            startsInView = Snapshot.withoutReadObservation { pager.currentPage == page },
+            startsInView = Snapshot.withoutReadObservation { pager.currentPage == page && !isBehindScenes() },
             first = content
         ) { isInView }
     }
