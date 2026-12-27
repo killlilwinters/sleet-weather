@@ -73,7 +73,36 @@ internal enum class Landmark(val latitude: Double, val longitude: Double, val ra
     BORDEAUX(44.841, -0.58, 7),
     LILLE(50.634, 3.055, 7),
     RENNES(48.111, -1.674, 7),
-    REIMS(49.265, 4.029, 7);
+    REIMS(49.265, 4.029, 7),
+    DNIPRO(48.467, 35.041, 10),
+    DONETSK(48.023, 37.802, 5),
+    ZAPORIZHZHIA(47.852, 35.117, 8),
+    KRYVYI_RIH(47.906, 33.394, 8),
+    SEVASTOPOL(44.608, 33.521, 8),
+    MYKOLAIV(46.976, 31.993, 8),
+    MARIUPOL(47.095, 37.541, 8),
+    LUHANSK(48.568, 39.306, 9),
+    VINNYTSIA(49.232, 28.469, 8),
+    MAKIIVKA(48.048, 37.926, 4),
+    SIMFEROPOL(44.957, 34.111, 8),
+    KHERSON(46.637, 32.615, 8),
+    POLTAVA(49.589, 34.554, 8),
+    CHERNIHIV(51.505, 31.287, 7),
+    CHERKASY(49.445, 32.057, 7),
+    KHMELNYTSKYI(49.418, 26.979, 7),
+    ZHYTOMYR(50.262, 28.679, 7),
+    CHERNIVTSI(48.29, 25.932, 8),
+    SUMY(50.917, 34.799, 7),
+    RIVNE(50.62, 26.237, 7),
+    HORLIVKA(48.3, 38.017, 7),
+    IVANOFRANKIVSK(48.923, 24.712, 7),
+    KAMIANSKE(48.517, 34.606, 7),
+    TERNOPIL(49.554, 25.591, 7),
+    KROPYVNYTSKYI(48.508, 32.266, 7),
+    LUTSK(50.758, 25.35, 7),
+    KREMENCHUK(49.063, 33.405, 7),
+    BILA_TSERKVA(49.799, 30.116, 7),
+    UZHHOROD(48.624, 22.295, 7);
 
     companion object {
         // A saved city's coordinates mark its centre, not an arbitrary GPS fix in its suburbs.
@@ -231,6 +260,35 @@ internal val Landmark.rows: List<String> get() = when (this) {
     Landmark.LILLE -> LilleArt.rows
     Landmark.RENNES -> RennesArt.rows
     Landmark.REIMS -> ReimsArt.rows
+    Landmark.DNIPRO -> DniproArt.rows
+    Landmark.DONETSK -> DonetskArt.rows
+    Landmark.ZAPORIZHZHIA -> ZaporizhzhiaArt.rows
+    Landmark.KRYVYI_RIH -> KryvyiRihArt.rows
+    Landmark.SEVASTOPOL -> SevastopolArt.rows
+    Landmark.MYKOLAIV -> MykolaivArt.rows
+    Landmark.MARIUPOL -> MariupolArt.rows
+    Landmark.LUHANSK -> LuhanskArt.rows
+    Landmark.VINNYTSIA -> VinnytsiaArt.rows
+    Landmark.MAKIIVKA -> MakiivkaArt.rows
+    Landmark.SIMFEROPOL -> SimferopolArt.rows
+    Landmark.KHERSON -> KhersonArt.rows
+    Landmark.POLTAVA -> PoltavaArt.rows
+    Landmark.CHERNIHIV -> ChernihivArt.rows
+    Landmark.CHERKASY -> CherkasyArt.rows
+    Landmark.KHMELNYTSKYI -> KhmelnytskyiArt.rows
+    Landmark.ZHYTOMYR -> ZhytomyrArt.rows
+    Landmark.CHERNIVTSI -> ChernivtsiArt.rows
+    Landmark.SUMY -> SumyArt.rows
+    Landmark.RIVNE -> RivneArt.rows
+    Landmark.HORLIVKA -> HorlivkaArt.rows
+    Landmark.IVANOFRANKIVSK -> IvanoFrankivskArt.rows
+    Landmark.KAMIANSKE -> KamianskeArt.rows
+    Landmark.TERNOPIL -> TernopilArt.rows
+    Landmark.KROPYVNYTSKYI -> KropyvnytskyiArt.rows
+    Landmark.LUTSK -> LutskArt.rows
+    Landmark.KREMENCHUK -> KremenchukArt.rows
+    Landmark.BILA_TSERKVA -> BilaTserkvaArt.rows
+    Landmark.UZHHOROD -> UzhhorodArt.rows
 }
 
 /** Backlit stone, copper and windows. Distant buildings pick up some of the real sky behind them. */
