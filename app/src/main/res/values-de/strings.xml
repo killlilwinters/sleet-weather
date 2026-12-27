@@ -386,6 +386,9 @@
 
     <string name="card_wave_height">WELLENHÖHE</string>
     <string name="waves_switch">Am Meer anzeigen</string>
+    <string name="waves_form">Aussehen der Karte</string>
+    <string name="waves_form_original">Einfach</string>
+    <string name="waves_form_water">Wasser</string>
     <string name="waves_place_off">In allen Städten ausgeschaltet.</string>
     <string name="waves_place_inland">Kein Meer in der Nähe dieser Stadt. Die Karte erscheint an der Küste.</string>
     <string name="waves_place_no_reading">Zurzeit keine Wellenhöhe. Die Karte kommt von selbst wieder.</string>

@@ -2,9 +2,12 @@ package com.sparkweather.app.cards
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -147,8 +150,7 @@ private suspend fun AwaitPointerEventScope.carry(
 
 private fun CardBoard.keepsTouch(card: BoardCard, at: Offset): Boolean {
     val board = coordinates?.takeIf { it.isAttached } ?: return false
-    val control = card.control?.takeIf { it.isAttached } ?: return false
-    return board.localBoundingBoxOf(control, clipBounds = false).contains(at)
+    return card.controls.values.any { it.isAttached && board.localBoundingBoxOf(it, clipBounds = false).contains(at) }
 }
 
 /** Picking up a card while they are being arranged. As long as a menu is held to open. */
@@ -158,5 +160,10 @@ private const val HOLD_MS = 120L
 private const val TAP_MS = 350L
 
 /** Marks a control on a card that is held or dragged itself, so that holding it does not pick up the card. */
-internal fun Modifier.keepsTouches(card: BoardCard?): Modifier =
-    if (card == null) this else onPlaced { card.control = it }
+@Composable
+internal fun Modifier.keepsTouches(card: BoardCard?): Modifier {
+    if (card == null) return this
+    val control = remember { Any() }
+    DisposableEffect(card) { onDispose { card.controls.remove(control) } }
+    return onPlaced { card.controls[control] = it }
+}

@@ -386,6 +386,9 @@
 
     <string name="card_wave_height">DALGA YÜKSEKLİĞİ</string>
     <string name="waves_switch">Deniz kıyısında göster</string>
+    <string name="waves_form">Kart görünümü</string>
+    <string name="waves_form_original">Sade</string>
+    <string name="waves_form_water">Su</string>
     <string name="waves_place_off">Tüm şehirlerde kapalı.</string>
     <string name="waves_place_inland">Bu şehrin yakınında deniz yok. Kart kıyıda görünür.</string>
     <string name="waves_place_no_reading">Şu anda dalga yüksekliği yok. Kart kendiliğinden geri gelir.</string>

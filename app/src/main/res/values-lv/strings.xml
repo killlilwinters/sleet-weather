@@ -387,6 +387,9 @@
 
     <string name="card_wave_height">VIĻŅU AUGSTUMS</string>
     <string name="waves_switch">Rādīt pie jūras</string>
+    <string name="waves_form">Kartītes izskats</string>
+    <string name="waves_form_original">Vienkārša</string>
+    <string name="waves_form_water">Ūdens</string>
     <string name="waves_place_off">Izslēgts visās pilsētās.</string>
     <string name="waves_place_inland">Šīs pilsētas tuvumā nav jūras. Kartīte parādās piekrastē.</string>
     <string name="waves_place_no_reading">Pašlaik nav viļņu augstuma. Kartīte atgriezīsies pati.</string>

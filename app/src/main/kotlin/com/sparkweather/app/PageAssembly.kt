@@ -24,6 +24,7 @@ import com.sparkweather.core.model.ForecastTab
 import com.sparkweather.core.model.PageCard
 import com.sparkweather.core.model.SavedLocation
 import com.sparkweather.core.model.SizedCard
+import com.sparkweather.core.model.WaveForm
 import com.sparkweather.core.model.WeatherCondition
 import com.sparkweather.core.model.WeatherSnapshot
 import kotlinx.coroutines.flow.first
@@ -116,12 +117,23 @@ internal data class PageContent(
     val hasWeather: Boolean get() = demoOverride != null || snapshot.isLive
 
     /** The cards this city has something to show on, as they lie. */
-    val rows: List<CardRow> by lazy(LazyThreadSafetyMode.NONE) { cards.cards.filter { shows(it.card) }.inRows() }
+    val rows: List<CardRow> by lazy(LazyThreadSafetyMode.NONE) { cards.cards.filter { shows(it.card) }.map(::asShown).inRows() }
 
     /** The same while the cards are arranged: the waves have a place there even without a card, see [WaveHeightCard]. */
     val rowsToArrange: List<CardRow> by lazy(LazyThreadSafetyMode.NONE) {
-        cards.cards.filter { it.card == PageCard.WAVES || shows(it.card) }.inRows()
+        cards.cards.filter { it.card == PageCard.WAVES || shows(it.card) }.map(::asShown).inRows()
     }
+
+    /** Whether the wave card is one that can be resized: the simple one and an empty place have one size. */
+    val hasWater: Boolean get() = cards.waveForm == WaveForm.WATER && waveCard == WaveCardState.SHOWN
+
+    private fun asShown(card: SizedCard): SizedCard =
+        if (card.card == PageCard.WAVES && !hasWater) card.copy(size = card.card.standardSize) else card
+
+    /** What to store of [shown], cards as they lie on this page: the water keeps its size while it is not there. */
+    fun toStore(shown: List<SizedCard>): List<SizedCard> =
+        if (hasWater) shown else shown.map { if (it.card == PageCard.WAVES) it.copy(size = cards.sizeOf(it.card)) else it }
+
     val waveCard: WaveCardState get() = WaveCardState.of(snapshot.waves.takeIf { demoOverride == null }, hasWaves, cards.showsWaves)
     val plan: PagePlan by lazy(LazyThreadSafetyMode.NONE) { PagePlan(rows, windowHeightDp) }
 

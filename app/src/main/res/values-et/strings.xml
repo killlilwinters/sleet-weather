@@ -386,6 +386,9 @@
 
     <string name="card_wave_height">LAINEKÕRGUS</string>
     <string name="waves_switch">Näita mere ääres</string>
+    <string name="waves_form">Kaardi välimus</string>
+    <string name="waves_form_original">Lihtne</string>
+    <string name="waves_form_water">Vesi</string>
     <string name="waves_place_off">Kõigis linnades välja lülitatud.</string>
     <string name="waves_place_inland">Selle linna lähedal pole merd. Kaart ilmub rannikul.</string>
     <string name="waves_place_no_reading">Lainekõrgust praegu pole. Kaart tuleb ise tagasi.</string>

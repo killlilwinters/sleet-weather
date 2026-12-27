@@ -17,6 +17,7 @@ import com.sparkweather.core.model.PixelScale
 import com.sparkweather.core.model.PrecipUnit
 import com.sparkweather.core.model.PressureUnit
 import com.sparkweather.core.model.TypographyMode
+import com.sparkweather.core.model.WaveForm
 import com.sparkweather.core.model.WindUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -46,6 +47,7 @@ class PreferencesRepository(private val context: Context) {
     private val keyGravityEffects = booleanPreferencesKey("gravity_effects")
     private val keyCards = stringPreferencesKey("cards")
     private val keyWaveCard = booleanPreferencesKey("wave_card")
+    private val keyWaveForm = stringPreferencesKey("wave_form")
     private val keyCompassEffects = booleanPreferencesKey("compass_effects")
 
     val preferences: Flow<AppPreferences> = context.applicationContext.weatherPrefsStore.data.map { p ->
@@ -77,7 +79,7 @@ class PreferencesRepository(private val context: Context) {
             vibrations = p[keyVibrations] ?: true,
             frozenGlass = p[keyFrozenGlass] ?: true,
             gravityEffects = p[keyGravityEffects] ?: true,
-            cardLayout = CardLayout.of(p[keyCards], showsWaves = p[keyWaveCard] ?: true),
+            cardLayout = CardLayout.of(p[keyCards], showsWaves = p[keyWaveCard] ?: true, waveForm = WaveForm.of(p[keyWaveForm])),
             compassEffects = p[keyCompassEffects] ?: false
         )
     }
@@ -168,8 +170,9 @@ class PreferencesRepository(private val context: Context) {
     /** The standard layout is not stored, so whoever never changed theirs gets a better one of a later version. */
     suspend fun setCardLayout(layout: CardLayout) {
         context.applicationContext.weatherPrefsStore.edit {
-            if (layout.copy(showsWaves = true).isStandard) it.remove(keyCards) else it[keyCards] = layout.text()
+            if (layout.hasStandardCards) it.remove(keyCards) else it[keyCards] = layout.text()
             it[keyWaveCard] = layout.showsWaves
+            if (layout.waveForm == WaveForm.ORIGINAL) it.remove(keyWaveForm) else it[keyWaveForm] = layout.waveForm.id
         }
     }
 

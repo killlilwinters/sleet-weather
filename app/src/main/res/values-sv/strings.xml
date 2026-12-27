@@ -386,6 +386,9 @@
 
     <string name="card_wave_height">VÅGHÖJD</string>
     <string name="waves_switch">Visa vid havet</string>
+    <string name="waves_form">Kortets utseende</string>
+    <string name="waves_form_original">Enkelt</string>
+    <string name="waves_form_water">Vatten</string>
     <string name="waves_place_off">Avstängt i alla städer.</string>
     <string name="waves_place_inland">Inget hav nära den här staden. Kortet visas vid kusten.</string>
     <string name="waves_place_no_reading">Ingen våghöjd just nu. Kortet kommer tillbaka av sig självt.</string>

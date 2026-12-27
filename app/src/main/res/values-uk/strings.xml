@@ -376,6 +376,9 @@
 
     <string name="card_wave_height">ВИСОТА ХВИЛЬ</string>
     <string name="waves_switch">Показувати біля моря</string>
+    <string name="waves_form">Вигляд картки</string>
+    <string name="waves_form_original">Проста</string>
+    <string name="waves_form_water">Вода</string>
     <string name="waves_place_off">Вимкнено в усіх містах.</string>
     <string name="waves_place_inland">Біля цього міста немає моря. Картка зʼявляється на узбережжі.</string>
     <string name="waves_place_no_reading">Зараз немає висоти хвиль. Картка повернеться сама.</string>

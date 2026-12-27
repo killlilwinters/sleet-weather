@@ -388,6 +388,9 @@
 
     <string name="card_wave_height">WYSOKOŚĆ FAL</string>
     <string name="waves_switch">Pokazuj nad morzem</string>
+    <string name="waves_form">Wygląd karty</string>
+    <string name="waves_form_original">Prosta</string>
+    <string name="waves_form_water">Woda</string>
     <string name="waves_place_off">Wyłączone we wszystkich miastach.</string>
     <string name="waves_place_inland">W pobliżu tego miasta nie ma morza. Karta pojawia się na wybrzeżu.</string>
     <string name="waves_place_no_reading">Brak teraz wysokości fal. Karta sama wróci.</string>

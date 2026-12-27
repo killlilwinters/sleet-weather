@@ -386,6 +386,9 @@
 
     <string name="card_wave_height">ТОЛҚЫН БИІКТІГІ</string>
     <string name="waves_switch">Теңіз жағасында көрсету</string>
+    <string name="waves_form">Карта көрінісі</string>
+    <string name="waves_form_original">Қарапайым</string>
+    <string name="waves_form_water">Су</string>
     <string name="waves_place_off">Барлық қалада өшірілген.</string>
     <string name="waves_place_inland">Бұл қаланың жанында теңіз жоқ. Карта жағалауда пайда болады.</string>
     <string name="waves_place_no_reading">Қазір толқын биіктігі жоқ. Карта өзі қайта келеді.</string>

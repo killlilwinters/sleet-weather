@@ -177,7 +177,7 @@ private val ShadowStep = Color(0x1F060C14)
 /** The grip on the corner a card is resized by. It moves with the corner in a layer of its own. */
 @Composable
 private fun CardHandle(board: CardBoard, item: BoardCard) {
-    if (!item.card.isResizable) return
+    if (item.sizes.size < 2) return
     CellPicture(
         Modifier
             .size(CardGrip.Size)

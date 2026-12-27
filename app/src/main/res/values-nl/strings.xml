@@ -386,6 +386,9 @@
 
     <string name="card_wave_height">GOLFHOOGTE</string>
     <string name="waves_switch">Tonen aan zee</string>
+    <string name="waves_form">Stijl van de kaart</string>
+    <string name="waves_form_original">Eenvoudig</string>
+    <string name="waves_form_water">Water</string>
     <string name="waves_place_off">Uitgeschakeld in alle steden.</string>
     <string name="waves_place_inland">Geen zee in de buurt van deze stad. De kaart verschijnt aan de kust.</string>
     <string name="waves_place_no_reading">Nu geen golfhoogte. De kaart komt vanzelf terug.</string>
