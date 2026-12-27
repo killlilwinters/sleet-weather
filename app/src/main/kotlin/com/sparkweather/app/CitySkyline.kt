@@ -43,7 +43,10 @@ internal data class CitySkyline(val landmark: Landmark?, val seed: Int = 0) {
         Landmark.RECIFE, Landmark.BELEM, Landmark.GOIANIA,
         Landmark.MACEIO, Landmark.NATAL, Landmark.JOAO_PESSOA,
         Landmark.CAMPO_GRANDE, Landmark.RIO_BRANCO, Landmark.MACAPA,
-        Landmark.BOA_VISTA, Landmark.ARACAJU -> true
+        Landmark.BOA_VISTA, Landmark.ARACAJU, Landmark.BUSAN,
+        Landmark.SUWON, Landmark.CHUNCHEON, Landmark.CHEONGJU,
+        Landmark.CHANGWON, Landmark.JEJU_CITY, Landmark.MUAN,
+        Landmark.YONGIN, Landmark.HWASEONG -> true
         null -> seed and 2 != 0
         else -> false
     }
@@ -66,7 +69,9 @@ internal data class CitySkyline(val landmark: Landmark?, val seed: Int = 0) {
         Landmark.KYOTO, Landmark.SAITAMA, Landmark.SENDAI,
         Landmark.HAMAMATSU, Landmark.CHONGQING, Landmark.GUANGZHOU,
         Landmark.SHENZHEN, Landmark.NANJING, Landmark.WUHAN,
-        Landmark.HONG_KONG, Landmark.MACAO, Landmark.SAO_PAULO -> true
+        Landmark.HONG_KONG, Landmark.MACAO, Landmark.SAO_PAULO,
+        Landmark.BUSAN, Landmark.DAEGU, Landmark.ULSAN,
+        Landmark.CHANGWON, Landmark.MUAN, Landmark.GOYANG -> true
         null -> seed and 1 == 0
         else -> false
     }

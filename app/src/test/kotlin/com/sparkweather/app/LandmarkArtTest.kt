@@ -44,8 +44,8 @@ class LandmarkArtTest {
             }
         }
         for (gps in listOf(false, true)) {
-            assertNull(Landmark.near(37.456, 126.705, gps)) // Incheon
-            assertNull(Landmark.near(37.264, 127.029, gps)) // Suwon
+            assertNull(Landmark.near(37.503, 126.766, gps)) // Bucheon
+            assertNull(Landmark.near(37.394, 126.957, gps)) // Anyang
             assertNull(Landmark.near(37.804, -122.271, gps)) // Oakland
             assertNull(Landmark.near(0.0, 0.0, gps))
         }

@@ -71,7 +71,8 @@ Swipe across your saved cities and the sky transforms in stages with your finger
 - **Japan** — Chiba, Fukuoka, Hamamatsu, Hiroshima, Kawasaki, Kitakyushu, Kobe, Kumamoto, Kyoto, Nagoya, Niigata, Okayama, Osaka, Sagamihara, Saitama, Sakai, Sapporo, Sendai, Shizuoka, Tokyo, Yokohama.
 - **China** — Beijing, Changchun, Chengdu, Chongqing, Dalian, Guangzhou, Hangzhou, Harbin, Hong Kong, Jinan, Macao, Nanjing, Ningbo, Qingdao, Shanghai, Shenyang, Shenzhen, Tianjin, Wuhan, Xiamen, Xi’an.
 - **Brazil** — Aracaju, Belo Horizonte, Belém, Boa Vista, Brasília, Campo Grande, Cuiabá, Curitiba, Florianópolis, Fortaleza, Goiânia, João Pessoa, Macapá, Maceió, Manaus, Natal, Palmas, Porto Alegre, Porto Velho, Recife, Rio Branco, Rio de Janeiro, Salvador, São Luís, São Paulo, Teresina, Vitória.
-- **Other cities** — Reykjavík, Seoul, Varna.
+- **South Korea** — Andong, Busan, Changwon, Cheongju, Chuncheon, Daegu, Daejeon, Goyang, Gwangju, Hongseong, Hwaseong, Incheon, Jeju City, Jeonju, Muan, Sejong, Seoul, Suwon, Ulsan, Yongin.
+- **Other cities** — Reykjavík, Varna.
 
 City center coordinates adapted from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 

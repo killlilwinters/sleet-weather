@@ -211,7 +211,26 @@ internal enum class Landmark(val latitude: Double, val longitude: Double, val ra
     BOA_VISTA(2.82, -60.673, 9),
     PALMAS(-10.167, -48.328, 10),
     ARACAJU(-10.911, -37.072, 9),
-    VITORIA(-20.319, -40.338, 9);
+    VITORIA(-20.319, -40.338, 9),
+    BUSAN(35.102, 129.03, 10),
+    INCHEON(37.456, 126.705, 7),
+    DAEGU(35.871, 128.601, 10),
+    DAEJEON(36.35, 127.385, 9),
+    GWANGJU(35.155, 126.916, 9),
+    ULSAN(35.539, 129.312, 10),
+    SEJONG(36.48, 127.289, 6),
+    SUWON(37.278, 127.032, 7),
+    CHUNCHEON(37.883, 127.729, 9),
+    CHEONGJU(36.637, 127.49, 8),
+    JEONJU(35.825, 127.148, 8),
+    ANDONG(36.568, 128.73, 9),
+    CHANGWON(35.228, 128.681, 9),
+    JEJU_CITY(33.51, 126.522, 9),
+    HONGSEONG(36.602, 126.661, 8),
+    MUAN(34.99, 126.479, 9),
+    YONGIN(37.241, 127.178, 6),
+    GOYANG(37.656, 126.835, 4),
+    HWASEONG(37.207, 126.817, 6);
 
     companion object {
         // A saved city's coordinates mark its centre, not an arbitrary GPS fix in its suburbs.
@@ -507,6 +526,25 @@ internal val Landmark.rows: List<String> get() = when (this) {
     Landmark.PALMAS -> PalmasArt.rows
     Landmark.ARACAJU -> AracajuArt.rows
     Landmark.VITORIA -> VitoriaArt.rows
+    Landmark.BUSAN -> BusanArt.rows
+    Landmark.INCHEON -> IncheonArt.rows
+    Landmark.DAEGU -> DaeguArt.rows
+    Landmark.DAEJEON -> DaejeonArt.rows
+    Landmark.GWANGJU -> GwangjuArt.rows
+    Landmark.ULSAN -> UlsanArt.rows
+    Landmark.SEJONG -> SejongArt.rows
+    Landmark.SUWON -> SuwonArt.rows
+    Landmark.CHUNCHEON -> ChuncheonArt.rows
+    Landmark.CHEONGJU -> CheongjuArt.rows
+    Landmark.JEONJU -> JeonjuArt.rows
+    Landmark.ANDONG -> AndongArt.rows
+    Landmark.CHANGWON -> ChangwonArt.rows
+    Landmark.JEJU_CITY -> JejuCityArt.rows
+    Landmark.HONGSEONG -> HongseongArt.rows
+    Landmark.MUAN -> MuanArt.rows
+    Landmark.YONGIN -> YonginArt.rows
+    Landmark.GOYANG -> GoyangArt.rows
+    Landmark.HWASEONG -> HwaseongArt.rows
 }
 
 /** Backlit stone, copper and windows. Distant buildings pick up some of the real sky behind them. */
