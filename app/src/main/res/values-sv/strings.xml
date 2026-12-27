@@ -30,7 +30,7 @@
     <string name="action_try_again">Försök igen</string>
     <string name="state_loading">Laddar…</string>
     <string name="state_updating">Uppdaterar</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">Los Angeles</string>
     <string name="my_location">Min plats</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -282,6 +282,9 @@
     <string name="status_demo_preview">Demo · %1$s  ·  Tryck på Live i Lab</string>
     <string name="status_saved_forecast">Visar den sparade prognosen från %1$s.</string>
 
+    <string name="location_searching">Söker din plats…</string>
+    <string name="location_phone_off">Plats är av på telefonen</string>
+
     <string name="dock_weather_map_cd">Väderkarta</string>
     <string name="dock_pages_cd">Stad %1$d av %2$d, %3$s. Min plats och uppdatera</string>
     <string name="cards_restore_cd">Återställ standardkorten</string>
@@ -290,6 +293,7 @@
     <string name="cards_size_large">Stor storlek</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d av %3$d</string>
+    <string name="dock_pages_no_location_cd">Stad %1$d av %2$d, %3$s. Första staden och uppdatera</string>
     <string name="dock_your_cities_cd">Dina städer</string>
 
     <string name="footer_report_issue_title">Rapportera ett problem</string>
@@ -385,9 +389,8 @@
     <string name="card_pressure_trend_cd">Lufttryck %1$s, %2$s</string>
 
     <string name="card_wave_height">VÅGHÖJD</string>
-    <string name="waves_switch">Visa vid havet</string>
-    <string name="waves_place_off">Avstängt i alla städer.</string>
-    <string name="waves_place_inland">Inget hav nära den här staden. Kortet visas vid kusten.</string>
+    <string name="waves_switch">Visa det här kortet i alla städer, även om vågdata saknas.</string>
+    <string name="waves_none">Inga vågdata för den här staden.</string>
     <string name="waves_place_no_reading">Ingen våghöjd just nu. Kortet kommer tillbaka av sig självt.</string>
     <string name="card_wind_map_title">VINDKARTA</string>
 
@@ -432,6 +435,8 @@
     <string name="locations_in_list">Finns redan i din lista</string>
     <string name="locations_you_are_here">Finns redan i din lista som ”Min plats”</string>
     <string name="locations_airport_cd">Flygplats</string>
+    <string name="locations_add_cd">Lägg till %1$s</string>
+    <string name="locations_open_action">visa vädret</string>
     <string name="locations_reorder_cd">Flytta %1$s</string>
     <string name="locations_move_up">Flytta upp</string>
     <string name="locations_move_down">Flytta ned</string>
@@ -450,6 +455,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Inställningar</string>
+    <string name="settings_location_title">Plats</string>
+    <string name="settings_location_summary">Visar vädret där du är.</string>
+    <string name="settings_location_blocked">Plats är avstängd för Spark i Androids inställningar. Slå på den under Inställningar &gt; Appar &gt; Spark &gt; Behörigheter &gt; Plats.</string>
+    <string name="settings_location_phone_off">Plats är avstängd för hela telefonen. Slå på den under Inställningar &gt; Plats.</string>
+    <string name="settings_location_open">Öppna inställningar</string>
     <string name="settings_easier_text_title">Lättläst text</string>
     <string name="settings_easier_text_summary">Använder ett vanligt typsnitt för liten text. Rubrikerna behåller pixlarna.</string>
     <string name="settings_landmarks_title">Landmärken</string>
@@ -1010,6 +1020,7 @@
     <string name="widget_setup_moving">Rörligt vatten</string>
     <string name="widget_setup_moving_note">Står stilla i batterisparläge och när animationer är avstängda</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Bearbetar…</string>
     <string name="widget_choose_city">Tryck för att välja stad</string>
     <string name="widget_city_removed">Staden borttagen</string>
     <string name="widget_choose_another">Tryck för att välja en annan</string>

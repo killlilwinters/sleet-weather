@@ -93,8 +93,8 @@ internal object CardFaces {
 
 /**
  * The column of a square glass card: [header] over [body], as on a small card whatever the size, and
- * around it those of the [faces] that belong to the sizes the card has or is just getting. [padding]
- * is around the small card.
+ * around it those of the [faces] that belong to the sizes the card has or is just getting. [behind] all
+ * of them lies what grows with the glass and is there at every size. [padding] is around the small card.
  */
 @Composable
 internal fun SquareCardColumn(
@@ -102,6 +102,7 @@ internal fun SquareCardColumn(
     headerPadding: Dp,
     faces: List<CardFace>,
     header: @Composable () -> Unit,
+    behind: (@Composable () -> Unit)? = null,
     body: @Composable ColumnScope.() -> Unit
 ) {
     val item = LocalBoardCard.current
@@ -112,6 +113,9 @@ internal fun SquareCardColumn(
         headerPadding = headerPadding
     ) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
+            if (item != null && behind != null) {
+                Box(Modifier.on(item, FaceArea.WHOLE, padding), propagateMinConstraints = true) { behind() }
+            }
             Column(Modifier.fillMaxSize(), content = body)
             if (item != null) faces.forEach { face ->
                 val isThere = if (face.area == FaceArea.WHOLE) item.isMoreThanSmall else face.size in item.faces

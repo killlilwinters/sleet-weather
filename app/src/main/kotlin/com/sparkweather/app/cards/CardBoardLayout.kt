@@ -3,6 +3,7 @@ package com.sparkweather.app.cards
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -15,6 +16,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
@@ -24,6 +26,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.ParentDataModifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -182,7 +185,8 @@ private val ShadowStep = Color(0x1F060C14)
 /** The grip on the corner a card is resized by. It moves with the corner in a layer of its own. */
 @Composable
 private fun CardHandle(board: CardBoard, item: BoardCard) {
-    if (!item.card.isResizable) return
+    if (item.sizes.size < 2) return
+    val beside = with(LocalDensity.current) { CardGrip.Beside.toPx() }
     CellPicture(
         Modifier
             .size(CardGrip.Size)
@@ -196,6 +200,8 @@ private fun CardHandle(board: CardBoard, item: BoardCard) {
                 val left = item.frame.heightPx - board.cutOf(item)
                 alpha = board.marks * ((left - size.height) / size.height).coerceIn(0f, 1f)
             }
+            // Beside the edge of the screen a pull inwards is also Android's gesture for Back, which ends the arranging
+            .systemGestureExclusion { Rect(0f, 0f, it.size.width.toFloat(), it.size.height.toFloat()).inflate(beside) }
     ) { grip() }
 }
 
@@ -205,6 +211,9 @@ private object CardGrip {
 
     /** How far its box stands out over the card's sides. */
     val Over = 4.dp
+
+    /** How far around it a finger still takes hold of it, see [CardBoard.handleAt]. */
+    val Beside = 10.dp
     const val HALF_WIDTH = 2.3f
     const val FROM_DEG = 14f
     const val TO_DEG = 76f

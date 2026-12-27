@@ -64,9 +64,9 @@ class LandmarkArtTest {
     @Test
     fun offByDefaultWithCustomArtNearKnownCityCentres() {
         assertFalse(AppPreferences().cityLandmarks)
-        assertEquals(Landmark.TOKYO_TOWER, DefaultLocations.tokyo.skyline()?.landmark)
-        assertEquals(Landmark.SAINT_SOPHIA, DefaultLocations.kyiv.skyline()?.landmark)
-        assertEquals(Landmark.HALLGRIMSKIRKJA, DefaultLocations.reykjavik.skyline()?.landmark)
+        assertEquals(Landmark.TOKYO_TOWER, Landmark.near(35.6762, 139.6503, false))
+        assertEquals(Landmark.SAINT_SOPHIA, Landmark.near(50.4501, 30.5234, false))
+        assertEquals(Landmark.HALLGRIMSKIRKJA, Landmark.near(64.1466, -21.9426, false))
         assertEquals(Landmark.EIFFEL_TOWER, Landmark.near(48.85, 2.34, false))
         assertEquals(Landmark.ELIZABETH_TOWER, Landmark.near(51.50, -0.12, false))
         assertEquals(Landmark.EMPIRE_STATE, Landmark.near(40.73, -73.99, false))

@@ -10,10 +10,10 @@ class TrueNorthTest {
 
     @Test
     fun onlyThePlaceThePhoneWasFoundAtCounts() {
-        assertEquals(here, placeOfPhone(listOf(DefaultLocations.tokyo, here)))
+        assertEquals(here, placeOfPhone(listOf(tokyo, here)))
         // The stand-in is not where the phone is, and a city of the list never is
-        assertNull(placeOfPhone(listOf(DefaultLocations.losAngeles, DefaultLocations.tokyo)))
-        assertNull(placeOfPhone(listOf(DefaultLocations.tokyo)))
-        assertEquals(0f, declinationDeg(listOf(DefaultLocations.tokyo), 0L), 0f)
+        assertNull(placeOfPhone(listOf(DefaultLocations.losAngeles, tokyo)))
+        assertNull(placeOfPhone(listOf(tokyo)))
+        assertEquals(0f, declinationDeg(listOf(tokyo), 0L), 0f)
     }
 }

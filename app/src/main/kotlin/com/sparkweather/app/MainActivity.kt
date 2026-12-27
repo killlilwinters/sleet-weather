@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             RequestHold.restore(applicationContext)
-            start = StartState.load(applicationContext)
+            start = StartState.load(applicationContext, locationPermission(this@MainActivity))
         }
         val firstFrame = FirstFrame(window.decorView)
         setContent {

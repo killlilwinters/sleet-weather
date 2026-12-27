@@ -18,8 +18,11 @@ class CitySkiesTest {
             assertFalse(card.contains("exp(-distCel * 3.2)"))
             assertFalse(card.contains("distCel * 1.85"))
             assertTrue(card.contains("(i == 2) ? 0.08 : 0.07"))
-            assertTrue(card.contains("0.26 * (1.0 - d1)"))
-            assertTrue(card.contains("rFar * 0.38 + rMid * 0.66, 0.0, 0.66"))
+            assertTrue(card.contains("(1.0 - uLit) * 0.26 * (1.0 - d1)"))
+            assertTrue(card.contains("float(star.r) * uStarLight"))
+            assertTrue(withStrikes(card).contains("uniform float uStarLight;"))
+            assertTrue(card.contains("rFar * 0.38 + rMid * 0.66, 0.0, 0.66) * uFallLight"))
+            assertTrue(card.contains("clamp(snowHit, 0.0, 0.94) * uFallLight"))
         }
     }
 

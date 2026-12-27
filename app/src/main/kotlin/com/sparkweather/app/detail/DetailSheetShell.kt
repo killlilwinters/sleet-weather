@@ -38,6 +38,8 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -137,6 +139,18 @@ internal class DetailSheetState(private val scope: CoroutineScope) {
         }
     }
 
+    /** Gone at once, because something else takes its place. */
+    fun drop() {
+        stop()
+        isFading = false
+        hidden = 1f
+    }
+
+    /** How far down it is, in whole cells of its [height]. */
+    fun shiftPx(height: Float, cell: Float): Float = if (isFading) 0f else (hidden * height / cell).roundToInt() * cell
+
+    val alpha: Float get() = if (isFading) 1f - hidden else 1f
+
     private companion object {
         const val DISMISS_FRACTION = 0.28f
         const val FADE_MS = 180
@@ -147,16 +161,27 @@ internal class DetailSheetState(private val scope: CoroutineScope) {
 internal fun rememberDetailSheetState(onDismiss: () -> Unit): DetailSheetState {
     val scope = rememberCoroutineScope()
     val state = remember { DetailSheetState(scope) }
-    val currentDismiss by rememberUpdatedState(onDismiss)
-    state.onDismiss = { currentDismiss() }
-    state.reduceMotion = LocalAccessibilityStyle.current.reduceMotion
-    state.dismissVelocityPx = with(LocalDensity.current) { 750.dp.toPx() }
+    state.KeepUp(onDismiss)
     return state
+}
+
+/** For a state that was made elsewhere than [rememberDetailSheetState]. */
+@Composable
+internal fun DetailSheetState.KeepUp(onDismiss: () -> Unit) {
+    val currentDismiss by rememberUpdatedState(onDismiss)
+    this.onDismiss = { currentDismiss() }
+    reduceMotion = LocalAccessibilityStyle.current.reduceMotion
+    dismissVelocityPx = with(LocalDensity.current) { 750.dp.toPx() }
 }
 
 /**
  * The sheet itself: dimmed backdrop, stepped top edge, and drag to dismiss from the top of whatever
  * scrolls inside it.
+ *
+ * [isSheet] is false while the content is a screen of its own and only at times a sheet: the shell then
+ * does nothing, and the content stays composed as it changes. [movesPicture] is for content with much
+ * glass: the sheet moves as a picture and not as a layout, where every piece of glass would be told of
+ * its new place in every frame.
  */
 @Composable
 internal fun DetailSheetShell(
@@ -164,6 +189,8 @@ internal fun DetailSheetShell(
     interactive: Boolean,
     pixelSizePx: Float,
     surface: Color = DetailColors.Sheet,
+    isSheet: Boolean = true,
+    movesPicture: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     val cell = pixelSizePx.coerceAtLeast(1f)
@@ -175,23 +202,33 @@ internal fun DetailSheetShell(
 
     Box(modifier = Modifier.fillMaxSize()) {
         // Never solid: the sky still shows, darker, above the open sheet
-        Box(
+        if (isSheet) Box(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind { drawRect(Color.Black, alpha = SCRIM * (1f - state.hidden)) }
                 .then(if (interactive) Modifier.pointerInput(Unit) {} else Modifier)
         )
         Box(
-            modifier = Modifier
+            modifier = if (!isSheet) Modifier.fillMaxSize() else Modifier
                 .fillMaxSize()
-                .padding(top = statusBar + SheetTopGap)
+                .padding(top = sheetTop(statusBar))
                 .onSizeChanged { state.heightPx = it.height.toFloat().coerceAtLeast(1f) }
-                .graphicsLayer {
-                    translationY = if (state.isFading) 0f else (state.hidden * size.height / cell).roundToInt() * cell
-                    alpha = if (state.isFading) 1f - state.hidden else 1f
-                }
                 // Its own surface, so the corners can be erased from it
-                .drawIn(surfaceLayer)
+                .then(
+                    if (movesPicture) {
+                        Modifier.drawMoved(surfaceLayer) {
+                            translationY = state.shiftPx(size.height.toFloat(), cell)
+                            alpha = state.alpha
+                        }
+                    } else {
+                        Modifier
+                            .graphicsLayer {
+                                translationY = state.shiftPx(size.height, cell)
+                                alpha = state.alpha
+                            }
+                            .drawIn(surfaceLayer)
+                    }
+                )
                 .drawWithCache {
                     val insets = cornerInsets(SheetCorner.toPx(), cell)
                     onDrawWithContent {
@@ -273,6 +310,21 @@ private fun sheetScrollConnection(state: DetailSheetState) = object : NestedScro
     }
 }
 
+/** Like [drawIn], but moved by [pose] while neither the content nor the surface is drawn anew. */
+private fun Modifier.drawMoved(surface: GraphicsLayer, pose: GraphicsLayer.() -> Unit): Modifier = this
+    .graphicsLayer { }
+    .drawWithContent {
+        // Draws nothing, but keeps the surface up to date
+        drawContent()
+        surface.pose()
+        drawLayer(surface)
+    }
+    .graphicsLayer { }
+    .drawWithContent { surface.record { this@drawWithContent.drawContent() } }
+
+/** Where a sheet begins below the top of the window. */
+internal fun sheetTop(statusBar: Dp): Dp = statusBar + SheetTopGap
+
 /** How far the app behind an open sheet is darkened, as on the iPhone. */
 private const val SCRIM = 0.45f
 private val SheetTopGap = 8.dp
@@ -284,7 +336,7 @@ private val SheetCorner = 34.dp
  */
 internal fun Modifier.drawnAboveSheet(statusBar: Dp, isCovered: () -> Boolean): Modifier = drawWithContent {
     if (isCovered()) {
-        clipRect(bottom = (statusBar + SheetTopGap + SheetCorner).toPx()) { this@drawWithContent.drawContent() }
+        clipRect(bottom = (sheetTop(statusBar) + SheetCorner).toPx()) { this@drawWithContent.drawContent() }
     } else {
         drawContent()
     }

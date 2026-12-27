@@ -48,6 +48,15 @@ class PagerSkyTest {
     }
 
     @Test
+    fun aSinglePageIsAlwaysAtRest() {
+        for (offset in listOf(-0.2f, 0f, 0.2f)) {
+            val position = PagerSkyPosition.of(0, offset, settled = 0, target = 0, isScrolling = true, last = 0)
+            assertEquals(0, PagerSkyPosition.left(position))
+            assertFalse(PagerSkyPosition.isBetween(position))
+        }
+    }
+
+    @Test
     fun aSceneIsKeptUntilItsForecastChanges() {
         val scenes = PageScenes()
         val rain = WeatherCondition.HEAVY_RAIN.toSceneState()

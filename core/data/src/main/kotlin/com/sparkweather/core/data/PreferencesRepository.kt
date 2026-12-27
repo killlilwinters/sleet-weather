@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sparkweather.core.model.AppPreferences
@@ -13,12 +14,14 @@ import com.sparkweather.core.model.CardLayout
 import com.sparkweather.core.model.DefaultLocations
 import com.sparkweather.core.model.DistanceUnit
 import com.sparkweather.core.model.HdrIntensity
+import com.sparkweather.core.model.LocationAnswers
 import com.sparkweather.core.model.PixelScale
 import com.sparkweather.core.model.PrecipUnit
 import com.sparkweather.core.model.PressureUnit
 import com.sparkweather.core.model.TypographyMode
 import com.sparkweather.core.model.WindUnit
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.weatherPrefsStore: DataStore<Preferences> by preferencesDataStore(
@@ -46,8 +49,11 @@ class PreferencesRepository(private val context: Context) {
     private val keyGravityEffects = booleanPreferencesKey("gravity_effects")
     private val keyCityLandmarks = booleanPreferencesKey("city_landmarks")
     private val keyCards = stringPreferencesKey("cards")
-    private val keyWaveCard = booleanPreferencesKey("wave_card")
+    private val keyWaveCard = booleanPreferencesKey("wave_card_everywhere")
     private val keyCompassEffects = booleanPreferencesKey("compass_effects")
+    private val keyLocationAsked = longPreferencesKey("location_asked")
+    private val keyLocationTurnedOff = booleanPreferencesKey("location_turned_off")
+    private val keyLocationBlocked = booleanPreferencesKey("location_blocked")
 
     val preferences: Flow<AppPreferences> = context.applicationContext.weatherPrefsStore.data.map { p ->
         val typo = p[keyTypography]
@@ -79,7 +85,7 @@ class PreferencesRepository(private val context: Context) {
             frozenGlass = p[keyFrozenGlass] ?: true,
             gravityEffects = p[keyGravityEffects] ?: true,
             cityLandmarks = p[keyCityLandmarks] ?: false,
-            cardLayout = CardLayout.of(p[keyCards], showsWaves = p[keyWaveCard] ?: true),
+            cardLayout = CardLayout.of(p[keyCards], keepsWaves = p[keyWaveCard] ?: true),
             compassEffects = p[keyCompassEffects] ?: false
         )
     }
@@ -174,14 +180,39 @@ class PreferencesRepository(private val context: Context) {
     /** The standard layout is not stored, so whoever never changed theirs gets a better one of a later version. */
     suspend fun setCardLayout(layout: CardLayout) {
         context.applicationContext.weatherPrefsStore.edit {
-            if (layout.copy(showsWaves = true).isStandard) it.remove(keyCards) else it[keyCards] = layout.text()
-            it[keyWaveCard] = layout.showsWaves
+            if (layout.hasStandardCards) it.remove(keyCards) else it[keyCards] = layout.text()
+            it[keyWaveCard] = layout.keepsWaves
         }
     }
 
     suspend fun setCompassEffects(enabled: Boolean) {
         context.applicationContext.weatherPrefsStore.edit { it[keyCompassEffects] = enabled }
     }
+
+    /**
+     * Null if none were ever stored, as after an older version. Kept with the time of installation: a
+     * backup restored on a new phone has been asked nothing there.
+     */
+    suspend fun locationAnswers(): LocationAnswers? {
+        val p = context.applicationContext.weatherPrefsStore.data.first()
+        if (keyLocationBlocked !in p) return null
+        val wasAsked = p[keyLocationAsked] == installedAtMs()
+        return LocationAnswers(
+            wasAsked = wasAsked,
+            isTurnedOff = p[keyLocationTurnedOff] ?: false,
+            isBlocked = wasAsked && p[keyLocationBlocked] ?: false
+        )
+    }
+
+    suspend fun setLocationAnswers(answers: LocationAnswers) {
+        context.applicationContext.weatherPrefsStore.edit {
+            if (answers.wasAsked) it[keyLocationAsked] = installedAtMs() else it.remove(keyLocationAsked)
+            it[keyLocationTurnedOff] = answers.isTurnedOff
+            it[keyLocationBlocked] = answers.isBlocked
+        }
+    }
+
+    private fun installedAtMs(): Long = context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime
 
     suspend fun setSelectedLocationId(id: String) {
         context.applicationContext.weatherPrefsStore.edit { it[keySelectedLoc] = id }

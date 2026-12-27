@@ -1,5 +1,7 @@
 package com.sparkweather.app.widget
 
+import com.sparkweather.app.TestAppStrings
+import com.sparkweather.app.detail.UnitFormat
 import com.sparkweather.core.shaders.SeaLight
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -8,6 +10,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDateTime
+import java.util.zip.CRC32
 import javax.imageio.ImageIO
 
 class WidgetFilmTest {
@@ -68,5 +72,61 @@ class WidgetFilmTest {
         assertNotEquals("the moon", step(10f), step(10f, isMoon = true))
         // The sun crosses the sky in some fifty films and not in one for every half hour of updates and more
         assertTrue((-14..90).map { step(it.toFloat()) }.distinct().size in 10..30)
+    }
+
+    private val painter = WidgetPainter(WidgetGlyphs(Blocks), UnitFormat(TestAppStrings.english()), WidgetSurroundings(density = 2f, pixelSizePx = 5f))
+
+    private fun draw(weather: WidgetSubject.Weather, material: WidgetMaterial, w: Int, h: Int, water: OldWater? = null) =
+        painter.draw(WidgetKind.WAVES, weather, WidgetLook(material), emptyList(), w, h, isMoving = water == null, cutRight = if (w > h) 6 else 0, water = water)
+
+    private val high = InventedWeather.content(InventedWeather.snapshot(InventedWeather.rio, LocalDateTime.of(2026, 7, 1, 17, 0), 24, listOf(61), listOf(2f)), light = SeaLight(5f, 0.6f, isMoon = false))
+
+    @Test
+    fun aFilmThatGoesOnIsTheSameToTheLastBit() {
+        val film = checkNotNull(draw(high, WidgetMaterial.SKY, 320, 180).film)
+        val whole = film.frames().toList()
+        assertEquals(SeaWindow.FRAMES, whole.size)
+        for (from in listOf(1, 47, 79)) {
+            val rest = WidgetFilm.together(listOf(film), from) { if (from == 47) 3 else 1 }.map { it.single() }.toList()
+            assertEquals(SeaWindow.FRAMES - from, rest.size)
+            rest.forEachIndexed { i, picture -> assertArrayEquals("picture ${from + i} after a stop at $from", whole[from + i], picture) }
+        }
+    }
+
+    @Test
+    fun wordsOnOldWaterStandAsInANewFilm() {
+        for (material in WidgetMaterial.entries) for ((w, h) in listOf(320 to 180, 300 to 90, 90 to 90, 90 to 120)) {
+            val new = draw(high, material, w, h)
+            val words = draw(high, material, w, h, OldWater(checkNotNull(new.film).light))
+            assertArrayEquals("$material $w x $h", new.content, words.content)
+            assertNull(words.film)
+        }
+    }
+
+    /**
+     * Films are kept through an update of the app, so it has to be told when it would make them otherwise.
+     * If this fails and the change is meant: raise [WidgetFilm.EDITION] and write down the new sum.
+     */
+    @Test
+    fun whoeverChangesThePictureRaisesTheEdition() {
+        val sum = CRC32()
+        for (material in WidgetMaterial.entries) {
+            val picture = draw(high, material, 320, 180)
+            val film = checkNotNull(picture.film)
+            (listOf(picture.ground, checkNotNull(picture.content)) + film.pictures().take(3)).forEach { pixels ->
+                pixels.forEach { argb -> repeat(4) { sum.update(argb ushr 8 * it) } }
+            }
+        }
+        assertEquals("1 b0be640b", "${WidgetFilm.EDITION} ${sum.value.toString(16)}")
+    }
+
+    /** Letters that are the same on every computer. */
+    private object Blocks : WidgetOutlines {
+        override fun advance(text: String, face: WidgetFace, px: Float) = text.length * px / 2f
+        override fun fill(text: String, face: WidgetFace, px: Float, x: Float): TextMask {
+            val width = (text.length * px / 2f).toInt() + 4
+            val height = (px * 1.4f).toInt()
+            return TextMask(width, height, (px * 1.05f).toInt(), ByteArray(width * height) { if (it % width % 4 < 2) -1 else 0 })
+        }
     }
 }

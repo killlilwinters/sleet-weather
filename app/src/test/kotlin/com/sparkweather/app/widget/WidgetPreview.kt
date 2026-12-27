@@ -199,6 +199,21 @@ class WidgetPreview {
     private val seaHours = listOf("day" to InventedWeather.clear, "sunset" to InventedWeather.dusk, "night" to InventedWeather.night)
     private val seaSizes = listOf("1x1" to (78f to 88f), "2x1" to (166f to 88f), "2x2" to (166f to 176f), "4x1" to (350f to 88f), "4x2" to (350f to 176f))
 
+    /** The sign that a film is being made: every look and size, all pixel sizes, readable text, all languages. */
+    @Test
+    fun processing() {
+        val sizes = listOf(350f to 176f, 166f to 176f, 350f to 88f, 166f to 88f, 78f to 88f, 60f to 60f)
+        val hours = listOf(InventedWeather.clear, InventedWeather.dusk, InventedWeather.night)
+        fun row(hour: com.sparkweather.core.model.WeatherSnapshot, look: WidgetLook, paper: TestWallpaper, turn: Int, some: List<Pair<Float, Float>> = sizes) =
+            some.map { (w, h) -> Shown("${look.material.name.lowercase()} ${w.toInt()} x ${h.toInt()}", WidgetKind.WAVES, content(hour), w, h, look, paper, turn = turn) }
+        val looks = listOf(WidgetLook(), WidgetLook(WidgetMaterial.GLASS), WidgetLook(WidgetMaterial.TINTED, 0.4f))
+        sheet("processing", hours.mapIndexed { i, hour -> row(hour, looks[0], TestWallpaper.HILLS, i * 3) } + looks.drop(1).flatMap { look -> listOf(TestWallpaper.BRIGHT, TestWallpaper.BUSY).map { row(hours[1], look, it, 5) } })
+        listOf(2f, 8f).forEach { size ->
+            WidgetSheets.sheet(File(out, "processing-${size.toInt()}.png"), looks.map { row(hours[1], it.copy(pixelSizePx = size), TestWallpaper.HILLS, 1, sizes.take(5)) }) { WidgetSheets.draw(it, easy = size == 2f) }
+        }
+        repeat(8) { turn -> sheet("turns/processing-$turn", listOf(looks.map { Shown("", WidgetKind.WAVES, content(hours[1]), 350f, 176f, it, TestWallpaper.HILLS, turn = turn) })) }
+    }
+
     @Test
     fun sea() {
         for (size in listOf(2f, 5f, 8f)) {

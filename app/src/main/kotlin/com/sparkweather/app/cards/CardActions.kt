@@ -18,7 +18,7 @@ import com.sparkweather.core.model.PageCard
  */
 @Composable
 internal fun Modifier.arrangedByActions(): Modifier {
-    val item = LocalBoardCard.current ?: return this
+    val item = LocalBoardCard.current?.takeIf { !it.isFixed } ?: return this
     val view = LocalView.current
     val strings = rememberAppStrings()
     val name = stringResource(item.card.nameRes())
@@ -40,7 +40,7 @@ internal fun Modifier.arrangedByActions(): Modifier {
         customActions = buildList {
             add(CustomAccessibilityAction(up) { move(-1) })
             add(CustomAccessibilityAction(down) { move(1) })
-            for (size in item.card.sizes) if (item.card.isResizable && size != item.size) {
+            for (size in item.sizes) if (size != item.size) {
                 val label = sizes.getValue(size)
                 add(CustomAccessibilityAction(label) {
                     item.resizeTo(size)

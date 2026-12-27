@@ -73,13 +73,7 @@ class WeatherCacheDatabase(context: Context) :
                     ?.let(list::add)
             }
         }
-        if (list.isEmpty()) {
-            val defaults = DefaultLocations.initialList()
-            defaults.forEach { upsertLocationLocked(it) }
-            defaults
-        } else {
-            list
-        }
+        storedOrFirst(list) { upsertLocationLocked(it) }
     }
 
     suspend fun upsertLocation(location: SavedLocation) = withContext(Dispatchers.IO) {
@@ -153,8 +147,21 @@ class WeatherCacheDatabase(context: Context) :
     /** Stores new weather and returns it as stored: with the waves of the same place that were there. */
     suspend fun saveSnapshot(snapshot: WeatherSnapshot): WeatherSnapshot = withContext(Dispatchers.IO) {
         inTransaction { db ->
+            // The location was turned off while the request ran: nothing of that place is kept
+            if (snapshot.location.isCurrentLocation && !isSaved(db, snapshot.location.id)) return@inTransaction snapshot
             snapshot.withNewestWaves(readSnapshot(db, snapshot.location.id)?.waves).also(::writeSnapshot)
         }
+    }
+
+    private fun isSaved(db: SQLiteDatabase, id: String): Boolean =
+        db.rawQuery("SELECT 1 FROM saved_locations WHERE id = ?", arrayOf(id)).use { it.moveToFirst() }
+
+    suspend fun deleteSnapshot(locationId: String) = withContext(Dispatchers.IO) {
+        writableDatabase.delete("weather_snapshots", "location_id = ?", arrayOf(locationId))
+    }
+
+    suspend fun deleteDetails(keys: Set<String>) = withContext(Dispatchers.IO) {
+        keys.forEach { writableDatabase.delete("detail_cache", "cache_key = ?", arrayOf(it)) }
     }
 
     /** Adds [waves] to the weather stored for a city, whoever has renewed that meanwhile. Nothing if it is gone. */
@@ -251,3 +258,7 @@ internal fun pruneStatements(nowMs: Long): List<String> = listOf(
     )
     """.trimIndent()
 )
+
+/** The cities as [stored]. Only where nothing is stored yet, the first list, which is then to [store]. */
+internal fun storedOrFirst(stored: List<SavedLocation>, store: (SavedLocation) -> Unit): List<SavedLocation> =
+    stored.ifEmpty { DefaultLocations.initialList().onEach(store) }

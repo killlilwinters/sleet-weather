@@ -30,7 +30,7 @@
     <string name="action_try_again">Try Again</string>
     <string name="state_loading">Loading…</string>
     <string name="state_updating">Updating</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">Los Angeles</string>
     <string name="my_location">My Location</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -283,6 +283,10 @@
     <string name="status_demo_preview">Demo Preview · %1$s  ·  Tap Live in Lab</string>
     <string name="status_saved_forecast">Showing a saved forecast (%1$s).</string>
 
+    <!-- Under "My Location" while there is no place yet. One short line -->
+    <string name="location_searching">Finding your location…</string>
+    <string name="location_phone_off">Location is off on this phone</string>
+
     <string name="dock_weather_map_cd">Weather map</string>
     <string name="dock_pages_cd">City %1$d of %2$d, %3$s. My location and refresh</string>
     <string name="cards_restore_cd">Restore the standard cards</string>
@@ -293,6 +297,8 @@
     <!-- Read aloud: "Humidity: Large size" and "Humidity: 3 of 14" -->
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d of %3$d</string>
+    <!-- The same button with the location off: it only goes to the first city -->
+    <string name="dock_pages_no_location_cd">City %1$d of %2$d, %3$s. First city and refresh</string>
     <string name="dock_your_cities_cd">Your cities</string>
 
     <string name="footer_report_issue_title">Report an Issue</string>
@@ -389,11 +395,11 @@
     <string name="card_pressure_trend_cd">Pressure %1$s, %2$s</string>
 
     <string name="card_wave_height">WAVE HEIGHT</string>
-    <!-- Beside a switch, while the cards are arranged. The card is in every city that has waves just now -->
-    <string name="waves_switch">Show by the sea</string>
+    <!-- Beside a switch, in a city without a sea, while the cards are arranged. Off: the card is only in cities by the sea -->
+    <string name="waves_switch">Show this card in every city, even if wave data is unavailable.</string>
+    <!-- On the card, below two dashes -->
+    <string name="waves_none">No wave data for this city.</string>
     <!-- In the empty place of the wave card, while the cards are arranged -->
-    <string name="waves_place_off">Turned off in all cities.</string>
-    <string name="waves_place_inland">No sea near this city. The card appears by the coast.</string>
     <string name="waves_place_no_reading">No wave height right now. The card comes back by itself.</string>
     <string name="card_wind_map_title">WIND MAP</string>
 
@@ -440,6 +446,8 @@
     <string name="locations_in_list">Already in your list</string>
     <string name="locations_you_are_here">Already in your list as My Location</string>
     <string name="locations_airport_cd">Airport</string>
+    <string name="locations_add_cd">Add %1$s</string>
+    <string name="locations_open_action">show the weather</string>
     <string name="locations_reorder_cd">Reorder %1$s</string>
     <string name="locations_move_up">Move up</string>
     <string name="locations_move_down">Move down</string>
@@ -458,6 +466,12 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Settings</string>
+    <string name="settings_location_title">Location</string>
+    <string name="settings_location_summary">Shows the weather where you are.</string>
+    <!-- The way through Android's own settings, with the words Android has there in this language -->
+    <string name="settings_location_blocked">Location is turned off for Spark in Android’s settings. To turn it on, go to Settings &gt; Apps &gt; Spark &gt; Permissions &gt; Location.</string>
+    <string name="settings_location_phone_off">Location is turned off for the whole phone. To turn it on, go to Settings &gt; Location.</string>
+    <string name="settings_location_open">Open Settings</string>
     <string name="settings_easier_text_title">Easier-to-Read Text</string>
     <string name="settings_easier_text_summary">Uses a regular font for small text. Headings stay pixelated.</string>
     <string name="settings_landmarks_title">City Landmarks</string>
@@ -1019,6 +1033,8 @@
     <string name="widget_setup_moving">Moving Water</string>
     <string name="widget_setup_moving_note">Stands still in Battery Saver and while animations are off</string>
     <string name="widget_app_name">Spark</string>
+    <!-- In a corner of the widget and over its preview, while its moving picture is being made. As short as possible -->
+    <string name="widget_processing">Processing…</string>
     <string name="widget_choose_city">Tap to choose a city</string>
     <string name="widget_city_removed">City removed</string>
     <string name="widget_choose_another">Tap to choose another</string>

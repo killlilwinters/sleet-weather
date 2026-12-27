@@ -135,9 +135,8 @@ fun PixelGlassControlPanel(
     val pullShare = (pull.getDistance() / with(density) { MAX_PULL.toPx() }).coerceIn(0f, 1f)
     val shift = pull * PULL_SHIFT
 
-    /** Grows by a few dp whatever the size, so a large panel does not swim. */
     fun stretch(along: Float, across: Float, length: Float, growPx: Float): Float =
-        if (length <= 0f) 1f else 1f + (abs(along) * 0.55f - abs(across) * 0.22f + growPx * swell.value) / length
+        PanelGive.stretch(along, across, length, growPx * swell.value)
 
     PixelLiquidGlassSurface(
         cornerRadius = cornerRadius,
@@ -252,7 +251,7 @@ private fun Modifier.watchPanelTouch(touch: PanelTouch): Modifier = pointerInput
                 if (change.isConsumed && !isUsedByContent) break
                 touch.position = inside(change.position)
                 // Dragging a slider or a list on the panel must not drag the panel too
-                touch.pull = if (isUsedByContent) Offset.Zero else damped(change.position - down.position, maxPull)
+                touch.pull = if (isUsedByContent) Offset.Zero else PanelGive.damped(change.position - down.position, maxPull)
             }
         } finally {
             touch.isPressed = false
@@ -261,10 +260,18 @@ private fun Modifier.watchPanelTouch(touch: PanelTouch): Modifier = pointerInput
     }
 }
 
-private fun damped(drag: Offset, maxPull: Float): Offset {
-    val distance = drag.getDistance()
-    if (distance < 0.001f) return Offset.Zero
-    return drag * (maxPull * (1f - exp(-distance / (maxPull * 2.2f))) / distance)
+/** How far glass with text or controls on it gives way to a finger. */
+internal object PanelGive {
+    /** Never quite reaches [maxPull], however far the finger goes. */
+    fun damped(drag: Offset, maxPull: Float): Offset {
+        val distance = drag.getDistance()
+        if (distance < 0.001f) return Offset.Zero
+        return drag * (maxPull * (1f - exp(-distance / (maxPull * 2.2f))) / distance)
+    }
+
+    /** Grows by a few dp whatever the size, so a large panel does not swim. */
+    fun stretch(along: Float, across: Float, length: Float, grownPx: Float): Float =
+        if (length <= 0f) 1f else 1f + (abs(along) * 0.55f - abs(across) * 0.22f + grownPx) / length
 }
 
 /**
@@ -331,9 +338,9 @@ fun rememberSoftBackdrop(shrink: Float, blur: Float): SoftBackdrop {
     }
 }
 
-private val MAX_PULL = 12.dp
-private val SWELL = 2.dp
-private const val PULL_SHIFT = 0.24f
+internal val MAX_PULL = 12.dp
+internal val SWELL = 2.dp
+internal const val PULL_SHIFT = 0.24f
 
 /** The frost is blurred at a quarter of the resolution: a wide blur there is nearly free. */
 private const val FROST_SHRINK = 4f

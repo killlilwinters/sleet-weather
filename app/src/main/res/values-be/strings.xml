@@ -30,7 +30,7 @@
     <string name="action_try_again">Паспрабаваць зноў</string>
     <string name="state_loading">Загрузка…</string>
     <string name="state_updating">Абнаўленне</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">Лос-Анджэлес</string>
     <string name="my_location">Маё месца</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -284,6 +284,9 @@
     <string name="status_demo_preview">Дэма · %1$s  ·  Націсніце Live у Lab</string>
     <string name="status_saved_forecast">Паказаны захаваны прагноз (%1$s).</string>
 
+    <string name="location_searching">Шукаем ваша месца…</string>
+    <string name="location_phone_off">Геалакацыя на тэлефоне выключана</string>
+
     <string name="dock_weather_map_cd">Карта надвор’я</string>
     <string name="dock_pages_cd">Горад %1$d з %2$d, %3$s. Маё месца і абнаўленне</string>
     <string name="cards_restore_cd">Вярнуць стандартныя карткі</string>
@@ -292,6 +295,7 @@
     <string name="cards_size_large">Вялікі памер</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d з %3$d</string>
+    <string name="dock_pages_no_location_cd">Горад %1$d з %2$d, %3$s. Першы горад і абнаўленне</string>
     <string name="dock_your_cities_cd">Вашы гарады</string>
 
     <string name="footer_report_issue_title">Паведаміць пра праблему</string>
@@ -387,9 +391,8 @@
     <string name="card_pressure_trend_cd">Ціск %1$s, %2$s</string>
 
     <string name="card_wave_height">ВЫШЫНЯ ХВАЛЬ</string>
-    <string name="waves_switch">Паказваць ля мора</string>
-    <string name="waves_place_off">Выключана ва ўсіх гарадах.</string>
-    <string name="waves_place_inland">Каля гэтага горада няма мора. Картка зʼяўляецца на ўзбярэжжы.</string>
+    <string name="waves_switch">Паказваць гэту картку ва ўсіх гарадах, нават калі звестак пра хвалі няма.</string>
+    <string name="waves_none">Для гэтага горада няма даных пра хвалі.</string>
     <string name="waves_place_no_reading">Зараз няма вышыні хваль. Картка вернецца сама.</string>
     <string name="card_wind_map_title">КАРТА ВЕТРУ</string>
 
@@ -434,6 +437,8 @@
     <string name="locations_in_list">Ужо ёсць у вашым спісе</string>
     <string name="locations_you_are_here">Ужо ёсць у вашым спісе як «Маё месца»</string>
     <string name="locations_airport_cd">Аэрапорт</string>
+    <string name="locations_add_cd">Дадаць: %1$s</string>
+    <string name="locations_open_action">паказаць надвор’е</string>
     <string name="locations_reorder_cd">Перамясціць: %1$s</string>
     <string name="locations_move_up">Вышэй</string>
     <string name="locations_move_down">Ніжэй</string>
@@ -452,6 +457,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Налады</string>
+    <string name="settings_location_title">Геалакацыя</string>
+    <string name="settings_location_summary">Паказвае надвор’е там, дзе вы цяпер.</string>
+    <string name="settings_location_blocked">Геалакацыя для Spark выключана ў наладах Android. Каб уключыць яе, адкрыйце Налады &gt; Праграмы &gt; Spark &gt; Дазволы &gt; Месцазнаходжанне.</string>
+    <string name="settings_location_phone_off">Геалакацыя выключана на ўсім тэлефоне. Каб уключыць яе, адкрыйце Налады &gt; Месцазнаходжанне.</string>
+    <string name="settings_location_open">Адкрыць налады</string>
     <string name="settings_easier_text_title">Больш чытэльны тэкст</string>
     <string name="settings_easier_text_summary">Дробны тэкст пішацца звычайным шрыфтам. Загалоўкі застаюцца піксельнымі.</string>
     <string name="settings_landmarks_title">Славутасці горада</string>
@@ -1024,6 +1034,7 @@
     <string name="widget_setup_moving">Рухомая вада</string>
     <string name="widget_setup_moving_note">Стаіць пры эканоміі зараду і выключанай анімацыі</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Апрацоўка…</string>
     <string name="widget_choose_city">Націсніце, каб выбраць горад</string>
     <string name="widget_city_removed">Горад выдалены</string>
     <string name="widget_choose_another">Націсніце, каб выбраць іншы</string>

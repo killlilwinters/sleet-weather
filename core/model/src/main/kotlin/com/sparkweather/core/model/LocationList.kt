@@ -1,7 +1,8 @@
 package com.sparkweather.core.model
 
 /**
- * Editing rules for the saved list: the current location stays first and cannot be removed.
+ * Editing rules for the saved list: the current location stays first and cannot be removed, nor can the
+ * last city there is.
  * Results carry [SavedLocation.sortOrder] matching their position.
  *
  * A saved city that the phone is in has no card of its own: "My Location" stands for it, see [shown].
@@ -25,6 +26,34 @@ object LocationList {
         return here.copy(name = city.name, admin1 = city.admin1, country = city.country)
     }
 
+    /**
+     * The stored list with the location on: "My Location" is first, if need be one that has yet to be
+     * found. Until then it has the time of the phone, [zoneId].
+     */
+    fun withHere(all: List<SavedLocation>, zoneId: String): List<SavedLocation> {
+        val unknown = DefaultLocations.losAngeles.copy(
+            name = DefaultLocations.UNNAMED, admin1 = "", country = "", timezoneId = zoneId
+        )
+        if (all.none { it.isCurrentLocation }) return numbered(listOf(unknown) + all)
+        return all.map { if (it.isLocated) it else it.copy(timezoneId = zoneId) }
+    }
+
+    /**
+     * The stored list with the location off. Los Angeles comes in only where nothing else is left, or
+     * where an older version has shown it in the place of "My Location"; once removed it stays away.
+     */
+    fun withoutHere(all: List<SavedLocation>): List<SavedLocation> {
+        val here = all.firstOrNull { it.isCurrentLocation } ?: return all
+        val others = all.filterNot { it.isCurrentLocation }
+        val city = DefaultLocations.defaultCity
+        val wasShown = !here.isLocated && here.name == city.name && others.none { SamePlace.isSameCity(it, city) }
+        return numbered(if (others.isEmpty() || wasShown) listOf(city) + others else others)
+    }
+
+    /** Whether [city] can be taken off the [shown] cards. */
+    fun isRemovable(shown: List<SavedLocation>, city: SavedLocation): Boolean =
+        !city.isCurrentLocation && shown.size > 1
+
     /** The page among those [shown] that stands for the city [id], or -1. */
     fun pageOf(all: List<SavedLocation>, id: String?): Int {
         val shown = shown(all)
@@ -46,6 +75,10 @@ object LocationList {
             ?: return all + place.copy(sortOrder = (all.maxOfOrNull { it.sortOrder } ?: 0) + 1)
         return all.map { if (it.id == stored.id) place.copy(id = it.id, sortOrder = it.sortOrder) else it }
     }
+
+    /** What [place] is in the list once it is [add]ed. */
+    fun entryOf(all: List<SavedLocation>, place: SavedLocation): SavedLocation =
+        add(all, place).first { SamePlace.isSameCity(it, place) }
 
     /** The stored list after the user has changed the [shown] cards to [edited]: the others stay in their places. */
     fun afterEdit(all: List<SavedLocation>, edited: List<SavedLocation>): List<SavedLocation> {
@@ -74,7 +107,7 @@ object LocationList {
     }
 
     fun remove(list: List<SavedLocation>, id: String): List<SavedLocation> {
-        if (list.none { it.id == id && !it.isCurrentLocation }) return list
+        if (list.none { it.id == id && isRemovable(list, it) }) return list
         return numbered(list.filterNot { it.id == id })
     }
 

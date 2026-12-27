@@ -17,8 +17,8 @@ android {
         applicationId = "com.sparkweather.app"
         minSdk = 33
         targetSdk = 37
-        versionCode = 17
-        versionName = "1.3"
+        versionCode = 18
+        versionName = "1.4"
         // Not a test suite: reports HDR on a real display, see HdrCheck
         testInstrumentationRunner = "com.sparkweather.app.HdrCheck"
     }

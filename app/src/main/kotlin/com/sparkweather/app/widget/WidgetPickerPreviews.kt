@@ -37,7 +37,7 @@ internal object WidgetPickerPreviews {
         val cities = cache.getSavedLocations().filter { cache.getSnapshot(it.id) != null }
         val city = Widgets.cityFor(context, WidgetKind.FORECAST, cities, strings) ?: return
         val version = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
-        val stamp = listOf(LocalDate.now(), studio.style, prefs.useFahrenheit, city.id, version).hashCode()
+        val stamp = FilmStamp.numberOf(LocalDate.now(), studio.style, prefs.useFahrenheit, city.id, version)
         val store = WidgetStore(context)
         if (store.previewStamp == stamp) return
         // Also when Android refuses: asking again and again would not help
@@ -46,7 +46,7 @@ internal object WidgetPickerPreviews {
             val size = sizes.getValue(provider)
             val place = Widgets.cityFor(context, kind, cities, strings) ?: return@forEach
             runCatching {
-                val views = WidgetPreviewer(AppWidgetManager.INVALID_APPWIDGET_ID, context, prefs, kind, size).still(place, WidgetSettings())
+                val views = WidgetPreviewer(AppWidgetManager.INVALID_APPWIDGET_ID, context, prefs, kind, listOf(size)).still(place, WidgetSettings()).first
                 if (!manager.setWidgetPreview(ComponentName(context, provider), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, views)) return
             }.onFailure { Log.w("PixelWidgets", "No preview for ${provider.simpleName}", it) }
         }

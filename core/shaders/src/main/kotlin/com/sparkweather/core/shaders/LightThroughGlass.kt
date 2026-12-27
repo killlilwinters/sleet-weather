@@ -216,6 +216,23 @@ class LightThroughGlass {
     private val shader: RuntimeShader by lazy(LazyThreadSafetyMode.NONE) { hdrAwareShader(LIGHT_THROUGH_GLASS_AGSL) }
     private val brush by lazy(LazyThreadSafetyMode.NONE) { ShaderBrush(shader) }
     private val boltBeside = SkyLights.Light()
+    private var isWarm = false
+
+    /**
+     * Compiles the shader with the first card, under the splash screen, and draws nothing that is seen.
+     * Without it that took 50 ms of the frame in which the first city with a sun or moon was opened. The
+     * GPU has one program for a rim alone, whose parts end on whole pixels, and another for a rim with a
+     * veil, so both are drawn as they always are, only without a light.
+     */
+    fun warmUp(scope: DrawScope, radiusPx: Float) = with(scope) {
+        if (isWarm || size.width <= 4f * radiusPx || size.height <= 4f * radiusPx) return@with
+        isWarm = true
+        for (light in arrayOf("uDisc", "uFall", "uBolt")) shader.setFloatUniform(light, 0f, 0f, 1f, 0f)
+        val middle = Rect(size.width * 0.4f + 0.3f, size.height * 0.4f + 0.3f, size.width * 0.6f + 0.6f, size.height * 0.6f + 0.6f)
+        paint(cell = 2f, radiusPx, top = 0f, warmth = 0f, rimPeak = 1f, veil = middle)
+        // With another number, or the renderer would make one of the two
+        paint(cell = 2f, radiusPx, top = 0f, warmth = 1f, rimPeak = 1f, veil = null)
+    }
 
     /** [origin] is the card's corner in the window that [backdrop] fills; [top] is where it is cut. */
     fun draw(scope: DrawScope, backdrop: LiquidGlassBackdropState, origin: Offset, radiusPx: Float, top: Float) = with(scope) {
@@ -257,22 +274,27 @@ class LightThroughGlass {
         )
         if (most <= 0f) return@with
 
-        val cell = backdrop.pixelSizePx
+        paint(backdrop.pixelSizePx, radiusPx, top, lights.warmth, rimPeak(most, lights.intensity), veil)
+    }
+
+    /** The lights themselves are set already. */
+    private fun DrawScope.paint(cell: Float, radiusPx: Float, top: Float, warmth: Float, rimPeak: Float, veil: Rect?) {
+        val card = Rect(0f, top, size.width, size.height)
         val radius = radiusPx.coerceAtMost(minOf(card.width, card.height) / 2f)
         shader.setFloatUniform("uSize", size.width, size.height)
         shader.setFloatUniform("uTop", top)
         shader.setFloatUniform("uDensity", density)
         shader.setFloatUniform("uPixelSize", cell)
         shader.setFloatUniform("uRadiusPx", radius)
-        shader.setFloatUniform("uWarmth", lights.warmth)
-        shader.setFloatUniform("uRimPeak", rimPeak(most, lights.intensity))
+        shader.setFloatUniform("uWarmth", warmth)
+        shader.setFloatUniform("uRimPeak", rimPeak)
 
         // The rim, corners whole, then what the veil covers of the middle
         val band = ceil(max(2.6f * cell, 1.8f * density) / cell) * cell + cell
         val corner = ceil(max(radius, band))
         if (card.width <= 2 * corner || card.height <= 2 * corner) {
             drawRect(brush, card.topLeft, card.size)
-            return@with
+            return
         }
         fun part(left: Float, upper: Float, right: Float, lower: Float) =
             drawRect(brush, Offset(left, upper), Size(right - left, lower - upper))

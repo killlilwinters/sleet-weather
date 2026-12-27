@@ -51,6 +51,12 @@ class SeaSurface(val heightM: Float, seed: Int, val loopS: Float) {
     /** Lets foam form and fade up to the moment [moveTo] went to last. */
     fun foamAfter(seconds: Float) = sheets[0].foamAfter(seconds)
 
+    /**
+     * [moveTo] and [foamAfter] for a moment that nobody sees. Foam is all that the sea remembers, so this is
+     * enough to get to a later moment, and takes a small part of the time.
+     */
+    fun passBy(t: Float, seconds: Float) = sheets[0].passBy(t, seconds)
+
     internal inner class Sheet(val n: Int, val size: Float, from: Float, to: Float, random: SeaRandom) {
         private val step = 2f * PI.toFloat() / size
         private val real = FloatArray(n * n)
@@ -116,6 +122,17 @@ class SeaSurface(val heightM: Float, seed: Int, val loopS: Float) {
         private fun signed(i: Int) = if (i < n / 2) i else i - n
 
         fun moveTo(t: Float) {
+            transform(t)
+            settle()
+        }
+
+        fun passBy(t: Float, seconds: Float) {
+            if (!hasFoam) return
+            transform(t)
+            foamAfter(seconds)
+        }
+
+        private fun transform(t: Float) {
             // The height of a wave and how far it carries the water along or back, as real numbers in
             // one transform each: hence both halves of every wave
             for (z in 0 until n) for (x in 0 until n) {
@@ -151,7 +168,6 @@ class SeaSurface(val heightM: Float, seed: Int, val loopS: Float) {
             fourier.inverse(a, b)
             fourier.inverse(c, d)
             // a is now the height, b the shift to the side, c the shift away
-            settle()
         }
 
         /**

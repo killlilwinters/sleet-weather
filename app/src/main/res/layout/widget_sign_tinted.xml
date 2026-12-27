@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Processing…" with a spinner that the launcher turns by itself, step by step, in the colors Android takes from the wallpaper -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_sign_page"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/widget_ground"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:tint="@android:color/system_accent1_800" />
+
+    <ViewFlipper
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:autoStart="true"
+        android:flipInterval="@integer/widget_sign_step_ms"
+        android:importantForAccessibility="noHideDescendants">
+
+        <ImageView
+            android:id="@+id/widget_sign_1"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:tint="@android:color/system_accent1_100" />
+
+        <ImageView
+            android:id="@+id/widget_sign_2"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:tint="@android:color/system_accent1_100" />
+
+        <ImageView
+            android:id="@+id/widget_sign_3"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:tint="@android:color/system_accent1_100" />
+
+        <ImageView
+            android:id="@+id/widget_sign_4"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:tint="@android:color/system_accent1_100" />
+
+        <ImageView
+            android:id="@+id/widget_sign_5"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:tint="@android:color/system_accent1_100" />
+
+        <ImageView
+            android:id="@+id/widget_sign_6"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:tint="@android:color/system_accent1_100" />
+
+        <ImageView
+            android:id="@+id/widget_sign_7"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:tint="@android:color/system_accent1_100" />
+
+        <ImageView
+            android:id="@+id/widget_sign_8"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:tint="@android:color/system_accent1_100" />
+    </ViewFlipper>
+</FrameLayout>
