@@ -124,7 +124,7 @@ internal data class PageContent(
     }
 
     /** Whether there is a wave card that can be resized, and not only an empty place, which has one size. */
-    val hasWaveCard: Boolean get() = waveCard == WaveCardState.SHOWN
+    val hasWaveCard: Boolean get() = cards.keepsWaves || hasWaves
 
     private fun asShown(card: SizedCard): SizedCard =
         if (card.card == PageCard.WAVES && !hasWaveCard) card.copy(size = card.card.standardSize) else card
@@ -133,7 +133,7 @@ internal data class PageContent(
     fun toStore(shown: List<SizedCard>): List<SizedCard> =
         if (hasWaveCard) shown else shown.map { if (it.card == PageCard.WAVES) it.copy(size = cards.sizeOf(it.card)) else it }
 
-    val waveCard: WaveCardState get() = WaveCardState.of(snapshot.waves.takeIf { demoOverride == null }, hasWaves, cards.showsWaves)
+    val waveCard: WaveCardState get() = WaveCardState.of(snapshot.waves.takeIf { demoOverride == null }, hasWaves)
     val plan: PagePlan by lazy(LazyThreadSafetyMode.NONE) { PagePlan(rows, windowHeightDp) }
 
     /**
@@ -141,7 +141,7 @@ internal data class PageContent(
      * which waits for the end of a swipe.
      */
     fun shows(card: PageCard): Boolean = when (card) {
-        PageCard.WAVES -> cards.showsWaves && hasWaves
+        PageCard.WAVES -> hasWaveCard
         PageCard.AIR_QUALITY -> snapshot.airQuality != null
         else -> true
     }

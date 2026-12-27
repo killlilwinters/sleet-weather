@@ -49,7 +49,7 @@ class PreferencesRepository(private val context: Context) {
     private val keyFrozenGlass = booleanPreferencesKey("frozen_glass")
     private val keyGravityEffects = booleanPreferencesKey("gravity_effects")
     private val keyCards = stringPreferencesKey("cards")
-    private val keyWaveCard = booleanPreferencesKey("wave_card")
+    private val keyWaveCard = booleanPreferencesKey("wave_card_everywhere")
     private val keyWaveForm = stringPreferencesKey("wave_form")
     private val keyCompassEffects = booleanPreferencesKey("compass_effects")
     private val keyLocationAsked = longPreferencesKey("location_asked")
@@ -85,7 +85,7 @@ class PreferencesRepository(private val context: Context) {
             vibrations = p[keyVibrations] ?: true,
             frozenGlass = p[keyFrozenGlass] ?: true,
             gravityEffects = p[keyGravityEffects] ?: true,
-            cardLayout = CardLayout.of(p[keyCards], showsWaves = p[keyWaveCard] ?: true),
+            cardLayout = CardLayout.of(p[keyCards], keepsWaves = p[keyWaveCard] ?: true),
             waveForm = WaveForm.of(p[keyWaveForm]),
             compassEffects = p[keyCompassEffects] ?: false
         )
@@ -178,7 +178,7 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setCardLayout(layout: CardLayout) {
         context.applicationContext.weatherPrefsStore.edit {
             if (layout.hasStandardCards) it.remove(keyCards) else it[keyCards] = layout.text()
-            it[keyWaveCard] = layout.showsWaves
+            it[keyWaveCard] = layout.keepsWaves
         }
     }
 

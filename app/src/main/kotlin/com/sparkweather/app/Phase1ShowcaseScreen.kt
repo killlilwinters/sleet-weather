@@ -806,7 +806,7 @@ internal fun Phase1ShowcaseScreen(
                                 note = content.note,
                                 overscroll = remember(stretch) { stretch?.ofPage() },
                                 onArrange = { cards, moved -> arrange(cardLayout.with(cards, moved)) },
-                                onShowWaves = { arrange(cardLayout.copy(showsWaves = it)) },
+                                onKeepWaves = { arrange(cardLayout.copy(keepsWaves = it)) },
                                 sceneOf = pageScene,
                                 onSelectTab = { forecastTab = it },
                                 onOpenDetail = { openDetail = it },

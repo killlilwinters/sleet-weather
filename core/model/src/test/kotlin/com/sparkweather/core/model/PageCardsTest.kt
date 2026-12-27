@@ -13,7 +13,7 @@ class PageCardsTest {
         assertEquals(CardLayout.Standard, CardLayout.of(null).cards)
         assertEquals(CardLayout.Standard, CardLayout.of("").cards)
         assertTrue(CardLayout.of(null).isStandard)
-        assertFalse(CardLayout.of(null, showsWaves = false).isStandard)
+        assertFalse(CardLayout.of(null, keepsWaves = false).isStandard)
     }
 
     @Test
@@ -91,7 +91,7 @@ class PageCardsTest {
             assertEquals(stored, read)
             assertEquals(size, read.sizeOf(PageCard.WAVES))
             // Hiding the card and showing it again does not lose it
-            assertEquals(size, read.copy(showsWaves = false).copy(showsWaves = true).sizeOf(PageCard.WAVES))
+            assertEquals(size, read.copy(keepsWaves = false).copy(keepsWaves = true).sizeOf(PageCard.WAVES))
         }
         assertTrue(CardLayout().isStandard)
         assertEquals(CardSize.WIDE, CardLayout().sizeOf(PageCard.WAVES))

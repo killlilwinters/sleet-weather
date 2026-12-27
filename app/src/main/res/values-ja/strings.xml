@@ -388,8 +388,8 @@
     <string name="card_pressure_trend_cd">気圧%1$s、%2$s</string>
 
     <string name="card_wave_height">波の高さ</string>
-    <string name="waves_switch">海の近くで表示</string>
-    <string name="waves_place_off">すべての都市でオフになっています。</string>
+    <string name="waves_switch">すべての都市で表示</string>
+    <string name="waves_none">この都市の波のデータはありません。</string>
     <string name="waves_place_inland">この都市の近くに海はありません。カードは海沿いの都市で表示されます。</string>
     <string name="waves_place_no_reading">現在、波の高さのデータがありません。カードは自動的に戻ります。</string>
     <string name="card_wind_map_title">風マップ</string>

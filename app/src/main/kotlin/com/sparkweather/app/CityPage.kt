@@ -82,7 +82,7 @@ internal fun CityPage(
     /** Null where nothing stretches. Drawn around the whole pager, not here. */
     overscroll: OverscrollEffect?,
     onArrange: (cards: List<SizedCard>, moved: PageCard) -> Unit,
-    onShowWaves: (Boolean) -> Unit,
+    onKeepWaves: (Boolean) -> Unit,
     sceneOf: (WeatherSnapshot) -> WeatherSceneState,
     onSelectTab: (ForecastTab) -> Unit,
     onOpenDetail: (DetailRequest) -> Unit,
@@ -205,11 +205,12 @@ internal fun CityPage(
                             PageCard.WAVES -> WaveHeightCard(
                                 waves = snapshot.waves,
                                 state = content.waveCard,
+                                isKept = content.cards.keepsWaves,
                                 form = prefs.waveForm,
                                 units = units,
                                 scene = { remember(snapshot, sceneOf) { sceneOf(snapshot) } },
                                 seed = location.id.hashCode(),
-                                onShow = onShowWaves.takeIf { board.isEditing },
+                                onKeep = onKeepWaves.takeIf { board.isEditing },
                                 onOpen = { onOpenDetail(DetailRequest(DetailMetric.WAVES)) }
                             )
                             else -> MetricPageCard(
