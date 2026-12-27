@@ -297,7 +297,7 @@
     <string name="dock_your_cities_cd">Қалаларыңыз</string>
 
     <string name="footer_report_issue_title">Ақау туралы хабарлау</string>
-    <string name="footer_report_issue_body">Қолданбада ақау шықты ма? Бізге электрондық хат жазыңыз, сол арқылы Spark қолданбасын жақсартуға көмектесесіз.</string>
+    <string name="footer_report_issue_body">Қолданбада ақау шықты ма? Бізге электрондық хат жазыңыз, сол арқылы Sleet қолданбасын жақсартуға көмектесесіз.</string>
     <string name="issue_mail_body">Не болды?\n\n\nНе болады деп күттіңіз?\n\n\nОның алдында не істеп жатыр едіңіз?\n\n\nБұл деректер себебін табуға көмектеседі:\n%1$s\n</string>
     <string name="issue_no_mail">Бұл телефонда пошта қолданбасы жоқ. Бізге кез келген басқа құрылғыдан жаза аласыз. Көшіріп алу үшін төмендегі жолды түртіңіз.</string>
     <string name="issue_to">Кімге</string>
@@ -464,7 +464,7 @@
     <string name="settings_title">Баптаулар</string>
     <string name="settings_location_title">Геолокация</string>
     <string name="settings_location_summary">Сіз тұрған жердің ауа райын көрсетеді.</string>
-    <string name="settings_location_blocked">Android параметрлерінде Spark үшін геолокация өшірілген. Қосу үшін мына жерді ашыңыз: Параметрлер &gt; Қолданбалар &gt; Spark &gt; Рұқсаттар &gt; Локация.</string>
+    <string name="settings_location_blocked">Android параметрлерінде Sleet үшін геолокация өшірілген. Қосу үшін мына жерді ашыңыз: Параметрлер &gt; Қолданбалар &gt; Sleet &gt; Рұқсаттар &gt; Локация.</string>
     <string name="settings_location_phone_off">Геолокация бүкіл телефонда өшірілген. Қосу үшін мына жерді ашыңыз: Параметрлер &gt; Локация.</string>
     <string name="settings_location_open">Параметрлерді ашу</string>
     <string name="settings_easier_text_title">Оқуға жеңіл мәтін</string>
@@ -517,7 +517,7 @@
     <string name="licenses_data_geonames">Көрікті жерлерге арналған қала орталықтары, бейімделген · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Қала іздеудегі әуежайлар · қоғамдық игілік</string>
     <string name="licenses_data_suncalc">Күн мен Айдың уақыты · Apache License 2.0</string>
-    <string name="licenses_font_extended">Spark үшін GNU Unifont таңбаларымен толықтырылған</string>
+    <string name="licenses_font_extended">Sleet үшін GNU Unifont таңбаларымен толықтырылған</string>
     <string name="licenses_source">Осы тізімнің дереккөзі</string>
     <string name="licenses_open_link">Браузерде ашу</string>
     <string name="licenses_read">Лицензияны оқу</string>
@@ -1050,7 +1050,7 @@
     <string name="widget_setup_app_pixels_note">Қолданба баптауларындағы пиксель өлшемі</string>
     <string name="widget_setup_moving">Қозғалмалы су</string>
     <string name="widget_setup_moving_note">Батарея үнемделгенде және анимация өшірулі кезде тоқтайды</string>
-    <string name="widget_app_name">Spark</string>
+    <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Өңделуде…</string>
     <string name="widget_choose_city">Қала таңдау үшін түртіңіз</string>
     <string name="widget_city_removed">Қала жойылды</string>

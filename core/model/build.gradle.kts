@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.sparkweather.core.model"
+    namespace = "com.sleetweather.core.model"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1

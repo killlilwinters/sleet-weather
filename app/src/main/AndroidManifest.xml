@@ -10,9 +10,9 @@
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="Spark"
+        android:label="Sleet"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Spark"
+        android:theme="@style/Theme.Sleet"
         android:hardwareAccelerated="true">
         <activity
             android:name=".MainActivity"
@@ -36,7 +36,7 @@
             android:exported="true"
             android:screenOrientation="portrait"
             android:excludeFromRecents="true"
-            android:theme="@style/Theme.Spark.WidgetSetup"
+            android:theme="@style/Theme.Sleet.WidgetSetup"
             android:taskAffinity="">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />

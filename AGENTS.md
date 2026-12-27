@@ -1,6 +1,6 @@
-# Working on Spark Weather
+# Working on Sleet Weather
 
-Spark ("Spark Weather", `com.sparkweather.app`) recreates the iOS 27 Weather app on Android as pixel art, with real Liquid Glass. Kotlin, Jetpack Compose and AGSL `RuntimeShader`; `minSdk` 33, no fallbacks for older versions, dark only, no API keys.
+Sleet ("Sleet Weather", `com.sleetweather.app`) recreates the iOS 27 Weather app on Android as pixel art, with real Liquid Glass. Kotlin, Jetpack Compose and AGSL `RuntimeShader`; `minSdk` 33, no fallbacks for older versions, dark only, no API keys.
 
 Read this before changing anything the user can see. The README describes features; this file describes how to keep new work consistent with them. If you change a rule or a shared component, update this file in the same commit.
 
@@ -9,7 +9,7 @@ Read this before changing anything the user can see. The README describes featur
 1. **Layout and behaviour come from the iPhone.** Sizes, spacing, order, motion and gestures copy iOS 27 Weather, with 1 pt = 1 dp. Work from real screenshots or recordings and measure them; don't work from memory. If an article disagrees with a recording, the recording wins.
 2. **Rendering is pixel art.** Everything is drawn on one virtual pixel grid, with stepped edges and 8x8 Bayer dithering. Don't copy the iPhone's smooth rendering, its icons or its wording: write original text.
 
-### Where Spark differs from the iPhone on purpose
+### Where Sleet differs from the iPhone on purpose
 
 - The sky takes 55% of the main screen's height, more than on the iPhone.
 - The current weather sits centred between the status bar and the first card.
@@ -210,7 +210,7 @@ The stretch, highlight, haptics, cancelling and Reduce Motion then come for free
   - **Cost.** Painted once per look on another thread and drawn as one small picture in a layer of its own, which a scroll only moves and fades. A new picture comes up softly; at a start the splash screen waits for it, at most 0.4 s. Off, none of it exists.
   - It takes no touches and never moves the header or the cards. It fades with the unrounded way of the title, before the text reaches it, and with the page behind the map, and Increase Contrast shades it as it does the sky (`CONTRAST_SHADE`).
 - **Start** (`StartState.kt`, `MainActivity.kt`): the splash screen stays until the stored cities, forecasts and settings are read, so the first frame is the right city with its own sky. Never draw a stand-in scene and then replace it. A city without a forecast yet has an empty sky with the real sun or moon, "--" and no cards (`clearSky`, `isLive = false`).
-- **Location** (`LocationAccess.kt` and `LocationList.kt` in `core/model`, `LocationControl.kt`): Android's own question comes up over the first frame, by itself once per installation and never again; after that only the switch in Settings asks. What Android allows and what it does not tell (asked, turned off in Spark, no longer asks) meet in `locationAccess`, a table with tests: change it there and nowhere else.
+- **Location** (`LocationAccess.kt` and `LocationList.kt` in `core/model`, `LocationControl.kt`): Android's own question comes up over the first frame, by itself once per installation and never again; after that only the switch in Settings asks. What Android allows and what it does not tell (asked, turned off in Sleet, no longer asks) meet in `locationAccess`, a table with tests: change it there and nowhere else.
   - **"My Location" is in the stored list exactly while the location is on** or the question is open. Until the phone is found it `isLocated` nowhere: an empty sky by the phone's time zone, a short note, no request, no pin. Never show Los Angeles for it.
   - **Off**, it leaves the list with all that was stored for it. Los Angeles (`defaultCity`) is then a city like any other, and comes in only where no other city is left. The last city cannot be removed. The dock has no arrow, and its button goes to the first city.
   - A widget of "My Location" keeps its choice and says "Location off".
@@ -328,7 +328,7 @@ Read `LocalAccessibilityStyle`:
 - `reduceTransparency`: near-opaque glass without refraction.
 - `increaseContrast`: brighter secondary text and visible edges.
 
-**Location** is the first row of Settings. Its switch is greyed out only when Android no longer asks; the note below then names the way through Android's settings, in Android's own words for each language, and its button opens Spark's page there. A location that is off for the whole phone is another note, and greys out nothing.
+**Location** is the first row of Settings. Its switch is greyed out only when Android no longer asks; the note below then names the way through Android's settings, in Android's own words for each language, and its button opens Sleet's page there. A location that is off for the whole phone is another note, and greys out nothing.
 
 **Vibrations** (Settings, on by default) silences everything that can be felt. It sets `isHapticFeedbackEnabled` of the window's view (`ObeyVibrations`), so `performHapticFeedback` follows by itself. Whatever uses the `Vibrator` directly must ask `view.isHapticFeedbackEnabled` first, and send its effects with `USAGE_TOUCH` so that Android's own switch counts too.
 
@@ -350,7 +350,7 @@ The target is a smooth 60 fps on a Snapdragon 845, a 2018 phone, and more where 
 - The renderer keeps about ten screens' worth of textures and drops the rest, to upload or make them anew in the next frame. A trace then shows the same `Texture upload` in every frame. Large pictures that are drawn all the time go into a `HARDWARE` bitmap, which is not counted, and a layer nobody sees gets no texture.
 - **A start is judged on a fresh install.** Until Android compiles an app, days later perhaps, its code is interpreted and several times slower, and in a debug build it always is. So nothing composes more than a few cards' worth in one frame, and nothing that can wait shares a frame with something else. Look at a start in a Perfetto trace, on a release build installed but not compiled.
 - Whatever shaders the first seconds need are drawn in the first frame, under the splash screen: one that is new to the second frame stops it for as long as it compiles.
-- Debug builds are slow. Measure a release build (it needs signing before you can install it), compiled first with `adb shell cmd package compile -m speed -f com.sparkweather.app`, using `adb shell dumpsys gfxinfo com.sparkweather.app`. Compare old and new alternately, because phones slow down as they warm up.
+- Debug builds are slow. Measure a release build (it needs signing before you can install it), compiled first with `adb shell cmd package compile -m speed -f com.sleetweather.app`, using `adb shell dumpsys gfxinfo com.sleetweather.app`. Compare old and new alternately, because phones slow down as they warm up.
 
 ## Code
 
@@ -380,7 +380,7 @@ For a phone that somebody uses, make the fast build, with the Display Lab and si
 ```bash
 ./gradlew :app:assembleRelease -PdisplayLab=true
 adb install -r app/build/outputs/apk/release/app-release.apk
-adb shell cmd package compile -m speed -f com.sparkweather.app
+adb shell cmd package compile -m speed -f com.sleetweather.app
 ```
 
 The APK for GitHub is built with `./gradlew :app:assembleRelease -PreleaseKey=<properties file>`: signed with the release key, which never enters the repository, and without the Display Lab. Raise `versionCode` each time. It cannot go over a build signed with a debug key. To put the Display Lab on a phone that has the published app, and keep its data, give both `-PdisplayLab=true` and `-PreleaseKey`; never publish that one.
@@ -400,13 +400,13 @@ The build and test command must finish with no Kotlin warnings and all tests pas
 
 ### Testing on someone's phone
 
-- It may be a personal phone. Touch only Spark. Before each tap, check that Spark is in front and no notification covers it.
-- Force-stop Spark when you finish; its animated sky heats the phone.
-- If several agents share a phone, only one may use it at a time, because every branch installs the same package. Each phone has a lock: a folder outside the repository that all agents agree on, for example `~/.spark-phones/<phone>.lock`.
+- It may be a personal phone. Touch only Sleet. Before each tap, check that Sleet is in front and no notification covers it.
+- Force-stop Sleet when you finish; its animated sky heats the phone.
+- If several agents share a phone, only one may use it at a time, because every branch installs the same package. Each phone has a lock: a folder outside the repository that all agents agree on, for example `~/.sleet-phones/<phone>.lock`.
   - **Take it** before installing: `mkdir <lock>`, which works for only one agent even if two try at once. Then write your task into `<lock>/owner`.
   - **If it exists**, someone else has the phone. Do other work, or wait in the background until `mkdir` succeeds.
   - **Hold it** for one short session, about five minutes. Before every install, launch, tap or force-stop, cleanup scripts included, check that `owner` still names you.
-  - **Give it back:** force-stop Spark, close your device session, then delete the folder.
+  - **Give it back:** force-stop Sleet, close your device session, then delete the folder.
   - Never delete someone else's lock. If one is older than 20 minutes, report it.
 - Stop only processes you started, by process ID. Never use `pkill` or `killall`.
 

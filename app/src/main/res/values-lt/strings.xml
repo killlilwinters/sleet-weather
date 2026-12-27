@@ -299,7 +299,7 @@
     <string name="dock_your_cities_cd">Jūsų miestai</string>
 
     <string name="footer_report_issue_title">Pranešti apie problemą</string>
-    <string name="footer_report_issue_body">Programa veikia ne taip, kaip turėtų? Parašykite mums el. laišką ir padėkite tobulinti „Spark“.</string>
+    <string name="footer_report_issue_body">Programa veikia ne taip, kaip turėtų? Parašykite mums el. laišką ir padėkite tobulinti „Sleet“.</string>
     <string name="issue_mail_body">Kas nutiko?\n\n\nKo tikėjotės?\n\n\nKą darėte prieš pat tai?\n\n\nŠie duomenys padės mums rasti priežastį:\n%1$s\n</string>
     <string name="issue_no_mail">Šiame telefone nėra el. pašto programos. Galite mums parašyti iš bet kurio kito įrenginio. Bakstelėkite eilutę, kad ją nukopijuotumėte.</string>
     <string name="issue_to">Kam</string>
@@ -466,7 +466,7 @@
     <string name="settings_title">Nustatymai</string>
     <string name="settings_location_title">Vietovė</string>
     <string name="settings_location_summary">Rodo orus ten, kur esate.</string>
-    <string name="settings_location_blocked">Vietovė programai „Spark“ išjungta „Android“ nustatymuose. Ją įjungsite čia: Nustatymai &gt; Programos &gt; Spark &gt; Leidimai &gt; Vietovė.</string>
+    <string name="settings_location_blocked">Vietovė programai „Sleet“ išjungta „Android“ nustatymuose. Ją įjungsite čia: Nustatymai &gt; Programos &gt; Sleet &gt; Leidimai &gt; Vietovė.</string>
     <string name="settings_location_phone_off">Vietovė išjungta visame telefone. Ją įjungsite čia: Nustatymai &gt; Vietovė.</string>
     <string name="settings_location_open">Atidaryti nustatymus</string>
     <string name="settings_easier_text_title">Aiškesnis tekstas</string>
@@ -519,7 +519,7 @@
     <string name="licenses_data_geonames">Įžymybių miestų centrai, pritaikyti · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Oro uostai miestų paieškoje · viešoji nuosavybė</string>
     <string name="licenses_data_suncalc">Saulės ir Mėnulio laikai · Apache License 2.0</string>
-    <string name="licenses_font_extended">Papildytas „Spark“ reikmėms GNU Unifont ženklais</string>
+    <string name="licenses_font_extended">Papildytas „Sleet“ reikmėms GNU Unifont ženklais</string>
     <string name="licenses_source">Šio sąrašo šaltinis</string>
     <string name="licenses_open_link">Atverti naršyklėje</string>
     <string name="licenses_read">Skaityti licenciją</string>
@@ -1064,7 +1064,7 @@
     <string name="widget_setup_app_pixels_note">Pikselių dydis kaip programos nustatymuose</string>
     <string name="widget_setup_moving">Judantis vanduo</string>
     <string name="widget_setup_moving_note">Sustoja, kai tausojama baterija arba animacijos išjungtos</string>
-    <string name="widget_app_name">Spark</string>
+    <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Apdorojama…</string>
     <string name="widget_choose_city">Palieskite ir pasirinkite miestą</string>
     <string name="widget_city_removed">Miestas pašalintas</string>

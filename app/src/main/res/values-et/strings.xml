@@ -297,7 +297,7 @@
     <string name="dock_your_cities_cd">Sinu linnad</string>
 
     <string name="footer_report_issue_title">Teata probleemist</string>
-    <string name="footer_report_issue_body">Kas rakendusega on probleeme? Kirjuta meile e-kiri ja aita Sparki paremaks teha.</string>
+    <string name="footer_report_issue_body">Kas rakendusega on probleeme? Kirjuta meile e-kiri ja aita Sleeti paremaks teha.</string>
     <string name="issue_mail_body">Mis juhtus?\n\n\nMida sa ootasid?\n\n\nMida sa vahetult enne tegid?\n\n\nNeed andmed aitavad meil põhjuse leida:\n%1$s\n</string>
     <string name="issue_no_mail">Selles telefonis pole meilirakendust. Võid meile kirjutada mis tahes muust seadmest. Rea kopeerimiseks puuduta seda.</string>
     <string name="issue_to">Saaja</string>
@@ -464,7 +464,7 @@
     <string name="settings_title">Seaded</string>
     <string name="settings_location_title">Asukoht</string>
     <string name="settings_location_summary">Näitab ilma seal, kus oled.</string>
-    <string name="settings_location_blocked">Asukoht on Sparki jaoks Androidi seadetes välja lülitatud. Selle saab sisse lülitada siin: Seaded &gt; Rakendused &gt; Spark &gt; Load &gt; Asukoht.</string>
+    <string name="settings_location_blocked">Asukoht on Sleeti jaoks Androidi seadetes välja lülitatud. Selle saab sisse lülitada siin: Seaded &gt; Rakendused &gt; Sleet &gt; Load &gt; Asukoht.</string>
     <string name="settings_location_phone_off">Asukoht on kogu telefonis välja lülitatud. Selle saab sisse lülitada siin: Seaded &gt; Asukoht.</string>
     <string name="settings_location_open">Ava seaded</string>
     <string name="settings_easier_text_title">Kergemini loetav tekst</string>
@@ -517,7 +517,7 @@
     <string name="licenses_data_geonames">Vaatamisväärsuste linnakeskused, kohandatud · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Lennujaamad linnaotsingus · avalik omand</string>
     <string name="licenses_data_suncalc">Päikese ja Kuu ajad · Apache License 2.0</string>
-    <string name="licenses_font_extended">Sparki jaoks täiendatud GNU Unifonti märkidega</string>
+    <string name="licenses_font_extended">Sleeti jaoks täiendatud GNU Unifonti märkidega</string>
     <string name="licenses_source">Selle loendi allikas</string>
     <string name="licenses_open_link">Ava brauseris</string>
     <string name="licenses_read">Loe litsentsi</string>
@@ -1050,7 +1050,7 @@
     <string name="widget_setup_app_pixels_note">Järgib rakenduse seadetes valitud pikslite suurust</string>
     <string name="widget_setup_moving">Liikuv vesi</string>
     <string name="widget_setup_moving_note">Seisab paigal, kui akusäästja on sees või animatsioonid väljas</string>
-    <string name="widget_app_name">Spark</string>
+    <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Töötlemine…</string>
     <string name="widget_choose_city">Puuduta ja vali linn</string>
     <string name="widget_city_removed">Linn eemaldatud</string>

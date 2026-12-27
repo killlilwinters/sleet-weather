@@ -297,7 +297,7 @@
     <string name="dock_your_cities_cd">Dina städer</string>
 
     <string name="footer_report_issue_title">Rapportera ett problem</string>
-    <string name="footer_report_issue_body">Krånglar appen? Mejla oss och hjälp oss att göra Spark bättre.</string>
+    <string name="footer_report_issue_body">Krånglar appen? Mejla oss och hjälp oss att göra Sleet bättre.</string>
     <string name="issue_mail_body">Vad hände?\n\n\nVad hade du väntat dig?\n\n\nVad gjorde du precis innan?\n\n\nDe här uppgifterna hjälper oss att hitta felet:\n%1$s\n</string>
     <string name="issue_no_mail">Den här telefonen har ingen e-postapp. Du kan skriva till oss från vilken annan enhet som helst. Tryck på en rad nedan för att kopiera den.</string>
     <string name="issue_to">Till</string>
@@ -464,7 +464,7 @@
     <string name="settings_title">Inställningar</string>
     <string name="settings_location_title">Plats</string>
     <string name="settings_location_summary">Visar vädret där du är.</string>
-    <string name="settings_location_blocked">Plats är avstängd för Spark i Androids inställningar. Slå på den under Inställningar &gt; Appar &gt; Spark &gt; Behörigheter &gt; Plats.</string>
+    <string name="settings_location_blocked">Plats är avstängd för Sleet i Androids inställningar. Slå på den under Inställningar &gt; Appar &gt; Sleet &gt; Behörigheter &gt; Plats.</string>
     <string name="settings_location_phone_off">Plats är avstängd för hela telefonen. Slå på den under Inställningar &gt; Plats.</string>
     <string name="settings_location_open">Öppna inställningar</string>
     <string name="settings_easier_text_title">Lättläst text</string>
@@ -517,7 +517,7 @@
     <string name="licenses_data_geonames">Stadskärnor för landmärkena, bearbetade · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Flygplatser i stadssökningen · allmän egendom</string>
     <string name="licenses_data_suncalc">Tider för solen och månen · Apache License 2.0</string>
-    <string name="licenses_font_extended">Utökat för Spark med tecken från GNU Unifont</string>
+    <string name="licenses_font_extended">Utökat för Sleet med tecken från GNU Unifont</string>
     <string name="licenses_source">Listans källa</string>
     <string name="licenses_open_link">Öppna i webbläsaren</string>
     <string name="licenses_read">Läs licensen</string>
@@ -1050,7 +1050,7 @@
     <string name="widget_setup_app_pixels_note">Följer pixelstorleken i appens inställningar</string>
     <string name="widget_setup_moving">Rörligt vatten</string>
     <string name="widget_setup_moving_note">Står stilla i batterisparläge och när animationer är avstängda</string>
-    <string name="widget_app_name">Spark</string>
+    <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Bearbetar…</string>
     <string name="widget_choose_city">Tryck för att välja stad</string>
     <string name="widget_city_removed">Staden borttagen</string>

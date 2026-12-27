@@ -299,7 +299,7 @@
     <string name="dock_your_cities_cd">Vaše města</string>
 
     <string name="footer_report_issue_title">Nahlásit problém</string>
-    <string name="footer_report_issue_body">Něco v aplikaci nefunguje? Napište nám e-mail a pomozte Spark vylepšit.</string>
+    <string name="footer_report_issue_body">Něco v aplikaci nefunguje? Napište nám e-mail a pomozte Sleet vylepšit.</string>
     <string name="issue_mail_body">Co se stalo?\n\n\nCo jste očekávali?\n\n\nCo jste dělali těsně předtím?\n\n\nTyto údaje nám pomohou najít příčinu:\n%1$s\n</string>
     <string name="issue_no_mail">V tomto telefonu není žádná e-mailová aplikace. Můžete nám napsat z jakéhokoli jiného zařízení. Klepnutím na řádek níže ho zkopírujete.</string>
     <string name="issue_to">Komu</string>
@@ -466,7 +466,7 @@
     <string name="settings_title">Nastavení</string>
     <string name="settings_location_title">Poloha</string>
     <string name="settings_location_summary">Ukazuje počasí tam, kde právě jste.</string>
-    <string name="settings_location_blocked">Poloha je pro Spark vypnutá v nastavení Androidu. Zapnete ji v Nastavení &gt; Aplikace &gt; Spark &gt; Oprávnění &gt; Poloha.</string>
+    <string name="settings_location_blocked">Poloha je pro Sleet vypnutá v nastavení Androidu. Zapnete ji v Nastavení &gt; Aplikace &gt; Sleet &gt; Oprávnění &gt; Poloha.</string>
     <string name="settings_location_phone_off">Poloha je vypnutá pro celý telefon. Zapnete ji v Nastavení &gt; Poloha.</string>
     <string name="settings_location_open">Otevřít nastavení</string>
     <string name="settings_easier_text_title">Čitelnější text</string>
@@ -519,7 +519,7 @@
     <string name="licenses_data_geonames">Středy měst pro Dominanty měst, upravené · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Letiště při hledání měst · volné dílo</string>
     <string name="licenses_data_suncalc">Časy Slunce a Měsíce · Apache License 2.0</string>
-    <string name="licenses_font_extended">Rozšířeno pro Spark o znaky z GNU Unifont</string>
+    <string name="licenses_font_extended">Rozšířeno pro Sleet o znaky z GNU Unifont</string>
     <string name="licenses_source">Zdroj tohoto seznamu</string>
     <string name="licenses_open_link">Otevřít v prohlížeči</string>
     <string name="licenses_read">Přečíst licenci</string>
@@ -1064,7 +1064,7 @@
     <string name="widget_setup_app_pixels_note">Velikost pixelů podle nastavení aplikace</string>
     <string name="widget_setup_moving">Pohyblivá voda</string>
     <string name="widget_setup_moving_note">Stojí při spořiči baterie a při vypnutých animacích</string>
-    <string name="widget_app_name">Spark</string>
+    <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Zpracování…</string>
     <string name="widget_choose_city">Klepnutím vyberte město</string>
     <string name="widget_city_removed">Město odebráno</string>
