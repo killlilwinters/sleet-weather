@@ -347,7 +347,7 @@ class WaterPainter(
                     out[at] = lit(seen(calmed(wetted(color, light, grain), x, y, grain), x, y, grain), x, y, ty, light, grain)
                     continue
                 }
-                val color = if (ty > sandTop[x]) ground(x, y, ty, light, grain) else if (ty > eyeY) behind(x, y, ty, d, lines, light, grain) else 0
+                val color = if (ty > sandTop[x]) ground(x, y, ty, light, grain) else behind(x, y, ty, d, lines, light, grain)
                 out[at] = lit(seen(calmed(wetted(color, light, grain), x, y, grain), x, y, grain), x, y, ty, light, grain)
             }
             if (y < quietRows) keepQuiet(out, start, y, light)
@@ -645,7 +645,7 @@ class WaterPainter(
         var k = 1
         while (true) {
             if (k >= lines.looks) {
-                line(skin, min((eyeY + (y - eyeY) / shrink[k]) / pitch, high - 1.001f), lines.distance[k])
+                line(skin, clamp((eyeY + (y - eyeY) / shrink[k]) / pitch, field.topPoint.toFloat(), high - 1.001f), lines.distance[k])
                 lines.looks = k + 1
             }
             val row = lines.distance[k]
@@ -786,7 +786,7 @@ class WaterPainter(
         val parts = ceil(apart / THIN_DP).toInt()
         for (i in 1 until parts) {
             val t = i / parts.toFloat()
-            val there = min(eyeY + (y - eyeY) * (1f + (look - 1 + t) / LOOKS * THICK / EYE_AWAY), high * pitch)
+            val there = clamp(eyeY + (y - eyeY) * (1f + (look - 1 + t) / LOOKS * THICK / EYE_AWAY), field.topPoint * pitch, high * pitch)
             val x = field.mirrored(lookX[at - 1] + (lookX[at] - lookX[at - 1]) * t)
             var d = field.sample(skin, x, there)
             d += ripples[at - 1] + (ripples[at] - ripples[at - 1]) * t
@@ -834,7 +834,7 @@ class WaterPainter(
     private fun glitter(side: Float, light: WaterLight, vy: Float, vz: Float, sx: Float, sz: Float): Float {
         val low = light.height * 0.6f
         val along = light.lowAlong / sqrt(1f + side * side)
-        val hy = low + vy
+        val hy = low + max(vy, 0f)
         val dx = sx - side * along / hy
         val dz = sz + (along + vz) / hy
         val off = (dx * dx + dz * dz) / (2f * GLITTERS)
