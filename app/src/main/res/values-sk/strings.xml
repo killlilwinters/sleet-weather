@@ -392,9 +392,6 @@
 
     <string name="card_wave_height">VÝŠKA VĹN</string>
     <string name="waves_switch">Zobraziť pri mori</string>
-    <string name="waves_form">Vzhľad karty</string>
-    <string name="waves_form_original">Jednoduchá</string>
-    <string name="waves_form_water">Voda</string>
     <string name="waves_place_off">Vypnuté vo všetkých mestách.</string>
     <string name="waves_place_inland">Blízko tohto mesta nie je more. Karta sa zobrazuje na pobreží.</string>
     <string name="waves_place_no_reading">Výška vĺn teraz nie je k dispozícii. Karta sa sama vráti.</string>
@@ -481,6 +478,8 @@
     <string name="settings_gravity_summary">Dážď a sneh padajú tam, kam nakloníte telefón. Podržte ho nad sebou a dopadnú na obrazovku.</string>
     <string name="settings_compass_title">Efekty kompasu</string>
     <string name="settings_compass_summary">Dážď, sneh a hmla sú všade okolo vás a telefón je vaše okno. Otočte sa, postavte sa proti vetru alebo kráčajte proti nemu.</string>
+    <string name="settings_water_title">Pohyblivá voda</string>
+    <string name="settings_water_summary">Karta vĺn je plná vody, ktorá sa hýbe s telefónom.</string>
     <string name="settings_section_appearance">Vzhľad</string>
     <string name="settings_preview_cd">Ukážka skla</string>
     <string name="settings_preview_title">Ukážka</string>

@@ -389,9 +389,6 @@
 
     <string name="card_wave_height">浪高</string>
     <string name="waves_switch">在海边显示</string>
-    <string name="waves_form">卡片样式</string>
-    <string name="waves_form_original">简洁</string>
-    <string name="waves_form_water">水波</string>
     <string name="waves_place_off">已在所有城市关闭。</string>
     <string name="waves_place_inland">这座城市附近没有海。卡片会在沿海城市显示。</string>
     <string name="waves_place_no_reading">目前没有浪高数据。卡片会自动恢复。</string>
@@ -478,6 +475,8 @@
     <string name="settings_gravity_summary">雨雪会朝手机倾斜的方向飘落。把手机举过头顶，雨雪会落在屏幕上。</string>
     <string name="settings_compass_title">指南针效果</string>
     <string name="settings_compass_summary">雨、雪和雾环绕在你周围，手机就是你的窗口。转过身，迎着风站立，或向前走去。</string>
+    <string name="settings_water_title">流动的水面</string>
+    <string name="settings_water_summary">海浪卡片中充满了水，会随手机一起流动。</string>
     <string name="settings_section_appearance">外观</string>
     <string name="settings_preview_cd">玻璃预览</string>
     <string name="settings_preview_title">预览</string>

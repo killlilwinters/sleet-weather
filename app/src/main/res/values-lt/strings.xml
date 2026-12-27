@@ -392,9 +392,6 @@
 
     <string name="card_wave_height">BANGŲ AUKŠTIS</string>
     <string name="waves_switch">Rodyti prie jūros</string>
-    <string name="waves_form">Kortelės išvaizda</string>
-    <string name="waves_form_original">Paprasta</string>
-    <string name="waves_form_water">Vanduo</string>
     <string name="waves_place_off">Išjungta visuose miestuose.</string>
     <string name="waves_place_inland">Prie šio miesto nėra jūros. Kortelė rodoma pakrantėje.</string>
     <string name="waves_place_no_reading">Šiuo metu bangų aukščio nėra. Kortelė grįš pati.</string>
@@ -481,6 +478,8 @@
     <string name="settings_gravity_summary">Lietus ir sniegas krinta ten, kur pakreipiate telefoną. Iškelkite jį virš savęs, ir jie kris ant ekrano.</string>
     <string name="settings_compass_title">Kompaso efektai</string>
     <string name="settings_compass_summary">Lietus, sniegas ir rūkas supa jus, o telefonas yra jūsų langas. Pasisukite, atsistokite prieš vėją arba eikite prieš jį.</string>
+    <string name="settings_water_title">Judantis vanduo</string>
+    <string name="settings_water_summary">Bangų kortelė pripildyta vandens, kuris juda kartu su telefonu.</string>
     <string name="settings_section_appearance">Išvaizda</string>
     <string name="settings_preview_cd">Stiklo peržiūra</string>
     <string name="settings_preview_title">Peržiūra</string>

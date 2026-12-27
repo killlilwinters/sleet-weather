@@ -17,8 +17,6 @@ enum class PageCard(val id: String, val standardSize: CardSize, val sizes: List<
     HOURS("hours", CardSize.WIDE, listOf(CardSize.WIDE)),
     DAYS("days", CardSize.WIDE, listOf(CardSize.WIDE)),
     MAP("map", CardSize.WIDE, listOf(CardSize.WIDE)),
-
-    /** Its sizes are those of the water. The simple form has one height, see [WaveForm]. */
     WAVES("waves", CardSize.WIDE, CardSize.entries),
     AIR_QUALITY("air_quality", CardSize.WIDE, CardSize.entries),
     FEELS_LIKE("feels_like", CardSize.SMALL, CardSize.entries),
@@ -39,13 +37,13 @@ enum class PageCard(val id: String, val standardSize: CardSize, val sizes: List<
     }
 }
 
-/** What the wave card looks like. [id] is stored. */
+/** What the wave card looks like, in the same place and in every [CardSize]: a setting, and no part of the [CardLayout]. [id] is stored. */
 @Serializable
 enum class WaveForm(val id: String) {
-    /** One line with a small crest, always as wide as the page and as high as it is. */
+    /** One line with small crests. */
     ORIGINAL("original"),
 
-    /** A sea that moves with the phone, in every [CardSize]. */
+    /** A sea that moves with the phone. */
     WATER("water");
 
     companion object {
@@ -67,13 +65,12 @@ data class CardLayout(
     val cards: List<SizedCard> = Standard,
     /** Off hides the wave card for good. On shows it wherever there is a reading. */
     val showsWaves: Boolean = true,
-    val waveForm: WaveForm = WaveForm.ORIGINAL,
     /** Cards of a later version of the app and what they stand behind, so that going back to it loses nothing. */
     private val unknown: List<Pair<String, String?>> = emptyList()
 ) {
-    val isStandard: Boolean get() = hasStandardCards && showsWaves && waveForm == WaveForm.ORIGINAL
+    val isStandard: Boolean get() = hasStandardCards && showsWaves
 
-    /** The size of [card], which the wave card also keeps while its form has no sizes. */
+    /** The size of [card], which the wave card also keeps while there is only its empty place. */
     fun sizeOf(card: PageCard): CardSize = cards.firstOrNull { it.card == card }?.size ?: card.standardSize
 
     /** Order and sizes alone, which is what [text] says. */
@@ -108,8 +105,8 @@ data class CardLayout(
          * Reads [text]. A card that is missing in it, because it is newer than the stored layout,
          * comes behind the card it stands behind in the standard order.
          */
-        fun of(text: String?, showsWaves: Boolean = true, waveForm: WaveForm = WaveForm.ORIGINAL): CardLayout {
-            if (text.isNullOrBlank()) return CardLayout(showsWaves = showsWaves, waveForm = waveForm)
+        fun of(text: String?, showsWaves: Boolean = true): CardLayout {
+            if (text.isNullOrBlank()) return CardLayout(showsWaves = showsWaves)
             val cards = mutableListOf<SizedCard>()
             val unknown = mutableListOf<Pair<String, String?>>()
             var before: String? = null
@@ -128,7 +125,7 @@ data class CardLayout(
                 val previous = PageCard.entries.getOrNull(index - 1)
                 cards.add(cards.indexOfFirst { it.card == previous } + 1, SizedCard(card))
             }
-            return CardLayout(cards, showsWaves, waveForm, unknown)
+            return CardLayout(cards, showsWaves, unknown)
         }
 
         private fun idOf(entry: String): String = entry.substringBefore(':')

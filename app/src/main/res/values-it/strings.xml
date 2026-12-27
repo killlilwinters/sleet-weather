@@ -391,9 +391,6 @@
 
     <string name="card_wave_height">ALTEZZA DELLE ONDE</string>
     <string name="waves_switch">Mostra vicino al mare</string>
-    <string name="waves_form">Stile della scheda</string>
-    <string name="waves_form_original">Semplice</string>
-    <string name="waves_form_water">Acqua</string>
     <string name="waves_place_off">Disattivata in tutte le città.</string>
     <string name="waves_place_inland">Non c\'è mare vicino a questa città. La scheda appare sulla costa.</string>
     <string name="waves_place_no_reading">Ora non c\'è l\'altezza delle onde. La scheda tornerà da sola.</string>
@@ -480,6 +477,8 @@
     <string name="settings_gravity_summary">Pioggia e neve cadono dal lato verso cui inclini il telefono. Tienilo sopra di te e arriveranno sullo schermo.</string>
     <string name="settings_compass_title">Effetti bussola</string>
     <string name="settings_compass_summary">Pioggia, neve e nebbia sono intorno a te e il telefono è la tua finestra. Girati, mettiti controvento o cammina.</string>
+    <string name="settings_water_title">Acqua in movimento</string>
+    <string name="settings_water_summary">La scheda delle onde si riempie d\'acqua che si muove con il telefono.</string>
     <string name="settings_section_appearance">Aspetto</string>
     <string name="settings_preview_cd">Anteprima del vetro</string>
     <string name="settings_preview_title">Anteprima</string>

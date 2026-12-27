@@ -355,6 +355,28 @@ class WaterTankTest {
     }
 
     @Test
+    fun `a card that rested has not been carried to the place it tells first`() {
+        val place = WaterPlace()
+        fun assertCarried(x: Float, y: Float) {
+            assertEquals(x, place.carriedX, 0f)
+            assertEquals(y, place.carriedY, 0f)
+            assertEquals(0f, place.left, 0f)
+        }
+        // Lying on the page it knows of no place, and the board tells it when the cards begin to be arranged
+        place.follow(0f, 0f, 100f, 80f, isOnBoard = false)
+        place.follow(116f, 500f, 100f, 80f)
+        assertCarried(0f, 0f)
+        place.follow(126f, 480f, 100f, 80f)
+        assertCarried(10f, -20f)
+        // Back at rest it stands where it was put, and other cards may have moved it before the next time
+        place.follow(126f, 480f, 100f, 80f, isOnBoard = false)
+        place.follow(126f, 616f, 100f, 80f)
+        assertCarried(10f, -20f)
+        place.follow(126f, 626f, 100f, 80f)
+        assertCarried(10f, -10f)
+    }
+
+    @Test
     fun `a tank finds its card when that has another size than it was made for`() {
         val sea = sea(1f, SMALL, SMALL)
         val card = Card(width = WIDTH, height = HEIGHT)

@@ -390,9 +390,6 @@
 
     <string name="card_wave_height">DALGA YÜKSEKLİĞİ</string>
     <string name="waves_switch">Deniz kıyısında göster</string>
-    <string name="waves_form">Kart görünümü</string>
-    <string name="waves_form_original">Sade</string>
-    <string name="waves_form_water">Su</string>
     <string name="waves_place_off">Tüm şehirlerde kapalı.</string>
     <string name="waves_place_inland">Bu şehrin yakınında deniz yok. Kart kıyıda görünür.</string>
     <string name="waves_place_no_reading">Şu anda dalga yüksekliği yok. Kart kendiliğinden geri gelir.</string>
@@ -479,6 +476,8 @@
     <string name="settings_gravity_summary">Yağmur ve kar, telefonu eğdiğiniz yöne düşer. Telefonu başınızın üzerinde tutarsanız ekrana düşerler.</string>
     <string name="settings_compass_title">Pusula efektleri</string>
     <string name="settings_compass_summary">Yağmur, kar ve sis çevrenizi sarar, telefon da pencereniz olur. Dönün, rüzgâra karşı durun ya da ona doğru yürüyün.</string>
+    <string name="settings_water_title">Hareketli su</string>
+    <string name="settings_water_summary">Dalga kartı, telefonunuzla birlikte hareket eden suyla dolar.</string>
     <string name="settings_section_appearance">Görünüm</string>
     <string name="settings_preview_cd">Cam önizlemesi</string>
     <string name="settings_preview_title">Önizleme</string>

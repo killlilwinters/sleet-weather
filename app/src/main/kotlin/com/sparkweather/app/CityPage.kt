@@ -47,7 +47,6 @@ import com.sparkweather.core.model.PageCard
 import com.sparkweather.core.model.SampleWeatherData
 import com.sparkweather.core.model.SavedLocation
 import com.sparkweather.core.model.SizedCard
-import com.sparkweather.core.model.WaveForm
 import com.sparkweather.core.model.WeatherCondition
 import com.sparkweather.core.model.WeatherMapLayer
 import com.sparkweather.core.model.WeatherSceneState
@@ -84,7 +83,6 @@ internal fun CityPage(
     overscroll: OverscrollEffect?,
     onArrange: (cards: List<SizedCard>, moved: PageCard) -> Unit,
     onShowWaves: (Boolean) -> Unit,
-    onWaveForm: (WaveForm) -> Unit,
     sceneOf: (WeatherSnapshot) -> WeatherSceneState,
     onSelectTab: (ForecastTab) -> Unit,
     onOpenDetail: (DetailRequest) -> Unit,
@@ -113,7 +111,7 @@ internal fun CityPage(
     SideEffect {
         board.viewTop = { pinLine.linePx }
         board.viewBottom = { dockTop }
-        board[PageCard.WAVES].sizes = if (content.hasWater) PageCard.WAVES.sizes else listOf(PageCard.WAVES.standardSize)
+        board[PageCard.WAVES].sizes = if (content.hasWaveCard) PageCard.WAVES.sizes else listOf(PageCard.WAVES.standardSize)
         // Somebody sees it only on a page in view that is not still being put together
         board.update(if (board.isEditing) content.rowsToArrange else content.rows, moves = assembly.isComplete && assembly.isSeen)
     }
@@ -207,11 +205,11 @@ internal fun CityPage(
                             PageCard.WAVES -> WaveHeightCard(
                                 waves = snapshot.waves,
                                 state = content.waveCard,
-                                form = content.cards.waveForm,
+                                form = prefs.waveForm,
                                 units = units,
                                 scene = { remember(snapshot, sceneOf) { sceneOf(snapshot) } },
                                 seed = location.id.hashCode(),
-                                switches = if (board.isEditing) WaveCardSwitches(onShowWaves, onWaveForm) else null,
+                                onShow = onShowWaves.takeIf { board.isEditing },
                                 onOpen = { onOpenDetail(DetailRequest(DetailMetric.WAVES)) }
                             )
                             else -> MetricPageCard(

@@ -391,9 +391,6 @@
 
     <string name="card_wave_height">ALTURA DAS ONDAS</string>
     <string name="waves_switch">Mostrar perto do mar</string>
-    <string name="waves_form">Estilo do cartão</string>
-    <string name="waves_form_original">Simples</string>
-    <string name="waves_form_water">Água</string>
     <string name="waves_place_off">Desativado em todas as cidades.</string>
     <string name="waves_place_inland">Não há mar perto desta cidade. O cartão aparece no litoral.</string>
     <string name="waves_place_no_reading">Sem altura das ondas agora. O cartão volta sozinho.</string>
@@ -480,6 +477,8 @@
     <string name="settings_gravity_summary">A chuva e a neve caem para o lado para onde inclina o telefone. Segure-o por cima de si e elas caem no ecrã.</string>
     <string name="settings_compass_title">Efeitos de bússola</string>
     <string name="settings_compass_summary">A chuva, a neve e o nevoeiro estão à sua volta, e o telefone é a sua janela. Rode, fique de frente para o vento ou caminhe contra ele.</string>
+    <string name="settings_water_title">Água em movimento</string>
+    <string name="settings_water_summary">O cartão das ondas enche-se de água que se move com o telefone.</string>
     <string name="settings_section_appearance">Aspeto</string>
     <string name="settings_preview_cd">Exemplo do vidro</string>
     <string name="settings_preview_title">Exemplo</string>

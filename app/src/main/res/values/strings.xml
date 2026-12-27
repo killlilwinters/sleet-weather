@@ -397,10 +397,6 @@
     <string name="card_wave_height">WAVE HEIGHT</string>
     <!-- Beside a switch, while the cards are arranged. The card is in every city that has waves just now -->
     <string name="waves_switch">Show by the sea</string>
-    <!-- The two forms of the wave card, chosen on it while the cards are arranged: the first is read to who cannot see, the others stand in a narrow selector. "Water" is a card filled with moving water -->
-    <string name="waves_form">Card style</string>
-    <string name="waves_form_original">Simple</string>
-    <string name="waves_form_water">Water</string>
     <!-- In the empty place of the wave card, while the cards are arranged -->
     <string name="waves_place_off">Turned off in all cities.</string>
     <string name="waves_place_inland">No sea near this city. The card appears by the coast.</string>
@@ -491,6 +487,8 @@
     <string name="settings_gravity_summary">Rain and snow fall the way you tilt the phone. Hold it above you and they land on the screen.</string>
     <string name="settings_compass_title">Compass Effects</string>
     <string name="settings_compass_summary">Rain, snow, and fog are all around you, and the phone is your window. Turn, face the wind, or walk into it.</string>
+    <string name="settings_water_title">Moving Water</string>
+    <string name="settings_water_summary">The wave card is filled with water that moves with your phone.</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_preview_cd">Glass preview</string>
     <string name="settings_preview_title">Preview</string>

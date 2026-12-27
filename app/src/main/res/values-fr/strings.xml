@@ -391,9 +391,6 @@
 
     <string name="card_wave_height">HAUTEUR DES VAGUES</string>
     <string name="waves_switch">Afficher en bord de mer</string>
-    <string name="waves_form">Style de la carte</string>
-    <string name="waves_form_original">Simple</string>
-    <string name="waves_form_water">Eau</string>
     <string name="waves_place_off">Désactivée dans toutes les villes.</string>
     <string name="waves_place_inland">Pas de mer près de cette ville. La carte apparaît sur la côte.</string>
     <string name="waves_place_no_reading">Pas de hauteur de vagues pour l’instant. La carte reviendra d’elle-même.</string>
@@ -480,6 +477,8 @@
     <string name="settings_gravity_summary">La pluie et la neige suivent l’inclinaison du téléphone. Tenez-le au-dessus de vous et elles tombent sur l’écran.</string>
     <string name="settings_compass_title">Effets de boussole</string>
     <string name="settings_compass_summary">La pluie, la neige et le brouillard vous entourent, et le téléphone est votre fenêtre. Tournez-vous, faites face au vent ou marchez vers lui.</string>
+    <string name="settings_water_title">Eau en mouvement</string>
+    <string name="settings_water_summary">La carte des vagues se remplit d’eau qui bouge avec votre téléphone.</string>
     <string name="settings_section_appearance">Apparence</string>
     <string name="settings_preview_cd">Aperçu du verre</string>
     <string name="settings_preview_title">Aperçu</string>

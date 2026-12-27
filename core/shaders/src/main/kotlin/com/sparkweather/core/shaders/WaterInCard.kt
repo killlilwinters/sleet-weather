@@ -208,7 +208,8 @@ internal class WaterView(seed: Int, private val frame: GlassCardFrame?) {
         val card = Snapshot.withoutReadObservation { shape }
         place.follow(
             (onBoard.x + cell) / density, (onBoard.y + cell) / density,
-            (card.width - 2 * cell) / density, (card.height - 2 * cell) / density
+            (card.width - 2 * cell) / density, (card.height - 2 * cell) / density,
+            isOnBoard = frame?.isLive == true
         )
     }
 
@@ -246,6 +247,15 @@ internal class WaterView(seed: Int, private val frame: GlassCardFrame?) {
                 BESIDE -> if (picture == null) {
                     goAhead()
                     standStill()
+                }
+                // Nor does one that got its water while something covered it, as the settings do. A page on
+                // its way is there sooner than this
+                REST -> {
+                    delay(COVERED_AFTER_MS)
+                    if (picture == null && isOnPage) {
+                        goAhead(after = 0L)
+                        standStill()
+                    }
                 }
             }
         }
@@ -286,8 +296,8 @@ internal class WaterView(seed: Int, private val frame: GlassCardFrame?) {
     }
 
     /** While the card is still further down the page its sea gets going, so that it is not calm at first. */
-    private suspend fun goAhead() {
-        delay(AHEAD_AFTER_MS)
+    private suspend fun goAhead(after: Long = AHEAD_AFTER_MS) {
+        delay(after)
         while (aheadS < AHEAD_S) {
             if (!isBusy) {
                 ask(AHEAD_STEPS, 0f, 1f, isPictured = false)
@@ -369,6 +379,7 @@ internal class WaterView(seed: Int, private val frame: GlassCardFrame?) {
 
         /** A page has other things to do at first. */
         const val AHEAD_AFTER_MS = 1200L
+        const val COVERED_AFTER_MS = 500L
         const val AHEAD_S = 3f
         const val AHEAD_STEPS = 12
         const val AHEAD_EVERY_MS = 60L
