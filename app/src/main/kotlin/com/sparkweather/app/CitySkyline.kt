@@ -27,7 +27,11 @@ internal data class CitySkyline(val landmark: Landmark?, val seed: Int = 0) {
         Landmark.ZHYTOMYR, Landmark.CHERNIVTSI, Landmark.RIVNE,
         Landmark.IVANOFRANKIVSK, Landmark.KROPYVNYTSKYI, Landmark.KREMENCHUK,
         Landmark.UZHHOROD, Landmark.BELFAST, Landmark.CARDIFF,
-        Landmark.LEEDS, Landmark.MANCHESTER, Landmark.NOTTINGHAM -> true
+        Landmark.LEEDS, Landmark.MANCHESTER, Landmark.NOTTINGHAM,
+        Landmark.CHICAGO, Landmark.HOUSTON, Landmark.WASHINGTON_DC,
+        Landmark.PHOENIX, Landmark.BOSTON, Landmark.DETROIT,
+        Landmark.MINNEAPOLIS, Landmark.TAMPA, Landmark.BALTIMORE,
+        Landmark.CHARLOTTE, Landmark.SAN_ANTONIO -> true
         null -> seed and 2 != 0
         else -> false
     }
@@ -39,7 +43,12 @@ internal data class CitySkyline(val landmark: Landmark?, val seed: Int = 0) {
         Landmark.LODZ, Landmark.KATOWICE, Landmark.FRANKFURT_AM_MAIN,
         Landmark.DUSSELDORF, Landmark.LEIPZIG, Landmark.DNIPRO,
         Landmark.DONETSK, Landmark.BIRMINGHAM, Landmark.LIVERPOOL,
-        Landmark.MANCHESTER -> true
+        Landmark.MANCHESTER, Landmark.CHICAGO, Landmark.DALLAS,
+        Landmark.HOUSTON, Landmark.PHILADELPHIA, Landmark.MIAMI,
+        Landmark.ATLANTA, Landmark.BOSTON, Landmark.DETROIT,
+        Landmark.SEATTLE, Landmark.MINNEAPOLIS, Landmark.ST_LOUIS,
+        Landmark.BALTIMORE, Landmark.CHARLOTTE, Landmark.SAN_ANTONIO,
+        Landmark.PORTLAND -> true
         null -> seed and 1 == 0
         else -> false
     }

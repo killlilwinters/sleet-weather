@@ -66,7 +66,8 @@ Swipe across your saved cities and the sky transforms in stages with your finger
 - **France** — Bordeaux, Lille, Lyon, Marseille, Montpellier, Nantes, Nice, Paris, Reims, Rennes, Strasbourg, Toulouse.
 - **Ukraine** — Bila Tserkva, Cherkasy, Chernihiv, Chernivtsi, Dnipro, Donetsk, Horlivka, Ivano-Frankivsk, Kamianske, Kharkiv, Kherson, Khmelnytskyi, Kremenchuk, Kropyvnytskyi, Kryvyi Rih, Kyiv, Luhansk, Lutsk, Lviv, Makiivka, Mariupol, Mykolaiv, Odesa, Poltava, Rivne, Sevastopol, Simferopol, Sumy, Ternopil, Uzhhorod, Vinnytsia, Zaporizhzhia, Zhytomyr.
 - **United Kingdom** — Belfast, Birmingham, Bristol, Cardiff, Edinburgh, Glasgow, Leeds, Liverpool, London, Manchester, Newcastle upon Tyne, Nottingham, Sheffield.
-- **Other cities** — Los Angeles, New York, Osaka, Reykjavík, Rio de Janeiro, San Francisco, Seoul, Shanghai, Sydney, Tokyo, Varna.
+- **United States** — Atlanta, Baltimore, Boston, Charlotte, Chicago, Dallas, Denver, Detroit, Houston, Los Angeles, Miami, Minneapolis, New York, Orlando, Philadelphia, Phoenix, Portland, Riverside, San Antonio, San Diego, San Francisco, Seattle, St. Louis, Tampa, Washington, DC.
+- **Other cities** — Osaka, Reykjavík, Rio de Janeiro, Seoul, Shanghai, Sydney, Tokyo, Varna.
 
 City center coordinates adapted from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 

@@ -113,7 +113,29 @@ internal enum class Landmark(val latitude: Double, val longitude: Double, val ra
     MANCHESTER(53.481, -2.237, 10),
     NEWCASTLE_UPON_TYNE(54.973, -1.614, 9),
     NOTTINGHAM(52.954, -1.15, 9),
-    SHEFFIELD(53.383, -1.466, 8);
+    SHEFFIELD(53.383, -1.466, 8),
+    CHICAGO(41.85, -87.65, 12),
+    DALLAS(32.783, -96.807, 12),
+    HOUSTON(29.763, -95.363, 12),
+    WASHINGTON_DC(38.895, -77.036, 8),
+    PHILADELPHIA(39.952, -75.164, 11),
+    MIAMI(25.774, -80.194, 10),
+    ATLANTA(33.749, -84.388, 11),
+    PHOENIX(33.448, -112.074, 9),
+    BOSTON(42.358, -71.06, 11),
+    RIVERSIDE(33.953, -117.396, 8),
+    DETROIT(42.331, -83.046, 11),
+    SEATTLE(47.606, -122.332, 12),
+    MINNEAPOLIS(44.98, -93.264, 11),
+    SAN_DIEGO(32.716, -117.165, 9),
+    TAMPA(27.948, -82.458, 8),
+    DENVER(39.739, -104.985, 9),
+    ST_LOUIS(38.627, -90.198, 12),
+    BALTIMORE(39.29, -76.612, 10),
+    ORLANDO(28.538, -81.379, 9),
+    CHARLOTTE(35.227, -80.843, 11),
+    SAN_ANTONIO(29.424, -98.494, 10),
+    PORTLAND(45.523, -122.676, 10);
 
     companion object {
         // A saved city's coordinates mark its centre, not an arbitrary GPS fix in its suburbs.
@@ -311,6 +333,28 @@ internal val Landmark.rows: List<String> get() = when (this) {
     Landmark.NEWCASTLE_UPON_TYNE -> NewcastleuponTyneArt.rows
     Landmark.NOTTINGHAM -> NottinghamArt.rows
     Landmark.SHEFFIELD -> SheffieldArt.rows
+    Landmark.CHICAGO -> ChicagoArt.rows
+    Landmark.DALLAS -> DallasArt.rows
+    Landmark.HOUSTON -> HoustonArt.rows
+    Landmark.WASHINGTON_DC -> WashingtonDCArt.rows
+    Landmark.PHILADELPHIA -> PhiladelphiaArt.rows
+    Landmark.MIAMI -> MiamiArt.rows
+    Landmark.ATLANTA -> AtlantaArt.rows
+    Landmark.PHOENIX -> PhoenixArt.rows
+    Landmark.BOSTON -> BostonArt.rows
+    Landmark.RIVERSIDE -> RiversideArt.rows
+    Landmark.DETROIT -> DetroitArt.rows
+    Landmark.SEATTLE -> SeattleArt.rows
+    Landmark.MINNEAPOLIS -> MinneapolisArt.rows
+    Landmark.SAN_DIEGO -> SanDiegoArt.rows
+    Landmark.TAMPA -> TampaArt.rows
+    Landmark.DENVER -> DenverArt.rows
+    Landmark.ST_LOUIS -> StLouisArt.rows
+    Landmark.BALTIMORE -> BaltimoreArt.rows
+    Landmark.ORLANDO -> OrlandoArt.rows
+    Landmark.CHARLOTTE -> CharlotteArt.rows
+    Landmark.SAN_ANTONIO -> SanAntonioArt.rows
+    Landmark.PORTLAND -> PortlandArt.rows
 }
 
 /** Backlit stone, copper and windows. Distant buildings pick up some of the real sky behind them. */
