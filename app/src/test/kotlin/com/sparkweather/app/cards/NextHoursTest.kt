@@ -3,6 +3,7 @@ package com.sparkweather.app.cards
 import com.sparkweather.app.Pollutant
 import com.sparkweather.app.TestAppStrings
 import com.sparkweather.app.detail.UnitFormat
+import com.sparkweather.app.tokyo
 import com.sparkweather.core.model.DefaultLocations
 import com.sparkweather.core.model.HourlyForecastItem
 import com.sparkweather.core.model.HourlyIconKind

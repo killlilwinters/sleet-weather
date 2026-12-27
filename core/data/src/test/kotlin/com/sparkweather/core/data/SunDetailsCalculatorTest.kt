@@ -1,6 +1,5 @@
 package com.sparkweather.core.data
 
-import com.sparkweather.core.model.DefaultLocations
 import com.sparkweather.core.model.SunDayState
 import com.sparkweather.core.model.SunDetails
 import org.junit.Assert.assertEquals
