@@ -43,13 +43,18 @@ class DeviceLocationProvider(context: Context) {
         return coarse || fine
     }
 
+    /** False while the location is off for the whole phone. */
+    fun isPhoneLocating(): Boolean =
+        appContext.getSystemService(LocationManager::class.java)?.isLocationEnabled == true
+
+    /** [waitMs] is how long Android gets to find the place anew, before the last one it knows has to do. */
     @SuppressLint("MissingPermission")
-    suspend fun fetchCurrentLocation(): SavedLocation? {
+    suspend fun fetchCurrentLocation(waitMs: Long): SavedLocation? {
         if (!hasLocationPermission()) return null
         val manager = appContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             ?: return null
 
-        val loc = withTimeoutOrNull(3500L) {
+        val loc = withTimeoutOrNull(waitMs) {
             requestFromProvider(manager, LocationManager.FUSED_PROVIDER)
                 ?: requestFromProvider(manager, LocationManager.NETWORK_PROVIDER)
         } ?: lastKnownFallback(manager) ?: return null

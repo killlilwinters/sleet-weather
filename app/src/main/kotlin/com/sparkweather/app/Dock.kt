@@ -44,10 +44,11 @@ internal object Dock {
         return first until first + max
     }
 
-    /** One page is a round button with just the arrow; every other page makes it longer. */
-    fun pagesWidth(dots: Int): Dp = (Ends * 2 + Arrow + (Slot + SlotGap) * dots).coerceAtLeast(Height)
+    /** One page is a round button with just the arrow, or its dot; every other page makes it longer. */
+    fun pagesWidth(dots: Int, hasArrow: Boolean = true): Dp =
+        (Ends * 2 + (Slot + SlotGap) * dots + if (hasArrow) Arrow else -SlotGap).coerceAtLeast(Height)
 
-    /** Dots of [locations]; the arrow stands for the user's own place, and is what a tap goes to. */
+    /** Dots of [locations]; the arrow stands for the user's own place, and is there only with the location on. */
     @Composable
     fun Pages(locations: List<SavedLocation>, currentPage: Int) {
         val increaseContrast = LocalAccessibilityStyle.current.increaseContrast
@@ -60,8 +61,10 @@ internal object Dock {
             horizontalArrangement = Arrangement.spacedBy(SlotGap),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val isHome = locations.getOrNull(currentPage)?.isCurrentLocation ?: true
-            PixelTinyIcon(type = "nav", tint = tint(isHome), modifier = Modifier.size(Arrow))
+            if (locations.any { it.isCurrentLocation }) {
+                val isHome = locations.getOrNull(currentPage)?.isCurrentLocation ?: true
+                PixelTinyIcon(type = "nav", tint = tint(isHome), modifier = Modifier.size(Arrow))
+            }
             shownPages(locations.size, currentPage).forEach { index ->
                 if (locations[index].isCurrentLocation) return@forEach
                 Box(Modifier.size(Slot), contentAlignment = Alignment.Center) {
@@ -74,7 +77,10 @@ internal object Dock {
 
     /** Width of the glass that holds [Pages]. */
     fun pagesWidth(locations: List<SavedLocation>, currentPage: Int): Dp =
-        pagesWidth(shownPages(locations.size, currentPage).count { !locations[it].isCurrentLocation })
+        pagesWidth(
+            dots = shownPages(locations.size, currentPage).count { !locations[it].isCurrentLocation },
+            hasArrow = locations.any { it.isCurrentLocation }
+        )
 }
 
 /** The data credits under the last city. */

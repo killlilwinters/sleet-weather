@@ -18,6 +18,9 @@ class DockTest {
     fun onePageIsARoundButton() {
         assertEquals(Dock.Height, Dock.pagesWidth(0))
         assertTrue(Dock.pagesWidth(1) > Dock.Height)
+        // Without a location a city has nothing but its dot
+        assertEquals(Dock.Height, Dock.pagesWidth(1, hasArrow = false))
+        assertTrue(Dock.pagesWidth(3, hasArrow = false) < Dock.pagesWidth(2))
     }
 
     @Test

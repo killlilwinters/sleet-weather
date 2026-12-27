@@ -350,9 +350,11 @@ internal fun AppStrings.displayHourLabel(canonical: String): String =
 
 internal fun AppStrings.displayLocationName(location: SavedLocation): String =
     when {
-        !location.isCurrentLocation -> location.name
-        location.name == DefaultLocations.UNNAMED -> get(R.string.my_location)
-        location.name == DefaultLocations.losAngeles.name -> get(R.string.default_city)
+        !location.isLocated -> get(R.string.my_location)
+        location.isCurrentLocation && location.name == DefaultLocations.UNNAMED -> get(R.string.my_location)
+        // Spark has put it there, and not the search, which has it in the user's language
+        location.id == DefaultLocations.defaultCity.id && location.name == DefaultLocations.defaultCity.name ->
+            get(R.string.default_city)
         else -> location.name
     }
 

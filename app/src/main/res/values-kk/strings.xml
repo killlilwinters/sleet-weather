@@ -30,7 +30,7 @@
     <string name="action_try_again">Қайта көру</string>
     <string name="state_loading">Жүктелуде…</string>
     <string name="state_updating">Жаңартылуда</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">Лос-Анджелес</string>
     <string name="my_location">Менің орным</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -282,8 +282,12 @@
     <string name="status_demo_preview">Демо · %1$s  ·  Lab ішінен Live түймесін түртіңіз</string>
     <string name="status_saved_forecast">Сақталған болжам көрсетілген (%1$s).</string>
 
+    <string name="location_searching">Орныңыз ізделуде…</string>
+    <string name="location_phone_off">Телефонда геолокация өшірулі</string>
+
     <string name="dock_weather_map_cd">Ауа райы картасы</string>
     <string name="dock_pages_cd">Қала: %1$d, барлығы %2$d, %3$s. Менің орным және жаңарту</string>
+    <string name="dock_pages_no_location_cd">Қала: %1$d, барлығы %2$d, %3$s. Бірінші қала және жаңарту</string>
     <string name="dock_your_cities_cd">Қалаларыңыз</string>
 
     <string name="footer_report_issue_title">Ақау туралы хабарлау</string>
@@ -431,6 +435,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Баптаулар</string>
+    <string name="settings_location_title">Геолокация</string>
+    <string name="settings_location_summary">Сіз тұрған жердің ауа райын көрсетеді.</string>
+    <string name="settings_location_blocked">Android параметрлерінде Spark үшін геолокация өшірілген. Қосу үшін мына жерді ашыңыз: Параметрлер &gt; Қолданбалар &gt; Spark &gt; Рұқсаттар &gt; Локация.</string>
+    <string name="settings_location_phone_off">Геолокация бүкіл телефонда өшірілген. Қосу үшін мына жерді ашыңыз: Параметрлер &gt; Локация.</string>
+    <string name="settings_location_open">Параметрлерді ашу</string>
     <string name="settings_easier_text_title">Оқуға жеңіл мәтін</string>
     <string name="settings_easier_text_summary">Ұсақ мәтін кәдімгі қаріппен жазылады. Тақырыптар пиксельді күйінде қалады.</string>
     <string name="settings_hdr_title">HDR (эксперименттік)</string>

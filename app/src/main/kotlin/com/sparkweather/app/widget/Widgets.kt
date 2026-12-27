@@ -157,7 +157,7 @@ internal object Widgets {
         val locations = WeatherCacheDatabase.get(context).getSavedLocations()
         val store = WidgetStore(context)
         return idsWithForecast(context).any { id ->
-            val location = locations.firstOrNull { it.id == store.locationId(id) } ?: return@any false
+            val location = locations.firstOrNull { it.id == store.locationId(id) && it.isLocated } ?: return@any false
             val snapshot = WeatherCacheDatabase.get(context).getSnapshot(location.id)
             snapshot == null || snapshot.location.isAwayFrom(location)
         }
@@ -175,7 +175,7 @@ internal object Widgets {
         val cityId = WidgetStore(context).locationId(id)
         val location = locations.firstOrNull { it.id == cityId }
         val content = content(context, cityId, location, strings)
-        val click = if (location == null) configureIntent(context, id) else openAppIntent(context, id, location.id)
+        val click = if (cityId == null || isGone(cityId, location)) configureIntent(context, id) else openAppIntent(context, id, cityId)
         val description = describeWidget(content, units)
         val density = context.resources.displayMetrics.density
         val cellPx = density.roundToInt().coerceAtLeast(2)
@@ -232,8 +232,9 @@ internal object Widgets {
         val problem = problem(context, cityId, location, strings)
         val subject = problem?.let { WidgetSubject.Message(it.title, it.detail) } ?: studio.subject(kind, items, checkNotNull(location))
         // A widget of the sea in a city without one is set up anew, not opened
-        val isMisplaced = location == null || subject is WidgetSubject.Message && kind == WidgetKind.WAVES && problem == null && studio.isInland(location)
-        val click = if (isMisplaced) configureIntent(context, id) else openAppIntent(context, id, checkNotNull(location).id)
+        val isMisplaced = isGone(cityId, location) ||
+            subject is WidgetSubject.Message && kind == WidgetKind.WAVES && problem == null && studio.isInland(checkNotNull(location))
+        val click = if (isMisplaced) configureIntent(context, id) else openAppIntent(context, id, checkNotNull(cityId))
         val options = manager.getAppWidgetOptions(id)
         val sizes = sizes(options)
         fun views(moving: Map<SizeF, WidgetStudio.Making> = emptyMap()): RemoteViews {
@@ -365,20 +366,23 @@ internal object Widgets {
         if (cityId == null) {
             return WidgetContent.Message(strings.get(R.string.widget_app_name), strings.get(R.string.widget_choose_city))
         }
-        if (location == null) {
+        if (isGone(cityId, location)) {
             return WidgetContent.Message(strings.get(R.string.widget_city_removed), strings.get(R.string.widget_choose_another))
         }
-        // Without permission the seeded entry was never located, so it is not where the user is.
-        val neverLocated = location.latitude == DefaultLocations.losAngeles.latitude &&
-            location.longitude == DefaultLocations.losAngeles.longitude
-        if (location.isCurrentLocation && neverLocated && !DeviceLocationProvider(context).hasLocationPermission()) {
+        if (location?.isLocated == true) return null
+        // With the location off there is no such place in the list
+        if (location == null || !DeviceLocationProvider(context).hasLocationPermission()) {
             return WidgetContent.Message(
                 strings.get(R.string.widget_location_off),
                 strings.get(R.string.widget_location_off_detail)
             )
         }
-        return null
+        return WidgetContent.Message(strings.displayLocationName(location), strings.get(R.string.widget_no_data_detail))
     }
+
+    /** Whether the user has removed the city. "My Location" only goes with the location, and may come back. */
+    private fun isGone(cityId: String?, location: SavedLocation?): Boolean =
+        location == null && cityId != DefaultLocations.MY_LOCATION_ID
 
     private fun openAppIntent(context: Context, widgetId: Int, locationId: String): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)

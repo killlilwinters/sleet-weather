@@ -43,7 +43,7 @@ data class SavedLocation(
     /** 0 if the search does not know it. Null in places saved by older versions, and for where the phone is. */
     val population: Int? = null
 ) {
-    /** False for "My Location" until the phone has been located: then it is only a stand-in. */
+    /** False for "My Location" until the phone has been located: then it is nowhere, and has no weather. */
     val isLocated: Boolean
         get() = !isCurrentLocation ||
             latitude != DefaultLocations.losAngeles.latitude || longitude != DefaultLocations.losAngeles.longitude
@@ -243,7 +243,10 @@ object DefaultLocations {
     /** The name of the phone's place when Android has none for it. Shown translated. */
     const val UNNAMED = "My Location"
 
-    /** Stands in for the user's own place until the phone has been located. */
+    /**
+     * "My Location" before the phone has been located. It is stored like this since the first version, but
+     * never shown as Los Angeles: see [SavedLocation.isLocated] and, for the city itself, [defaultCity].
+     */
     val losAngeles = SavedLocation(
         id = MY_LOCATION_ID,
         name = "Los Angeles",
@@ -255,6 +258,9 @@ object DefaultLocations {
         isCurrentLocation = true,
         sortOrder = 0
     )
+
+    /** What there is without a location and without any other city. A city like any other, with the search's id. */
+    val defaultCity = losAngeles.copy(id = "geo_5368361", isCurrentLocation = false, population = 3_820_914)
 
     val kyiv = SavedLocation(
         id = "kyiv_ua",

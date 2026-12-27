@@ -30,7 +30,7 @@
     <string name="action_try_again">Riprova</string>
     <string name="state_loading">Caricamento…</string>
     <string name="state_updating">Aggiornamento</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">Los Angeles</string>
     <string name="my_location">La mia posizione</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -283,8 +283,12 @@
     <string name="status_demo_preview">Demo · %1$s  ·  Tocca Live nel Lab</string>
     <string name="status_saved_forecast">Stai vedendo le previsioni salvate (%1$s).</string>
 
+    <string name="location_searching">Ricerca della posizione…</string>
+    <string name="location_phone_off">Posizione disattivata sul telefono</string>
+
     <string name="dock_weather_map_cd">Mappa meteo</string>
     <string name="dock_pages_cd">Città %1$d di %2$d, %3$s. La mia posizione e aggiornamento</string>
+    <string name="dock_pages_no_location_cd">Città %1$d di %2$d, %3$s. Prima città e aggiornamento</string>
     <string name="dock_your_cities_cd">Le tue città</string>
 
     <string name="footer_report_issue_title">Segnala un problema</string>
@@ -432,6 +436,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Impostazioni</string>
+    <string name="settings_location_title">Posizione</string>
+    <string name="settings_location_summary">Mostra il meteo del luogo in cui ti trovi.</string>
+    <string name="settings_location_blocked">La posizione è disattivata per Spark nelle impostazioni di Android. Per attivarla, vai a Impostazioni &gt; App &gt; Spark &gt; Autorizzazioni &gt; Posizione.</string>
+    <string name="settings_location_phone_off">La posizione è disattivata per tutto il telefono. Per attivarla, vai a Impostazioni &gt; Posizione.</string>
+    <string name="settings_location_open">Apri impostazioni</string>
     <string name="settings_easier_text_title">Testo più leggibile</string>
     <string name="settings_easier_text_summary">Usa un carattere normale per i testi piccoli. I titoli restano in pixel.</string>
     <string name="settings_hdr_title">HDR (sperimentale)</string>

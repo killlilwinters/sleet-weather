@@ -30,7 +30,7 @@
     <string name="action_try_again">Повторить попытку</string>
     <string name="state_loading">Загрузка…</string>
     <string name="state_updating">Обновление</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">Лос-Анджелес</string>
     <string name="my_location">Моё место</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -284,8 +284,12 @@
     <string name="status_demo_preview">Демо · %1$s  ·  Нажмите Live в Lab</string>
     <string name="status_saved_forecast">Показан сохранённый прогноз (%1$s).</string>
 
+    <string name="location_searching">Ищем ваше место…</string>
+    <string name="location_phone_off">Геолокация на телефоне выключена</string>
+
     <string name="dock_weather_map_cd">Карта погоды</string>
     <string name="dock_pages_cd">Город %1$d из %2$d, %3$s. Моё место и обновление</string>
+    <string name="dock_pages_no_location_cd">Город %1$d из %2$d, %3$s. Первый город и обновление</string>
     <string name="dock_your_cities_cd">Ваши города</string>
 
     <string name="footer_report_issue_title">Сообщить о проблеме</string>
@@ -433,6 +437,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Настройки</string>
+    <string name="settings_location_title">Геолокация</string>
+    <string name="settings_location_summary">Показывает погоду там, где вы сейчас.</string>
+    <string name="settings_location_blocked">Геолокация для Spark выключена в настройках Android. Чтобы включить её, откройте Настройки &gt; Приложения &gt; Spark &gt; Разрешения &gt; Местоположение.</string>
+    <string name="settings_location_phone_off">Геолокация выключена на всём телефоне. Чтобы включить её, откройте Настройки &gt; Геолокация.</string>
+    <string name="settings_location_open">Открыть настройки</string>
     <string name="settings_easier_text_title">Удобочитаемый текст</string>
     <string name="settings_easier_text_summary">Обычный шрифт для мелкого текста. Заголовки остаются пиксельными.</string>
     <string name="settings_hdr_title">HDR (эксперимент)</string>
