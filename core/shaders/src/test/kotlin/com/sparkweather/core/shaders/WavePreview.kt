@@ -11,6 +11,8 @@ import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import org.junit.Assume.assumeTrue
@@ -19,7 +21,8 @@ import org.junit.Test
 /**
  * The water of the wave card without a phone: [WaveTank] as it runs in the app and [WaterPainter] in
  * place of its shader, in a card of each size and in one that is being resized, over the average color of
- * its frost. As on a phone, the water was ordered a frame before the card is where it is shown.
+ * its frost. As on a phone, the water was ordered a frame before the card is where it is shown, and the
+ * sky behind the card is seen through it where it is thin.
  *
  * Skipped unless WAVE_PREVIEW_OUT names a folder. It gets a sheet of pictures for each [Shot], or for
  * those whose name contains WAVE_PREVIEW_ONLY. WAVE_PREVIEW_PX is the Pixel Size in screen pixels.
@@ -40,6 +43,10 @@ class WavePreview {
         val every: Float = 0.4f,
         val count: Int = 6,
         val films: Float = 8f,
+        /** The top of the card on the screen, dp. */
+        val top: Float = 150f,
+        /** Water as under Reduce Transparency. */
+        val isOpaque: Boolean = false,
         /** The card on the page at each moment. */
         val card: Card.(seconds: Float) -> Unit = {},
         val hold: (seconds: Float, down: ScreenGravity.Down, push: ScreenGravity.Push) -> Unit = { _, _, _ -> }
@@ -56,6 +63,9 @@ class WavePreview {
         Shot("sunset", 2.5f, sunset),
         Shot("night", 2.5f, night),
         Shot("gray", 4f, gray),
+        Shot("sun-behind", 2.5f, sunset, top = 215f),
+        Shot("moon-behind", 2.5f, night, top = 40f),
+        Shot("moon-behind-opaque", 2.5f, night, top = 40f, isOpaque = true),
         Shot("tilt", 1f, day, from = 3.8f) { t, down, _ -> hold(down, lean = -20f * SkyMath.smoothstep(4f, 4.4f, t)) },
         Shot("swerve", 1f, day, from = 3.9f, every = 0.15f) { t, _, push -> push.x = if (t in 4f..4.22f) -1.2f else if (t in 4.22f..4.44f) 1.2f else 0f },
         Shot("shake", 1f, day, from = 3.9f, every = 0.25f) { t, _, push -> push.x = if (t in 4f..5.2f) 1.4f * sin((t - 4f) * 6f * PI.toFloat()) else 0f },
@@ -109,6 +119,10 @@ class WavePreview {
         private val light = WaterLight(shot.scene)
         private val disc = SkyFrame().apply { set(shot.scene) }.discX
         private val frost = frostOf(shot.scene)
+
+        // The sky of the whole screen, and where the card lies in it, in cells
+        private val skyColumns = cells(SCREEN_DP)
+        private val sky = StillSky.paint(shot.scene, StillSkyView(skyColumns, cells(2f * SCREEN_DP)))
         private val pull = WaterPull()
         private val down = ScreenGravity.Down()
         private val push = ScreenGravity.Push()
@@ -147,8 +161,11 @@ class WavePreview {
         fun picture(): BufferedImage {
             val columns = minOf(cells(card.width), painter.mostColumns)
             val rows = minOf(cells(card.height), painter.mostRows)
-            painter.frame(water.walls.cardLeft + card.left - ordered, card.height, columns, rows)
+            painter.frame(water.walls.cardLeft + place.left - ordered, card.height, columns, rows)
             painter.prepare(light, (disc * SCREEN_DP - card.left) / card.width, water.seconds)
+            val fromColumn = ((MARGIN_DP + card.left) / cell).roundToInt()
+            val fromRow = (shot.top / cell).roundToInt()
+            painter.behindCell = if (shot.isOpaque) null else { column, row -> sky[(fromRow + row) * skyColumns + min(fromColumn + column, skyColumns - 1)] }
             painter.paint(colors, lines)
             val image = BufferedImage(cells(FULL_DP) * px, cells(high) * px, BufferedImage.TYPE_INT_RGB)
             val left = (card.left * DENSITY).toInt()
@@ -216,6 +233,7 @@ class WavePreview {
         const val FULL_DP = 350f
         const val SQUARE_DP = 169f
         const val SCREEN_DP = 392f
+        const val MARGIN_DP = 21f
         const val GAP = 10
 
         /** Cells that a card can be pulled further than its largest size. */

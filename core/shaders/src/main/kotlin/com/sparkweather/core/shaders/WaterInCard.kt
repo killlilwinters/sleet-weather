@@ -34,6 +34,7 @@ import com.sparkweather.core.model.WeatherSceneState
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -50,7 +51,8 @@ val LocalWaterStage = staticCompositionLocalOf<WaterStage?> { null }
 /**
  * Water that fills the lower half of a glass card, with waves as high as [meters] coming in, under the
  * light of [scene]; see [WaveTank]. It runs to the side the phone is tilted to and splashes when it is
- * moved, and the sides of the card are its walls, wherever [LocalGlassCardFrame] has them.
+ * moved, and the sides of the card are its walls, wherever [LocalGlassCardFrame] has them. Where it is
+ * thin the sky behind the card shows through, bent by it, but not under Reduce Transparency.
  *
  * Lay it over the glass of a card, as large as the card is. It leaves the rim free and is cut by the
  * card itself. Behind the [words] in its upper left corner foam is not as bright.
@@ -104,12 +106,15 @@ fun WaterInCard(
     } else {
         LaunchedEffect(water, stage) { water.run(checkNotNull(stage)) }
     }
+    val clearTo = backdrop?.takeUnless { style.reduceTransparency }
+    val hdr = LocalHdrLight.current
+    if (clearTo != null) LaunchedEffect(water, clearTo) { water.readSky(clearTo) { hdr.skyTextures++ } }
     val shown = animateFloatAsState(if (water.isThere) 1f else 0f, tween(COMES_MS), label = "water")
     Spacer(
         modifier
             .onGloballyPositioned { water.place(it) }
             .graphicsLayer { alpha = shown.value }
-            .drawBehind { water.draw(this, drawing, pin) }
+            .drawBehind { water.draw(this, drawing, clearTo, pin) }
     )
 }
 
@@ -167,7 +172,7 @@ internal class WaterView(seed: Int, private val frame: GlassCardFrame?) {
     private var isBeside by mutableStateOf(false)
 
     // Where the card is on the screen, px
-    private var left = 0f
+    private var corner by mutableStateOf(Offset.Zero)
     private var window = IntSize(1, 1)
 
     /** The size of the card now. Still pictures wait for it to change. */
@@ -209,13 +214,25 @@ internal class WaterView(seed: Int, private val frame: GlassCardFrame?) {
 
     /** The card has its corner here on the screen now. */
     fun settle(corner: Offset, size: Size) {
-        left = corner.x
+        this.corner = corner
         shape = size
         follow()
         isOnPage = corner.x < window.width && corner.x + size.width > 0f
         val isInHeight = corner.y < window.height && corner.y + size.height > 0f
         isSeen = isOnPage && isInHeight
         isBeside = !isOnPage && isInHeight
+    }
+
+    /** Until cancelled: keeps the sky at hand while the card is seen. */
+    suspend fun readSky(from: LiquidGlassBackdropState, onKept: () -> Unit) = snapshotFlow { isSeen && isThere }.collectLatest { reads ->
+        if (!reads) return@collectLatest
+        from.readSky(true)
+        onKept()
+        try {
+            awaitCancellation()
+        } finally {
+            from.readSky(false)
+        }
     }
 
     suspend fun run(stage: WaterStage) {
@@ -306,7 +323,7 @@ internal class WaterView(seed: Int, private val frame: GlassCardFrame?) {
         order.density = density
         order.scene = scene
         order.place.foresee(place, SHOWN_AFTER_S)
-        order.screenLeft = left
+        order.screenLeft = Snapshot.withoutReadObservation { corner.x }
         order.cardWidth = Snapshot.withoutReadObservation { shape.width }.coerceAtLeast(1f)
         order.screenWidth = window.width.toFloat().coerceAtLeast(1f)
         order.isPictured = isPictured
@@ -322,7 +339,7 @@ internal class WaterView(seed: Int, private val frame: GlassCardFrame?) {
         isThere = true
     }
 
-    fun draw(scope: DrawScope, drawing: WaterDrawing, pin: CardPinState?) = with(scope) {
+    fun draw(scope: DrawScope, drawing: WaterDrawing, clearTo: LiquidGlassBackdropState?, pin: CardPinState?) = with(scope) {
         val picture = picture ?: return@with
         val cell = cellPx
         val card = frame.sizeOr(size)
@@ -332,7 +349,7 @@ internal class WaterView(seed: Int, private val frame: GlassCardFrame?) {
         val from = if (shift > 0f) shift + padding / 2f + pin!!.headerHeightPx else cell
         if (from >= card.height - cell) return@with
         clipRect(cell, from, max(cell, card.width - cell), card.height - cell) {
-            drawing.draw(this, picture, card, cell, radiusPx, place.left - picture.left, words)
+            drawing.draw(this, picture, card, cell, radiusPx, place.left - picture.left, words, clearTo, corner - (clearTo?.rootOrigin ?: Offset.Zero))
         }
     }
 

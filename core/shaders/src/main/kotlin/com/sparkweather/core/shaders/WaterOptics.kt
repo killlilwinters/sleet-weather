@@ -5,6 +5,34 @@ package com.sparkweather.core.shaders
  * [WaterPainter] go by, all three of them, so that they show the same sea.
  */
 internal object WaterOptics {
+    /**
+     * What lies behind the card is seen through water that is thin or near the light. Of it so much is left
+     * at the most, and after every so many dp of water a third of that.
+     */
+    const val CLEAREST = 0.8f
+    const val CLEAR_DP = 8f
+
+    /** Water is a lens at its edge: there one sees what is so far further in, dp, and less within so many dp from it. */
+    const val EDGE_BENDS_DP = 22f
+    const val EDGE_DP = 8f
+
+    /** How far the small waves bend it, dp for a slope of 1. */
+    const val WAVES_BEND_DP = 44f
+
+    /** Water that has been thrown up is clear as long as it is a sheet no thicker than this, dp. */
+    const val SHEET_DP = 8f
+
+    /** A flying drop shows what is behind it upside down and so many times smaller. */
+    const val DROP_BENDS = 9f
+
+    /** What water leaves of red, green and blue where most of the light is swallowed. */
+    const val LEAVES_RED = 0.8f
+    const val LEAVES_GREEN = 0.96f
+    const val LEAVES_BLUE = 0.9f
+
+    /** The steps in which it shows through. */
+    const val CLEAR_STEPS = 4f
+
     /** Looks into the depth of the tank, its thickness and the distance of the eye, dp. */
     const val LOOKS = 8
     const val THICK = 80f

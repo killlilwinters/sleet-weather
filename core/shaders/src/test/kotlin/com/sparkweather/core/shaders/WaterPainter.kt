@@ -3,6 +3,12 @@ package com.sparkweather.core.shaders
 import com.sparkweather.core.shaders.SkyMath.mix
 import com.sparkweather.core.shaders.SkyMath.smoothstep
 import com.sparkweather.core.shaders.WaterOptics.BRIGHT
+import com.sparkweather.core.shaders.WaterOptics.CLEAREST
+import com.sparkweather.core.shaders.WaterOptics.CLEAR_DP
+import com.sparkweather.core.shaders.WaterOptics.CLEAR_STEPS
+import com.sparkweather.core.shaders.WaterOptics.DROP_BENDS
+import com.sparkweather.core.shaders.WaterOptics.EDGE_BENDS_DP
+import com.sparkweather.core.shaders.WaterOptics.EDGE_DP
 import com.sparkweather.core.shaders.WaterOptics.EYE_AWAY
 import com.sparkweather.core.shaders.WaterOptics.FLECK_DP
 import com.sparkweather.core.shaders.WaterOptics.FOAM_DEEP_DP
@@ -12,6 +18,9 @@ import com.sparkweather.core.shaders.WaterOptics.GRAIN_ROWS
 import com.sparkweather.core.shaders.WaterOptics.HOLE_DP
 import com.sparkweather.core.shaders.WaterOptics.KEEPS_DP
 import com.sparkweather.core.shaders.WaterOptics.LARGE_FROM
+import com.sparkweather.core.shaders.WaterOptics.LEAVES_BLUE
+import com.sparkweather.core.shaders.WaterOptics.LEAVES_GREEN
+import com.sparkweather.core.shaders.WaterOptics.LEAVES_RED
 import com.sparkweather.core.shaders.WaterOptics.LONG_DP
 import com.sparkweather.core.shaders.WaterOptics.LONG_X
 import com.sparkweather.core.shaders.WaterOptics.LONG_Z
@@ -22,6 +31,7 @@ import com.sparkweather.core.shaders.WaterOptics.PATCH_X
 import com.sparkweather.core.shaders.WaterOptics.PATCH_Z
 import com.sparkweather.core.shaders.WaterOptics.QUIET_EDGE_DP
 import com.sparkweather.core.shaders.WaterOptics.RAGGED_DP
+import com.sparkweather.core.shaders.WaterOptics.SHEET_DP
 import com.sparkweather.core.shaders.WaterOptics.SHORT_DP
 import com.sparkweather.core.shaders.WaterOptics.SHORT_X
 import com.sparkweather.core.shaders.WaterOptics.SHORT_Z
@@ -30,11 +40,13 @@ import com.sparkweather.core.shaders.WaterOptics.THICK
 import com.sparkweather.core.shaders.WaterOptics.THIN_DP
 import com.sparkweather.core.shaders.WaterOptics.TORN_DP
 import com.sparkweather.core.shaders.WaterOptics.TORN_OVER_DP
+import com.sparkweather.core.shaders.WaterOptics.WAVES_BEND_DP
 import com.sparkweather.core.shaders.WaterOptics.WETS_DP
 import com.sparkweather.core.shaders.WaterOptics.WET_DP
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -124,6 +136,21 @@ class WaterPainter(
     private var firstRow = 0
     private var light: WaterLight? = null
 
+    /** The color of what lies behind a cell of the picture, or none for water that is opaque. */
+    var behindCell: ((column: Int, row: Int) -> Int)? = null
+
+    // What shows through the cell in work: from how far away, dp, and how much of it is left
+    private var fromAcross = 0f
+    private var fromDown = 0f
+    private var left = 0f
+
+    /** 0 to 1 how much of the water in the last look has been thrown up. */
+    private var torn = 0f
+
+    // The way from a cell to the drop in it, dp
+    private val dropAcross = FloatArray(mostColumns * mostRows)
+    private val dropDown = FloatArray(mostColumns * mostRows)
+
     /** Rows of the grid between which a row of the picture lies, put together once for all of its cells. */
     inner class Lines {
         internal val distance = Array(LOOKS + 1) { FloatArray(wide) }
@@ -205,7 +232,12 @@ class WaterPainter(
                 if (isSprayed) {
                     val drop = spray[at]
                     if (drop > 0.25f + 0.5f * grain) {
-                        out[at] = if (drop > 0.7f + 0.5f * grain) light.foam else light.foamShade
+                        out[at] = if (behindCell == null || FLECK_DP <= 0.75f * cell || dropDown[at] > -0.15f) {
+                            if (drop > 0.7f + 0.5f * grain) light.foam else light.foamShade
+                        } else {
+                            through(dropAcross[at] * (DROP_BENDS + 1f), dropDown[at] * (DROP_BENDS + 1f), CLEAREST)
+                            seen(light.foamShade, x, y, grain)
+                        }
                         continue
                     }
                 }
@@ -216,22 +248,73 @@ class WaterPainter(
                 val i = frontAt[x]
                 val part = frontPart[x]
                 val d = bodyRow[i] + (bodyRow[i + 1] - bodyRow[i]) * part
+                left = 0f
                 if (d < 0f && ty <= sandTop[x]) {
                     val l = litRow[i] + (litRow[i + 1] - litRow[i]) * part
                     // Most of it is only water
-                    out[at] = if (d <= -FOAM_DEEP_DP && l <= 1f && ty <= sandBehind[x] && !isBubbled) {
+                    val color = if (d <= -FOAM_DEEP_DP && l <= 1f && ty <= sandBehind[x] && !isBubbled) {
+                        if (behindCell != null) clear(x, ty, d)
                         deep[(min(l, 0.999f) * (WaterLight.DEPTHS - 1) + grain).toInt()]
                     } else {
                         inside(x, ty, d, at, l, light, grain)
                     }
+                    out[at] = seen(color, x, y, grain)
                     continue
                 }
                 var color = if (ty > sandTop[x]) ground(x, y, ty, light, grain) else if (ty > eyeY) behind(x, ty, d, lines, light, grain) else 0
                 if (color == 0 && ty > eyeY) color = bareSand(x, y, ty, light, grain)
-                out[at] = color
+                out[at] = seen(color, x, y, grain)
             }
             if (y < quietRows) keepQuiet(out, start, y, light)
         }
+    }
+
+    private fun through(across: Float, down: Float, left: Float) {
+        fromAcross = across
+        fromDown = down
+        this.left = left
+    }
+
+    /**
+     * Through how much of the water one sees what is behind it, and from where. At its edge the surface is
+     * round, as that of a drop: there it turns what is behind it upside down.
+     */
+    private fun clear(column: Int, y: Float, d: Float) {
+        val x = field.mirrored(lookX[column * (LOOKS + 1)])
+        val left = exp(-field.sample(under, x, y) / CLEAR_DP) * CLEAREST
+        if (left < 0.02f) return
+        val u = (x + travelled) * LONG_X - seconds * 0.055f
+        val v = y * LONG_Z + seconds * 0.012f
+        var across = WaterRipples.read(WaterRipples.across, u, v) * (LONG_DP * LONG_X * WAVES_BEND_DP)
+        var down = WaterRipples.read(WaterRipples.along, u, v) * (LONG_DP * LONG_Z * WAVES_BEND_DP)
+        val edge = 1f + d / EDGE_DP
+        if (edge > 0f) {
+            val gx = clamp(x / pitch, 1f, points - 2.001f) * pitch
+            val gy = clamp(y / pitch, 1f, high - 2.001f) * pitch
+            val awayX = field.sample(skin, gx + pitch, gy) - field.sample(skin, gx - pitch, gy)
+            val awayY = field.sample(skin, gx, gy + pitch) - field.sample(skin, gx, gy - pitch)
+            val bend = edge * edge * EDGE_BENDS_DP / max(sqrt(awayX * awayX + awayY * awayY), 0.5f)
+            across -= awayX * bend
+            down -= awayY * bend
+        }
+        through(across, down, left)
+    }
+
+    /** The color of a cell with what shows through it. */
+    private fun seen(color: Int, column: Int, row: Int, grain: Float): Int {
+        val behind = behindCell ?: return color
+        if (color == 0) return 0
+        val share = floor(left * CLEAR_STEPS + grain) / CLEAR_STEPS
+        if (share <= 0f) return color
+        val from = behind(
+            clamp(column + floor(fromAcross / cell + 0.5f).toInt(), 0, columns - 1),
+            clamp(row + floor(fromDown / cell + 0.5f).toInt(), 0, rows - 1)
+        )
+        fun channel(shift: Int, leaves: Float): Int {
+            val water = color ushr shift and 0xFF
+            return (water + ((from ushr shift and 0xFF) * mix(leaves, 1f, share) - water) * share + 0.5f).toInt() shl shift
+        }
+        return OPAQUE or channel(16, LEAVES_RED) or channel(8, LEAVES_GREEN) or channel(0, LEAVES_BLUE)
     }
 
     private fun keepQuiet(out: IntArray, start: Int, y: Int, light: WaterLight) {
@@ -272,6 +355,7 @@ class WaterPainter(
                 return light.sand[min(tone, WaterLight.SANDS - 1)]
             }
         }
+        if (behindCell != null) clear(column, y, d)
         return light.deep[min((clamp(l, 0f, 0.999f) * (WaterLight.DEPTHS - 1) + grain).toInt(), WaterLight.DEPTHS - 1)]
     }
 
@@ -444,6 +528,8 @@ class WaterPainter(
             val glint = glitter((x - sunAt) / EYE_AWAY, light, vy, vz, sx, sz)
             if (glint > 0.2f + 0.8f * grain) return if (glint > 0.9f + grain) light.glow else light.glowSoft
         }
+        if (torn > 0f && behindCell != null) torn *= clamp(1f + field.sample(skin, inTank, y + SHEET_DP) / SHEET_DP, 0f, 1f)
+        through(sx * WAVES_BEND_DP, sz * WAVES_BEND_DP, torn * CLEAREST)
         val tones = light.mirrorLight
         var k = 0
         while (k < tones.size - 2 && brightness > tones[k + 1]) k++
@@ -473,9 +559,10 @@ class WaterPainter(
     /** Water that is thrown up does not fly as one sheet from the front to the back: it is torn into pieces. */
     private fun tatters(look: Float, y: Float, point: Int): Float {
         val above = sea[point] - KEEPS_DP - y
-        if (above <= 0f) return 0f
+        torn = clamp(above / TORN_OVER_DP, 0f, 1f)
+        if (torn == 0f) return 0f
         val deep = look / LOOKS * THICK
-        return min(above / TORN_OVER_DP, 1f) * TORN_DP *
+        return torn * TORN_DP *
             (0.55f + WaterRipples.at(deep * 0.0135f + seconds * 0.05f, y * 0.0105f - seconds * 0.35f))
     }
 
@@ -533,22 +620,28 @@ class WaterPainter(
             val amount = if (kind == WaterFroth.SPRAY) 0.9f else 0.6f
             val r = FLECK_DP / cell
             if (r <= 0.75f) {
-                put(to, x.toInt(), y.toInt(), amount)
+                put(to, x.toInt(), y.toInt(), x, y, amount)
             } else {
                 for (j in max(0, (y - r).toInt())..(y + r).toInt() + 1) for (i in max(0, (x - r).toInt())..(x + r).toInt() + 1) {
                     val dx = i + 0.5f - x
                     val dy = j + 0.5f - y
-                    if (dx * dx + dy * dy < r * r) put(to, i, j, amount)
+                    if (dx * dx + dy * dy < r * r) put(to, i, j, x, y, amount)
                 }
             }
         }
     }
 
-    private fun put(to: FloatArray, i: Int, j: Int, amount: Float) {
+    private fun put(to: FloatArray, i: Int, j: Int, x: Float, y: Float, amount: Float) {
         if (i < 0 || i >= columns || j < 0 || j >= rows) return
         val at = j * mostColumns + i
         to[at] = min(1.6f, to[at] + amount)
-        if (to === spray) hasSpray[j] = true else hasBubbles[j] = true
+        if (to === spray) {
+            hasSpray[j] = true
+            dropAcross[at] = (x - i - 0.5f) * cell
+            dropDown[at] = (y - j - 0.5f) * cell
+        } else {
+            hasBubbles[j] = true
+        }
     }
 
     private companion object {

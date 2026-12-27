@@ -207,16 +207,19 @@ private suspend fun runHdrWindow(
     display.registerHdrSdrRatioChangedListener(activity.mainExecutor, listener)
     try {
         coroutineScope {
-            launch { snapshotFlow { listOf(forSky(), forMap(), isTouched(), shownSky(), isAllowed(), light.intensity) }.collect { wake.trySend(Unit) } }
+            launch { snapshotFlow { listOf(forSky(), forMap(), isTouched(), shownSky(), isAllowed(), light.intensity, light.skyTextures) }.collect { wake.trySend(Unit) } }
             var last = SystemClock.uptimeMillis()
             var lastSky = shownSky()
+            var lastTextures = light.skyTextures
             while (true) {
                 val now = SystemClock.uptimeMillis()
                 // Android drops the textures of what is not drawn. The sky's are made anew as it comes
                 // back, with the room of that moment, which may be a finger's or none
                 val skyNow = shownSky()
-                if (skyNow != lastSky && skyNow != ShownSky.NONE) tracker.onLayersMade(display.hdrSdrRatio)
+                val textures = light.skyTextures
+                if ((skyNow != lastSky || textures != lastTextures) && skyNow != ShownSky.NONE) tracker.onLayersMade(display.hdrSdrRatio)
                 lastSky = skyNow
+                lastTextures = textures
                 val intensity = light.intensity
                 val sky = LightLevel.atIntensity(forSky(), intensity)
                 val map = LightLevel.atIntensity(forMap(), intensity)

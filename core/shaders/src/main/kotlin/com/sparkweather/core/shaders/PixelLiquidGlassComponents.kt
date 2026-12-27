@@ -132,6 +132,16 @@ class LiquidGlassBackdropState(
      */
     var skyTick by mutableLongStateOf(0L)
         internal set
+    private var skyReaders = 0
+
+    /**
+     * For who draws [skyLowResLayer] in every frame, for as long as they do: the sky then keeps its picture
+     * from one tick to the next. Without it each of them has the sky painted once more.
+     */
+    internal fun readSky(isRead: Boolean) {
+        skyReaders += if (isRead) 1 else -1
+        skyLowResLayer.compositingStrategy = if (skyReaders > 0) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }
 }
 
 /** What the sky was last drawn with. Plain, for the same reason as the key it goes with. */

@@ -24,7 +24,7 @@ import kotlin.math.min
  *     RIPPLES  small waves where the looks go, 1 to 4
  *     RIPPLES  5 to 8
  *     RIPPLES  0
- *     surface  distance to it; brightness of the water; a drop near here, across and down, see [scatter]
+ *     surface  distance to it; brightness of the water; how much of it light has come through, dp; a drop near here, see [scatter]
  *     foam     slices 0 to 3, and beside them 4 to 6
  *
  * Heights are counted from the floor, dp: so they stay small, and numbers of this length exact.
@@ -120,13 +120,14 @@ class WaterAtlas(private val tank: WaterTank, private val field: WaterField) {
     private fun surface(points: Int) {
         val skin = field.skin
         val lit = field.lit
+        val under = field.under
         for (j in field.topPoint until field.high) {
             val from = j * wide
             var to = (HEAD + j - field.topPoint) * columns * 4
             for (at in from until from + points) {
                 halves[to] = half(skin[at])
                 halves[to + 1] = half(lit[at])
-                halves[to + 2] = 0
+                halves[to + 2] = half(under[at])
                 halves[to + 3] = 0
                 to += 4
             }
@@ -135,8 +136,8 @@ class WaterAtlas(private val tank: WaterTank, private val field: WaterField) {
 
     /**
      * Each point near a drop, or near a bubble large enough to be seen, gets the way to the nearest one, as
-     * it is seen through the front glass. Which of the two it is, is in the way across: that is around
-     * [IS_SPRAY] or around [IS_BUBBLE], and 0 where there is none.
+     * it is seen through the front glass: in steps across and down, with [IS_BUBBLE] more for a bubble, and
+     * all of it in one whole number from 1 on. 0 is none.
      */
     private fun scatter(points: Int) {
         nearest.fill(Float.MAX_VALUE, field.topPoint * wide)
@@ -148,7 +149,7 @@ class WaterAtlas(private val tank: WaterTank, private val field: WaterField) {
             val x = field.eyeX + (froth.x[n] - field.eyeX) * s
             val y = field.eyeY + (froth.y[n] - field.eyeY) * s
             highest = min(highest, y)
-            val sort = if (kind == WaterFroth.SPRAY) IS_SPRAY else IS_BUBBLE
+            val sort = if (kind == WaterFroth.SPRAY) 1 else 1 + IS_BUBBLE
             for (j in max(ceil((y - DROP_REACH_DP) / pitch).toInt(), field.topPoint)..min(((y + DROP_REACH_DP) / pitch).toInt(), field.high - 1)) {
                 for (i in max(ceil((x - DROP_REACH_DP) / pitch).toInt(), 0)..min(((x + DROP_REACH_DP) / pitch).toInt(), points - 1)) {
                     val dx = x - i * pitch
@@ -157,14 +158,15 @@ class WaterAtlas(private val tank: WaterTank, private val field: WaterField) {
                     val at = j * wide + i
                     if (away >= nearest[at]) continue
                     nearest[at] = away
-                    val to = ((HEAD + j - field.topPoint) * columns + i) * 4
-                    halves[to + 2] = half(dx + sort)
-                    halves[to + 3] = half(dy)
+                    val code = sort + stepsOf(dx) + DROP_STEPS * stepsOf(dy)
+                    halves[((HEAD + j - field.topPoint) * columns + i) * 4 + 3] = half(code.toFloat())
                 }
             }
         }
         dropsFrom = highest - DROP_REACH_DP
     }
+
+    private fun stepsOf(way: Float): Int = clamp(((way / DROP_REACH_DP + 1f) * 0.5f * (DROP_STEPS - 1) + 0.5f).toInt(), 0, DROP_STEPS - 1)
 
     private fun put(texel: Int, r: Float, g: Float, b: Float, a: Float) {
         val at = texel * 4
@@ -181,11 +183,13 @@ class WaterAtlas(private val tank: WaterTank, private val field: WaterField) {
 
         /** Rows before those of the surface. */
         internal const val HEAD = 6
-        internal const val IS_SPRAY = 8f
-        internal const val IS_BUBBLE = 24f
+
+        /** Steps of the way to a drop. Two of them and one bit are as many whole numbers as half a float can hold. */
+        internal const val DROP_STEPS = 32
+        internal const val IS_BUBBLE = DROP_STEPS * DROP_STEPS
 
         /** A drop is looked for this far from it, across and down, dp: half of the largest cell and of the way between two points. */
-        private const val DROP_REACH_DP = 3f
+        internal const val DROP_REACH_DP = 3f
 
         /** How much further from the eye's own line a look is at the back of the tank than at its front. */
         private const val AT_BACK = 1f + THICK / EYE_AWAY

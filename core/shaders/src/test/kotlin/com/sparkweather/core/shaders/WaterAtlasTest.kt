@@ -56,6 +56,7 @@ class WaterAtlasTest {
             val row = WaterAtlas.HEAD + j - field.topPoint
             assertEquals(field.skin[j * field.wide + i], full(sea.at(i, row, 0)), 0.01f)
             assertEquals(field.lit[j * field.wide + i], full(sea.at(i, row, 1)), 0.002f)
+            assertEquals(field.under[j * field.wide + i], full(sea.at(i, row, 2)), 0.1f)
         }
     }
 
@@ -87,6 +88,53 @@ class WaterAtlasTest {
         }
     }
 
+    /** Every way to a drop must survive as one whole number, or drops are seen elsewhere than they are. */
+    @Test
+    fun `a drop is where it was`() {
+        val sea = Sea(5f, pull = 0.9f).also { it.fill() }
+        val field = sea.water.field
+        var drops = 0
+        for (row in WaterAtlas.HEAD until WaterAtlas.HEAD + field.high - field.topPoint) for (i in 0 until field.points) {
+            val code = full(sea.at(i, row, 3))
+            if (code == 0f) continue
+            assertEquals(code, code.toInt().toFloat(), 0f)
+            assertTrue("$code", code.toInt() - 1 in 0 until 2 * WaterAtlas.IS_BUBBLE)
+            drops++
+        }
+        assertTrue("$drops", drops > 0)
+    }
+
+    @Test
+    fun `the sky is seen through thin water and not through deep water`() {
+        val sea = Sea(2.5f).also { it.fill() }
+        val tank = sea.water.tank
+        val columns = ceil(tank.width / CELL).toInt()
+        val rows = ceil(tank.height / CELL).toInt()
+        fun picture(behind: ((Int, Int) -> Int)?): IntArray {
+            val painter = WaterPainter(tank, sea.water.field, columns, rows, CELL)
+            painter.behindCell = behind
+            painter.frame(0f, tank.height, columns, rows)
+            painter.prepare(sea.light, 0.3f, sea.water.seconds)
+            return IntArray(columns * rows).also { painter.paint(it, painter.Lines()) }
+        }
+        val opaque = picture(null)
+        val clear = picture { _, _ -> 0xFFFF00FF.toInt() }
+        val field = sea.water.field
+        var shallow = 0
+        for (y in 0 until rows) for (x in 0 until columns) {
+            val at = y * columns + x
+            if (opaque[at] == clear[at]) continue
+            val px = (x + 0.5f) * CELL
+            val py = tank.top + (y + 0.5f) * CELL
+            assertTrue("only water is clear", opaque[at] != 0)
+            if (field.sample(field.skin, px, py) < 0f) {
+                shallow++
+                assertTrue("column $x, row $y", field.sample(field.under, px, py) < 30f)
+            }
+        }
+        assertTrue("$shallow", shallow > columns)
+    }
+
     @Test
     fun `it stays within what was made for the largest card`() {
         for ((width, height) in listOf(350f to 169f, 169f to 169f, 350f to 350f)) {
@@ -102,7 +150,7 @@ class WaterAtlasTest {
         val moment = WaterMoment()
         moment.take(sea.water.tank, sea.water.field, sea.atlas, sea.light, 0f)
         val given = HashMap<String, Int>()
-        moment.show({ name, values -> given[name] = values.size }, 350f, 169f, 0f, CELL, 26f, 176f, 84f)
+        moment.show({ name, values -> given[name] = values.size }, 350f, 169f, 0f, CELL, 26f, 176f, 84f, isClear = true)
         val declared = Regex("""uniform float(\d?) (\w+)(?:\[(\d+)])?;""").findAll(WATER_AGSL)
             .associate { it.groupValues[2] to (it.groupValues[1].toIntOrNull() ?: 1) * (it.groupValues[3].toIntOrNull() ?: 1) }
         assertEquals(declared, given)

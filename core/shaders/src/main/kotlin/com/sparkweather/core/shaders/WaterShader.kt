@@ -1,7 +1,13 @@
 package com.sparkweather.core.shaders
 
 import com.sparkweather.core.shaders.WaterOptics.BRIGHT
+import com.sparkweather.core.shaders.WaterOptics.CLEAREST
+import com.sparkweather.core.shaders.WaterOptics.CLEAR_DP
+import com.sparkweather.core.shaders.WaterOptics.CLEAR_STEPS
 import com.sparkweather.core.shaders.WaterOptics.DIFFUSE_DP
+import com.sparkweather.core.shaders.WaterOptics.DROP_BENDS
+import com.sparkweather.core.shaders.WaterOptics.EDGE_BENDS_DP
+import com.sparkweather.core.shaders.WaterOptics.EDGE_DP
 import com.sparkweather.core.shaders.WaterOptics.EYE_AWAY
 import com.sparkweather.core.shaders.WaterOptics.FLECK_DP
 import com.sparkweather.core.shaders.WaterOptics.FOAM_DEEP_DP
@@ -10,6 +16,9 @@ import com.sparkweather.core.shaders.WaterOptics.GRAIN_COLUMNS
 import com.sparkweather.core.shaders.WaterOptics.GRAIN_ROWS
 import com.sparkweather.core.shaders.WaterOptics.HOLE_DP
 import com.sparkweather.core.shaders.WaterOptics.KEEPS_DP
+import com.sparkweather.core.shaders.WaterOptics.LEAVES_BLUE
+import com.sparkweather.core.shaders.WaterOptics.LEAVES_GREEN
+import com.sparkweather.core.shaders.WaterOptics.LEAVES_RED
 import com.sparkweather.core.shaders.WaterOptics.LONG_DP
 import com.sparkweather.core.shaders.WaterOptics.LONG_X
 import com.sparkweather.core.shaders.WaterOptics.LONG_Z
@@ -20,6 +29,7 @@ import com.sparkweather.core.shaders.WaterOptics.PATCH_X
 import com.sparkweather.core.shaders.WaterOptics.PATCH_Z
 import com.sparkweather.core.shaders.WaterOptics.QUIET_EDGE_DP
 import com.sparkweather.core.shaders.WaterOptics.RAGGED_DP
+import com.sparkweather.core.shaders.WaterOptics.SHEET_DP
 import com.sparkweather.core.shaders.WaterOptics.SHORT_DP
 import com.sparkweather.core.shaders.WaterOptics.SHORT_X
 import com.sparkweather.core.shaders.WaterOptics.SHORT_Z
@@ -28,6 +38,7 @@ import com.sparkweather.core.shaders.WaterOptics.THICK
 import com.sparkweather.core.shaders.WaterOptics.THIN_DP
 import com.sparkweather.core.shaders.WaterOptics.TORN_DP
 import com.sparkweather.core.shaders.WaterOptics.TORN_OVER_DP
+import com.sparkweather.core.shaders.WaterOptics.WAVES_BEND_DP
 import com.sparkweather.core.shaders.WaterOptics.WET_DP
 import kotlin.math.ceil
 import kotlin.math.max
@@ -45,8 +56,12 @@ private const val MOST_PARTS = 8
  * far as the back of the tank, and below it one looks into the water. All it knows of the water is in
  * `uData`, see [WaterAtlas]. A cell has one of the colors of the light, and the 8x8 Bayer matrix decides
  * between two that are next to each other.
+ *
+ * Where water is thin, `uBehind` shows through it: the sky behind the card, bent by the surface. Each cell
+ * says how far and how much of it is left, and deeper down it is swallowed.
  */
 internal const val WATER_AGSL = """
+uniform shader uBehind;    // What is behind the card, one pixel to a cell, the rim included
 uniform shader uData;      // Numbers, not colors: see WaterAtlas
 uniform shader uRipples;   // A sheet of small waves that repeats: height, and how steep it is across and along
 uniform shader uNet;       // The holes in foam, which repeat too
@@ -60,7 +75,7 @@ uniform float4 uSmall;     // How far the two sheets of small waves have moved
 uniform float4 uLamp;      // How strong the sun or moon is, how high and how far away; light of the water itself
 uniform float4 uSky;       // Light of the sky, low and high; how far the tatters of thrown water have moved
 uniform float uMirror[${WaterLight.MIRRORS}];
-uniform float4 uWords;     // Cells behind words, across and down
+uniform float4 uWords;     // Cells behind words, across and down; from slice 0 to slice 4 of the foam; 0 for water that is opaque
 
 const float NONE = -1.0;
 const float LAST = 1.001;
@@ -89,12 +104,13 @@ float4 across(float x, float row) {
     return float4(uData.eval(float2(clamp(x / uGrid.x, 0.0, uGrid.y - LAST), row) + 0.5));
 }
 
-// Distance to the surface, less than 0 in the water, and how bright it is there. In points of the grid
-float2 water(float2 g) {
-    return float2(uData.eval(float2(g.x, g.y - uGrid.z + ${WaterAtlas.HEAD}.0) + 0.5).rg);
+// Distance to the surface, less than 0 in the water, how bright it is there and through how much water light
+// has come. In points of the grid
+float3 water(float2 g) {
+    return float3(uData.eval(float2(g.x, g.y - uGrid.z + ${WaterAtlas.HEAD}.0) + 0.5).rgb);
 }
 
-float2 waterAt(float2 p) {
+float3 waterAt(float2 p) {
     return water(clamp(p / uGrid.x, float2(0.0, uGrid.z), uGrid.yw - LAST));
 }
 
@@ -102,27 +118,35 @@ float tone(float light, float tones, float dither) {
     return min(floor(clamp(light, 0.0, 0.999) * (tones - 1.0) + dither), tones - 1.0);
 }
 
-// A drop (1) or a large bubble (2) in this cell, seen from one of the four points around it
-float dropFrom(float2 g, float2 p) {
-    float2 to = float2(uData.eval(float2(g.x, g.y - uGrid.z + ${WaterAtlas.HEAD}.0) + 0.5).ba);
-    if (to.x <= 0.0) return 0.0;
-    bool isSpray = to.x < 0.5 * (${WaterAtlas.IS_SPRAY} + ${WaterAtlas.IS_BUBBLE});
-    float2 off = g * uGrid.x + float2(to.x - (isSpray ? ${WaterAtlas.IS_SPRAY} : ${WaterAtlas.IS_BUBBLE}), to.y) - p;
-        // Smaller than a cell it fills the one it is in
-    bool isHit = $FLECK_DP <= 0.75 * uCard.z ? max(abs(off.x), abs(off.y)) <= 0.5 * uCard.z : dot(off, off) < $FLECK_DP * $FLECK_DP;
-    return isHit ? (isSpray ? 1.0 : 2.0) : 0.0;
+float dropAt(float2 g) {
+    return float(uData.eval(float2(g.x, g.y - uGrid.z + ${WaterAtlas.HEAD}.0) + 0.5).a);
 }
 
-float drop(float2 p) {
+// A drop (1) or a large bubble (2) in this cell, seen from one of the four points around it, and the way to it
+float3 dropFrom(float2 g, float2 p) {
+    float code = dropAt(g) - 1.0;
+    if (code < 0.0) return float3(0.0);
+    bool isSpray = code < ${WaterAtlas.IS_BUBBLE}.0;
+    code = mod(code, ${WaterAtlas.IS_BUBBLE}.0);
+    float down = floor(code / ${WaterAtlas.DROP_STEPS}.0);
+    float2 off = g * uGrid.x + (float2(code - down * ${WaterAtlas.DROP_STEPS}.0, down) * ${2f / (WaterAtlas.DROP_STEPS - 1)} - 1.0) * ${WaterAtlas.DROP_REACH_DP} - p;
+        // Smaller than a cell it fills the one it is in
+    bool isHit = $FLECK_DP <= 0.75 * uCard.z ? max(abs(off.x), abs(off.y)) <= 0.5 * uCard.z : dot(off, off) < $FLECK_DP * $FLECK_DP;
+    return isHit ? float3(isSpray ? 1.0 : 2.0, off) : float3(0.0);
+}
+
+float3 drop(float2 p) {
     float2 g = p / uGrid.x;
     float2 most = uGrid.yw - 1.0;
     float2 near = clamp(floor(g + 0.5), float2(0.0, uGrid.z), most);
-    if (uData.eval(float2(near.x, near.y - uGrid.z + ${WaterAtlas.HEAD}.0) + 0.5).b <= 0.0) return 0.0;
+    if (dropAt(near) <= 0.0) return float3(0.0);
     float2 a = clamp(floor(g), float2(0.0, uGrid.z), most);
     float2 b = min(a + 1.0, most);
-    float4 found = float4(dropFrom(a, p), dropFrom(float2(b.x, a.y), p), dropFrom(float2(a.x, b.y), p), dropFrom(b, p));
-    if (any(equal(found, float4(1.0)))) return 1.0;
-    return max(max(found.x, found.y), max(found.z, found.w));
+    float3 found = dropFrom(a, p);
+    if (found.x != 1.0) { float3 next = dropFrom(float2(b.x, a.y), p); if (next.x > 0.0) found = next; }
+    if (found.x != 1.0) { float3 next = dropFrom(float2(a.x, b.y), p); if (next.x > 0.0) found = next; }
+    if (found.x != 1.0) { float3 next = dropFrom(b, p); if (next.x > 0.0) found = next; }
+    return found;
 }
 
 // How much foam lies around a place, 1 where it covers the water
@@ -155,8 +179,29 @@ float grain(float2 cell) {
     return sheet(float2((cell.x + uFrom.z) * uFrom.w, mod(uCard.y - 1.0 - cell.y, $GRAIN_ROWS.0) * uCard.z * 0.031)) * 0.12;
 }
 
+// How far the small waves have what is behind them seen from its place, dp
+float2 wavesBend(float2 p, float deep) {
+    float2 u = float2((p.x + uTank.w) * $LONG_X, deep * $LONG_Z) + uSmall.xy;
+    return steepness(u) * float2(${LONG_DP * LONG_X * WAVES_BEND_DP}, ${LONG_DP * LONG_Z * WAVES_BEND_DP});
+}
+
+// Through how much of the water one sees what is behind it, and from where. At its edge the surface is
+// round, as that of a drop: there it turns what is behind it upside down
+float3 clear(float2 p, float d, float under) {
+    float left = exp(-under / $CLEAR_DP) * $CLEAREST;
+    if (left < 0.02) return float3(0.0);
+    float2 bend = wavesBend(p, p.y);
+    float edge = 1.0 + d / $EDGE_DP;
+    if (edge > 0.0) {
+        float2 g = clamp(p / uGrid.x, float2(1.0, uGrid.z + 1.0), uGrid.yw - 1.0 - LAST);
+        float2 away = float2(water(g + float2(1.0, 0.0)).x - water(g - float2(1.0, 0.0)).x, water(g + float2(0.0, 1.0)).x - water(g - float2(0.0, 1.0)).x);
+        bend -= away / max(length(away), 0.5) * edge * edge * $EDGE_BENDS_DP;
+    }
+    return float3(bend, left);
+}
+
 // Below the edge of the water: what comes back from its depth. d is how far the edge is, less than 0
-float inside(float2 p, float d, float shine, float sand, float sun, float dither) {
+float inside(float2 p, float d, float shine, float under, float sand, float sun, float dither, inout float3 through) {
     if (d > -$FOAM_DEEP_DP) {
         // Foam at the front glass, with its lower side in the water
         float white = foam(p, 0.0, 0.0, across(p.x, ${WaterAtlas.RIPPLES + 2}.0).r, 1.0 + d / $FOAM_DEEP_DP * 0.8);
@@ -173,6 +218,7 @@ float inside(float2 p, float d, float shine, float sand, float sun, float dither
             return ${Tone.SAND}.0 + tone(light, ${WaterLight.SANDS}.0, dither * near);
         }
     }
+    through = clear(p, d, under);
     return tone(shine, ${WaterLight.DEPTHS}.0, dither);
 }
 
@@ -192,19 +238,21 @@ float bareSand(float2 cell, float up, float sand, float dither) {
     return ${Tone.DRY_SAND}.0 + clamp(floor((0.80 - 0.35 * up / back + grain(cell) * 2.0) * ${WaterLight.SANDS - 1}.0 + dither), 0.0, ${WaterLight.SANDS - 1}.0);
 }
 
-// Distance to the surface where a look has come to. What is thrown up does not fly as one sheet from the
-// front to the back: it is torn into pieces
-float depthAt(float2 p, float small, float look) {
+// Distance to the surface where a look has come to, and 0 to 1 how much of what is there has been thrown up:
+// that does not fly as one sheet from the front to the back, it is torn into pieces
+float2 depthAt(float2 p, float small, float look) {
     float x = mirrored(p.x);
     float d = waterAt(float2(x, p.y)).x + small;
+    float torn = 0.0;
     if (d < 0.0) {
         float above = uTank.y - across(x, ${WaterAtlas.SKIN}.0).b - $KEEPS_DP - p.y;
         if (above > 0.0) {
-            d += min(above / $TORN_OVER_DP, 1.0) * $TORN_DP
+            torn = min(above / $TORN_OVER_DP, 1.0);
+            d += torn * $TORN_DP
                 * (0.55 + sheet(float2(look * ${THICK / LOOKS * 0.0135f} + uSky.z, p.y * 0.0105 + uSky.w)));
         }
     }
-    return d;
+    return float2(d, torn);
 }
 
 // As in the sea of the widget: how near the slope is to the one that mirrors the sun or moon
@@ -216,7 +264,7 @@ float glitter(float side, float2 view, float2 steep) {
 }
 
 // The surface of the water at a place, as it is seen from the eye
-float shade(float2 p, float deep, float small, float dither) {
+float shade(float2 p, float deep, float small, float torn, float dither, inout float3 through) {
     float x = mirrored(p.x);
     // How the surface lies there: the large waves and the small ones on them
     float2 g = clamp(float2(x, p.y) / uGrid.x, float2(1.0, uGrid.z + 1.0), uGrid.yw - 1.0 - LAST);
@@ -258,11 +306,13 @@ float shade(float2 p, float deep, float small, float dither) {
         low = uMirror[i];
         high = uMirror[i + 1];
     }
+    if (torn > 0.0) torn *= clamp(1.0 + waterAt(float2(x, p.y + $SHEET_DP)).x / $SHEET_DP, 0.0, 1.0);
+    through = float3(steep * $WAVES_BEND_DP, torn * $CLEAREST);
     return ${Tone.MIRROR}.0 + at + ((light - low) / max(high - low, 0.004) > 0.1 + 0.8 * dither ? 1.0 : 0.0);
 }
 
 // Above the edge: the surface behind it, if the look meets it before the back glass
-float behind(float2 p, float x, float front, float dither) {
+float behind(float2 p, float x, float front, float dither, inout float3 through) {
     float4 small = across(x, ${WaterAtlas.RIPPLES}.0);
     float4 later = across(x, ${WaterAtlas.RIPPLES + 1}.0);
     float2 way = ((p - uEye.xy) * ${THICK / EYE_AWAY} + float2($SKEW, 0.0)) / $LOOKS.0;
@@ -272,11 +322,14 @@ float behind(float2 p, float x, float front, float dither) {
     float last = across(x, ${WaterAtlas.RIPPLES + 2}.0).r;
     float met = NONE;
     float waves = 0.0;
+    float torn = 0.0;
     for (int k = 1; k <= $LOOKS; k++) {
         float look = float(k);
         float here = small.x;
-        float d = depthAt(p + way * look, here, look);
+        float2 found = depthAt(p + way * look, here, look);
+        float d = found.x;
         if (d < 0.0) {
+            torn = found.y;
             float t = before / (before - d);
             met = look - 1.0 + t;
             waves = mix(last, here, t);
@@ -288,7 +341,9 @@ float behind(float2 p, float x, float front, float dither) {
             for (int i = 1; i < $MOST_PARTS; i++) {
                 float t = float(i) / parts;
                 if (t > 0.999) break;
-                if (depthAt(p + way * (look - 1.0 + t), mix(last, here, t), look - 1.0 + t) < 0.0) {
+                found = depthAt(p + way * (look - 1.0 + t), mix(last, here, t), look - 1.0 + t);
+                if (found.x < 0.0) {
+                    torn = found.y;
                     met = look - 1.0 + t;
                     waves = mix(last, here, t);
                     break;
@@ -301,24 +356,29 @@ float behind(float2 p, float x, float front, float dither) {
         small = float4(small.yzw, later.x);
         later = float4(later.yzw, 0.0);
     }
-    return met < 0.0 ? NONE : shade(p + way * met, met * ${THICK / LOOKS}, waves, dither);
+    return met < 0.0 ? NONE : shade(p + way * met, met * ${THICK / LOOKS}, waves, torn, dither, through);
 }
 
-// Which of the colors a cell has
-float toneOf(float2 cell, float2 p, float dither) {
-    float found = p.y > uEye.w ? drop(p) : 0.0;
-    if (found == 1.0) return 0.9 > 0.7 + 0.5 * dither ? ${Tone.FOAM}.0 : ${Tone.FOAM_SHADE}.0;
+// Which of the colors a cell has, and what shows through it: from how far away, dp, and how much of it
+float toneOf(float2 cell, float2 p, float dither, inout float3 through) {
+    float3 found = p.y > uEye.w ? drop(p) : float3(0.0);
+    if (found.x == 1.0) {
+        // The side of a drop towards the light is bright. Where it is only one cell, that is all of it
+        if ($FLECK_DP <= 0.75 * uCard.z || found.z > -0.15) return 0.9 > 0.7 + 0.5 * dither ? ${Tone.FOAM}.0 : ${Tone.FOAM_SHADE}.0;
+        through = float3(found.yz * ${DROP_BENDS + 1f}, $CLEAREST);
+        return ${Tone.FOAM_SHADE}.0;
+    }
     float x = mirrored(p.x);
     float4 sand = across(x, ${WaterAtlas.SAND}.0);
     // A side of the card can be ahead of the wall of the tank, and there nobody has looked
     if (x == p.x && p.y < uTank.y - sand.a) return NONE;
     float top = uTank.y - sand.r;
     if (p.y > top) return ground(cell, x, p.y - top, sand, dither);
-    float2 here = waterAt(float2(x, p.y));
-    if (here.x < 0.0) return inside(float2(x, p.y), here.x, here.y + (found == 2.0 ? 0.16 : 0.0), top, sand.b, dither);
+    float3 here = waterAt(float2(x, p.y));
+    if (here.x < 0.0) return inside(float2(x, p.y), here.x, here.y + (found.x == 2.0 ? 0.16 : 0.0), here.z, top, sand.b, dither, through);
     // Whatever is higher than the eye has nothing behind its edge
     if (p.y <= uEye.y) return NONE;
-    float index = behind(p, x, here.x, dither);
+    float index = behind(p, x, here.x, dither, through);
     return index >= 0.0 ? index : bareSand(cell, top - p.y, top, dither);
 }
 
@@ -340,9 +400,16 @@ half4 main(float2 fragCoord) {
     if (side.x < max(insetOf(side.y + 1.0) + 1.0, insetOf(side.y)) - 1.0) return half4(0.0);
 
     float dither = bayer8(cell);
-    float index = toneOf(cell, uFrom.xy + (cell + 0.5) * uCard.z, dither);
+    float3 through = float3(0.0);
+    float index = toneOf(cell, uFrom.xy + (cell + 0.5) * uCard.z, dither, through);
     if (index < 0.0) return half4(0.0);
     float4 c = color(index);
+    float left = floor(through.z * uWords.w * $CLEAR_STEPS + dither) / $CLEAR_STEPS;
+    if (left > 0.0) {
+        float2 from = clamp(cell + floor(through.xy / uCard.z + 0.5), float2(0.0), uCard.xy - 1.0);
+        float3 sky = min(float3(uBehind.eval(from + 1.5).rgb), 1.0);
+        c.rgb = mix(c.rgb, sky * mix(float3($LEAVES_RED, $LEAVES_GREEN, $LEAVES_BLUE), float3(1.0), left), left);
+    }
     // White foam behind white words would hide them, so there it has little of its light
     if (c.g >= ${(BRIGHT - 0.5f) / 255f} && min(uWords.x - cell.x, uWords.y - cell.y) * uCard.z > $QUIET_EDGE_DP * dither) {
         c = mix(color(${WaterLight.DEPTHS / 2}.0), c, 0.25);
@@ -386,9 +453,10 @@ internal class WaterMoment {
 
     /**
      * Shows it in a card [width] by [height] dp inside its rim, that has gone [movedX] dp to the right since.
-     * Words reach [right] and [bottom] dp from its upper left corner.
+     * Words reach [right] and [bottom] dp from its upper left corner. If it [isClear], what is behind the
+     * card is to be seen in it.
      */
-    fun show(on: Uniforms, width: Float, height: Float, movedX: Float, cell: Float, radius: Float, right: Float, bottom: Float) {
+    fun show(on: Uniforms, width: Float, height: Float, movedX: Float, cell: Float, radius: Float, right: Float, bottom: Float, isClear: Boolean) {
         val columns = cellsIn(width, cell)
         val rows = cellsIn(height, cell)
         val fromX = cardLeft + movedX
@@ -397,7 +465,7 @@ internal class WaterMoment {
         fun put(name: String, a: Float, b: Float, c: Float, d: Float) = on.set(name, scratch.also { it.set(a, b, c, d) })
         put("uCard", columns.toFloat(), rows.toFloat(), cell, radius / cell)
         put("uFrom", fromX, tank[1] - height, ((fromX + tank[3]) / cell).roundToInt().mod(GRAIN_COLUMNS).toFloat(), across)
-        put("uWords", min(ceil(right / cell), columns.toFloat()), min(ceil(bottom / cell), rows.toFloat()), slices, 0f)
+        put("uWords", min(ceil(right / cell), columns.toFloat()), min(ceil(bottom / cell), rows.toFloat()), slices, if (isClear) 1f else 0f)
         on.set("uTank", tank)
         on.set("uEye", eye)
         on.set("uGrid", grid)
