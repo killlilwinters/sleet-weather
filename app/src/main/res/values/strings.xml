@@ -395,12 +395,11 @@
     <string name="card_pressure_trend_cd">Pressure %1$s, %2$s</string>
 
     <string name="card_wave_height">WAVE HEIGHT</string>
-    <!-- Beside a switch, while the cards are arranged. On: also in cities without waves. Off: only in cities by the sea -->
-    <string name="waves_switch">Show in every city</string>
+    <!-- Beside a switch, in a city without a sea, while the cards are arranged. Off: the card is only in cities by the sea -->
+    <string name="waves_switch">Show this card in every city, even far from the sea.</string>
     <!-- On the card, below two dashes -->
     <string name="waves_none">No wave data for this city.</string>
     <!-- In the empty place of the wave card, while the cards are arranged -->
-    <string name="waves_place_inland">No sea near this city. The card appears by the coast.</string>
     <string name="waves_place_no_reading">No wave height right now. The card comes back by itself.</string>
     <string name="card_wind_map_title">WIND MAP</string>
 

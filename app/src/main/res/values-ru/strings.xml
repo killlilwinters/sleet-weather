@@ -391,9 +391,8 @@
     <string name="card_pressure_trend_cd">Давление %1$s, %2$s</string>
 
     <string name="card_wave_height">ВЫСОТА ВОЛН</string>
-    <string name="waves_switch">Показывать во всех городах</string>
+    <string name="waves_switch">Показывать эту карточку во всех городах, даже вдали от моря.</string>
     <string name="waves_none">Для этого города нет данных о волнах.</string>
-    <string name="waves_place_inland">Рядом с этим городом нет моря. Карточка появляется на побережье.</string>
     <string name="waves_place_no_reading">Сейчас нет высоты волн. Карточка вернётся сама.</string>
     <string name="card_wind_map_title">КАРТА ВЕТРА</string>
 

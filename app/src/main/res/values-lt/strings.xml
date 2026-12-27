@@ -391,9 +391,8 @@
     <string name="card_pressure_trend_cd">Slėgis %1$s, %2$s</string>
 
     <string name="card_wave_height">BANGŲ AUKŠTIS</string>
-    <string name="waves_switch">Rodyti visuose miestuose</string>
+    <string name="waves_switch">Rodyti šią kortelę visuose miestuose, net toli nuo jūros.</string>
     <string name="waves_none">Šiam miestui bangų duomenų nėra.</string>
-    <string name="waves_place_inland">Prie šio miesto nėra jūros. Kortelė rodoma pakrantėje.</string>
     <string name="waves_place_no_reading">Šiuo metu bangų aukščio nėra. Kortelė grįš pati.</string>
     <string name="card_wind_map_title">VĖJO ŽEMĖLAPIS</string>
 

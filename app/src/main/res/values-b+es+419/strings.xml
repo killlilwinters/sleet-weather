@@ -390,9 +390,8 @@
     <string name="card_pressure_trend_cd">Presión %1$s, %2$s</string>
 
     <string name="card_wave_height">ALTURA DE LAS OLAS</string>
-    <string name="waves_switch">Mostrar en todas las ciudades</string>
+    <string name="waves_switch">Mostrar esta tarjeta en todas las ciudades, incluso lejos del mar.</string>
     <string name="waves_none">No hay datos de olas para esta ciudad.</string>
-    <string name="waves_place_inland">No hay mar cerca de esta ciudad. La tarjeta aparece en la costa.</string>
     <string name="waves_place_no_reading">Ahora no hay altura de olas. La tarjeta volverá sola.</string>
     <string name="card_wind_map_title">MAPA DE VIENTO</string>
 
