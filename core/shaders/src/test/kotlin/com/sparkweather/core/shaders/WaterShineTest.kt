@@ -118,7 +118,7 @@ class WaterShineTest {
                 val red = color ushr 16 and 0xFF
                 val green = color ushr 8 and 0xFF
                 val blue = color and 0xFF
-                assertTrue("${scene.condition}: $red $green $blue", if (scene == NIGHT) blue > red && red > 60 else red > 170 && blue > red * 0.4f)
+                assertTrue("${scene.condition}: $red $green $blue", if (scene == NIGHT) blue > red && red > 60 else red > (if (scene == GRAY) 120 else 170) && blue > red * 0.4f)
                 // Olive has more green than red
                 assertTrue("${scene.condition}: $red $green $blue", scene == NIGHT || green <= red)
             }

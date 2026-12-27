@@ -164,6 +164,9 @@ internal object WaterOptics {
      */
     val SAND = floatArrayOf(0.97f, 0.90f, 0.79f)
     val SAND_TAKES = floatArrayOf(0.0300f, 0.0036f, 0.0014f)
+
+    /** Under a closed sky the light has no color of its own to begin with, and neither has the sea. */
+    val GRAY_SAND_TAKES = floatArrayOf(0.0170f, 0.0080f, 0.0062f)
     val LOW_SUN_SAND_TAKES = floatArrayOf(0.0060f, 0.0110f, 0.0095f)
 
     /** The water throws in light of its own, so much of it for every dp. */

@@ -133,7 +133,7 @@ class WaterLight private constructor() {
         val sunlight = floatArrayOf(mix(1f, 0.96f, red), mix(1f, 0.75f, red), mix(1f, 0.58f, red))
         val closed = if (isMoon) gray else max(gray, 0.75f * (1f - open)) * (1f - red)
         val shown = max(day, 0.88f * red)
-        for (k in 0..2) sunlight[k] = mix(sunlight[k], 0.80f, closed * 0.85f)
+        for (k in 0..2) sunlight[k] = mix(sunlight[k], mix(0.80f, 0.62f, gray), closed * 0.85f)
         val dim = if (isMoon) 0.70f + 0.45f * strength else 1f
         for (i in 0 until SANDS) {
             val t = i / (SANDS - 1f)
@@ -176,7 +176,7 @@ class WaterLight private constructor() {
         for (i in 0..2) {
             takes[i] = mix(WaterOptics.TAKES[i], WaterOptics.LOW_SUN_TAKES[i], red)
             deepTakes[i] = mix(WaterOptics.DEEP_TAKES[i], WaterOptics.LOW_SUN_DEEP_TAKES[i], red)
-            sandTakes[i] = mix(WaterOptics.SAND_TAKES[i], WaterOptics.LOW_SUN_SAND_TAKES[i], red)
+            sandTakes[i] = mix(mix(WaterOptics.SAND_TAKES[i], WaterOptics.LOW_SUN_SAND_TAKES[i], red), WaterOptics.GRAY_SAND_TAKES[i], gray)
         }
     }
 
