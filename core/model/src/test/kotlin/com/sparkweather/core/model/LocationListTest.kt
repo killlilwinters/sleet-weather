@@ -119,6 +119,13 @@ class LocationListTest {
     }
 
     @Test
+    fun aNewUserWithACityOfTheirOwnNeverMeetsLosAngeles() {
+        val searching = LocationList.withHere(DefaultLocations.initialList(), zone)
+        assertEquals(listOf(london.id), LocationList.withoutHere(LocationList.add(searching, london)).ids())
+        assertEquals(listOf(city.id), LocationList.withoutHere(searching).ids())
+    }
+
+    @Test
     fun turnedOffTheFoundPlaceIsForgotten() {
         assertEquals(listOf(city.id), LocationList.withoutHere(listOf(here)).ids())
         assertEquals(listOf(london.id), LocationList.withoutHere(listOf(here, london)).ids())

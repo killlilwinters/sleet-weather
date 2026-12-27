@@ -476,7 +476,7 @@ private fun LocationsScene(
                     )
                     // Nothing to delete here, but a swipe is still no tap that opens the city
                     .then(
-                        if (!isMine) Modifier
+                        if (isRemovable) Modifier
                         else Modifier.draggable(
                             state = rememberDraggableState { },
                             orientation = Orientation.Horizontal,
