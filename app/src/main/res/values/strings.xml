@@ -489,6 +489,8 @@
     <string name="settings_gravity_summary">Rain and snow fall the way you tilt the phone. Hold it above you and they land on the screen.</string>
     <string name="settings_compass_title">Compass Effects</string>
     <string name="settings_compass_summary">Rain, snow, and fog are all around you, and the phone is your window. Turn, face the wind, or walk into it.</string>
+    <string name="settings_water_title">Moving Water</string>
+    <string name="settings_water_summary">The wave card is filled with water that moves with your phone.</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_preview_cd">Glass preview</string>
     <string name="settings_preview_title">Preview</string>

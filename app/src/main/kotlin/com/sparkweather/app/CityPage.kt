@@ -49,6 +49,7 @@ import com.sparkweather.core.model.SavedLocation
 import com.sparkweather.core.model.SizedCard
 import com.sparkweather.core.model.WeatherCondition
 import com.sparkweather.core.model.WeatherMapLayer
+import com.sparkweather.core.model.WeatherSceneState
 import com.sparkweather.core.model.WeatherSnapshot
 import com.sparkweather.core.shaders.CardPinLine
 import com.sparkweather.core.shaders.LocalCardPinLine
@@ -84,6 +85,7 @@ internal fun CityPage(
     overscroll: OverscrollEffect?,
     onArrange: (cards: List<SizedCard>, moved: PageCard) -> Unit,
     onKeepWaves: (Boolean) -> Unit,
+    sceneOf: (WeatherSnapshot) -> WeatherSceneState,
     onSelectTab: (ForecastTab) -> Unit,
     onOpenDetail: (DetailRequest) -> Unit,
     onOpenMap: (MapOrigin, WeatherMapLayer) -> Unit,
@@ -212,7 +214,10 @@ internal fun CityPage(
                                 waves = snapshot.waves,
                                 state = content.waveCard,
                                 isKept = content.cards.keepsWaves,
+                                form = prefs.waveForm,
                                 units = units,
+                                scene = { remember(snapshot, sceneOf) { sceneOf(snapshot) } },
+                                seed = location.id.hashCode(),
                                 onKeep = onKeepWaves.takeIf { board.isEditing },
                                 onOpen = { onOpenDetail(DetailRequest(DetailMetric.WAVES)) }
                             )

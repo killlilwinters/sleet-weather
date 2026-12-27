@@ -478,6 +478,8 @@
     <string name="settings_gravity_summary">La lluvia y la nieve caen hacia donde inclinas el móvil. Sostenlo por encima de ti y caerán sobre la pantalla.</string>
     <string name="settings_compass_title">Efectos de brújula</string>
     <string name="settings_compass_summary">La lluvia, la nieve y la niebla te rodean, y el móvil es tu ventana. Gira, ponte de cara al viento o camina hacia él.</string>
+    <string name="settings_water_title">Agua en movimiento</string>
+    <string name="settings_water_summary">La tarjeta de las olas se llena de agua que se mueve con tu móvil.</string>
     <string name="settings_section_appearance">Aspecto</string>
     <string name="settings_preview_cd">Vista previa del cristal</string>
     <string name="settings_preview_title">Vista previa</string>

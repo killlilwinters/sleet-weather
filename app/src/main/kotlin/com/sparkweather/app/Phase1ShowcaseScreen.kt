@@ -135,6 +135,7 @@ import com.sparkweather.core.model.WeatherSnapshot
 import com.sparkweather.core.data.shortAirportName
 import com.sparkweather.core.model.LocationList
 import com.sparkweather.core.model.PixelScale
+import com.sparkweather.core.model.WaveForm
 import com.sparkweather.core.model.WindUnit
 import com.sparkweather.core.model.formatTemp
 import com.sparkweather.core.shaders.HoistedBackdropHost
@@ -159,6 +160,9 @@ import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import com.sparkweather.core.shaders.LocalAccessibilityStyle
 import com.sparkweather.core.shaders.LocalHdrLight
+import com.sparkweather.core.shaders.LocalWaterStage
+import com.sparkweather.core.shaders.WaterRehearsal
+import com.sparkweather.core.shaders.WaterStage
 import com.sparkweather.core.shaders.PinnedCardColumn
 import com.sparkweather.core.shaders.PixelLiquidGlassCard
 import com.sparkweather.core.shaders.FreezableGlassCircleButton
@@ -570,6 +574,7 @@ internal fun Phase1ShowcaseScreen(
         return labFall?.scene(moonPhase) ?: demoOverride?.toSceneState(moonPhase = moonPhase) ?: forecast.toSceneState()
     }
     val scene = remember(demoOverride, labFall, activeSnapshot) { sceneOf(activeSnapshot) }
+    val pageScene = remember(demoOverride, labFall) { { forecast: WeatherSnapshot -> sceneOf(forecast) } }
 
     val accessibility = accessibilityStyle(prefs, rememberAnimatorDurationScale())
 
@@ -631,6 +636,16 @@ internal fun Phase1ShowcaseScreen(
     // between two cities, or while the window is behind something
     val thunder = rememberThunderHaptics()
     val isInFront by rememberUpdatedState(LocalWindowInfo.current.isWindowFocused)
+    // The water of a card moves only on a page that is seen and stands still
+    val waterStage = remember(gravity, pagerState) {
+        WaterStage(gravity).apply {
+            mayMove = {
+                !detailCovering && !mapCovering && openDetail == null && !showMap && !showUnits && !showSettings &&
+                    !transitionState.isShowingLocations && !transitionState.isUnsettled && !mapMorph.isOnItsWay &&
+                    !pagerState.isScrollInProgress
+            }
+        }
+    }
     val skyHandover = remember { SkyHandover() }
     val lightning = remember(pagerState, thunder) {
         LightningControl().apply {
@@ -673,7 +688,8 @@ internal fun Phase1ShowcaseScreen(
         CompositionLocalProvider(
             LocalAccessibilityStyle provides accessibility,
             LocalHdrLight provides hdrLight,
-            LocalOverscrollFactory provides overscroll
+            LocalOverscrollFactory provides overscroll,
+            LocalWaterStage provides waterStage
         ) {
         Box(modifier = Modifier.fillMaxSize()) {
             WeatherMorphHost(
@@ -751,6 +767,8 @@ internal fun Phase1ShowcaseScreen(
                         if (accessibility.increaseContrast) {
                             Box(Modifier.fillMaxSize().background(CONTRAST_SHADE))
                         }
+                        // The first frame is where a shader may take its time to compile
+                        if (start.prefs.waveForm == WaveForm.WATER) WaterRehearsal(Modifier.size(1.dp))
                         HorizontalPager(
                             state = pagerState,
                             // While cards are arranged a finger to the side belongs to them, and a city that is
@@ -822,6 +840,7 @@ internal fun Phase1ShowcaseScreen(
                                 overscroll = remember(stretch) { stretch?.ofPage() },
                                 onArrange = { cards, moved -> arrange(cardLayout.with(cards, moved)) },
                                 onKeepWaves = { arrange(cardLayout.copy(keepsWaves = it)) },
+                                sceneOf = pageScene,
                                 onSelectTab = { forecastTab = it },
                                 onOpenDetail = { openDetail = it },
                                 onOpenMap = { origin, layer ->

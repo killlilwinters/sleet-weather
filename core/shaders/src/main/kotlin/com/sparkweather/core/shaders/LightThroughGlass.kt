@@ -315,7 +315,10 @@ class LightThroughGlass {
 
         /** The sRGB code value of the brightest glint that light of [level] leaves on a rim. */
         fun rimPeak(level: Float, intensity: Float = 1f): Float =
-            1.055f * minOf(level, LightLevel.atIntensity(RIM_MOST, intensity)).coerceAtLeast(1f).pow(1f / 2.4f) - 0.055f
+            encoded(minOf(level, LightLevel.atIntensity(RIM_MOST, intensity)).coerceAtLeast(1f))
+
+        /** The sRGB code value of light that is so many times as bright as white, for 1 and more. */
+        fun encoded(light: Float): Float = 1.055f * light.pow(1f / 2.4f) - 0.055f
     }
 }
 
