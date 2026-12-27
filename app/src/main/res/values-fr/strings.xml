@@ -390,9 +390,8 @@
     <string name="card_pressure_trend_cd">Pression %1$s, %2$s</string>
 
     <string name="card_wave_height">HAUTEUR DES VAGUES</string>
-    <string name="waves_switch">Afficher dans toutes les villes</string>
+    <string name="waves_switch">Afficher cette carte dans toutes les villes, même loin de la mer.</string>
     <string name="waves_none">Pas de données de vagues pour cette ville.</string>
-    <string name="waves_place_inland">Pas de mer près de cette ville. La carte apparaît sur la côte.</string>
     <string name="waves_place_no_reading">Pas de hauteur de vagues pour l’instant. La carte reviendra d’elle-même.</string>
     <string name="card_wind_map_title">CARTE DU VENT</string>
 

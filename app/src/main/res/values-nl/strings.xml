@@ -389,9 +389,8 @@
     <string name="card_pressure_trend_cd">Luchtdruk %1$s, %2$s</string>
 
     <string name="card_wave_height">GOLFHOOGTE</string>
-    <string name="waves_switch">Tonen in alle steden</string>
+    <string name="waves_switch">Toon deze kaart in elke stad, ook ver van zee.</string>
     <string name="waves_none">Geen golfgegevens voor deze stad.</string>
-    <string name="waves_place_inland">Geen zee in de buurt van deze stad. De kaart verschijnt aan de kust.</string>
     <string name="waves_place_no_reading">Nu geen golfhoogte. De kaart komt vanzelf terug.</string>
     <string name="card_wind_map_title">WINDKAART</string>
 

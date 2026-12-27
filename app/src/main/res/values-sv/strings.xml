@@ -389,9 +389,8 @@
     <string name="card_pressure_trend_cd">Lufttryck %1$s, %2$s</string>
 
     <string name="card_wave_height">VÅGHÖJD</string>
-    <string name="waves_switch">Visa i alla städer</string>
+    <string name="waves_switch">Visa det här kortet i alla städer, även långt från havet.</string>
     <string name="waves_none">Inga vågdata för den här staden.</string>
-    <string name="waves_place_inland">Inget hav nära den här staden. Kortet visas vid kusten.</string>
     <string name="waves_place_no_reading">Ingen våghöjd just nu. Kortet kommer tillbaka av sig självt.</string>
     <string name="card_wind_map_title">VINDKARTA</string>
 

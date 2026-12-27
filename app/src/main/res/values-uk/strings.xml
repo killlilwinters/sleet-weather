@@ -379,9 +379,8 @@
     <string name="card_pressure_trend_cd">Тиск %1$s, %2$s</string>
 
     <string name="card_wave_height">ВИСОТА ХВИЛЬ</string>
-    <string name="waves_switch">Показувати в усіх містах</string>
+    <string name="waves_switch">Показувати цю картку в усіх містах, навіть далеко від моря.</string>
     <string name="waves_none">Для цього міста немає даних про хвилі.</string>
-    <string name="waves_place_inland">Біля цього міста немає моря. Картка зʼявляється на узбережжі.</string>
     <string name="waves_place_no_reading">Зараз немає висоти хвиль. Картка повернеться сама.</string>
     <string name="card_wind_map_title">МАПА ВІТРУ</string>
 
