@@ -4,7 +4,9 @@ import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import com.sparkweather.app.detail.DetailSheetState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -25,7 +27,7 @@ class CityHandoverTest {
     private var now = 0L
 
     private fun flights(test: suspend CoroutineScope.(WeatherTransitionState) -> Unit) = runBlocking {
-        val state = WeatherTransitionState("tokyo")
+        val state = WeatherTransitionState("tokyo", DetailSheetState(CoroutineScope(Dispatchers.Unconfined)))
         state.viewport = Size(1080f, 2160f)
         home.forEach { (id, rect) -> state.setCardBounds(id, rect) }
         // A flight that is short of frames would wait for ever
