@@ -10,6 +10,7 @@ import com.sparkweather.core.shaders.WaterOptics.DROP_BENDS
 import com.sparkweather.core.shaders.WaterOptics.EDGE_BENDS_DP
 import com.sparkweather.core.shaders.WaterOptics.EDGE_DP
 import com.sparkweather.core.shaders.WaterOptics.EYE_AWAY
+import com.sparkweather.core.shaders.WaterOptics.FILM_DP
 import com.sparkweather.core.shaders.WaterOptics.FLECK_DP
 import com.sparkweather.core.shaders.WaterOptics.FOAM_DEEP_DP
 import com.sparkweather.core.shaders.WaterOptics.GLITTERS
@@ -249,6 +250,7 @@ class WaterPainter(
                 val part = frontPart[x]
                 val d = bodyRow[i] + (bodyRow[i + 1] - bodyRow[i]) * part
                 left = 0f
+                isOnSand = false
                 if (d < 0f && ty <= sandTop[x]) {
                     val l = litRow[i] + (litRow[i + 1] - litRow[i]) * part
                     // Most of it is only water
@@ -262,7 +264,7 @@ class WaterPainter(
                     continue
                 }
                 var color = if (ty > sandTop[x]) ground(x, y, ty, light, grain) else if (ty > eyeY) behind(x, ty, d, lines, light, grain) else 0
-                if (color == 0 && ty > eyeY) color = bareSand(x, y, ty, light, grain)
+                if (color == 0 && ty > eyeY) color = bareSand(x, y, ty, light, grain, isOnSand)
                 out[at] = seen(color, x, y, grain)
             }
             if (y < quietRows) keepQuiet(out, start, y, light)
@@ -380,9 +382,9 @@ class WaterPainter(
     }
 
     /** The top of the sand behind its edge, where the water has gone away from it. */
-    private fun bareSand(column: Int, row: Int, y: Float, light: WaterLight, grain: Float): Int {
-        val up = sandTop[column] - y
+    private fun bareSand(column: Int, row: Int, y: Float, light: WaterLight, grain: Float, isMet: Boolean): Int {
         val back = (sandTop[column] - eyeY) * (1f - shrink[LOOKS])
+        val up = (sandTop[column] - y).let { if (isMet) min(it, back) else it }
         if (up < 0f || up > back) return 0
         val l = 0.80f - 0.35f * up / back + grainOf(column, row) * 2f
         return light.drySand[clamp((l * (WaterLight.SANDS - 1) + grain).toInt(), 0, WaterLight.SANDS - 1)]
@@ -429,7 +431,10 @@ class WaterPainter(
         return smoothstep(holes - 0.16f, holes + 0.16f, much * (1.42f - 0.40f * much) * 1.25f - 0.12f) * (0.70f + 0.30f * (1f - fine))
     }
 
-    /** Above the edge: the surface behind it, if the look meets it before the back glass. */
+    /** The last look has met the sand and no water on it. */
+    private var isOnSand = false
+
+    /** Above the edge: the surface behind it, if the look meets it before the back glass, and before the sand. */
     private fun behind(column: Int, y: Float, front: Float, lines: Lines, light: WaterLight, grain: Float): Int {
         val looks = column * (LOOKS + 1)
         var before = max(front, 0.01f)
@@ -458,10 +463,22 @@ class WaterPainter(
             before = d
             if (++k > LOOKS) return 0
         }
-        val z = (k - 1 + before) / LOOKS
-        val x = lookX[looks + k - 1] + (lookX[looks + k] - lookX[looks + k - 1]) * before
-        val hitY = eyeY + (y - eyeY) * (1f + z * THICK / EYE_AWAY)
+        var z = (k - 1 + before) / LOOKS
+        fun across(z: Float) = lookX[looks] + (lookX[looks + LOOKS] - lookX[looks]) * z
+        var x = across(z)
+        var hitY = eyeY + (y - eyeY) * (1f + z * THICK / EYE_AWAY)
         val small = ripples[looks + k - 1] + (ripples[looks + k] - ripples[looks + k - 1]) * before
+        val sand = field.sandAt(x)
+        if (hitY > sand) {
+            // It has gone into the sand on its way. Water is only seen there if it lies right on it
+            z = max(z - (hitY - sand) / ((y - eyeY) * THICK / EYE_AWAY), 0f)
+            x = across(z)
+            hitY = eyeY + (y - eyeY) * (1f + z * THICK / EYE_AWAY)
+            if (field.sample(skin, field.mirrored(x), hitY - FILM_DP) >= 0f) {
+                isOnSand = true
+                return 0
+            }
+        }
         return shade(x, hitY, z * THICK, small, light, grain)
     }
 

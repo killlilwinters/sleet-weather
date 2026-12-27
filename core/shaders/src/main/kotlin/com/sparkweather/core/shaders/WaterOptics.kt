@@ -41,6 +41,9 @@ internal object WaterOptics {
     /** Water can be as thin as this, dp. */
     const val THIN_DP = 2.2f
 
+    /** Water that lies on the sand is looked for so far over it, dp. */
+    const val FILM_DP = 1.75f
+
     /** The waves come a little askew: at the back they are this much ahead, dp. */
     const val SKEW = 14f
 

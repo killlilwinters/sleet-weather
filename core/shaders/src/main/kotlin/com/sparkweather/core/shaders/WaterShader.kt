@@ -9,6 +9,7 @@ import com.sparkweather.core.shaders.WaterOptics.DROP_BENDS
 import com.sparkweather.core.shaders.WaterOptics.EDGE_BENDS_DP
 import com.sparkweather.core.shaders.WaterOptics.EDGE_DP
 import com.sparkweather.core.shaders.WaterOptics.EYE_AWAY
+import com.sparkweather.core.shaders.WaterOptics.FILM_DP
 import com.sparkweather.core.shaders.WaterOptics.FLECK_DP
 import com.sparkweather.core.shaders.WaterOptics.FOAM_DEEP_DP
 import com.sparkweather.core.shaders.WaterOptics.GLITTERS
@@ -78,6 +79,7 @@ uniform float uMirror[${WaterLight.MIRRORS}];
 uniform float4 uWords;     // Cells behind words, across and down; from slice 0 to slice 4 of the foam; 0 for water that is opaque
 
 const float NONE = -1.0;
+const float ON_SAND = -2.0;
 const float LAST = 1.001;
 
 float bayer2(float2 a) {
@@ -232,9 +234,10 @@ float ground(float2 cell, float x, float deep, float4 sand, float dither) {
 }
 
 // The top of the sand behind its edge, where the water has gone away from it
-float bareSand(float2 cell, float up, float sand, float dither) {
+float bareSand(float2 cell, float up, float sand, bool isMet, float dither) {
     float back = (sand - uEye.y) * ${1f - 1f / (1f + THICK / EYE_AWAY)};
-    if (up < 0.0 || up > back) return NONE;
+    if (up < 0.0 || (up > back && !isMet)) return NONE;
+    up = min(up, back);
     return ${Tone.DRY_SAND}.0 + clamp(floor((0.80 - 0.35 * up / back + grain(cell) * 2.0) * ${WaterLight.SANDS - 1}.0 + dither), 0.0, ${WaterLight.SANDS - 1}.0);
 }
 
@@ -311,7 +314,10 @@ float shade(float2 p, float deep, float small, float torn, float dither, inout f
     return ${Tone.MIRROR}.0 + at + ((light - low) / max(high - low, 0.004) > 0.1 + 0.8 * dither ? 1.0 : 0.0);
 }
 
-// Above the edge: the surface behind it, if the look meets it before the back glass
+// Where the sand lies under a look
+float sandUnder(float x) { return uTank.y - across(mirrored(x), ${WaterAtlas.SAND}.0).r; }
+
+// Above the edge: the surface behind it, if the look meets it before the back glass, and before the sand
 float behind(float2 p, float x, float front, float dither, inout float3 through) {
     float4 small = across(x, ${WaterAtlas.RIPPLES}.0);
     float4 later = across(x, ${WaterAtlas.RIPPLES + 1}.0);
@@ -356,7 +362,16 @@ float behind(float2 p, float x, float front, float dither, inout float3 through)
         small = float4(small.yzw, later.x);
         later = float4(later.yzw, 0.0);
     }
-    return met < 0.0 ? NONE : shade(p + way * met, met * ${THICK / LOOKS}, waves, torn, dither, through);
+    if (met < 0.0) return NONE;
+    float2 at = p + way * met;
+    float sand = sandUnder(at.x);
+    if (at.y > sand) {
+        // It has gone into the sand on its way. Water is only seen there if it lies right on it
+        met = max(met - (at.y - sand) / way.y, 0.0);
+        at = p + way * met;
+        if (waterAt(float2(mirrored(at.x), at.y - $FILM_DP)).x >= 0.0) return ON_SAND;
+    }
+    return shade(at, met * ${THICK / LOOKS}, waves, torn, dither, through);
 }
 
 // Which of the colors a cell has, and what shows through it: from how far away, dp, and how much of it
@@ -379,7 +394,7 @@ float toneOf(float2 cell, float2 p, float dither, inout float3 through) {
     // Whatever is higher than the eye has nothing behind its edge
     if (p.y <= uEye.y) return NONE;
     float index = behind(p, x, here.x, dither, through);
-    return index >= 0.0 ? index : bareSand(cell, top - p.y, top, dither);
+    return index >= 0.0 ? index : bareSand(cell, top - p.y, top, index == ON_SAND, dither);
 }
 
 float4 color(float index) { return float4(uData.eval(float2(index + 0.5, 0.5))); }
