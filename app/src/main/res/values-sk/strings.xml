@@ -391,7 +391,7 @@
     <string name="card_pressure_trend_cd">Tlak %1$s, %2$s</string>
 
     <string name="card_wave_height">VÝŠKA VĹN</string>
-    <string name="waves_switch">Zobraziť túto kartu vo všetkých mestách, aj ďaleko od mora.</string>
+    <string name="waves_switch">Zobraziť túto kartu vo všetkých mestách, aj keď chýbajú údaje o vlnách.</string>
     <string name="waves_none">Pre toto mesto nie sú údaje o vlnách.</string>
     <string name="waves_place_no_reading">Výška vĺn teraz nie je k dispozícii. Karta sa sama vráti.</string>
     <string name="card_wind_map_title">MAPA VETRA</string>

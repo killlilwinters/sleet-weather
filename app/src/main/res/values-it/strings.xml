@@ -390,7 +390,7 @@
     <string name="card_pressure_trend_cd">Pressione %1$s, %2$s</string>
 
     <string name="card_wave_height">ALTEZZA DELLE ONDE</string>
-    <string name="waves_switch">Mostra questa scheda in tutte le città, anche lontano dal mare.</string>
+    <string name="waves_switch">Mostra questa scheda in tutte le città, anche se mancano i dati sulle onde.</string>
     <string name="waves_none">Nessun dato sulle onde per questa città.</string>
     <string name="waves_place_no_reading">Ora non c\'è l\'altezza delle onde. La scheda tornerà da sola.</string>
     <string name="card_wind_map_title">MAPPA VENTO</string>

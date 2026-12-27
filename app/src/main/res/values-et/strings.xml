@@ -389,7 +389,7 @@
     <string name="card_pressure_trend_cd">Õhurõhk %1$s, %2$s</string>
 
     <string name="card_wave_height">LAINEKÕRGUS</string>
-    <string name="waves_switch">Näita seda kaarti kõigis linnades, ka merest kaugel.</string>
+    <string name="waves_switch">Näita seda kaarti kõigis linnades, ka siis, kui laineandmeid pole.</string>
     <string name="waves_none">Selle linna kohta laineandmeid pole.</string>
     <string name="waves_place_no_reading">Lainekõrgust praegu pole. Kaart tuleb ise tagasi.</string>
     <string name="card_wind_map_title">TUULEKAART</string>

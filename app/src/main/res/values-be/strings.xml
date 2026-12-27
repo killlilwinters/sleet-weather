@@ -391,7 +391,7 @@
     <string name="card_pressure_trend_cd">Ціск %1$s, %2$s</string>
 
     <string name="card_wave_height">ВЫШЫНЯ ХВАЛЬ</string>
-    <string name="waves_switch">Паказваць гэту картку ва ўсіх гарадах, нават далёка ад мора.</string>
+    <string name="waves_switch">Паказваць гэту картку ва ўсіх гарадах, нават калі звестак пра хвалі няма.</string>
     <string name="waves_none">Для гэтага горада няма даных пра хвалі.</string>
     <string name="waves_place_no_reading">Зараз няма вышыні хваль. Картка вернецца сама.</string>
     <string name="card_wind_map_title">КАРТА ВЕТРУ</string>

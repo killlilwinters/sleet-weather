@@ -388,7 +388,7 @@
     <string name="card_pressure_trend_cd">气压 %1$s，%2$s</string>
 
     <string name="card_wave_height">浪高</string>
-    <string name="waves_switch">在所有城市显示此卡片，即使远离大海。</string>
+    <string name="waves_switch">在所有城市显示此卡片，即使没有海浪数据。</string>
     <string name="waves_none">这座城市没有海浪数据。</string>
     <string name="waves_place_no_reading">目前没有浪高数据。卡片会自动恢复。</string>
     <string name="card_wind_map_title">风力地图</string>

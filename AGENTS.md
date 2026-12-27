@@ -90,7 +90,7 @@ How it works:
 - A rainbow appears only at the edges of a lifted lens, not on resting glass.
 - Lifted lenses stretch what is behind them out to their left and right ends. An approved look is corrected in place, not redrawn.
 - **On/off switches** follow the iPhone's: a line of the track's colour runs along the lens' rim, the thumb can be pulled some 12 dp past either end, and every touch turns the switch over on release, also one held still or pulled against its own end (`GlassSwitchMotion.letGo`).
-- Touched glass lights up evenly as if from behind, and gives elastically towards the finger (`TouchShine.kt`).
+- Touched glass lights up evenly as if from behind, and gives elastically towards the finger (`TouchShine.kt`). A panel with text gives far less than a button, by a few dp whatever its size (`PanelGive`), and not for what a list on it scrolls by. Its text keeps its shape.
 - Whatever depends on how the phone is held asks the one `ScreenGravity` (`rememberScreenGravity`): `listen(this, true)` only while it is needed, then `read(frameNanos)` once a frame. Don't register sensors yourself. The Display Lab sets a pose in place of the sensor.
 - `AppPreferences.tintAmount` is the user's glass opacity: 0 (default) is clear, 1 is milky. New glass must follow it; see `GlassClearStyle`, `GlassControlStyle` and `GlassPanelStyle`.
 - Compiling a shader takes milliseconds. Never do it while drawing, and share one between elements that come in numbers (`SharedGlass`).
