@@ -305,6 +305,7 @@
     <string name="footer_credits_prefix">Laikapstākļi:\u0020</string>
     <string name="footer_credits_middle">\u0020· Astronomija:\u0020</string>
     <string name="footer_credits_detail">Laikapstākļu dati: Open-Meteo.com</string>
+    <string name="footer_credits_map">Karte © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->
@@ -494,6 +495,28 @@
     <string name="settings_pixel_fine">Sīki</string>
     <string name="settings_pixel_bold">Lieli</string>
     <string name="settings_reset">Atjaunot noklusējumu</string>
+    <string name="settings_privacy_policy">Privātuma politika</string>
+    <string name="settings_licenses">Licences un pateicības</string>
+
+    <string name="licenses_people">Cilvēki</string>
+    <string name="licenses_author_note">Lietotnes autors</string>
+    <string name="licenses_contributor_note">Līdzautors</string>
+    <string name="licenses_section_data">Dati</string>
+    <string name="licenses_section_fonts">Fonti</string>
+    <string name="licenses_section_libraries">Bibliotēkas</string>
+    <string name="licenses_section_texts">Licenču teksti</string>
+    <string name="licenses_data_open_meteo">Laikapstākļi, viļņi, gaisa kvalitāte, pagājušo gadu klimats un pilsētu meklēšana · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Kartes elementi</string>
+    <string name="licenses_data_openmaptiles">Kartes elementu shēma · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Kartes dati · © OpenStreetMap līdzautori, ODbL</string>
+    <string name="licenses_data_geonames">Apskates vietu pilsētu centri, pielāgoti · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Lidostas pilsētu meklēšanā · publiskais īpašums</string>
+    <string name="licenses_data_suncalc">Saules un Mēness laiki · Apache License 2.0</string>
+    <string name="licenses_font_extended">Papildināts Spark vajadzībām ar GNU Unifont rakstzīmēm</string>
+    <string name="licenses_source">Šī saraksta avots</string>
+    <string name="licenses_open_link">Atvērt pārlūkā</string>
+    <string name="licenses_read">Lasīt licenci</string>
+    <string name="licenses_forecast_note">Prognozes iegūst no laikapstākļu modeļiem, un tās var būt kļūdainas. Tie nav oficiāli brīdinājumi, tāpēc nepaļaujieties uz tām, ja runa ir par drošību jūrā vai vētrā.</string>
 
     <string name="units_title">Mērvienības</string>
     <string name="units_temperature">Temperatūra</string>

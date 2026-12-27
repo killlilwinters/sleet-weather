@@ -243,7 +243,7 @@ internal fun CityPage(
                         OpenInMapsRow(location)
                     }
                     Spacer(modifier = Modifier.height(20.dp))
-                    DataCredits(note = note)
+                    DataCredits(note = note, showsMap = true)
                 }
             }
         }

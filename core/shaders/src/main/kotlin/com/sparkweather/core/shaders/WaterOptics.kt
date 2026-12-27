@@ -217,6 +217,14 @@ internal object WaterOptics {
     const val HOLDS = 4f
     const val HOLDS_MORE = 2f
 
+    /** From the first on what lies on the sand begins to be a sea of its own, and from the second on it is one, dp. */
+    const val SEA_FROM_DP = 12f
+    const val SEA_TO_DP = 16f
+
+    /** And water that stands so high over the sand is less and less of a sheet, dp. */
+    const val STANDS_FROM_DP = 30f
+    const val STANDS_TO_DP = 44f
+
     /** Beyond a wall the beach goes on for as far as one can see there, dp, and rises by this much with every dp. */
     const val APRON_DP = 36f
     const val APRON_RISES = 0.25f

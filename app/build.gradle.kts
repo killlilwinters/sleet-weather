@@ -1,4 +1,7 @@
 import java.util.Properties
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 
 plugins {
     alias(libs.plugins.android.application)
@@ -17,8 +20,8 @@ android {
         applicationId = "com.sparkweather.app"
         minSdk = 33
         targetSdk = 37
-        versionCode = 20
-        versionName = "1.5"
+        versionCode = 21
+        versionName = "1.5.1"
         // Not a test suite: reports HDR on a real display, see HdrCheck
         testInstrumentationRunner = "com.sparkweather.app.HdrCheck"
     }
@@ -66,6 +69,39 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
+}
+
+/** Hands the tests the libraries of a release, which the Licenses & Credits page is held against. */
+class ShippedLibraries(@get:Input val names: Provider<String>) : CommandLineArgumentProvider {
+    override fun asArguments() = listOf("-Dspark.shipped=${names.get()}")
+
+    companion object {
+        /** group:name of every module under [root]; this repository's own projects and BOMs are none. */
+        fun of(root: ResolvedComponentResult): String {
+            val seen = mutableSetOf<ResolvedComponentResult>()
+            val queue = ArrayDeque(listOf(root))
+            while (queue.isNotEmpty()) {
+                val component = queue.removeFirst()
+                if (!seen.add(component)) continue
+                component.dependencies.filterIsInstance<ResolvedDependencyResult>()
+                    .filterNot { it.isConstraint }
+                    .forEach { queue.add(it.selected) }
+            }
+            return seen.mapNotNull { it.id as? ModuleComponentIdentifier }
+                .filterNot { it.module.endsWith("-bom") }
+                .map { "${it.group}:${it.module}" }
+                .sorted()
+                .joinToString(",")
+        }
+    }
+}
+
+tasks.withType<Test>().configureEach {
+    val release = configurations.named("releaseRuntimeClasspath")
+        .flatMap { it.incoming.resolutionResult.rootComponent }
+    jvmArgumentProviders.add(ShippedLibraries(release.map(ShippedLibraries::of)))
+    inputs.files(rootProject.file("LICENSE"), rootProject.file("core/designsystem/src/main"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 dependencies {

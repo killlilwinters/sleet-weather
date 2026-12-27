@@ -303,6 +303,7 @@
     <string name="footer_credits_prefix">날씨 데이터:\u0020</string>
     <string name="footer_credits_middle">\u0020· 천문 계산:\u0020</string>
     <string name="footer_credits_detail">날씨 데이터: Open-Meteo.com</string>
+    <string name="footer_credits_map">지도 © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->
@@ -492,6 +493,28 @@
     <string name="settings_pixel_fine">작게</string>
     <string name="settings_pixel_bold">크게</string>
     <string name="settings_reset">기본값으로 재설정</string>
+    <string name="settings_privacy_policy">개인정보처리방침</string>
+    <string name="settings_licenses">라이선스 및 크레딧</string>
+
+    <string name="licenses_people">만든 사람</string>
+    <string name="licenses_author_note">앱 제작자</string>
+    <string name="licenses_contributor_note">기여자</string>
+    <string name="licenses_section_data">데이터</string>
+    <string name="licenses_section_fonts">글꼴</string>
+    <string name="licenses_section_libraries">라이브러리</string>
+    <string name="licenses_section_texts">라이선스 전문</string>
+    <string name="licenses_data_open_meteo">날씨, 파도, 대기질, 과거 기후, 도시 검색 · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">지도 타일</string>
+    <string name="licenses_data_openmaptiles">지도 타일 스키마 · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">지도 데이터 · © OpenStreetMap 기여자, ODbL</string>
+    <string name="licenses_data_geonames">도시 명소의 도시 중심 좌표(수정함) · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">도시 검색의 공항 · 퍼블릭 도메인</string>
+    <string name="licenses_data_suncalc">해와 달 시각 · Apache License 2.0</string>
+    <string name="licenses_font_extended">Spark용으로 GNU Unifont 글자를 추가</string>
+    <string name="licenses_source">이 목록의 출처</string>
+    <string name="licenses_open_link">브라우저에서 열기</string>
+    <string name="licenses_read">라이선스 읽기</string>
+    <string name="licenses_forecast_note">예보는 기상 모델에서 나오며 틀릴 수 있습니다. 공식 특보가 아니므로 바다나 폭풍 속에서의 안전을 이 예보에 맡기지 마세요.</string>
 
     <string name="units_title">단위</string>
     <string name="units_temperature">기온</string>

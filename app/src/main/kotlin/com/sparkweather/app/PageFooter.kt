@@ -125,6 +125,9 @@ private fun FooterRow(text: String, icon: String, onClick: () -> Unit) {
 
 private val FooterRule = Color(0x4DFFFFFF)
 
+/** Where a string of the footer wants a name that is a link. */
+private const val NAME = "%s"
+
 /** Google Maps if installed, else any other maps app, else Google Maps on the web. */
 private fun Context.openInMaps(latitude: Double, longitude: Double, name: String) {
     val point = String.format(Locale.US, "%.5f,%.5f", latitude, longitude)
@@ -139,9 +142,12 @@ internal fun Context.openLink(uri: Uri) {
     runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
 }
 
-/** Where the data comes from, with links, and above it a [note] when there is something to say about its age. */
+/**
+ * Where the data comes from, with links, and above it a [note] when there is something to say about its age.
+ * [showsMap] is for a page with a map card, whose OpenStreetMap data needs its credit in sight of it.
+ */
 @Composable
-internal fun DataCredits(note: String? = null, modifier: Modifier = Modifier) {
+internal fun DataCredits(note: String? = null, modifier: Modifier = Modifier, showsMap: Boolean = false) {
     val context = LocalContext.current
     val typo = PixelTheme.typography
     val style = typo.caption.copy(
@@ -150,7 +156,8 @@ internal fun DataCredits(note: String? = null, modifier: Modifier = Modifier) {
     )
     val prefix = stringResource(R.string.footer_credits_prefix)
     val middle = stringResource(R.string.footer_credits_middle)
-    val text = remember(context, prefix, middle) {
+    val map = stringResource(R.string.footer_credits_map)
+    val text = remember(context, prefix, middle, map, showsMap) {
         val underlined = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
         fun AnnotatedString.Builder.link(name: String, url: String) =
             withLink(LinkAnnotation.Url(url, underlined) { context.openLink(Uri.parse(url)) }) { append(name) }
@@ -159,6 +166,13 @@ internal fun DataCredits(note: String? = null, modifier: Modifier = Modifier) {
             link("Open-Meteo", "https://open-meteo.com/")
             append(middle)
             link("SunCalc", "https://github.com/shred/commons-suncalc")
+            if (showsMap) {
+                // A line of its own, so that it is not torn apart where the line above wraps
+                append('\n')
+                append(map.substringBefore(NAME))
+                link("OpenStreetMap", "https://www.openstreetmap.org/copyright")
+                append(map.substringAfter(NAME))
+            }
         }
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier.fillMaxWidth()) {

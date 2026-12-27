@@ -306,6 +306,7 @@
     <string name="footer_credits_prefix">Počasie:\u0020</string>
     <string name="footer_credits_middle">\u0020· Astronómia:\u0020</string>
     <string name="footer_credits_detail">Údaje o počasí: Open-Meteo.com</string>
+    <string name="footer_credits_map">Mapa © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->
@@ -495,6 +496,28 @@
     <string name="settings_pixel_fine">Jemné</string>
     <string name="settings_pixel_bold">Hrubé</string>
     <string name="settings_reset">Obnoviť predvolené</string>
+    <string name="settings_privacy_policy">Zásady ochrany súkromia</string>
+    <string name="settings_licenses">Licencie a poďakovanie</string>
+
+    <string name="licenses_people">Ľudia</string>
+    <string name="licenses_author_note">Autor aplikácie</string>
+    <string name="licenses_contributor_note">Prispievateľ</string>
+    <string name="licenses_section_data">Údaje</string>
+    <string name="licenses_section_fonts">Písma</string>
+    <string name="licenses_section_libraries">Knižnice</string>
+    <string name="licenses_section_texts">Texty licencií</string>
+    <string name="licenses_data_open_meteo">Počasie, vlny, kvalita ovzdušia, minulá klíma a hľadanie miest · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Mapové dlaždice</string>
+    <string name="licenses_data_openmaptiles">Schéma mapových dlaždíc · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Mapové údaje · © prispievatelia OpenStreetMap, ODbL</string>
+    <string name="licenses_data_geonames">Stredy miest pre Dominanty miest, upravené · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Letiská pri hľadaní miest · voľné dielo</string>
+    <string name="licenses_data_suncalc">Časy Slnka a Mesiaca · Apache License 2.0</string>
+    <string name="licenses_font_extended">Rozšírené pre Spark o znaky z GNU Unifont</string>
+    <string name="licenses_source">Zdroj tohto zoznamu</string>
+    <string name="licenses_open_link">Otvoriť v prehliadači</string>
+    <string name="licenses_read">Prečítať licenciu</string>
+    <string name="licenses_forecast_note">Predpovede vychádzajú z meteorologických modelov a môžu sa mýliť. Nie sú to oficiálne výstrahy, preto sa na ne nespoliehajte, ak ide o bezpečnosť na mori alebo v búrke.</string>
 
     <string name="units_title">Jednotky</string>
     <string name="units_temperature">Teplota</string>

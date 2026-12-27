@@ -151,7 +151,7 @@ enum class ForecastTab(val title: String) {
 enum class TypographyMode(val label: String, val subtitle: String) {
     CRISP_PIXEL_SANS(
         label = "Crisp Pixel-Sans",
-        subtitle = "100% pixel fonts (Pixelify + DotGothic16 + Silkscreen)"
+        subtitle = "100% pixel fonts (DotGothic16 + Silkscreen)"
     ),
     HYBRID_PIXEL_SANS(
         label = "Hybrid Pixel + Sans",

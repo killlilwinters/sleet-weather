@@ -303,6 +303,7 @@
     <string name="footer_credits_prefix">天气数据来自\u0020</string>
     <string name="footer_credits_middle">\u0020· 天文数据来自\u0020</string>
     <string name="footer_credits_detail">天气数据来自 Open-Meteo.com</string>
+    <string name="footer_credits_map">地图 © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->
@@ -492,6 +493,28 @@
     <string name="settings_pixel_fine">精细</string>
     <string name="settings_pixel_bold">粗大</string>
     <string name="settings_reset">恢复默认设置</string>
+    <string name="settings_privacy_policy">隐私政策</string>
+    <string name="settings_licenses">许可与致谢</string>
+
+    <string name="licenses_people">参与者</string>
+    <string name="licenses_author_note">应用作者</string>
+    <string name="licenses_contributor_note">贡献者</string>
+    <string name="licenses_section_data">数据</string>
+    <string name="licenses_section_fonts">字体</string>
+    <string name="licenses_section_libraries">程序库</string>
+    <string name="licenses_section_texts">许可证全文</string>
+    <string name="licenses_data_open_meteo">天气、海浪、空气质量、历史气候和城市搜索 · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">地图瓦片</string>
+    <string name="licenses_data_openmaptiles">地图瓦片结构 · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">地图数据 · © OpenStreetMap 贡献者, ODbL</string>
+    <string name="licenses_data_geonames">城市地标所用的市中心坐标（经改编） · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">城市搜索中的机场 · 公有领域</string>
+    <string name="licenses_data_suncalc">日月时刻 · Apache License 2.0</string>
+    <string name="licenses_font_extended">为 Spark 增补了 GNU Unifont 的字符</string>
+    <string name="licenses_source">此列表的来源</string>
+    <string name="licenses_open_link">在浏览器中打开</string>
+    <string name="licenses_read">阅读许可证</string>
+    <string name="licenses_forecast_note">预报来自气象模型，可能出错。它并非官方预警，在海上或风暴中请勿依赖它来保障安全。</string>
 
     <string name="units_title">单位</string>
     <string name="units_temperature">温度</string>

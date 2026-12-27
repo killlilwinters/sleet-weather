@@ -305,6 +305,7 @@
     <string name="footer_credits_prefix">Dados do tempo:\u0020</string>
     <string name="footer_credits_middle">\u0020· Astronomia:\u0020</string>
     <string name="footer_credits_detail">Dados do tempo: Open-Meteo.com</string>
+    <string name="footer_credits_map">Mapa © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->
@@ -494,6 +495,28 @@
     <string name="settings_pixel_fine">Finos</string>
     <string name="settings_pixel_bold">Grossos</string>
     <string name="settings_reset">Repor predefinições</string>
+    <string name="settings_privacy_policy">Política de privacidade</string>
+    <string name="settings_licenses">Licenças e créditos</string>
+
+    <string name="licenses_people">Pessoas</string>
+    <string name="licenses_author_note">Autoria da aplicação</string>
+    <string name="licenses_contributor_note">Colaborador</string>
+    <string name="licenses_section_data">Dados</string>
+    <string name="licenses_section_fonts">Tipos de letra</string>
+    <string name="licenses_section_libraries">Bibliotecas</string>
+    <string name="licenses_section_texts">Textos das licenças</string>
+    <string name="licenses_data_open_meteo">Meteorologia, ondas, qualidade do ar, clima passado e pesquisa de cidades · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Mosaicos do mapa</string>
+    <string name="licenses_data_openmaptiles">Esquema dos mosaicos · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Dados do mapa · © contribuidores do OpenStreetMap, ODbL</string>
+    <string name="licenses_data_geonames">Centros das cidades dos pontos turísticos, adaptados · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Aeroportos na pesquisa de cidades · domínio público</string>
+    <string name="licenses_data_suncalc">Horas do Sol e da Lua · Apache License 2.0</string>
+    <string name="licenses_font_extended">Ampliado para o Spark com carateres do GNU Unifont</string>
+    <string name="licenses_source">Origem desta lista</string>
+    <string name="licenses_open_link">Abrir no navegador</string>
+    <string name="licenses_read">Ler a licença</string>
+    <string name="licenses_forecast_note">As previsões vêm de modelos meteorológicos e podem falhar. Não são avisos oficiais, por isso não dependa delas para a sua segurança no mar ou durante tempestades.</string>
 
     <string name="units_title">Unidades</string>
     <string name="units_temperature">Temperatura</string>

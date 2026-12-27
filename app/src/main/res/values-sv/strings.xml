@@ -304,6 +304,7 @@
     <string name="footer_credits_prefix">Väderdata från\u0020</string>
     <string name="footer_credits_middle">\u0020· Astronomi från\u0020</string>
     <string name="footer_credits_detail">Väderdata från Open-Meteo.com</string>
+    <string name="footer_credits_map">Karta © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->
@@ -493,6 +494,28 @@
     <string name="settings_pixel_fine">Fina</string>
     <string name="settings_pixel_bold">Grova</string>
     <string name="settings_reset">Återställ standard</string>
+    <string name="settings_privacy_policy">Integritetspolicy</string>
+    <string name="settings_licenses">Licenser och tack</string>
+
+    <string name="licenses_people">Personer</string>
+    <string name="licenses_author_note">Appens upphovsperson</string>
+    <string name="licenses_contributor_note">Bidragsgivare</string>
+    <string name="licenses_section_data">Data</string>
+    <string name="licenses_section_fonts">Typsnitt</string>
+    <string name="licenses_section_libraries">Bibliotek</string>
+    <string name="licenses_section_texts">Licenstexter</string>
+    <string name="licenses_data_open_meteo">Väder, vågor, luftkvalitet, tidigare klimat och stadssökning · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Kartrutor</string>
+    <string name="licenses_data_openmaptiles">Schema för kartrutorna · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Kartdata · © bidragsgivare till OpenStreetMap, ODbL</string>
+    <string name="licenses_data_geonames">Stadskärnor för landmärkena, bearbetade · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Flygplatser i stadssökningen · allmän egendom</string>
+    <string name="licenses_data_suncalc">Tider för solen och månen · Apache License 2.0</string>
+    <string name="licenses_font_extended">Utökat för Spark med tecken från GNU Unifont</string>
+    <string name="licenses_source">Listans källa</string>
+    <string name="licenses_open_link">Öppna i webbläsaren</string>
+    <string name="licenses_read">Läs licensen</string>
+    <string name="licenses_forecast_note">Prognoserna kommer från vädermodeller och kan vara fel. De är inga officiella varningar, så lita inte på dem för säkerheten till sjöss eller i oväder.</string>
 
     <string name="units_title">Enheter</string>
     <string name="units_temperature">Temperatur</string>

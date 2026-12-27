@@ -303,6 +303,7 @@
     <string name="footer_credits_prefix">気象データ:\u0020</string>
     <string name="footer_credits_middle">\u0020· 天文データ:\u0020</string>
     <string name="footer_credits_detail">気象データ: Open-Meteo.com</string>
+    <string name="footer_credits_map">地図 © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->
@@ -492,6 +493,28 @@
     <string name="settings_pixel_fine">細かい</string>
     <string name="settings_pixel_bold">粗い</string>
     <string name="settings_reset">デフォルトに戻す</string>
+    <string name="settings_privacy_policy">プライバシーポリシー</string>
+    <string name="settings_licenses">ライセンスとクレジット</string>
+
+    <string name="licenses_people">制作者</string>
+    <string name="licenses_author_note">アプリの作者</string>
+    <string name="licenses_contributor_note">コントリビューター</string>
+    <string name="licenses_section_data">データ</string>
+    <string name="licenses_section_fonts">フォント</string>
+    <string name="licenses_section_libraries">ライブラリ</string>
+    <string name="licenses_section_texts">ライセンス全文</string>
+    <string name="licenses_data_open_meteo">天気、波、大気質、過去の気候、都市検索 · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">地図タイル</string>
+    <string name="licenses_data_openmaptiles">地図タイルのスキーマ · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">地図データ · © OpenStreetMap協力者, ODbL</string>
+    <string name="licenses_data_geonames">街の名所の都市中心座標(改変あり) · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">都市検索の空港 · パブリックドメイン</string>
+    <string name="licenses_data_suncalc">太陽と月の時刻 · Apache License 2.0</string>
+    <string name="licenses_font_extended">Spark向けにGNU Unifontの文字を追加</string>
+    <string name="licenses_source">このリストの出典</string>
+    <string name="licenses_open_link">ブラウザで開く</string>
+    <string name="licenses_read">ライセンスを読む</string>
+    <string name="licenses_forecast_note">予報は気象モデルによるもので、外れることがあります。公式の警報ではないため、海上や嵐の際の安全をこの予報に頼らないでください。</string>
 
     <string name="units_title">単位</string>
     <string name="units_temperature">気温</string>

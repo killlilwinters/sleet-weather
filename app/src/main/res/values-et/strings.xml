@@ -304,6 +304,7 @@
     <string name="footer_credits_prefix">Ilmaandmed:\u0020</string>
     <string name="footer_credits_middle">\u0020· Astronoomia:\u0020</string>
     <string name="footer_credits_detail">Ilmaandmed: Open-Meteo.com</string>
+    <string name="footer_credits_map">Kaart © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->
@@ -493,6 +494,28 @@
     <string name="settings_pixel_fine">Peened</string>
     <string name="settings_pixel_bold">Jämedad</string>
     <string name="settings_reset">Taasta vaikeseaded</string>
+    <string name="settings_privacy_policy">Privaatsuspoliitika</string>
+    <string name="settings_licenses">Litsentsid ja tänud</string>
+
+    <string name="licenses_people">Inimesed</string>
+    <string name="licenses_author_note">Rakenduse autor</string>
+    <string name="licenses_contributor_note">Kaasautor</string>
+    <string name="licenses_section_data">Andmed</string>
+    <string name="licenses_section_fonts">Fondid</string>
+    <string name="licenses_section_libraries">Teegid</string>
+    <string name="licenses_section_texts">Litsentsitekstid</string>
+    <string name="licenses_data_open_meteo">Ilm, lained, õhukvaliteet, varasem kliima ja linnaotsing · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Kaardipaanid</string>
+    <string name="licenses_data_openmaptiles">Kaardipaanide skeem · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Kaardiandmed · © OpenStreetMapi kaastöölised, ODbL</string>
+    <string name="licenses_data_geonames">Vaatamisväärsuste linnakeskused, kohandatud · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Lennujaamad linnaotsingus · avalik omand</string>
+    <string name="licenses_data_suncalc">Päikese ja Kuu ajad · Apache License 2.0</string>
+    <string name="licenses_font_extended">Sparki jaoks täiendatud GNU Unifonti märkidega</string>
+    <string name="licenses_source">Selle loendi allikas</string>
+    <string name="licenses_open_link">Ava brauseris</string>
+    <string name="licenses_read">Loe litsentsi</string>
+    <string name="licenses_forecast_note">Prognoosid põhinevad ilmamudelitel ja võivad eksida. Need ei ole ametlikud hoiatused, seega ära toetu neile ohutuse küsimuses merel ega tormi ajal.</string>
 
     <string name="units_title">Ühikud</string>
     <string name="units_temperature">Temperatuur</string>

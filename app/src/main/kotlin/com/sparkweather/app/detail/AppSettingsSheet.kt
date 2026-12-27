@@ -2,6 +2,7 @@ package com.sparkweather.app.detail
 
 import android.graphics.RenderEffect
 import android.graphics.Shader
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -65,6 +66,7 @@ import com.sparkweather.app.LocationControl
 import com.sparkweather.app.R
 import com.sparkweather.app.hdrIntensityEnd
 import com.sparkweather.app.isHdrLightSupported
+import com.sparkweather.app.openLink
 import com.sparkweather.core.data.PreferencesRepository
 import com.sparkweather.core.designsystem.PixelTheme
 import com.sparkweather.core.designsystem.PixelTinyIcon
@@ -92,7 +94,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The look of the app: readability, glass opacity and pixel size, opened from the city list's menu. */
+/** The look of the app, and whom it owes what: opened from the city list's menu. */
 @Composable
 internal fun AppSettingsSheet(
     visible: Boolean,
@@ -152,6 +154,9 @@ internal fun AppSettingsSheet(
     LaunchedEffect(storedPixels) { pixels.onStored(storedPixels) }
     val storedHdr = HdrIntensity.position(prefs.hdrIntensity, hdrEnd)
     LaunchedEffect(storedHdr) { hdr.onStored(storedHdr) }
+    // The page of licenses lies over this sheet and goes when it goes
+    var showLicenses by remember { mutableStateOf(false) }
+    LaunchedEffect(visible) { if (!visible) showLicenses = false }
     if (!shown) return
 
     DetailSheetShell(state = sheet, interactive = visible, pixelSizePx = prefs.pixelSizePx) {
@@ -169,6 +174,7 @@ internal fun AppSettingsSheet(
             onPixelsChange = pixels::drag,
             onHdrIntensityChange = dragHdr,
             onCommit = { commit() },
+            onOpenLicenses = { showLicenses = true },
             onReset = {
                 val defaults = AppPreferences()
                 draft.drag(defaults.tintAmount)
@@ -189,6 +195,12 @@ internal fun AppSettingsSheet(
             onDismiss = onDismiss
         )
     }
+    LicensesSheet(
+        visible = visible && showLicenses,
+        pixelSizePx = prefs.pixelSizePx,
+        tintAmount = prefs.tintAmount,
+        onDismiss = { showLicenses = false }
+    )
 }
 
 internal fun typographyFor(easierText: Boolean): TypographyMode =
@@ -290,6 +302,7 @@ private fun AppSettingsContent(
     onHdrIntensityChange: (Float) -> Unit,
     onCommit: () -> Unit,
     onReset: () -> Unit,
+    onOpenLicenses: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val typo = PixelTheme.typography
@@ -401,6 +414,9 @@ private fun AppSettingsContent(
                     )
                 }
             }
+
+            Spacer(Modifier.height(22.dp))
+            LegalRows(onOpenLicenses)
         }
         PixelLiquidGlassCircleButton(
             onClick = onDismiss,
@@ -418,6 +434,54 @@ private fun AppSettingsContent(
         }
     }
 }
+
+/** The privacy policy on the web and the licenses in the app. Google Play asks for the first one in the app. */
+@Composable
+private fun LegalRows(onOpenLicenses: () -> Unit) {
+    val context = LocalContext.current
+    DetailCard(padding = 0.dp, margin = 12.dp) {
+        LegalRow(
+            title = stringResource(R.string.settings_privacy_policy),
+            action = stringResource(R.string.licenses_open_link),
+            onClick = { context.openLink(Uri.parse(PRIVACY_URL)) }
+        ) {
+            PixelTinyIcon(type = "open_out", tint = DetailColors.Muted, modifier = Modifier.size(15.dp))
+        }
+        RowRule()
+        LegalRow(
+            title = stringResource(R.string.settings_licenses),
+            action = null,
+            onClick = onOpenLicenses
+        ) {
+            Chevron()
+        }
+    }
+}
+
+@Composable
+private fun LegalRow(title: String, action: String?, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = null,
+                indication = null,
+                role = Role.Button,
+                onClickLabel = action,
+                onClick = onClick
+            )
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = title, style = PixelTheme.typography.metricValue, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(10.dp))
+        icon()
+    }
+}
+
+/** Served by GitHub Pages from docs/privacy/index.html. */
+internal const val PRIVACY_URL = "https://killlilwinters.github.io/spark-weather/privacy/"
 
 /** The switch for the location, and below it what only Android's settings can turn on. */
 @Composable

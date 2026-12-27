@@ -310,6 +310,7 @@
     <string name="footer_credits_prefix">Weather data by\u0020</string>
     <string name="footer_credits_middle">\u0020· Astronomy by\u0020</string>
     <string name="footer_credits_detail">Weather data by Open-Meteo.com</string>
+    <string name="footer_credits_map">Map © %s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->
@@ -505,6 +506,29 @@
     <string name="settings_pixel_fine">Fine</string>
     <string name="settings_pixel_bold">Bold</string>
     <string name="settings_reset">Reset to Defaults</string>
+    <string name="settings_privacy_policy">Privacy Policy</string>
+    <string name="settings_licenses">Licenses &amp; Credits</string>
+
+    <!-- Licenses & Credits, opened from Settings. The license texts themselves are in res/raw and stay in English -->
+    <string name="licenses_people">People</string>
+    <string name="licenses_author_note">The app’s author</string>
+    <string name="licenses_contributor_note">Contributor</string>
+    <string name="licenses_section_data">Data</string>
+    <string name="licenses_section_fonts">Fonts</string>
+    <string name="licenses_section_libraries">Libraries</string>
+    <string name="licenses_section_texts">License texts</string>
+    <string name="licenses_data_open_meteo">Weather, waves, air quality, past climate and city search · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Map tiles</string>
+    <string name="licenses_data_openmaptiles">Schema of the map tiles · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Map data · © OpenStreetMap contributors, ODbL</string>
+    <string name="licenses_data_geonames">City centers for City Landmarks, adapted · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Airports in city search · public domain</string>
+    <string name="licenses_data_suncalc">Sun and Moon times · Apache License 2.0</string>
+    <string name="licenses_font_extended">Extended for Spark with letters from GNU Unifont</string>
+    <string name="licenses_source">Source of this list</string>
+    <string name="licenses_open_link">Open in browser</string>
+    <string name="licenses_read">Read the license</string>
+    <string name="licenses_forecast_note">Forecasts come from weather models and can be wrong. They are no official warning, so don’t rely on them for safety at sea or in storms.</string>
 
     <string name="units_title">Units</string>
     <string name="units_temperature">Temperature</string>
