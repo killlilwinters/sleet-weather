@@ -325,7 +325,8 @@ internal fun CellRaster.temperatureBar(from: Float, to: Float, now: Float?, trac
 /** A white dot in a gap at [share] of a bar as high as the picture. */
 internal fun CellRaster.dotInGap(share: Float) {
     val gap = cells(2f).coerceAtLeast(1)
-    val x = (share * width).roundToInt().coerceIn(height / 2, width - height + height / 2)
+    // In a narrow split screen the bar may be shorter than the dot
+    val x = (share * width).roundToInt().coerceIn(height / 2, (width - height).coerceAtLeast(0) + height / 2)
     clear(x - height / 2 - gap, 0, height + 2 * gap, height, 0)
     bar(x - height / 2, 0, height, height, height / 2, ForecastChartStyle.SNOW)
 }
