@@ -298,7 +298,13 @@
     <string name="dock_your_cities_cd">Jūsu pilsētas</string>
 
     <string name="footer_report_issue_title">Ziņot par problēmu</string>
-    <string name="footer_report_issue_body">Vai lietotnē kaut kas nedarbojas? Pastāstiet par to mūsu GitHub lapā un palīdziet uzlabot Spark.</string>
+    <string name="footer_report_issue_body">Vai lietotnē kaut kas nedarbojas? Uzrakstiet mums e-pastu un palīdziet uzlabot Spark.</string>
+    <string name="issue_mail_body">Kas notika?\n\n\nKo jūs gaidījāt?\n\n\nKo darījāt tieši pirms tam?\n\n\nŠie dati palīdz mums atrast cēloni:\n%1$s\n</string>
+    <string name="issue_no_mail">Šajā tālrunī nav e-pasta lietotnes. Varat mums rakstīt no jebkuras citas ierīces. Pieskarieties rindai, lai to kopētu.</string>
+    <string name="issue_to">Kam</string>
+    <string name="issue_subject">Temats</string>
+    <string name="issue_message">Ziņojums</string>
+    <string name="issue_copy">Kopēt</string>
     <string name="footer_arrange_cards">Kārtot kartītes</string>
     <string name="footer_open_in_maps">Atvērt kartēs</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->

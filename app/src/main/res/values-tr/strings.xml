@@ -297,7 +297,13 @@
     <string name="dock_your_cities_cd">Şehirleriniz</string>
 
     <string name="footer_report_issue_title">Sorun bildir</string>
-    <string name="footer_report_issue_body">Uygulamada bir sorun mu var? GitHub sayfamızda bildirerek Spark’ı geliştirmemize yardımcı olabilirsiniz.</string>
+    <string name="footer_report_issue_body">Uygulamada bir sorun mu var? Bize e-posta göndererek Spark’ı geliştirmemize yardımcı olabilirsiniz.</string>
+    <string name="issue_mail_body">Ne oldu?\n\n\nNe olmasını bekliyordunuz?\n\n\nHemen öncesinde ne yapıyordunuz?\n\n\nBu bilgiler sorunu bulmamıza yardımcı olur:\n%1$s\n</string>
+    <string name="issue_no_mail">Bu telefonda e-posta uygulaması yok. Bize başka bir cihazdan yazabilirsiniz. Kopyalamak için aşağıdaki bir satıra dokunun.</string>
+    <string name="issue_to">Kime</string>
+    <string name="issue_subject">Konu</string>
+    <string name="issue_message">İleti</string>
+    <string name="issue_copy">Kopyala</string>
     <string name="footer_arrange_cards">Kartları Düzenle</string>
     <string name="footer_open_in_maps">Haritalar’da aç</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->

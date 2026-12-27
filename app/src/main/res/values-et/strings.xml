@@ -297,7 +297,13 @@
     <string name="dock_your_cities_cd">Sinu linnad</string>
 
     <string name="footer_report_issue_title">Teata probleemist</string>
-    <string name="footer_report_issue_body">Kas rakendusega on probleeme? Anna sellest teada meie GitHubis ja aita Sparki paremaks teha.</string>
+    <string name="footer_report_issue_body">Kas rakendusega on probleeme? Kirjuta meile e-kiri ja aita Sparki paremaks teha.</string>
+    <string name="issue_mail_body">Mis juhtus?\n\n\nMida sa ootasid?\n\n\nMida sa vahetult enne tegid?\n\n\nNeed andmed aitavad meil põhjuse leida:\n%1$s\n</string>
+    <string name="issue_no_mail">Selles telefonis pole meilirakendust. Võid meile kirjutada mis tahes muust seadmest. Rea kopeerimiseks puuduta seda.</string>
+    <string name="issue_to">Saaja</string>
+    <string name="issue_subject">Teema</string>
+    <string name="issue_message">Sõnum</string>
+    <string name="issue_copy">Kopeeri</string>
     <string name="footer_arrange_cards">Korrasta kaarte</string>
     <string name="footer_open_in_maps">Ava kaardirakenduses</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->

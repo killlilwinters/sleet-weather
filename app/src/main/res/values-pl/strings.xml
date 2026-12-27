@@ -299,7 +299,13 @@
     <string name="dock_your_cities_cd">Twoje miasta</string>
 
     <string name="footer_report_issue_title">Zgłoś problem</string>
-    <string name="footer_report_issue_body">Coś nie działa? Zgłoś to na naszym GitHubie i pomóż ulepszyć aplikację Spark.</string>
+    <string name="footer_report_issue_body">Coś nie działa? Napisz do nas e-mail i pomóż ulepszyć aplikację Spark.</string>
+    <string name="issue_mail_body">Co się stało?\n\n\nCo powinno się stać?\n\n\nCo działo się w aplikacji tuż przedtem?\n\n\nTe dane pomogą nam znaleźć przyczynę:\n%1$s\n</string>
+    <string name="issue_no_mail">Na tym telefonie nie ma aplikacji do poczty. Możesz napisać do nas z dowolnego innego urządzenia. Dotknij wiersza poniżej, aby go skopiować.</string>
+    <string name="issue_to">Do</string>
+    <string name="issue_subject">Temat</string>
+    <string name="issue_message">Wiadomość</string>
+    <string name="issue_copy">Kopiuj</string>
     <string name="footer_arrange_cards">Ułóż karty</string>
     <string name="footer_open_in_maps">Otwórz w Mapach</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->

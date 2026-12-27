@@ -43,16 +43,13 @@ import com.sparkweather.core.shaders.PixelLiquidGlassCard
 import java.util.Locale
 import kotlin.math.roundToInt
 
-internal const val ISSUES_URL = "https://github.com/killlilwinters/spark-weather/issues"
-
 /** Height over width of the iOS card, 330 x 1060 px: 64% as tall as the square cards above it. */
 private const val ISSUE_CARD_ASPECT = 330f / 1060f
 
 /** The wide card that closes the grid. Grows past its iOS proportions only for large text. */
 @Composable
-internal fun ReportIssueCard(modifier: Modifier = Modifier) {
+internal fun ReportIssueCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val typo = PixelTheme.typography
-    val context = LocalContext.current
     PixelLiquidGlassCard(
         cornerRadius = 28.dp,
         modifier = modifier
@@ -63,7 +60,7 @@ internal fun ReportIssueCard(modifier: Modifier = Modifier) {
                 layout(placeable.width, placeable.height) { placeable.place(0, 0) }
             }
             .semantics(mergeDescendants = true) { role = Role.Button }
-            .quietClickable { context.openLink(Uri.parse("$ISSUES_URL/new")) }
+            .quietClickable(onClick)
     ) {
         Row(modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 16.dp, top = 15.dp, bottom = 13.dp)) {
             Box(modifier = Modifier.padding(top = 2.dp)) {

@@ -297,7 +297,13 @@
     <string name="dock_your_cities_cd">Je steden</string>
 
     <string name="footer_report_issue_title">Meld een probleem</string>
-    <string name="footer_report_issue_body">Werkt er iets niet goed in de app? Open een issue op onze GitHub en help ons Spark te verbeteren.</string>
+    <string name="footer_report_issue_body">Werkt er iets niet goed in de app? Stuur ons een e-mail en help ons Spark te verbeteren.</string>
+    <string name="issue_mail_body">Wat is er gebeurd?\n\n\nWat had je verwacht?\n\n\nWat deed je vlak daarvoor?\n\n\nMet deze gegevens vinden we de oorzaak sneller:\n%1$s\n</string>
+    <string name="issue_no_mail">Deze telefoon heeft geen e-mailapp. Je kunt ons vanaf elk ander apparaat schrijven. Tik hieronder op een regel om die te kopiëren.</string>
+    <string name="issue_to">Aan</string>
+    <string name="issue_subject">Onderwerp</string>
+    <string name="issue_message">Bericht</string>
+    <string name="issue_copy">Kopiëren</string>
     <string name="footer_arrange_cards">Kaarten schikken</string>
     <string name="footer_open_in_maps">Open in Maps</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->

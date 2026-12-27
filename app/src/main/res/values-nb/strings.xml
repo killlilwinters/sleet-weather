@@ -297,7 +297,13 @@
     <string name="dock_your_cities_cd">Dine steder</string>
 
     <string name="footer_report_issue_title">Rapporter et problem</string>
-    <string name="footer_report_issue_body">Har du problemer med appen? Du kan melde fra på GitHub-siden vår og hjelpe oss med å gjøre Spark bedre.</string>
+    <string name="footer_report_issue_body">Har du problemer med appen? Send oss en e-post og hjelp oss med å gjøre Spark bedre.</string>
+    <string name="issue_mail_body">Hva skjedde?\n\n\nHva hadde du ventet deg?\n\n\nHva gjorde du rett før?\n\n\nDisse opplysningene hjelper oss med å finne feilen:\n%1$s\n</string>
+    <string name="issue_no_mail">Denne telefonen har ingen e-postapp. Du kan skrive til oss fra en hvilken som helst annen enhet. Trykk på en linje nedenfor for å kopiere den.</string>
+    <string name="issue_to">Til</string>
+    <string name="issue_subject">Emne</string>
+    <string name="issue_message">Melding</string>
+    <string name="issue_copy">Kopier</string>
     <string name="footer_arrange_cards">Ordne kort</string>
     <string name="footer_open_in_maps">Åpne i Kart</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->

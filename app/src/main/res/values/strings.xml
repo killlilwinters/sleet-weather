@@ -302,7 +302,15 @@
     <string name="dock_your_cities_cd">Your cities</string>
 
     <string name="footer_report_issue_title">Report an Issue</string>
-    <string name="footer_report_issue_body">Having trouble with the app? You can open an issue on our GitHub to help improve Spark.</string>
+    <string name="footer_report_issue_body">Something not right? Email us and help make Spark better.</string>
+    <!-- The text that a report of a problem starts with. The empty lines are for the answers; %1$s is the version of the app and of Android and the phone, a line for each -->
+    <string name="issue_mail_body">What happened?\n\n\nWhat did you expect?\n\n\nWhat were you doing just before?\n\n\nThese details help us track it down:\n%1$s\n</string>
+    <!-- The page for a phone without an email app: a note, and the parts of the email with a word to copy each -->
+    <string name="issue_no_mail">This phone has no email app. You can write to us from anywhere else. Tap a line below to copy it.</string>
+    <string name="issue_to">To</string>
+    <string name="issue_subject">Subject</string>
+    <string name="issue_message">Message</string>
+    <string name="issue_copy">Copy</string>
     <!-- Starts moving and resizing the cards of the page -->
     <string name="footer_arrange_cards">Arrange Cards</string>
     <string name="footer_open_in_maps">Open in Maps</string>

@@ -296,7 +296,13 @@
     <string name="dock_your_cities_cd">登録した都市</string>
 
     <string name="footer_report_issue_title">問題を報告</string>
-    <string name="footer_report_issue_body">アプリに問題がありますか？GitHubで報告して、Sparkの改善にご協力ください。</string>
+    <string name="footer_report_issue_body">アプリに問題がありますか？メールで知らせて、Sparkの改善にご協力ください。</string>
+    <string name="issue_mail_body">何が起きましたか？\n\n\n本来はどうなるはずでしたか？\n\n\n直前に何をしていましたか？\n\n\n原因を調べるための情報：\n%1$s\n</string>
+    <string name="issue_no_mail">このスマートフォンにはメールアプリがありません。ほかの端末からメールをお送りください。下の行をタップするとコピーできます。</string>
+    <string name="issue_to">宛先</string>
+    <string name="issue_subject">件名</string>
+    <string name="issue_message">本文</string>
+    <string name="issue_copy">コピー</string>
     <string name="footer_arrange_cards">カードを並べ替え</string>
     <string name="footer_open_in_maps">マップで開く</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->

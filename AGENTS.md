@@ -306,6 +306,7 @@ Holding a card picks it up, and from then on all cards can be moved, and resized
   - **Icons**: `wave` follows the tint, for headers; `wave_blue` is for badges. Widgets draw the same `WaveIconGrid` and `WaveIconPalette`.
 - Sources are Open-Meteo (weather, marine, air quality, archive, geocoding), SunCalc and OpenFreeMap. Keep their credits visible, and go through the repositories in `core/data`, which cache and respect Open-Meteo's free quota. Don't add requests per frame, per card or per recomposition.
 - Explanations are short, plain and our own.
+- **Reports of problems are emails** (`IssueReport.kt`), not GitHub issues: "Report an Issue" opens the phone's mail app with the address, a subject in brackets and a text to fill in. The subject is English in every language, so that all reports look alike in the inbox. The text ends with the versions and the model of the phone, in plain sight of the writer; add nothing about places or settings to it. Only a phone without a mail app gets `IssueMailSheet`, where each part can be copied.
 - **Credit and tell.** A new dependency, font or data source also goes on the Licenses & Credits page (`app/detail/Notices.kt`, license texts in `res/raw`; `NoticesTest` holds the release's libraries and the fonts against it). Anything new that leaves the phone goes into the privacy policy (`docs/privacy/index.html`, linked from Settings and served by GitHub Pages), with a new date on it.
 
 ## Languages

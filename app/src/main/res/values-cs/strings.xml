@@ -299,7 +299,13 @@
     <string name="dock_your_cities_cd">Vaše města</string>
 
     <string name="footer_report_issue_title">Nahlásit problém</string>
-    <string name="footer_report_issue_body">Něco v aplikaci nefunguje? Dejte nám vědět na našem GitHubu a pomozte Spark vylepšit.</string>
+    <string name="footer_report_issue_body">Něco v aplikaci nefunguje? Napište nám e-mail a pomozte Spark vylepšit.</string>
+    <string name="issue_mail_body">Co se stalo?\n\n\nCo jste očekávali?\n\n\nCo jste dělali těsně předtím?\n\n\nTyto údaje nám pomohou najít příčinu:\n%1$s\n</string>
+    <string name="issue_no_mail">V tomto telefonu není žádná e-mailová aplikace. Můžete nám napsat z jakéhokoli jiného zařízení. Klepnutím na řádek níže ho zkopírujete.</string>
+    <string name="issue_to">Komu</string>
+    <string name="issue_subject">Předmět</string>
+    <string name="issue_message">Zpráva</string>
+    <string name="issue_copy">Kopírovat</string>
     <string name="footer_arrange_cards">Uspořádat karty</string>
     <string name="footer_open_in_maps">Otevřít v Mapách</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->

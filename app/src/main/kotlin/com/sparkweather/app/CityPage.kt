@@ -89,6 +89,7 @@ internal fun CityPage(
     onSelectTab: (ForecastTab) -> Unit,
     onOpenDetail: (DetailRequest) -> Unit,
     onOpenMap: (MapOrigin, WeatherMapLayer) -> Unit,
+    onReportIssue: () -> Unit,
     /** Not 0 for a city that is only looked at, see [CityPreview.visit]. */
     visit: Int = 0,
     /** How much of the page's foot is off the screen, on a [CityPreviewSheet]. */
@@ -235,7 +236,7 @@ internal fun CityPage(
                 }
                 if (plan.hasFooter(parts)) {
                     Spacer(modifier = Modifier.height(12.dp))
-                    ReportIssueCard()
+                    ReportIssueCard(onReportIssue)
                     Spacer(modifier = Modifier.height(20.dp))
                     FooterRows {
                         // The cards are arranged with the dock's buttons, which a city that is only looked at lacks

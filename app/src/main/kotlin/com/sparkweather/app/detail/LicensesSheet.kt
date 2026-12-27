@@ -108,7 +108,7 @@ internal fun LicensesSheet(visible: Boolean, pixelSizePx: Float, tintAmount: Flo
 
 /** A sheet with a title, a close button and a list below them. */
 @Composable
-private fun PageSheet(
+internal fun PageSheet(
     visible: Boolean,
     title: String,
     pixelSizePx: Float,

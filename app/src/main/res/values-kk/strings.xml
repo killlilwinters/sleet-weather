@@ -297,7 +297,13 @@
     <string name="dock_your_cities_cd">Қалаларыңыз</string>
 
     <string name="footer_report_issue_title">Ақау туралы хабарлау</string>
-    <string name="footer_report_issue_body">Қолданбада ақау шықты ма? GitHub парақшамызға жазыңыз, сол арқылы Spark қолданбасын жақсартуға көмектесесіз.</string>
+    <string name="footer_report_issue_body">Қолданбада ақау шықты ма? Бізге электрондық хат жазыңыз, сол арқылы Spark қолданбасын жақсартуға көмектесесіз.</string>
+    <string name="issue_mail_body">Не болды?\n\n\nНе болады деп күттіңіз?\n\n\nОның алдында не істеп жатыр едіңіз?\n\n\nБұл деректер себебін табуға көмектеседі:\n%1$s\n</string>
+    <string name="issue_no_mail">Бұл телефонда пошта қолданбасы жоқ. Бізге кез келген басқа құрылғыдан жаза аласыз. Көшіріп алу үшін төмендегі жолды түртіңіз.</string>
+    <string name="issue_to">Кімге</string>
+    <string name="issue_subject">Тақырып</string>
+    <string name="issue_message">Хабар</string>
+    <string name="issue_copy">Көшіру</string>
     <string name="footer_arrange_cards">Карталарды реттеу</string>
     <string name="footer_open_in_maps">Картадан ашу</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->

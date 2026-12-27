@@ -296,7 +296,13 @@
     <string name="dock_your_cities_cd">내 도시</string>
 
     <string name="footer_report_issue_title">문제 신고</string>
-    <string name="footer_report_issue_body">앱에 문제가 있나요? GitHub에 이슈를 남겨 Spark를 개선하는 데 도움을 주세요.</string>
+    <string name="footer_report_issue_body">앱에 문제가 있나요? 이메일로 알려 주시면 Spark를 개선하는 데 도움이 됩니다.</string>
+    <string name="issue_mail_body">무슨 일이 있었나요?\n\n\n어떻게 되기를 기대하셨나요?\n\n\n바로 전에 무엇을 하고 있었나요?\n\n\n원인을 찾는 데 도움이 되는 정보:\n%1$s\n</string>
+    <string name="issue_no_mail">이 휴대전화에는 이메일 앱이 없습니다. 다른 기기에서 이메일을 보내 주세요. 아래 줄을 탭하면 복사됩니다.</string>
+    <string name="issue_to">받는 사람</string>
+    <string name="issue_subject">제목</string>
+    <string name="issue_message">내용</string>
+    <string name="issue_copy">복사</string>
     <string name="footer_arrange_cards">카드 정렬</string>
     <string name="footer_open_in_maps">지도 앱에서 열기</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->

@@ -211,6 +211,7 @@ internal fun WeatherLocationsScreen(
     onSelectFahrenheit: (Boolean) -> Unit,
     onOpenUnits: () -> Unit,
     onOpenSettings: () -> Unit,
+    onReportIssue: () -> Unit,
     onOpenLab: () -> Unit,
     modifier: Modifier = Modifier,
     /** How much of it to compose, see [CityListPart]. Read by each part itself. */
@@ -318,14 +319,7 @@ internal fun WeatherLocationsScreen(
                         MoreEntry.UNITS -> onOpenUnits()
                         MoreEntry.SETTINGS -> onOpenSettings()
                         MoreEntry.LAB -> onOpenLab()
-                        MoreEntry.ISSUE -> runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse(ISSUES_URL)
-                                )
-                            )
-                        }
+                        MoreEntry.ISSUE -> onReportIssue()
                     }
                 }
             )

@@ -292,7 +292,13 @@
     <string name="dock_your_cities_cd">Ваші міста</string>
 
     <string name="footer_report_issue_title">Повідомити про проблему</string>
-    <string name="footer_report_issue_body">Виникла проблема? Відкрийте звернення на нашому GitHub, щоб допомогти покращити Spark.</string>
+    <string name="footer_report_issue_body">Щось не працює? Напишіть нам на пошту й допоможіть покращити Spark.</string>
+    <string name="issue_mail_body">Що сталося?\n\n\nЧого ви очікували?\n\n\nЩо ви робили безпосередньо перед цим?\n\n\nЦі дані допоможуть нам знайти причину:\n%1$s\n</string>
+    <string name="issue_no_mail">На цьому телефоні немає поштового застосунку. Ви можете написати нам з будь-якого іншого пристрою. Торкніться рядка нижче, щоб скопіювати його.</string>
+    <string name="issue_to">Кому</string>
+    <string name="issue_subject">Тема</string>
+    <string name="issue_message">Повідомлення</string>
+    <string name="issue_copy">Копіювати</string>
     <string name="footer_arrange_cards">Упорядкувати картки</string>
     <string name="footer_open_in_maps">Відкрити на мапі</string>
     <string name="footer_credits_prefix">Погода:\u0020</string>

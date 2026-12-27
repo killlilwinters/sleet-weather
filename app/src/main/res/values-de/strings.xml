@@ -297,7 +297,13 @@
     <string name="dock_your_cities_cd">Deine Städte</string>
 
     <string name="footer_report_issue_title">Problem melden</string>
-    <string name="footer_report_issue_body">Klappt etwas in der App nicht? Melde es auf unserem GitHub und hilf mit, Spark besser zu machen.</string>
+    <string name="footer_report_issue_body">Klappt etwas in der App nicht? Schreib uns eine E-Mail und hilf mit, Spark besser zu machen.</string>
+    <string name="issue_mail_body">Was ist passiert?\n\n\nWas hast du erwartet?\n\n\nWas hast du kurz davor gemacht?\n\n\nDiese Angaben helfen uns bei der Suche:\n%1$s\n</string>
+    <string name="issue_no_mail">Auf diesem Handy gibt es keine E-Mail-App. Du kannst uns von jedem anderen Gerät schreiben. Tippe unten auf eine Zeile, um sie zu kopieren.</string>
+    <string name="issue_to">An</string>
+    <string name="issue_subject">Betreff</string>
+    <string name="issue_message">Nachricht</string>
+    <string name="issue_copy">Kopieren</string>
     <string name="footer_arrange_cards">Karten anordnen</string>
     <string name="footer_open_in_maps">In Karten öffnen</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->

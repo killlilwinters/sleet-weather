@@ -299,7 +299,13 @@
     <string name="dock_your_cities_cd">Jūsų miestai</string>
 
     <string name="footer_report_issue_title">Pranešti apie problemą</string>
-    <string name="footer_report_issue_body">Programa veikia ne taip, kaip turėtų? Praneškite apie tai mūsų „GitHub“ puslapyje ir padėkite tobulinti „Spark“.</string>
+    <string name="footer_report_issue_body">Programa veikia ne taip, kaip turėtų? Parašykite mums el. laišką ir padėkite tobulinti „Spark“.</string>
+    <string name="issue_mail_body">Kas nutiko?\n\n\nKo tikėjotės?\n\n\nKą darėte prieš pat tai?\n\n\nŠie duomenys padės mums rasti priežastį:\n%1$s\n</string>
+    <string name="issue_no_mail">Šiame telefone nėra el. pašto programos. Galite mums parašyti iš bet kurio kito įrenginio. Bakstelėkite eilutę, kad ją nukopijuotumėte.</string>
+    <string name="issue_to">Kam</string>
+    <string name="issue_subject">Tema</string>
+    <string name="issue_message">Laiškas</string>
+    <string name="issue_copy">Kopijuoti</string>
     <string name="footer_arrange_cards">Išdėstyti korteles</string>
     <string name="footer_open_in_maps">Atverti žemėlapiuose</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->

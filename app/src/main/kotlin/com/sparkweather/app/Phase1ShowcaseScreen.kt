@@ -95,6 +95,7 @@ import com.sparkweather.app.detail.UnitFormat
 import com.sparkweather.app.detail.DetailStore
 import com.sparkweather.app.detail.WeatherDetailHost
 import com.sparkweather.app.detail.AppSettingsSheet
+import com.sparkweather.app.detail.IssueMailSheet
 import com.sparkweather.app.detail.UnitsSheet
 import com.sparkweather.app.detail.drawnAboveSheet
 import com.sparkweather.app.cards.CardEditing
@@ -257,6 +258,9 @@ internal fun Phase1ShowcaseScreen(
     var labPose by remember { mutableStateOf<ScreenGravity.Pose?>(null) }
     var showUnits by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    // Only where the phone has no mail app
+    var showIssueMail by remember { mutableStateOf(false) }
+    val reportIssue = remember(context) { { if (!context.writeIssueMail()) showIssueMail = true } }
     var openDetail by remember { mutableStateOf<DetailRequest?>(null) }
     var showMap by remember { mutableStateOf(false) }
     val mapMorph = rememberMapMorph()
@@ -557,6 +561,7 @@ internal fun Phase1ShowcaseScreen(
             showTuningDrawer = false
             showUnits = false
             showSettings = false
+            showIssueMail = false
             pagerState.scrollToPage(index)
             if (transitionState.isShowingLocations) transitionState.openFromCard(savedLocations[index].id)
         }
@@ -640,7 +645,7 @@ internal fun Phase1ShowcaseScreen(
     val waterStage = remember(gravity, pagerState) {
         WaterStage(gravity).apply {
             mayMove = {
-                !detailCovering && !mapCovering && openDetail == null && !showMap && !showUnits && !showSettings &&
+                !detailCovering && !mapCovering && openDetail == null && !showMap && !showUnits && !showSettings && !showIssueMail &&
                     !transitionState.isShowingLocations && !transitionState.isUnsettled && !mapMorph.isOnItsWay &&
                     !pagerState.isScrollInProgress
             }
@@ -650,7 +655,7 @@ internal fun Phase1ShowcaseScreen(
     val lightning = remember(pagerState, thunder) {
         LightningControl().apply {
             mayBeFelt = {
-                isInFront && openDetail == null && !showMap && !showUnits && !showSettings &&
+                isInFront && openDetail == null && !showMap && !showUnits && !showSettings && !showIssueMail &&
                     transitionState.showDetailLayer && !pagerState.isScrollInProgress
             }
             onStroke = thunder::play
@@ -733,6 +738,7 @@ internal fun Phase1ShowcaseScreen(
                 onSelectFahrenheit = { scope.launch { prefsRepo.setUseFahrenheit(it) } },
                 onOpenUnits = { showUnits = true },
                 onOpenSettings = { showSettings = true },
+                onReportIssue = reportIssue,
                 onLookAt = { lookAt(it.asPlace()) },
                 onAddCity = { addCity(it.asPlace()) },
                 isLookingAt = { preview.city != null },
@@ -848,6 +854,7 @@ internal fun Phase1ShowcaseScreen(
                                     mapLayer = layer
                                     showMap = true
                                 },
+                                onReportIssue = reportIssue,
                                 visit = if (isPreview) preview.visit else 0,
                                 cutOff = if (isPreview) sheetTop(statusBarPad) else 0.dp
                             )
@@ -1043,6 +1050,13 @@ internal fun Phase1ShowcaseScreen(
                 scene = scene,
                 location = locationControl,
                 onDismiss = { showSettings = false }
+            )
+
+            IssueMailSheet(
+                visible = showIssueMail,
+                pixelSizePx = prefs.pixelSizePx,
+                tintAmount = prefs.tintAmount,
+                onDismiss = { showIssueMail = false }
             )
 
             // Shader, Units & Font Lab drawer rendered ABOVE both detail & locations screens

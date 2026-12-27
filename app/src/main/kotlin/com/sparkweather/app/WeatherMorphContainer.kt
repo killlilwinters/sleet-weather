@@ -656,6 +656,7 @@ internal fun WeatherMorphHost(
     onSelectFahrenheit: (Boolean) -> Unit,
     onOpenUnits: () -> Unit,
     onOpenSettings: () -> Unit,
+    onReportIssue: () -> Unit,
     onOpenLab: () -> Unit,
     /** Returns when the detail view has nothing left to build, and the list can take its turn. */
     awaitDetailBuilt: suspend () -> Unit,
@@ -814,6 +815,7 @@ internal fun WeatherMorphHost(
                     onSelectFahrenheit = onSelectFahrenheit,
                     onOpenUnits = onOpenUnits,
                     onOpenSettings = onOpenSettings,
+                    onReportIssue = onReportIssue,
                     onOpenLab = onOpenLab,
                     parts = listParts
                 )

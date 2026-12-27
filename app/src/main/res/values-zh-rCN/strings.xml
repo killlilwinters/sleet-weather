@@ -296,7 +296,13 @@
     <string name="dock_your_cities_cd">你的城市</string>
 
     <string name="footer_report_issue_title">报告问题</string>
-    <string name="footer_report_issue_body">使用中遇到问题？欢迎在我们的 GitHub 上提交 issue，帮助改进 Spark。</string>
+    <string name="footer_report_issue_body">使用中遇到问题？欢迎给我们发邮件，帮助改进 Spark。</string>
+    <string name="issue_mail_body">发生了什么？\n\n\n您原本期望的结果是什么？\n\n\n在此之前您正在做什么？\n\n\n以下信息有助于我们查找原因：\n%1$s\n</string>
+    <string name="issue_no_mail">这部手机上没有邮件应用。您可以用其他设备给我们写信。点按下面的一行即可复制。</string>
+    <string name="issue_to">收件人</string>
+    <string name="issue_subject">主题</string>
+    <string name="issue_message">正文</string>
+    <string name="issue_copy">复制</string>
     <string name="footer_arrange_cards">排列卡片</string>
     <string name="footer_open_in_maps">在地图中打开</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
