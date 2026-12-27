@@ -28,7 +28,27 @@ internal enum class Landmark(val latitude: Double, val longitude: Double, val ra
     OSAKA_CASTLE(34.694, 135.502, 12),
     ORIENTAL_PEARL(31.230, 121.474, 15),
     CHRIST_THE_REDEEMER(-22.907, -43.173, 11),
-    N_SEOUL_TOWER(37.566, 126.978, 12);
+    N_SEOUL_TOWER(37.566, 126.978, 12),
+    KRAKOW(50.061, 19.937, 10),
+    WROCLAW(51.103, 17.03, 9),
+    LODZ(51.771, 19.474, 10),
+    POZNAN(52.407, 16.93, 9),
+    GDANSK(54.352, 18.649, 8),
+    BYDGOSZCZ(53.123, 18.008, 7),
+    LUBLIN(51.251, 22.57, 7),
+    SZCZECIN(53.429, 14.553, 7),
+    KATOWICE(50.26, 19.022, 10),
+    BIALYSTOK(53.133, 23.164, 7),
+    GDYNIA(54.519, 18.532, 7),
+    CZESTOCHOWA(50.796, 19.124, 7),
+    RADOM(51.403, 21.147, 7),
+    TORUN(53.014, 18.598, 7),
+    RZESZOW(50.041, 21.999, 7),
+    KIELCE(50.87, 20.628, 7),
+    OLSZTYN(53.784, 20.493, 7),
+    OPOLE(50.671, 17.926, 7),
+    ZIELONA_GORA(51.935, 15.506, 7),
+    GORZOW_WIELKOPOLSKI(52.734, 15.225, 7);
 
     companion object {
         // A saved city's coordinates mark its centre, not an arbitrary GPS fix in its suburbs.
@@ -141,6 +161,26 @@ internal val Landmark.rows: List<String> get() = when (this) {
     Landmark.ORIENTAL_PEARL -> orientalPearlRows
     Landmark.CHRIST_THE_REDEEMER -> christTheRedeemerRows
     Landmark.N_SEOUL_TOWER -> nSeoulTowerRows
+    Landmark.KRAKOW -> KrakowArt.rows
+    Landmark.WROCLAW -> WroclawArt.rows
+    Landmark.LODZ -> LodzArt.rows
+    Landmark.POZNAN -> PoznanArt.rows
+    Landmark.GDANSK -> GdanskArt.rows
+    Landmark.BYDGOSZCZ -> BydgoszczArt.rows
+    Landmark.LUBLIN -> LublinArt.rows
+    Landmark.SZCZECIN -> SzczecinArt.rows
+    Landmark.KATOWICE -> KatowiceArt.rows
+    Landmark.BIALYSTOK -> BialystokArt.rows
+    Landmark.GDYNIA -> GdyniaArt.rows
+    Landmark.CZESTOCHOWA -> CzestochowaArt.rows
+    Landmark.RADOM -> RadomArt.rows
+    Landmark.TORUN -> TorunArt.rows
+    Landmark.RZESZOW -> RzeszowArt.rows
+    Landmark.KIELCE -> KielceArt.rows
+    Landmark.OLSZTYN -> OlsztynArt.rows
+    Landmark.OPOLE -> OpoleArt.rows
+    Landmark.ZIELONA_GORA -> ZielonaGoraArt.rows
+    Landmark.GORZOW_WIELKOPOLSKI -> GorzowWielkopolskiArt.rows
 }
 
 /** Backlit stone, copper and windows. Distant buildings pick up some of the real sky behind them. */
