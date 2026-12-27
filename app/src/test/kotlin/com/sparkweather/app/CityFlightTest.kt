@@ -133,9 +133,9 @@ class CityFlightTest {
         for (i in 0..100) {
             val t = i / 100f
             // Hardly any of the page is seen until the card's moon is nearly there
-            if (FlightMotion.cardSkyAlpha(t) < 0.85f) assertTrue("at $t", FlightMotion.discShare(t) > 0.7f)
+            if (FlightMotion.cardSkyAlpha(t) < 0.9f) assertTrue("at $t", FlightMotion.skyShare(t) > 0.98f)
         }
-        assertEquals("a card at rest has its own", 0f, FlightMotion.discShare(1f), 0f)
+        assertEquals("a card at rest has its own", 0f, FlightMotion.skyShare(1f), 0f)
     }
 
     @Test

@@ -138,7 +138,6 @@ import com.sparkweather.core.model.WeatherSceneState
 import com.sparkweather.core.model.WeatherSnapshot
 import com.sparkweather.core.model.formatTemp
 import com.sparkweather.core.shaders.CitySkies
-import com.sparkweather.core.shaders.CitySkyFlight
 import com.sparkweather.core.shaders.CitySkyPicture
 import com.sparkweather.core.shaders.GlassTouchState
 import com.sparkweather.core.shaders.PixelLiquidGlassCapsule
@@ -1021,12 +1020,11 @@ internal fun CityCardSky(
     snapshot: WeatherSnapshot?,
     pixelSizePx: Float,
     skies: ListSkies?,
-    modifier: Modifier,
-    flight: CitySkyFlight? = null
+    modifier: Modifier
 ) {
     if (skies != null) {
         val scene = remember(skies, location, snapshot) { skies.sceneOf(location, snapshot) }
-        CitySkyPicture(skies.skies, location.id, scene, pixelSizePx, modifier.asWideAsAFullCard(), flight)
+        CitySkyPicture(skies.skies, location.id, scene, pixelSizePx, modifier.asWideAsAFullCard())
         return
     }
     val condition = snapshot?.current?.condition ?: WeatherCondition.PARTLY_CLOUDY_NIGHT
