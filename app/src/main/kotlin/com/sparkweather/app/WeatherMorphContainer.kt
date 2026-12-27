@@ -121,6 +121,9 @@ internal class WeatherTransitionState(
     /** Between [readySheet] and [openSheet]: its page is made, and nothing of it is on screen. */
     val isSheetWaiting: Boolean get() = isSheet && !showDetailLayer
 
+    /** The sheet lies still over the list. Not while it is waiting: all of the list is on screen then. */
+    val isListUnderSheet: Boolean get() = isSheet && !showLocationsLayer
+
     /** The list can be seen above an open sheet too. */
     val isListUncovered by derivedStateOf { showLocationsLayer || isSheet }
 
@@ -536,7 +539,7 @@ internal fun WeatherMorphHost(
                 isHidden = { !transitionState.showLocationsLayer },
                 modifier = Modifier
                     .placementZIndex { 0f }
-                    .drawnAboveSheet(statusBar) { transitionState.isSheet && !transitionState.inMotion }
+                    .drawnAboveSheet(statusBar) { transitionState.isListUnderSheet }
                     // Alpha only: the layer keeps its display lists and glass textures while hidden
                     .graphicsLayer {
                         alpha = if (transitionState.isListUncovered || isWarmingUp) 1f else 0f

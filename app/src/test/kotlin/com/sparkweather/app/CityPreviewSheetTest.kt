@@ -55,6 +55,7 @@ class CityPreviewSheetTest {
     fun waitsBelowUntilItsPageIsMadeAndDrawn() {
         state.readySheet("lisbon")
         assertTrue(state.isSheetWaiting)
+        assertFalse(state.isListUnderSheet)
         bringUp()
         assertFalse(state.isSheetWaiting)
         assertTrue(state.showDetailLayer)
@@ -88,6 +89,7 @@ class CityPreviewSheetTest {
         // For a screen reader the list is gone, but above the sheet it can be seen
         assertFalse(state.showLocationsLayer)
         assertTrue(state.isListUncovered)
+        assertTrue(state.isListUnderSheet)
         assertFalse(state.canBeginPinch())
     }
 
@@ -95,6 +97,7 @@ class CityPreviewSheetTest {
     fun pulledTooLittleItSpringsBack() {
         open()
         assertEquals(200f, sheet.dragBy(200f), 0.01f)
+        assertFalse(state.isListUnderSheet)
         assertTrue(state.inMotion)
         sheet.release(0f)
         frames(120)
@@ -111,6 +114,7 @@ class CityPreviewSheetTest {
             sheet.dragBy(pull)
             sheet.release(speed)
             assertTrue(state.isShowingLocations)
+            assertFalse(state.isListUnderSheet)
             assertTrue(state.inMotion)
             frames(120)
             assertEquals(1, gone)
