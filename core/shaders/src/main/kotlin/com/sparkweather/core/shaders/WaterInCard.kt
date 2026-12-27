@@ -208,7 +208,8 @@ internal class WaterView(seed: Int, private val frame: GlassCardFrame?) {
         val card = Snapshot.withoutReadObservation { shape }
         place.follow(
             (onBoard.x + cell) / density, (onBoard.y + cell) / density,
-            (card.width - 2 * cell) / density, (card.height - 2 * cell) / density
+            (card.width - 2 * cell) / density, (card.height - 2 * cell) / density,
+            isOnBoard = frame?.isLive == true
         )
     }
 

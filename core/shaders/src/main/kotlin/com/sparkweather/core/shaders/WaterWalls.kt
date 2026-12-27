@@ -36,8 +36,16 @@ class WaterPlace {
     private var widthSpeed = 0f
     private var heightSpeed = 0f
     private var isWatched = false
+    private var isOnBoard = false
 
-    fun follow(left: Float, top: Float, width: Float, height: Float) {
+    /**
+     * The card is here now. One that rests ([isOnBoard] is false) knows only its size and not its place
+     * among the others: the first place it then tells is where it has been all the time, and no way it was
+     * carried.
+     */
+    fun follow(left: Float, top: Float, width: Float, height: Float, isOnBoard: Boolean = true) {
+        if (isOnBoard && !this.isOnBoard) isKnown = false
+        this.isOnBoard = isOnBoard
         if (isKnown) {
             val byLeft = left - atLeft
             val byRight = byLeft + width - this.width
