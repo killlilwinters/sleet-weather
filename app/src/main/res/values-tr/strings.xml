@@ -1018,6 +1018,7 @@
     <string name="widget_setup_moving">Hareketli su</string>
     <string name="widget_setup_moving_note">Pil tasarrufunda ve animasyonlar kapalıyken durur</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">İşleniyor…</string>
     <string name="widget_choose_city">Şehir seçmek için dokunun</string>
     <string name="widget_city_removed">Şehir kaldırıldı</string>
     <string name="widget_choose_another">Başkası için dokunun</string>

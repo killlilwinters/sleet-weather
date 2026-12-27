@@ -1025,6 +1025,7 @@
     <string name="widget_setup_moving">Agua en movimiento</string>
     <string name="widget_setup_moving_note">Se queda quieta con el ahorro de batería o sin animaciones</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Procesando…</string>
     <string name="widget_choose_city">Toca para elegir ciudad</string>
     <string name="widget_city_removed">Ciudad eliminada</string>
     <string name="widget_choose_another">Toca para elegir otra</string>

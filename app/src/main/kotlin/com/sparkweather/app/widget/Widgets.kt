@@ -53,6 +53,9 @@ internal object Widgets {
     private const val MOST_SIZES = 8
     private const val MOST_CLASSIC_SIZES = 4
     private const val WATCHED_MS = 60_000L
+
+    /** For [update]: whoever calls it has all the time a film takes. */
+    const val UNTIL_READY = Long.MAX_VALUE
     private val lock = Mutex()
 
     /**
@@ -61,9 +64,21 @@ internal object Widgets {
      */
     private val wantedFilms = ConcurrentHashMap<Int, Film>()
 
-    /** What the setup screen has made for its preview. */
-    @Volatile
-    var offer: FilmOffer? = null
+    /** Those made lately, also for the preview of the setup screen. */
+    val films = FilmShelf<WidgetStudio.Making>(bytes = { it.heldBytes })
+
+    /**
+     * Since when the user waits for the film of a widget they have just placed or resized. Only such a one
+     * says that it is being made. Kept nowhere else: after a start of the phone or of the app nobody waits.
+     */
+    private val awaited = ConcurrentHashMap<Int, Long>()
+
+    /** To be called when the user has set up the widget. That it was resized is seen when it is drawn. */
+    fun await(id: Int) {
+        awaited[id] = SystemClock.elapsedRealtime()
+    }
+
+    private fun isAwaited(id: Int) = awaited[id]?.let { SystemClock.elapsedRealtime() - it < WATCHED_MS } == true
 
     /** Until when somebody is likely to look at a widget and wait for it to move. */
     @Volatile
@@ -106,17 +121,22 @@ internal object Widgets {
     }
 
     /** Stops whatever is being made for widgets that are gone. */
-    fun forget(ids: IntArray) = ids.forEach(wantedFilms::remove)
+    fun forget(ids: IntArray) = ids.forEach {
+        wantedFilms.remove(it)
+        awaited.remove(it)
+        films.forget(it)
+    }
 
     suspend fun updateAll(context: Context) = update(context, placedIds(context))
 
     /**
-     * Draws the widgets with these [ids]. A film takes seconds, which is more than Android gives to whoever
-     * calls for an update, so only [WidgetFilmWorker] asks for them [withFilms]. Otherwise it is sent for,
+     * Draws the widgets with these [ids]. A film takes seconds, which is more than some callers have, so they
+     * say for how long they can work: [filmMs]. For the films that are left then, somebody else is sent for,
      * and meanwhile a widget goes on with the film it has, or shows a still picture.
      */
-    suspend fun update(context: Context, ids: IntArray, withFilms: Boolean = false) = withContext(Dispatchers.Default) {
+    suspend fun update(context: Context, ids: IntArray, filmMs: Long = 0L) = withContext(Dispatchers.Default) {
         if (ids.isEmpty()) return@withContext
+        val started = SystemClock.elapsedRealtime()
         val app = context.applicationContext
         val manager = AppWidgetManager.getInstance(app) ?: return@withContext
         val films = ArrayList<Film>()
@@ -139,21 +159,34 @@ internal object Widgets {
             }
         }
         if (films.isEmpty()) return@withContext
-        if (!withFilms) return@withContext WidgetWork.film(app, isWatched)
+        fun hasTime() = SystemClock.elapsedRealtime() - started < filmMs
+        // Somebody may resize it while this is at work, and Android tells that only once this is done
+        fun isWanted(film: Film) = wantedFilms[film.id] === film && film.fits()
         // Without the lock, or whoever has a few pictures to draw would wait for seconds
         val job = currentCoroutineContext().job
-        films.forEach { film ->
+        if (filmMs > 0L) films.forEach { film ->
             runCatching {
-                fun isWanted() = wantedFilms[film.id] === film
-                val views = film.make { job.isActive && isWanted() } ?: return@runCatching
+                fun mayGoOn() = job.isActive && hasTime() && isWanted(film)
+                // Setting it up takes a while too
+                if (!mayGoOn()) return@runCatching
+                val views = film.make(::mayGoOn) ?: return@runCatching
                 lock.withLock {
-                    if (!isWanted()) return@withLock
+                    if (!wantedFilms.remove(film.id, film)) return@withLock
                     film.show(views)
-                    wantedFilms.remove(film.id)
+                    awaited.remove(film.id)
                 }
-            }.onFailure { Log.w(TAG, "No film", it) }
+            }.onFailure {
+                job.ensureActive()
+                Log.w(TAG, "No film", it)
+                lock.withLock {
+                    if (!wantedFilms.remove(film.id, film)) return@withLock
+                    awaited.remove(film.id)
+                    if (film.hasSign) film.giveUp()
+                }
+            }
             job.ensureActive()
         }
+        if (filmMs != UNTIL_READY && films.any(::isWanted)) WidgetWork.film(app, isWatched)
     }
 
     /** True when a placed widget's city has nothing cached, or the cache is for a place it has left. */
@@ -246,22 +279,31 @@ internal object Widgets {
         val click = if (isMisplaced) configureIntent(context, id) else openAppIntent(context, id, checkNotNull(cityId))
         val sizes = sizes(manager.getAppWidgetOptions(id), MOST_SIZES)
         val filmed = if (studio.isMoving(kind, subject, settings)) moving(context, sizes) else emptyList()
-        fun views(makings: List<WidgetStudio.Making> = emptyList()): RemoteViews {
+        fun views(makings: List<WidgetStudio.Making> = emptyList(), hasSign: Boolean = false): RemoteViews {
             val sentBytes = makings.sumOf { it.bytes() }
             val views = sizes.associateWith { size ->
                 makings.firstOrNull { size in it.sizes }?.views(size, click, sentBytes)
-                    ?: studio.views(kind, subject, look, items, size, click, filmed.firstOrNull { size in it } ?: listOf(size))
+                    ?: filmed.firstOrNull { size in it }.let { together ->
+                        studio.views(kind, subject, look, items, size, click, together ?: listOf(size), sign = hasSign && together != null)
+                    }
             }
             return views.values.singleOrNull() ?: RemoteViews(views)
         }
+        val store = WidgetStore(context)
+        if (kind == WidgetKind.WAVES) {
+            val now = sizes.toSet().hashCode()
+            val before = store.sizes(id)
+            if (FilmPlan.isResized(before, now)) await(id)
+            if (before != now) store.setSizes(id, now)
+        }
         if (!studio.isMoving(kind, subject, settings)) {
             wantedFilms.remove(id)
-            WidgetStore(context).setFilmStamp(id, null)
+            awaited.remove(id)
+            store.setFilmStamp(id, null)
             manager.updateAppWidget(id, views())
             return null
         }
         // Android forgets what widgets show when the phone starts and when the app is updated
-        val store = WidgetStore(context)
         val stamp = FilmStamp(
             place = listOf(
                 Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0),
@@ -273,42 +315,59 @@ internal object Widgets {
             content = studio.filmContent(kind, subject, items, settings)
         )
         val shown = FilmStamp.decode(store.filmStamp(id))
-        if (stamp == shown) {
-            wantedFilms.remove(id)
-            return null
-        }
-        wantedFilms[id]?.takeIf { it.stamp == stamp }?.let { return it }
+        val keys = filmed.map { FilmKey(id, stamp.content, it.toSet()) }
         // Another screen may need a film that the setup screen has not made
-        val offered = offer?.takeIf { it.widgetId == id && it.content == stamp.content }?.making?.takeIf { making -> filmed.any { it.toSet() == making.sizes } }
-        val ready = listOfNotNull(offered?.takeIf { it.isReady() })
-        if (ready.size == filmed.size) {
-            wantedFilms.remove(id)
-            manager.updateAppWidget(id, views(ready))
-            store.setFilmStamp(id, stamp.encode())
-            return null
-        }
-        // A widget that already moves goes on until its new film is ready
-        if (shown?.place != stamp.place) {
-            manager.updateAppWidget(id, views(ready))
-            store.setFilmStamp(id, null)
+        val ready = keys.mapNotNull { films[it]?.takeIf { making -> making.isReady } }
+        val plan = FilmPlan.of(shown, stamp, isReady = ready.size == filmed.size, isAwaited(id))
+        when (plan) {
+            FilmPlan.DONE, FilmPlan.SHOW -> {
+                if (plan == FilmPlan.SHOW) {
+                    manager.updateAppWidget(id, views(ready))
+                    store.setFilmStamp(id, stamp.encode())
+                }
+                wantedFilms.remove(id)
+                awaited.remove(id)
+                return null
+            }
+            FilmPlan.GO_ON -> wantedFilms[id]?.takeIf { it.stamp == stamp }?.let { return it }
+            FilmPlan.STILL, FilmPlan.SIGN -> {
+                wantedFilms[id]?.takeIf { it.stamp == stamp && it.hasSign == (plan == FilmPlan.SIGN) }?.let { return it }
+                manager.updateAppWidget(id, views(ready, hasSign = plan == FilmPlan.SIGN))
+                store.setFilmStamp(id, null)
+            }
         }
         val makings by lazy {
             // Not to be taken for a widget that moves if one of them cannot be made
-            filmed.map { sizes -> offered?.takeIf { it.sizes == sizes.toSet() } ?: checkNotNull(studio.making(kind, subject, look, items, sizes)) }
+            filmed.zip(keys) { sizes, key -> films.getOrPut(key) { checkNotNull(studio.making(kind, subject, look, items, sizes)) } }
         }
         return Film(
             id = id,
             stamp = stamp,
+            hasSign = plan == FilmPlan.SIGN,
+            fits = { sizes(manager.getAppWidgetOptions(id), MOST_SIZES).toSet() == sizes.toSet() },
             make = { isWanted -> if (makings.all { it.goOn(::isWatched, isWanted) }) views(makings) else null },
             show = {
                 manager.updateAppWidget(id, it)
                 store.setFilmStamp(id, stamp.encode())
-            }
+                films.tidy()
+            },
+            giveUp = { manager.updateAppWidget(id, views(ready)) }
         ).also { wantedFilms[id] = it }
     }
 
     /** A widget that is to move, once somebody has the time to [make] its film. That is null if it was told to stop. */
-    private class Film(val id: Int, val stamp: FilmStamp, val make: (isWanted: () -> Boolean) -> RemoteViews?, val show: (RemoteViews) -> Unit)
+    private class Film(
+        val id: Int,
+        val stamp: FilmStamp,
+        /** Whether the widget says meanwhile that it is being made. */
+        val hasSign: Boolean,
+        /** False once the widget has other sizes than those it is made for. */
+        val fits: () -> Boolean,
+        val make: (isWanted: () -> Boolean) -> RemoteViews?,
+        val show: (RemoteViews) -> Unit,
+        /** Takes the sign off again. */
+        val giveUp: () -> Unit
+    )
 
     /** The sizes worth a film, one list for each film. */
     private fun moving(context: Context, sizes: List<SizeF>): List<List<SizeF>> = FilmSizes.of(
@@ -452,6 +511,3 @@ internal fun describeWidget(content: WidgetContent, units: UnitFormat): String =
         }
     }
 }
-
-/** A film that the setup screen has begun, and what it is of. */
-internal class FilmOffer(val widgetId: Int, val content: Int, val making: WidgetStudio.Making)

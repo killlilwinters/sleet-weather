@@ -7,7 +7,6 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -63,7 +62,7 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
  */
 class WidgetFilmWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        Widgets.update(applicationContext, Widgets.idsThatMove(applicationContext), withFilms = true)
+        Widgets.update(applicationContext, Widgets.idsThatMove(applicationContext), Widgets.UNTIL_READY)
         return Result.success()
     }
 }
@@ -88,23 +87,16 @@ internal object WidgetWork {
         WorkManager.getInstance(context).enqueueUniqueWork(NowName, ExistingWorkPolicy.REPLACE, request)
     }
 
-    /** @param isUrgent somebody has just placed or changed the widget and looks at it. Android then does not stop the work on a warm phone. */
+    /** @param isUrgent somebody has just placed or changed the widget and looks at it. */
     fun film(context: Context, isUrgent: Boolean) {
-        val manager = WorkManager.getInstance(context)
-        if (isUrgent) {
-            val request = OneTimeWorkRequestBuilder<WidgetFilmWorker>()
-                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-                .build()
-            // Whatever is under way is gone on with, see [WidgetStudio.Making]
-            manager.enqueueUniqueWork(FilmName, ExistingWorkPolicy.REPLACE, request)
-            return
-        }
+        // Whatever is under way is gone on with, see [WidgetStudio.Making]
+        if (isUrgent) return FilmReceiver.send(context)
         val request = OneTimeWorkRequestBuilder<WidgetFilmWorker>()
             // The setup screen that asks for it is gone by then, and need not be spared
             .setInitialDelay(1, TimeUnit.SECONDS)
             .build()
         // One that is under way may have begun with older weather, so this one comes after it
-        manager.enqueueUniqueWork(FilmName, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+        WorkManager.getInstance(context).enqueueUniqueWork(FilmName, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
     fun cancel(context: Context) {

@@ -30,3 +30,37 @@ internal data class FilmStamp(val place: Int, val content: Int) {
         private const val LOW_DEG = 14f
     }
 }
+
+/** What to do with a widget that is to move. */
+internal enum class FilmPlan {
+    /** It shows the right film already. */
+    DONE,
+
+    /** Its film is ready and only has to be handed over. */
+    SHOW,
+
+    /** It goes on with the film it has, although that is of older weather, until the new one is ready. */
+    GO_ON,
+
+    /** It shows a still picture meanwhile. Nobody has asked for anything, so nothing is said about it. */
+    STILL,
+
+    /** The same with the sign that its film is being made, as the user has just placed or resized it and waits. */
+    SIGN;
+
+    companion object {
+        fun of(shown: FilmStamp?, wanted: FilmStamp, isReady: Boolean, isAwaited: Boolean): FilmPlan = when {
+            shown == wanted -> DONE
+            isReady -> SHOW
+            shown?.place == wanted.place -> GO_ON
+            isAwaited -> SIGN
+            else -> STILL
+        }
+
+        /**
+         * Whether somebody has resized the widget since it was drawn last. Nothing else changes its sizes:
+         * not the start of the phone, nor an update of the app. One that was never drawn says nothing.
+         */
+        fun isResized(before: Int?, now: Int): Boolean = before != null && before != now
+    }
+}

@@ -1032,6 +1032,7 @@
     <string name="widget_setup_moving">Рухомая вада</string>
     <string name="widget_setup_moving_note">Стаіць пры эканоміі зараду і выключанай анімацыі</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Апрацоўка…</string>
     <string name="widget_choose_city">Націсніце, каб выбраць горад</string>
     <string name="widget_city_removed">Горад выдалены</string>
     <string name="widget_choose_another">Націсніце, каб выбраць іншы</string>

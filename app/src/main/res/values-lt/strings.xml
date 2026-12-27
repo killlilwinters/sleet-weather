@@ -1032,6 +1032,7 @@
     <string name="widget_setup_moving">Judantis vanduo</string>
     <string name="widget_setup_moving_note">Sustoja, kai tausojama baterija arba animacijos išjungtos</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Apdorojama…</string>
     <string name="widget_choose_city">Palieskite ir pasirinkite miestą</string>
     <string name="widget_city_removed">Miestas pašalintas</string>
     <string name="widget_choose_another">Palieskite ir pasirinkite kitą</string>

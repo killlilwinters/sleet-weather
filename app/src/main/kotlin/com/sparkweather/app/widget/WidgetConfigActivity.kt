@@ -27,6 +27,7 @@ import com.sparkweather.core.model.AppPreferences
 import com.sparkweather.core.model.DefaultLocations
 import com.sparkweather.core.model.SavedLocation
 import com.sparkweather.core.shaders.LocalAccessibilityStyle
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -96,29 +97,47 @@ class WidgetConfigActivity : ComponentActivity() {
         }
     }
 
+    /** Set while the widget is being made ready. */
+    private var keeping: Job? = null
+
+    /**
+     * Stores what was chosen and closes the screen once the widget is ready, a moving one with its film.
+     * Whoever does not want to wait for that leaves as usual: the widget stays, and says itself that it is
+     * being made.
+     */
     private fun keep(widgetId: Int, draft: WidgetDraft) {
+        if (keeping != null) return
         val app = applicationContext
         Widgets.onWatched()
+        Widgets.await(widgetId)
         WidgetStore(app).apply {
             setLocationId(widgetId, draft.location.id)
             setSettings(widgetId, draft.settings)
             // Whatever moves on it is not what was chosen now
             setFilmStamp(widgetId, null)
         }
-        lifecycleScope.launch {
-            Widgets.update(app, intArrayOf(widgetId))
-            if (draft.kind != WidgetKind.MOON) {
-                WidgetWork.ensurePeriodic(app)
-                WidgetWork.refreshNow(app)
-            }
-            setResult(RESULT_OK, resultFor(widgetId))
+        draft.isKept = true
+        setResult(RESULT_OK, resultFor(widgetId))
+        keeping = lifecycleScope.launch {
+            Widgets.update(app, intArrayOf(widgetId), Widgets.UNTIL_READY)
+            askForWeather(draft.kind)
+            keeping = null
             finish()
         }
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        Widgets.offer = null
+    private fun askForWeather(kind: WidgetKind) {
+        if (kind == WidgetKind.MOON) return
+        WidgetWork.ensurePeriodic(applicationContext)
+        WidgetWork.refreshNow(applicationContext)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (keeping == null) return
+        // The user has left: the rest is work in the background
+        askForWeather(WidgetKind.WAVES)
+        WidgetWork.film(applicationContext, isUrgent = true)
     }
 
     private fun resultFor(widgetId: Int) = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)

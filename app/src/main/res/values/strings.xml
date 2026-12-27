@@ -1031,6 +1031,8 @@
     <string name="widget_setup_moving">Moving Water</string>
     <string name="widget_setup_moving_note">Stands still in Battery Saver and while animations are off</string>
     <string name="widget_app_name">Spark</string>
+    <!-- In a corner of the widget and over its preview, while its moving picture is being made. As short as possible -->
+    <string name="widget_processing">Processing…</string>
     <string name="widget_choose_city">Tap to choose a city</string>
     <string name="widget_city_removed">City removed</string>
     <string name="widget_choose_another">Tap to choose another</string>

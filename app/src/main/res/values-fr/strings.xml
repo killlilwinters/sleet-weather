@@ -1025,6 +1025,7 @@
     <string name="widget_setup_moving">Eau en mouvement</string>
     <string name="widget_setup_moving_note">Reste immobile en économie d’énergie et quand les animations sont désactivées</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Traitement…</string>
     <string name="widget_choose_city">Touchez pour choisir une ville</string>
     <string name="widget_city_removed">Ville retirée</string>
     <string name="widget_choose_another">Touchez pour en choisir une autre</string>
