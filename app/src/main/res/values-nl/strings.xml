@@ -297,7 +297,13 @@
     <string name="dock_your_cities_cd">Je steden</string>
 
     <string name="footer_report_issue_title">Meld een probleem</string>
-    <string name="footer_report_issue_body">Werkt er iets niet goed in de app? Open een issue op onze GitHub en help ons Spark te verbeteren.</string>
+    <string name="footer_report_issue_body">Werkt er iets niet goed in de app? Stuur ons een e-mail en help ons Sleet te verbeteren.</string>
+    <string name="issue_mail_body">Wat is er gebeurd?\n\n\nWat had je verwacht?\n\n\nWat deed je vlak daarvoor?\n\n\nMet deze gegevens vinden we de oorzaak sneller:\n%1$s\n</string>
+    <string name="issue_no_mail">Deze telefoon heeft geen e-mailapp. Je kunt ons vanaf elk ander apparaat schrijven. Tik hieronder op een regel om die te kopiëren.</string>
+    <string name="issue_to">Aan</string>
+    <string name="issue_subject">Onderwerp</string>
+    <string name="issue_message">Bericht</string>
+    <string name="issue_copy">Kopiëren</string>
     <string name="footer_arrange_cards">Kaarten schikken</string>
     <string name="footer_open_in_maps">Open in Maps</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -458,7 +464,7 @@
     <string name="settings_title">Instellingen</string>
     <string name="settings_location_title">Locatie</string>
     <string name="settings_location_summary">Toont het weer waar je bent.</string>
-    <string name="settings_location_blocked">Locatie staat uit voor Spark in de instellingen van Android. Zet deze aan via Instellingen &gt; Apps &gt; Spark &gt; Rechten &gt; Locatie.</string>
+    <string name="settings_location_blocked">Locatie staat uit voor Sleet in de instellingen van Android. Zet deze aan via Instellingen &gt; Apps &gt; Sleet &gt; Rechten &gt; Locatie.</string>
     <string name="settings_location_phone_off">Locatie staat uit voor de hele telefoon. Zet deze aan via Instellingen &gt; Locatie.</string>
     <string name="settings_location_open">Instellingen openen</string>
     <string name="settings_easier_text_title">Beter leesbare tekst</string>
@@ -511,7 +517,7 @@
     <string name="licenses_data_geonames">Stadscentra voor de bezienswaardigheden, aangepast · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Luchthavens bij het zoeken naar steden · publiek domein</string>
     <string name="licenses_data_suncalc">Tijden van zon en maan · Apache License 2.0</string>
-    <string name="licenses_font_extended">Voor Spark uitgebreid met tekens uit GNU Unifont</string>
+    <string name="licenses_font_extended">Voor Sleet uitgebreid met tekens uit GNU Unifont</string>
     <string name="licenses_source">Bron van deze lijst</string>
     <string name="licenses_open_link">Openen in browser</string>
     <string name="licenses_read">Lees de licentie</string>
@@ -1044,7 +1050,7 @@
     <string name="widget_setup_app_pixels_note">Volgt de pixelgrootte in de instellingen van de app</string>
     <string name="widget_setup_moving">Bewegend water</string>
     <string name="widget_setup_moving_note">Staat stil bij batterijbesparing en als animaties uit zijn</string>
-    <string name="widget_app_name">Spark</string>
+    <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Verwerken…</string>
     <string name="widget_choose_city">Tik om een stad te kiezen</string>
     <string name="widget_city_removed">Stad verwijderd</string>

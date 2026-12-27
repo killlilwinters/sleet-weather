@@ -296,7 +296,13 @@
     <string name="dock_your_cities_cd">내 도시</string>
 
     <string name="footer_report_issue_title">문제 신고</string>
-    <string name="footer_report_issue_body">앱에 문제가 있나요? GitHub에 이슈를 남겨 Spark를 개선하는 데 도움을 주세요.</string>
+    <string name="footer_report_issue_body">앱에 문제가 있나요? 이메일로 알려 주시면 Sleet를 개선하는 데 도움이 됩니다.</string>
+    <string name="issue_mail_body">무슨 일이 있었나요?\n\n\n어떻게 되기를 기대하셨나요?\n\n\n바로 전에 무엇을 하고 있었나요?\n\n\n원인을 찾는 데 도움이 되는 정보:\n%1$s\n</string>
+    <string name="issue_no_mail">이 휴대전화에는 이메일 앱이 없습니다. 다른 기기에서 이메일을 보내 주세요. 아래 줄을 탭하면 복사됩니다.</string>
+    <string name="issue_to">받는 사람</string>
+    <string name="issue_subject">제목</string>
+    <string name="issue_message">내용</string>
+    <string name="issue_copy">복사</string>
     <string name="footer_arrange_cards">카드 정렬</string>
     <string name="footer_open_in_maps">지도 앱에서 열기</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -457,7 +463,7 @@
     <string name="settings_title">설정</string>
     <string name="settings_location_title">위치</string>
     <string name="settings_location_summary">지금 있는 곳의 날씨를 보여 줍니다.</string>
-    <string name="settings_location_blocked">Android 설정에서 Spark의 위치가 꺼져 있습니다. 켜려면 설정 &gt; 앱 &gt; Spark &gt; 권한 &gt; 위치(으)로 이동하세요.</string>
+    <string name="settings_location_blocked">Android 설정에서 Sleet의 위치가 꺼져 있습니다. 켜려면 설정 &gt; 앱 &gt; Sleet &gt; 권한 &gt; 위치(으)로 이동하세요.</string>
     <string name="settings_location_phone_off">휴대전화 전체의 위치가 꺼져 있습니다. 켜려면 설정 &gt; 위치(으)로 이동하세요.</string>
     <string name="settings_location_open">설정 열기</string>
     <string name="settings_easier_text_title">읽기 쉬운 텍스트</string>
@@ -510,7 +516,7 @@
     <string name="licenses_data_geonames">도시 명소의 도시 중심 좌표(수정함) · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">도시 검색의 공항 · 퍼블릭 도메인</string>
     <string name="licenses_data_suncalc">해와 달 시각 · Apache License 2.0</string>
-    <string name="licenses_font_extended">Spark용으로 GNU Unifont 글자를 추가</string>
+    <string name="licenses_font_extended">Sleet용으로 GNU Unifont 글자를 추가</string>
     <string name="licenses_source">이 목록의 출처</string>
     <string name="licenses_open_link">브라우저에서 열기</string>
     <string name="licenses_read">라이선스 읽기</string>
@@ -1037,7 +1043,7 @@
     <string name="widget_setup_app_pixels_note">앱 설정의 픽셀 크기를 따릅니다</string>
     <string name="widget_setup_moving">움직이는 물</string>
     <string name="widget_setup_moving_note">절전 모드이거나 애니메이션이 꺼져 있으면 멈춥니다</string>
-    <string name="widget_app_name">Spark</string>
+    <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">처리 중…</string>
     <string name="widget_choose_city">탭하여 도시 선택</string>
     <string name="widget_city_removed">도시가 제거됨</string>

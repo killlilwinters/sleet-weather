@@ -299,7 +299,13 @@
     <string name="dock_your_cities_cd">Вашы гарады</string>
 
     <string name="footer_report_issue_title">Паведаміць пра праблему</string>
-    <string name="footer_report_issue_body">Нешта не працуе? Напішыце нам на GitHub і дапамажыце палепшыць Spark.</string>
+    <string name="footer_report_issue_body">Нешта не працуе? Напішыце нам на пошту і дапамажыце палепшыць Sleet.</string>
+    <string name="issue_mail_body">Што здарылася?\n\n\nЧаго вы чакалі?\n\n\nШто вы рабілі непасрэдна перад гэтым?\n\n\nГэтыя звесткі дапамогуць нам знайсці прычыну:\n%1$s\n</string>
+    <string name="issue_no_mail">На гэтым тэлефоне няма паштовай праграмы. Вы можаце напісаць нам з любой іншай прылады. Дакраніцеся да радка ніжэй, каб скапіяваць яго.</string>
+    <string name="issue_to">Каму</string>
+    <string name="issue_subject">Тэма</string>
+    <string name="issue_message">Паведамленне</string>
+    <string name="issue_copy">Капіяваць</string>
     <string name="footer_arrange_cards">Упарадкаваць карткі</string>
     <string name="footer_open_in_maps">Адкрыць на карце</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -460,7 +466,7 @@
     <string name="settings_title">Налады</string>
     <string name="settings_location_title">Геалакацыя</string>
     <string name="settings_location_summary">Паказвае надвор’е там, дзе вы цяпер.</string>
-    <string name="settings_location_blocked">Геалакацыя для Spark выключана ў наладах Android. Каб уключыць яе, адкрыйце Налады &gt; Праграмы &gt; Spark &gt; Дазволы &gt; Месцазнаходжанне.</string>
+    <string name="settings_location_blocked">Геалакацыя для Sleet выключана ў наладах Android. Каб уключыць яе, адкрыйце Налады &gt; Праграмы &gt; Sleet &gt; Дазволы &gt; Месцазнаходжанне.</string>
     <string name="settings_location_phone_off">Геалакацыя выключана на ўсім тэлефоне. Каб уключыць яе, адкрыйце Налады &gt; Месцазнаходжанне.</string>
     <string name="settings_location_open">Адкрыць налады</string>
     <string name="settings_easier_text_title">Больш чытэльны тэкст</string>
@@ -513,7 +519,7 @@
     <string name="licenses_data_geonames">Цэнтры гарадоў для славутасцей, адаптаваныя · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Аэрапорты ў пошуку гарадоў · грамадскі набытак</string>
     <string name="licenses_data_suncalc">Час Сонца і Месяца · Apache License 2.0</string>
-    <string name="licenses_font_extended">Дапоўнены для Spark літарамі з GNU Unifont</string>
+    <string name="licenses_font_extended">Дапоўнены для Sleet літарамі з GNU Unifont</string>
     <string name="licenses_source">Крыніца гэтага спіса</string>
     <string name="licenses_open_link">Адкрыць у браўзеры</string>
     <string name="licenses_read">Чытаць ліцэнзію</string>
@@ -1058,7 +1064,7 @@
     <string name="widget_setup_app_pixels_note">Памер пікселяў з налад праграмы</string>
     <string name="widget_setup_moving">Рухомая вада</string>
     <string name="widget_setup_moving_note">Стаіць пры эканоміі зараду і выключанай анімацыі</string>
-    <string name="widget_app_name">Spark</string>
+    <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Апрацоўка…</string>
     <string name="widget_choose_city">Націсніце, каб выбраць горад</string>
     <string name="widget_city_removed">Горад выдалены</string>

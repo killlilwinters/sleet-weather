@@ -1,4 +1,4 @@
-"""Gives DotGothic16 the letters that Spark's languages need, on the font's own grid of dots.
+"""Gives DotGothic16 the letters that Sleet's languages need, on the font's own grid of dots.
 
 - Cyrillic as wide as the Latin letters. The original has only some of the letters, drawn twice as wide
   for Japanese text. Letters that look like Latin ones reuse those; the rest is drawn here: 7 of 8

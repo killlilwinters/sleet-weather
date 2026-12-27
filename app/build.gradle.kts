@@ -9,7 +9,7 @@ plugins {
 }
 
 android {
-    namespace = "com.sparkweather.app"
+    namespace = "com.sleetweather.app"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
@@ -17,13 +17,13 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.sparkweather.app"
+        applicationId = "com.sleetweather.app"
         minSdk = 33
         targetSdk = 37
-        versionCode = 21
-        versionName = "1.5.1"
+        versionCode = 22
+        versionName = "1.6"
         // Not a test suite: reports HDR on a real display, see HdrCheck
-        testInstrumentationRunner = "com.sparkweather.app.HdrCheck"
+        testInstrumentationRunner = "com.sleetweather.app.HdrCheck"
     }
 
     // The key of the published app lies outside the repository: -PreleaseKey=<path of a properties file>
@@ -73,7 +73,7 @@ android {
 
 /** Hands the tests the libraries of a release, which the Licenses & Credits page is held against. */
 class ShippedLibraries(@get:Input val names: Provider<String>) : CommandLineArgumentProvider {
-    override fun asArguments() = listOf("-Dspark.shipped=${names.get()}")
+    override fun asArguments() = listOf("-Dsleet.shipped=${names.get()}")
 
     companion object {
         /** group:name of every module under [root]; this repository's own projects and BOMs are none. */

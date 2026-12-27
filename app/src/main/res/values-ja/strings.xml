@@ -296,7 +296,13 @@
     <string name="dock_your_cities_cd">登録した都市</string>
 
     <string name="footer_report_issue_title">問題を報告</string>
-    <string name="footer_report_issue_body">アプリに問題がありますか？GitHubで報告して、Sparkの改善にご協力ください。</string>
+    <string name="footer_report_issue_body">アプリに問題がありますか？メールで知らせて、Sleetの改善にご協力ください。</string>
+    <string name="issue_mail_body">何が起きましたか？\n\n\n本来はどうなるはずでしたか？\n\n\n直前に何をしていましたか？\n\n\n原因を調べるための情報：\n%1$s\n</string>
+    <string name="issue_no_mail">このスマートフォンにはメールアプリがありません。ほかの端末からメールをお送りください。下の行をタップするとコピーできます。</string>
+    <string name="issue_to">宛先</string>
+    <string name="issue_subject">件名</string>
+    <string name="issue_message">本文</string>
+    <string name="issue_copy">コピー</string>
     <string name="footer_arrange_cards">カードを並べ替え</string>
     <string name="footer_open_in_maps">マップで開く</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -457,7 +463,7 @@
     <string name="settings_title">設定</string>
     <string name="settings_location_title">位置情報</string>
     <string name="settings_location_summary">今いる場所の天気を表示します。</string>
-    <string name="settings_location_blocked">Androidの設定でSparkの位置情報がオフになっています。オンにするには、設定 &gt; アプリ &gt; Spark &gt; 権限 &gt; 位置情報 を開いてください。</string>
+    <string name="settings_location_blocked">Androidの設定でSleetの位置情報がオフになっています。オンにするには、設定 &gt; アプリ &gt; Sleet &gt; 権限 &gt; 位置情報 を開いてください。</string>
     <string name="settings_location_phone_off">端末全体の位置情報がオフになっています。オンにするには、設定 &gt; 位置情報 を開いてください。</string>
     <string name="settings_location_open">設定を開く</string>
     <string name="settings_easier_text_title">読みやすい文字</string>
@@ -510,7 +516,7 @@
     <string name="licenses_data_geonames">街の名所の都市中心座標(改変あり) · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">都市検索の空港 · パブリックドメイン</string>
     <string name="licenses_data_suncalc">太陽と月の時刻 · Apache License 2.0</string>
-    <string name="licenses_font_extended">Spark向けにGNU Unifontの文字を追加</string>
+    <string name="licenses_font_extended">Sleet向けにGNU Unifontの文字を追加</string>
     <string name="licenses_source">このリストの出典</string>
     <string name="licenses_open_link">ブラウザで開く</string>
     <string name="licenses_read">ライセンスを読む</string>
@@ -1037,7 +1043,7 @@
     <string name="widget_setup_app_pixels_note">アプリの設定のピクセルサイズに合わせます</string>
     <string name="widget_setup_moving">動く水面</string>
     <string name="widget_setup_moving_note">バッテリーセーバー中とアニメーションがオフの間は止まります</string>
-    <string name="widget_app_name">Spark</string>
+    <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">処理中…</string>
     <string name="widget_choose_city">タップして 都市を選択</string>
     <string name="widget_city_removed">都市は削除済み</string>

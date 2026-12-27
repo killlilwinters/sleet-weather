@@ -297,7 +297,13 @@
     <string name="dock_your_cities_cd">Deine Städte</string>
 
     <string name="footer_report_issue_title">Problem melden</string>
-    <string name="footer_report_issue_body">Klappt etwas in der App nicht? Melde es auf unserem GitHub und hilf mit, Spark besser zu machen.</string>
+    <string name="footer_report_issue_body">Klappt etwas in der App nicht? Schreib uns eine E-Mail und hilf mit, Sleet besser zu machen.</string>
+    <string name="issue_mail_body">Was ist passiert?\n\n\nWas hast du erwartet?\n\n\nWas hast du kurz davor gemacht?\n\n\nDiese Angaben helfen uns bei der Suche:\n%1$s\n</string>
+    <string name="issue_no_mail">Auf diesem Handy gibt es keine E-Mail-App. Du kannst uns von jedem anderen Gerät schreiben. Tippe unten auf eine Zeile, um sie zu kopieren.</string>
+    <string name="issue_to">An</string>
+    <string name="issue_subject">Betreff</string>
+    <string name="issue_message">Nachricht</string>
+    <string name="issue_copy">Kopieren</string>
     <string name="footer_arrange_cards">Karten anordnen</string>
     <string name="footer_open_in_maps">In Karten öffnen</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -458,7 +464,7 @@
     <string name="settings_title">Einstellungen</string>
     <string name="settings_location_title">Standort</string>
     <string name="settings_location_summary">Zeigt das Wetter dort, wo du bist.</string>
-    <string name="settings_location_blocked">Der Standort ist für Spark in den Android-Einstellungen ausgeschaltet. Einschalten kannst du ihn unter Einstellungen &gt; Apps &gt; Spark &gt; Berechtigungen &gt; Standort.</string>
+    <string name="settings_location_blocked">Der Standort ist für Sleet in den Android-Einstellungen ausgeschaltet. Einschalten kannst du ihn unter Einstellungen &gt; Apps &gt; Sleet &gt; Berechtigungen &gt; Standort.</string>
     <string name="settings_location_phone_off">Der Standort ist für das ganze Handy ausgeschaltet. Einschalten kannst du ihn unter Einstellungen &gt; Standort.</string>
     <string name="settings_location_open">Einstellungen öffnen</string>
     <string name="settings_easier_text_title">Besser lesbarer Text</string>
@@ -511,7 +517,7 @@
     <string name="licenses_data_geonames">Stadtzentren für die Wahrzeichen, angepasst · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Flughäfen in der Städtesuche · gemeinfrei</string>
     <string name="licenses_data_suncalc">Sonnen- und Mondzeiten · Apache License 2.0</string>
-    <string name="licenses_font_extended">Für Spark um Zeichen aus GNU Unifont erweitert</string>
+    <string name="licenses_font_extended">Für Sleet um Zeichen aus GNU Unifont erweitert</string>
     <string name="licenses_source">Quelle dieser Liste</string>
     <string name="licenses_open_link">Im Browser öffnen</string>
     <string name="licenses_read">Lizenz lesen</string>
@@ -1044,7 +1050,7 @@
     <string name="widget_setup_app_pixels_note">Folgt der Pixelgröße in den Einstellungen der App</string>
     <string name="widget_setup_moving">Bewegtes Wasser</string>
     <string name="widget_setup_moving_note">Steht still, wenn der Energiesparmodus an ist oder Animationen aus sind</string>
-    <string name="widget_app_name">Spark</string>
+    <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Wird erstellt…</string>
     <string name="widget_choose_city">Tippen, um eine Stadt zu wählen</string>
     <string name="widget_city_removed">Stadt entfernt</string>

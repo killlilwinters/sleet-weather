@@ -297,7 +297,13 @@
     <string name="dock_your_cities_cd">Dine steder</string>
 
     <string name="footer_report_issue_title">Rapporter et problem</string>
-    <string name="footer_report_issue_body">Har du problemer med appen? Du kan melde fra på GitHub-siden vår og hjelpe oss med å gjøre Spark bedre.</string>
+    <string name="footer_report_issue_body">Har du problemer med appen? Send oss en e-post og hjelp oss med å gjøre Sleet bedre.</string>
+    <string name="issue_mail_body">Hva skjedde?\n\n\nHva hadde du ventet deg?\n\n\nHva gjorde du rett før?\n\n\nDisse opplysningene hjelper oss med å finne feilen:\n%1$s\n</string>
+    <string name="issue_no_mail">Denne telefonen har ingen e-postapp. Du kan skrive til oss fra en hvilken som helst annen enhet. Trykk på en linje nedenfor for å kopiere den.</string>
+    <string name="issue_to">Til</string>
+    <string name="issue_subject">Emne</string>
+    <string name="issue_message">Melding</string>
+    <string name="issue_copy">Kopier</string>
     <string name="footer_arrange_cards">Ordne kort</string>
     <string name="footer_open_in_maps">Åpne i Kart</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -458,7 +464,7 @@
     <string name="settings_title">Innstillinger</string>
     <string name="settings_location_title">Posisjon</string>
     <string name="settings_location_summary">Viser været der du er.</string>
-    <string name="settings_location_blocked">Posisjon er slått av for Spark i Android-innstillingene. Slå den på under Innstillinger &gt; Apper &gt; Spark &gt; Tillatelser &gt; Posisjon.</string>
+    <string name="settings_location_blocked">Posisjon er slått av for Sleet i Android-innstillingene. Slå den på under Innstillinger &gt; Apper &gt; Sleet &gt; Tillatelser &gt; Posisjon.</string>
     <string name="settings_location_phone_off">Posisjon er slått av for hele telefonen. Slå den på under Innstillinger &gt; Posisjon.</string>
     <string name="settings_location_open">Åpne innstillinger</string>
     <string name="settings_easier_text_title">Mer lesbar tekst</string>
@@ -511,7 +517,7 @@
     <string name="licenses_data_geonames">Bysentre for landemerkene, tilpasset · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Flyplasser i bysøket · offentlig eiendom</string>
     <string name="licenses_data_suncalc">Tider for Solen og Månen · Apache License 2.0</string>
-    <string name="licenses_font_extended">Utvidet for Spark med tegn fra GNU Unifont</string>
+    <string name="licenses_font_extended">Utvidet for Sleet med tegn fra GNU Unifont</string>
     <string name="licenses_source">Kilden til listen</string>
     <string name="licenses_open_link">Åpne i nettleser</string>
     <string name="licenses_read">Les lisensen</string>
@@ -1044,7 +1050,7 @@
     <string name="widget_setup_app_pixels_note">Følger pikselstørrelsen i appens innstillinger</string>
     <string name="widget_setup_moving">Vann i bevegelse</string>
     <string name="widget_setup_moving_note">Står stille ved batterisparing og når animasjoner er av</string>
-    <string name="widget_app_name">Spark</string>
+    <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Behandler…</string>
     <string name="widget_choose_city">Trykk for å velge sted</string>
     <string name="widget_city_removed">Stedet er fjernet</string>

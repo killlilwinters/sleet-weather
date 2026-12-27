@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/icon.png" width="112" height="112" alt="Spark Weather app icon" />
+  <img src="docs/icon.png" width="112" height="112" alt="Sleet Weather app icon" />
 </p>
 
-<h1 align="center">Spark Weather</h1>
+<h1 align="center">Sleet Weather</h1>
 
 <p align="center">
   A pixel-art recreation of the iOS 27 Weather app for Android, with real Liquid Glass.
@@ -24,7 +24,7 @@
 
 ---
 
-Spark Weather draws everything on one virtual pixel grid—clouds, rain, snow, lightning, the 3D Moon, maps, and refractive glass—with stepped edges and 8×8 Bayer dithering instead of smooth gradients. No accounts, no tracking, and no API keys.
+Sleet Weather draws everything on one virtual pixel grid—clouds, rain, snow, lightning, the 3D Moon, maps, and refractive glass—with stepped edges and 8×8 Bayer dithering instead of smooth gradients. No accounts, no tracking, and no API keys.
 
 ## What's Inside
 
@@ -56,7 +56,7 @@ Every sky uses an 8×8 ordered Bayer matrix over curated colour ramps. In **Sett
 
 Swipe across your saved cities and the sky transforms in stages with your finger: precipitation clears, the sun or moon and ambient light shift, clouds gather or thin out, and the next city's rain or snow begins. You can also move a finger along the dots in the dock to run through your cities, with a light tick for each. When a city's weather changes in place, it transitions through the same stages.
 
-**Settings → Immersive Effects → City Landmarks** adds a stylized pixel skyline above every city’s forecast. Cities listed below have hand-drawn landmarks. For other cities, Spark creates a repeatable illustration of rooftops and towers, not a map of real buildings. Windows light up at dusk, snow settles on roofs once it falls, and distant buildings fade into rain or fog, in step with the sky. The artwork is bundled with the app, uses no extra location requests and is off by default.
+**Settings → Immersive Effects → City Landmarks** adds a stylized pixel skyline above every city’s forecast. Cities listed below have hand-drawn landmarks. For other cities, Sleet creates a repeatable illustration of rooftops and towers, not a map of real buildings. Windows light up at dusk, snow settles on roofs once it falls, and distant buildings fade into rain or fog, in step with the sky. The artwork is bundled with the app, uses no extra location requests and is off by default.
 
 <details>
 <summary>Hand-drawn skylines</summary>
@@ -140,7 +140,7 @@ Tap the map card to morph into a full-screen interactive map rendered from OpenF
 
 ### Home-Screen Widgets
 
-Eight pixel-art widgets, drawn from the forecasts Spark has already stored:
+Eight pixel-art widgets, drawn from the forecasts Sleet has already stored:
 
 - **Weather · Small, Hourly and Forecast:** the forecast in three sizes. They keep the look they have always had until you choose another.
 - **Weather · Days:** the coming days at a glance.
@@ -153,14 +153,14 @@ Touch and hold a widget to edit it: its city, its look (**Sky**, **Glass** or **
 
 ### Settings & Accessibility
 
-**Languages:** English, Ukrainian, Belarusian, Chinese (Simplified), Czech, Dutch, Estonian, French, German, Italian, Japanese, Kazakh, Korean, Latvian, Lithuanian, Norwegian, Polish, Portuguese, Slovak, Spanish (Spain and Latin America), Swedish and Turkish. Spark follows the phone's language, or the one chosen for it in Android's app settings. Corrections by native speakers are welcome.
+**Languages:** English, Ukrainian, Belarusian, Chinese (Simplified), Czech, Dutch, Estonian, French, German, Italian, Japanese, Kazakh, Korean, Latvian, Lithuanian, Norwegian, Polish, Portuguese, Slovak, Spanish (Spain and Latin America), Swedish and Turkish. Sleet follows the phone's language, or the one chosen for it in Android's app settings. Corrections by native speakers are welcome.
 
 Open **Settings** from the city list's `•••` menu to adjust **Easier-to-Read Text** (switches smaller labels from DotGothic16 to Inter while keeping pixelated headings), **Glass Opacity** (from clear to frosted), **Pixel Size** (1×–4×), **Vibrations**, **Frozen Glass**, **Gravity Effects**, **Compass Effects**, and **HDR (Experimental)**.
 
-Spark Weather follows Android's **Remove animations** setting (replacing morphs, stretches, lightning flashes, tilt/water-on-glass, and animated map overlays with calm fades) and includes TalkBack descriptions, roles, state announcements, and 48 dp touch targets across controls and widgets.
+Sleet Weather follows Android's **Remove animations** setting (replacing morphs, stretches, lightning flashes, tilt/water-on-glass, and animated map overlays with calm fades) and includes TalkBack descriptions, roles, state announcements, and 48 dp touch targets across controls and widgets.
 
 <p align="center">
-  <img src="docs/screenshots/settings-accessibility.png" width="280" alt="Spark Weather Settings sheet with readability, HDR, vibrations, immersive effects, glass opacity, and pixel size controls" />
+  <img src="docs/screenshots/settings-accessibility.png" width="280" alt="Sleet Weather Settings sheet with readability, HDR, vibrations, immersive effects, glass opacity, and pixel size controls" />
 </p>
 
 ---
@@ -183,6 +183,8 @@ Spark Weather follows Android's **Remove animations** setting (replacing morphs,
 
 Prebuilt APKs for **Android 13 (API 33) or newer** are published on the [GitHub Releases](https://github.com/killlilwinters/spark-weather/releases) page.
 
+Up to version 1.5.1 the app was called **Spark Weather**. Sleet has a new app ID, so Android installs it as a separate app beside Spark and does not carry over cities or settings.
+
 ### Build from Source
 
 Requires **JDK 21** and the **Android SDK** (`compileSdk` 37.1, `minSdk` 33).
@@ -197,7 +199,7 @@ cd spark-weather
 # Or build an optimised release APK with Display Lab (signed with your debug key)
 ./gradlew :app:assembleRelease -PdisplayLab=true
 adb install -r app/build/outputs/apk/release/app-release.apk
-adb shell cmd package compile -m speed -f com.sparkweather.app
+adb shell cmd package compile -m speed -f com.sleetweather.app
 ```
 
 ---
@@ -206,11 +208,11 @@ adb shell cmd package compile -m speed -f com.sparkweather.app
 
 ### Privacy
 
-Spark Weather has **no accounts, no analytics, no ads, and no API keys**. The full [Privacy Policy](https://killlilwinters.github.io/spark-weather/privacy/) is linked in the app's Settings too, next to **Licenses & Credits**.
+Sleet Weather has **no accounts, no analytics, no ads, and no API keys**. The full [Privacy Policy](https://killlilwinters.github.io/spark-weather/privacy/) is linked in the app's Settings too, next to **Licenses & Credits**.
 
 - **Location:** Optional coarse location (`ACCESS_COARSE_LOCATION`) is asked for at the first start and used only for **My Location**. You can refuse it, or turn it off later in Settings. City names come from Android's geocoder, which on most phones sends the coordinates to a network service, usually Google's.
 - **Open-Meteo:** Requests send only the coordinates of your saved cities (and map lattice points when you open the map) to `api.open-meteo.com`, `air-quality-api.open-meteo.com`, `marine-api.open-meteo.com` (to check for nearby wave forecasts), and `archive-api.open-meteo.com` (when viewing climate Averages), plus search text to `geocoding-api.open-meteo.com` when searching for a city. Forecasts, detail data, climate history, and map grids are cached locally to keep traffic low. Wave forecasts are asked for again after three hours at the earliest, and after a day where there is no sea nearby.
-- **Voice search:** The microphone in the city search opens your phone's own speech recognition service, often Google's. Spark receives only the recognized text, which goes to the city search.
+- **Voice search:** The microphone in the city search opens your phone's own speech recognition service, often Google's. Sleet receives only the recognized text, which goes to the city search.
 - **OpenFreeMap:** Viewing the map fetches vector tiles by tile coordinates from `tiles.openfreemap.org`, cached locally on disk.
 - **On-device:** Sun and moon astronomy is calculated locally; airport search uses a bundled offline table. **Open in Maps** hands coordinates to your maps app only when you tap it.
 
@@ -220,7 +222,7 @@ Spark Weather has **no accounts, no analytics, no ads, and no API keys**. The fu
 - **[OpenFreeMap](https://openfreemap.org/)** — Vector map tiles ([MIT](https://github.com/hyperknot/openfreemap/blob/main/LICENSE.md)), using the **[OpenMapTiles](https://www.openmaptiles.org/)** schema (© OpenMapTiles, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and **[OpenStreetMap](https://www.openstreetmap.org/copyright)** data (© OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/)).
 - **[commons-suncalc](https://github.com/shred/commons-suncalc)** — On-device sun and moon astronomy ([Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)).
 - **[OurAirports](https://ourairports.com/data/)** — Bundled airport search dataset (Public Domain).
-- **Fonts** (all licensed under the [SIL Open Font License 1.1](https://openfontlicense.org/)): **[DotGothic16](https://github.com/fontworks-fonts/DotGothic16)** (extended for Spark: Cyrillic at Latin width, Latin letters with marks, and Korean and simplified Chinese characters from [GNU Unifont](https://unifoundry.com/unifont/)), **[Inter](https://rsms.me/inter/)** and **[Silkscreen](https://github.com/googlefonts/silkscreen)**. Their copyright lines and the license are in [OFL.txt](core/designsystem/src/main/OFL.txt).
+- **Fonts** (all licensed under the [SIL Open Font License 1.1](https://openfontlicense.org/)): **[DotGothic16](https://github.com/fontworks-fonts/DotGothic16)** (extended for Sleet: Cyrillic at Latin width, Latin letters with marks, and Korean and simplified Chinese characters from [GNU Unifont](https://unifoundry.com/unifont/)), **[Inter](https://rsms.me/inter/)** and **[Silkscreen](https://github.com/googlefonts/silkscreen)**. Their copyright lines and the license are in [OFL.txt](core/designsystem/src/main/OFL.txt).
 
 ---
 
@@ -234,4 +236,4 @@ If you'd like to contribute, read [AGENTS.md](AGENTS.md) first—it explains the
 
 Released under the [MIT License](LICENSE).
 
-Spark Weather is an independent open-source project and is not affiliated with or endorsed by Apple.
+Sleet Weather is an independent open-source project and is not affiliated with or endorsed by Apple.

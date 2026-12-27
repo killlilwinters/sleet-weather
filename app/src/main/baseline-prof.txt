@@ -1,2 +1,2 @@
-HSPLcom/sparkweather/**;->**(**)**
-Lcom/sparkweather/**;
+HSPLcom/sleetweather/**;->**(**)**
+Lcom/sleetweather/**;

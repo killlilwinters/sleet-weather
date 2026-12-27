@@ -302,7 +302,15 @@
     <string name="dock_your_cities_cd">Your cities</string>
 
     <string name="footer_report_issue_title">Report an Issue</string>
-    <string name="footer_report_issue_body">Having trouble with the app? You can open an issue on our GitHub to help improve Spark.</string>
+    <string name="footer_report_issue_body">Something not right? Email us and help make Sleet better.</string>
+    <!-- The text that a report of a problem starts with. The empty lines are for the answers; %1$s is the version of the app and of Android and the phone, a line for each -->
+    <string name="issue_mail_body">What happened?\n\n\nWhat did you expect?\n\n\nWhat were you doing just before?\n\n\nThese details help us track it down:\n%1$s\n</string>
+    <!-- The page for a phone without an email app: a note, and the parts of the email with a word to copy each -->
+    <string name="issue_no_mail">This phone has no email app. You can write to us from anywhere else. Tap a line below to copy it.</string>
+    <string name="issue_to">To</string>
+    <string name="issue_subject">Subject</string>
+    <string name="issue_message">Message</string>
+    <string name="issue_copy">Copy</string>
     <!-- Starts moving and resizing the cards of the page -->
     <string name="footer_arrange_cards">Arrange Cards</string>
     <string name="footer_open_in_maps">Open in Maps</string>
@@ -470,7 +478,7 @@
     <string name="settings_location_title">Location</string>
     <string name="settings_location_summary">Shows the weather where you are.</string>
     <!-- The way through Android's own settings, with the words Android has there in this language -->
-    <string name="settings_location_blocked">Location is turned off for Spark in Android’s settings. To turn it on, go to Settings &gt; Apps &gt; Spark &gt; Permissions &gt; Location.</string>
+    <string name="settings_location_blocked">Location is turned off for Sleet in Android’s settings. To turn it on, go to Settings &gt; Apps &gt; Sleet &gt; Permissions &gt; Location.</string>
     <string name="settings_location_phone_off">Location is turned off for the whole phone. To turn it on, go to Settings &gt; Location.</string>
     <string name="settings_location_open">Open Settings</string>
     <string name="settings_easier_text_title">Easier-to-Read Text</string>
@@ -524,7 +532,7 @@
     <string name="licenses_data_geonames">City centers for City Landmarks, adapted · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Airports in city search · public domain</string>
     <string name="licenses_data_suncalc">Sun and Moon times · Apache License 2.0</string>
-    <string name="licenses_font_extended">Extended for Spark with letters from GNU Unifont</string>
+    <string name="licenses_font_extended">Extended for Sleet with letters from GNU Unifont</string>
     <string name="licenses_source">Source of this list</string>
     <string name="licenses_open_link">Open in browser</string>
     <string name="licenses_read">Read the license</string>
@@ -1058,7 +1066,7 @@
     <string name="widget_setup_app_pixels_note">Follows Pixel Size in the settings of the app</string>
     <string name="widget_setup_moving">Moving Water</string>
     <string name="widget_setup_moving_note">Stands still in Battery Saver and while animations are off</string>
-    <string name="widget_app_name">Spark</string>
+    <string name="widget_app_name">Sleet</string>
     <!-- In a corner of the widget and over its preview, while its moving picture is being made. As short as possible -->
     <string name="widget_processing">Processing…</string>
     <string name="widget_choose_city">Tap to choose a city</string>

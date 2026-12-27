@@ -298,7 +298,13 @@
     <string name="dock_your_cities_cd">Jūsu pilsētas</string>
 
     <string name="footer_report_issue_title">Ziņot par problēmu</string>
-    <string name="footer_report_issue_body">Vai lietotnē kaut kas nedarbojas? Pastāstiet par to mūsu GitHub lapā un palīdziet uzlabot Spark.</string>
+    <string name="footer_report_issue_body">Vai lietotnē kaut kas nedarbojas? Uzrakstiet mums e-pastu un palīdziet uzlabot Sleet.</string>
+    <string name="issue_mail_body">Kas notika?\n\n\nKo jūs gaidījāt?\n\n\nKo darījāt tieši pirms tam?\n\n\nŠie dati palīdz mums atrast cēloni:\n%1$s\n</string>
+    <string name="issue_no_mail">Šajā tālrunī nav e-pasta lietotnes. Varat mums rakstīt no jebkuras citas ierīces. Pieskarieties rindai, lai to kopētu.</string>
+    <string name="issue_to">Kam</string>
+    <string name="issue_subject">Temats</string>
+    <string name="issue_message">Ziņojums</string>
+    <string name="issue_copy">Kopēt</string>
     <string name="footer_arrange_cards">Kārtot kartītes</string>
     <string name="footer_open_in_maps">Atvērt kartēs</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -459,7 +465,7 @@
     <string name="settings_title">Iestatījumi</string>
     <string name="settings_location_title">Atrašanās vieta</string>
     <string name="settings_location_summary">Rāda laikapstākļus tur, kur atrodaties.</string>
-    <string name="settings_location_blocked">Atrašanās vieta lietotnei Spark ir izslēgta Android iestatījumos. To var ieslēgt šeit: Iestatījumi &gt; Lietotnes &gt; Spark &gt; Atļaujas &gt; Atrašanās vieta.</string>
+    <string name="settings_location_blocked">Atrašanās vieta lietotnei Sleet ir izslēgta Android iestatījumos. To var ieslēgt šeit: Iestatījumi &gt; Lietotnes &gt; Sleet &gt; Atļaujas &gt; Atrašanās vieta.</string>
     <string name="settings_location_phone_off">Atrašanās vieta ir izslēgta visā tālrunī. To var ieslēgt šeit: Iestatījumi &gt; Atrašanās vieta.</string>
     <string name="settings_location_open">Atvērt iestatījumus</string>
     <string name="settings_easier_text_title">Vieglāk lasāms teksts</string>
@@ -512,7 +518,7 @@
     <string name="licenses_data_geonames">Apskates vietu pilsētu centri, pielāgoti · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Lidostas pilsētu meklēšanā · publiskais īpašums</string>
     <string name="licenses_data_suncalc">Saules un Mēness laiki · Apache License 2.0</string>
-    <string name="licenses_font_extended">Papildināts Spark vajadzībām ar GNU Unifont rakstzīmēm</string>
+    <string name="licenses_font_extended">Papildināts Sleet vajadzībām ar GNU Unifont rakstzīmēm</string>
     <string name="licenses_source">Šī saraksta avots</string>
     <string name="licenses_open_link">Atvērt pārlūkā</string>
     <string name="licenses_read">Lasīt licenci</string>
@@ -1051,7 +1057,7 @@
     <string name="widget_setup_app_pixels_note">Pikseļu izmērs kā lietotnes iestatījumos</string>
     <string name="widget_setup_moving">Kustīgs ūdens</string>
     <string name="widget_setup_moving_note">Stāv uz vietas, ja taupāt akumulatoru vai animācijas ir izslēgtas</string>
-    <string name="widget_app_name">Spark</string>
+    <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Apstrādā…</string>
     <string name="widget_choose_city">Izvēlieties pilsētu</string>
     <string name="widget_city_removed">Pilsēta noņemta</string>

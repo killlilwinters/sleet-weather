@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Spark" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Sleet" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">#1E2933</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
@@ -8,7 +8,7 @@
     </style>
 
     <!-- A widget is set up in front of the wallpaper it will lie on -->
-    <style name="Theme.Spark.WidgetSetup">
+    <style name="Theme.Sleet.WidgetSetup">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowShowWallpaper">true</item>
     </style>

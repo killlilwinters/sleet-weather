@@ -298,7 +298,13 @@
     <string name="dock_your_cities_cd">Vos villes</string>
 
     <string name="footer_report_issue_title">Signaler un problème</string>
-    <string name="footer_report_issue_body">Un souci avec l’appli\u00A0? Signalez-le sur notre GitHub pour nous aider à améliorer Spark.</string>
+    <string name="footer_report_issue_body">Un souci avec l’appli\u00A0? Écrivez-nous un e-mail pour nous aider à améliorer Sleet.</string>
+    <string name="issue_mail_body">Que s’est-il passé\u00A0?\n\n\nÀ quoi vous attendiez-vous\u00A0?\n\n\nQue faisiez-vous juste avant\u00A0?\n\n\nCes informations nous aident à trouver la cause\u00A0:\n%1$s\n</string>
+    <string name="issue_no_mail">Ce téléphone n’a pas d’application de messagerie. Vous pouvez nous écrire depuis un autre appareil. Touchez une ligne ci-dessous pour la copier.</string>
+    <string name="issue_to">À</string>
+    <string name="issue_subject">Objet</string>
+    <string name="issue_message">Message</string>
+    <string name="issue_copy">Copier</string>
     <string name="footer_arrange_cards">Organiser les cartes</string>
     <string name="footer_open_in_maps">Ouvrir dans Maps</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -459,7 +465,7 @@
     <string name="settings_title">Réglages</string>
     <string name="settings_location_title">Position</string>
     <string name="settings_location_summary">Affiche la météo là où vous êtes.</string>
-    <string name="settings_location_blocked">La position est désactivée pour Spark dans les paramètres d’Android. Pour l’activer, ouvrez Paramètres &gt; Applications &gt; Spark &gt; Autorisations &gt; Position.</string>
+    <string name="settings_location_blocked">La position est désactivée pour Sleet dans les paramètres d’Android. Pour l’activer, ouvrez Paramètres &gt; Applications &gt; Sleet &gt; Autorisations &gt; Position.</string>
     <string name="settings_location_phone_off">La position est désactivée sur tout le téléphone. Pour l’activer, ouvrez Paramètres &gt; Localisation.</string>
     <string name="settings_location_open">Ouvrir les paramètres</string>
     <string name="settings_easier_text_title">Texte plus lisible</string>
@@ -512,7 +518,7 @@
     <string name="licenses_data_geonames">Centres-villes des monuments, adaptés · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Aéroports de la recherche de villes · domaine public</string>
     <string name="licenses_data_suncalc">Heures du Soleil et de la Lune · Apache License 2.0</string>
-    <string name="licenses_font_extended">Complétée pour Spark avec des caractères de GNU Unifont</string>
+    <string name="licenses_font_extended">Complétée pour Sleet avec des caractères de GNU Unifont</string>
     <string name="licenses_source">Source de cette liste</string>
     <string name="licenses_open_link">Ouvrir dans le navigateur</string>
     <string name="licenses_read">Lire la licence</string>
@@ -1051,7 +1057,7 @@
     <string name="widget_setup_app_pixels_note">Suit la taille des pixels des réglages de l’appli</string>
     <string name="widget_setup_moving">Eau en mouvement</string>
     <string name="widget_setup_moving_note">Reste immobile en économie d’énergie et quand les animations sont désactivées</string>
-    <string name="widget_app_name">Spark</string>
+    <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Traitement…</string>
     <string name="widget_choose_city">Touchez pour choisir une ville</string>
     <string name="widget_city_removed">Ville retirée</string>

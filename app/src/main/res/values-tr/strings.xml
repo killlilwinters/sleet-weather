@@ -297,7 +297,13 @@
     <string name="dock_your_cities_cd">Şehirleriniz</string>
 
     <string name="footer_report_issue_title">Sorun bildir</string>
-    <string name="footer_report_issue_body">Uygulamada bir sorun mu var? GitHub sayfamızda bildirerek Spark’ı geliştirmemize yardımcı olabilirsiniz.</string>
+    <string name="footer_report_issue_body">Uygulamada bir sorun mu var? Bize e-posta göndererek Sleet’i geliştirmemize yardımcı olabilirsiniz.</string>
+    <string name="issue_mail_body">Ne oldu?\n\n\nNe olmasını bekliyordunuz?\n\n\nHemen öncesinde ne yapıyordunuz?\n\n\nBu bilgiler sorunu bulmamıza yardımcı olur:\n%1$s\n</string>
+    <string name="issue_no_mail">Bu telefonda e-posta uygulaması yok. Bize başka bir cihazdan yazabilirsiniz. Kopyalamak için aşağıdaki bir satıra dokunun.</string>
+    <string name="issue_to">Kime</string>
+    <string name="issue_subject">Konu</string>
+    <string name="issue_message">İleti</string>
+    <string name="issue_copy">Kopyala</string>
     <string name="footer_arrange_cards">Kartları Düzenle</string>
     <string name="footer_open_in_maps">Haritalar’da aç</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -458,7 +464,7 @@
     <string name="settings_title">Ayarlar</string>
     <string name="settings_location_title">Konum</string>
     <string name="settings_location_summary">Bulunduğunuz yerin hava durumunu gösterir.</string>
-    <string name="settings_location_blocked">Konum, Android ayarlarında Spark için kapalı. Açmak için şuraya gidin: Ayarlar &gt; Uygulamalar &gt; Spark &gt; İzinler &gt; Konum.</string>
+    <string name="settings_location_blocked">Konum, Android ayarlarında Sleet için kapalı. Açmak için şuraya gidin: Ayarlar &gt; Uygulamalar &gt; Sleet &gt; İzinler &gt; Konum.</string>
     <string name="settings_location_phone_off">Konum tüm telefonda kapalı. Açmak için şuraya gidin: Ayarlar &gt; Konum.</string>
     <string name="settings_location_open">Ayarları aç</string>
     <string name="settings_easier_text_title">Daha okunaklı metin</string>
@@ -511,7 +517,7 @@
     <string name="licenses_data_geonames">Simgeler için şehir merkezleri, uyarlanmıştır · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Şehir aramasındaki havalimanları · kamu malı</string>
     <string name="licenses_data_suncalc">Güneş ve Ay saatleri · Apache License 2.0</string>
-    <string name="licenses_font_extended">Spark için GNU Unifont harfleriyle genişletildi</string>
+    <string name="licenses_font_extended">Sleet için GNU Unifont harfleriyle genişletildi</string>
     <string name="licenses_source">Bu listenin kaynağı</string>
     <string name="licenses_open_link">Tarayıcıda aç</string>
     <string name="licenses_read">Lisansı oku</string>
@@ -1044,7 +1050,7 @@
     <string name="widget_setup_app_pixels_note">Uygulama ayarlarındaki piksel boyutunu izler</string>
     <string name="widget_setup_moving">Hareketli su</string>
     <string name="widget_setup_moving_note">Pil tasarrufunda ve animasyonlar kapalıyken durur</string>
-    <string name="widget_app_name">Spark</string>
+    <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">İşleniyor…</string>
     <string name="widget_choose_city">Şehir seçmek için dokunun</string>
     <string name="widget_city_removed">Şehir kaldırıldı</string>
