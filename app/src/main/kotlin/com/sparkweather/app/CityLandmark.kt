@@ -42,6 +42,7 @@ import com.sparkweather.core.shaders.SkyStage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.ceil
@@ -214,6 +215,10 @@ internal fun CityLandmark(
                 presence.snapTo(0f)
             }
             screen.holdStill()
+            // News may have come while the skyline was only half there: the rest still follows
+            if (screen.old != null && presence.value < 1f) {
+                launch { if (seen()) presence.animateTo(1f, tween(APPEAR_MS)) else presence.snapTo(1f) }
+            }
             val before = screen.old?.look
             val picture = withContext(Dispatchers.Default) {
                 val look = SkylineLook.of(
