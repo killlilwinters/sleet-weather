@@ -25,6 +25,7 @@ import com.sparkweather.core.model.PageCard
 import com.sparkweather.core.model.SavedLocation
 import com.sparkweather.core.model.SizedCard
 import com.sparkweather.core.model.WeatherCondition
+import com.sparkweather.core.model.WeatherSceneState
 import com.sparkweather.core.model.WeatherSnapshot
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
@@ -110,7 +111,11 @@ internal data class PageContent(
     val forecastTab: ForecastTab,
     val note: String?,
     val cards: CardLayout = CardLayout(),
-    val windowHeightDp: Float = 0f
+    val windowHeightDp: Float = 0f,
+    /** The sky over it. */
+    val scene: WeatherSceneState = snapshot.toSceneState(),
+    /** See [HeaderSkyline.place]. */
+    val skylineOf: SavedLocation = location
 ) {
     /** False until the city's first forecast: there are no figures to show then, only its sky. */
     val hasWeather: Boolean get() = demoOverride != null || snapshot.isLive

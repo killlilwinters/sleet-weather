@@ -36,7 +36,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sparkweather.core.designsystem.PixelTheme
 import com.sparkweather.core.designsystem.PixelWeatherPalette
+import com.sparkweather.core.model.SavedLocation
 import com.sparkweather.core.model.WeatherCondition
+import com.sparkweather.core.model.WeatherSceneState
 import com.sparkweather.core.model.WeatherSnapshot
 import com.sparkweather.core.model.formatTemp
 import com.sparkweather.core.shaders.CardPinLine
@@ -55,10 +57,13 @@ internal object HeaderCollapse {
      * on its way to the pin line, and stays there. Whole pixel cells, so the text never shimmers.
      */
     fun titleShift(scroll: Float, distance: Float, travel: Float, cell: Float): Float {
-        if (distance <= 0f || cell <= 0f) return 0f
-        val progress = (scroll / distance).coerceIn(0f, 1f)
-        return floor(progress * travel / cell) * cell
+        if (cell <= 0f) return 0f
+        return floor(titleWay(scroll, distance, travel) / cell) * cell
     }
+
+    /** The same without the steps, for whatever fades with it: in steps that would flicker. */
+    fun titleWay(scroll: Float, distance: Float, travel: Float): Float =
+        if (distance <= 0f) 0f else (scroll / distance).coerceIn(0f, 1f) * travel
 
     /** Opacity of something that is gone once [gap], the room left above the card, has closed. */
     fun fade(gap: Float, span: Float): Float = if (span <= 0f) {
@@ -137,6 +142,16 @@ internal class HeaderPlacement(
     val skyTop: Dp
 )
 
+/** The skyline that stands over the first card, see [CityLandmark]. */
+internal class HeaderSkyline(
+    /** Whose skyline it is: for "My Location" the saved city that it stands for, if there is one. */
+    val place: SavedLocation,
+    val scene: WeatherSceneState,
+    val skylines: CitySkylines,
+    val isSeen: () -> Boolean,
+    val pageAlpha: () -> Float
+)
+
 /** Heights of the hero's parts. Written during layout, read while drawing. */
 private class HeaderHeights {
     var title by mutableIntStateOf(0)
@@ -168,8 +183,8 @@ internal fun CollapsingWeatherHeader(
     snapshot: WeatherSnapshot,
     demoOverride: WeatherCondition?,
     missing: String?,
-    showLandmark: Boolean,
-    pageAlpha: () -> Float,
+    /** Null where the user wants no skyline, or the city has no weather yet. */
+    skyline: HeaderSkyline?,
     useFahrenheit: Boolean,
     scrollState: ScrollState,
     pinLine: CardPinLine,
@@ -284,10 +299,7 @@ internal fun CollapsingWeatherHeader(
     val compactFade = with(density) { 24.dp.toPx() }
 
     // Takes all the room down to the first card, and sets the hero in it
-    val scenery = if (showLandmark) {
-        cityLandmark(snapshot, demoOverride, cell, pageAlpha, { heights.roomBelow }, { scrollState.value - shift() })
-    } else Modifier
-    val placing = Modifier.fillMaxWidth().then(scenery).layout { measurable, constraints ->
+    val placing = Modifier.fillMaxWidth().layout { measurable, constraints ->
         val hero = measurable.measure(constraints.copy(minHeight = 0))
         val place = HeroGeometry.place(
             window = placement.windowHeightPx.toFloat(),
@@ -304,6 +316,23 @@ internal fun CollapsingWeatherHeader(
 
     // The title is what stays on screen, so it speaks for the whole hero and the rest is silent
     Box(modifier = placing) {
+        // Behind the text, which it never reaches
+        if (skyline != null) {
+            CityLandmark(
+                place = skyline.place,
+                scene = skyline.scene,
+                skylines = skyline.skylines,
+                isSeen = skyline.isSeen,
+                pageAlpha = skyline.pageAlpha,
+                heroTop = { heights.restTop },
+                cardTop = { heights.cardTop },
+                room = { heights.roomBelow },
+                closed = {
+                    val scroll = scrollState.value.toFloat()
+                    scroll - HeaderCollapse.titleWay(scroll, collapseDistance(), (heights.restTop - pinnedTopPx).toFloat())
+                }
+            )
+        }
         CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
             Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.fillMaxWidth()) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {

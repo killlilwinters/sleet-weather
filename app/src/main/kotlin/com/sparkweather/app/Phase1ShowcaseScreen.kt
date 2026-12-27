@@ -171,7 +171,9 @@ import kotlin.math.roundToInt
 internal fun Phase1ShowcaseScreen(
     start: StartState,
     launchCityId: String? = null,
-    onLaunchCityShown: () -> Unit = {}
+    onLaunchCityShown: () -> Unit = {},
+    /** The first frame is all there. */
+    onReady: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val strings = rememberAppStrings()
@@ -180,6 +182,23 @@ internal fun Phase1ShowcaseScreen(
     val prefsRepo = remember(context) { PreferencesRepository(context.applicationContext) }
     val prefs by prefsRepo.preferences.collectAsState(initial = start.prefs)
     ObeyVibrations(prefs.vibrations)
+
+    val skylines = remember { CitySkylines() }
+    val awaitsSkyline = remember(start) {
+        val opened = LocationList.shown(start.locations).getOrNull(start.pageOf(launchCityId))
+        start.prefs.cityLandmarks && opened != null && start.snapshots[opened.id]?.isLive == true
+    }
+    if (awaitsSkyline) {
+        LaunchedEffect(skylines) {
+            skylines.awaitFirst()
+            onReady()
+        }
+    } else {
+        SideEffect {
+            skylines.started()
+            onReady()
+        }
+    }
 
     // Kept here, so that cards stay where they were let go and need not wait for the disk
     var cardLayout by remember { mutableStateOf(start.prefs.cardLayout) }
@@ -595,7 +614,7 @@ internal fun Phase1ShowcaseScreen(
                     scrollableContent = {
                         // White text over a bright daytime sky needs the sky turned down
                         if (accessibility.increaseContrast) {
-                            Box(Modifier.fillMaxSize().background(Color(0xA6060B12)))
+                            Box(Modifier.fillMaxSize().background(CONTRAST_SHADE))
                         }
                         HorizontalPager(
                             state = pagerState,
@@ -636,7 +655,8 @@ internal fun Phase1ShowcaseScreen(
                                     else -> null
                                 },
                                 cards = cardLayout,
-                                windowHeightDp = windowHeightDp
+                                windowHeightDp = windowHeightDp,
+                                scene = remember(snap, demoOverride, labFall) { sceneOf(snap) }
                             )
                             val assembly = assemblies.rememberPage(pageIdx, pagerState, latest)
                             val content = assembly.content(latest)
@@ -652,6 +672,7 @@ internal fun Phase1ShowcaseScreen(
                                 forecastTab = content.forecastTab,
                                 detailStore = detailStore,
                                 mapMorph = mapMorph,
+                                skylines = skylines.takeIf { prefs.cityLandmarks },
                                 statusBar = statusBarPad,
                                 navigationBar = navBarPad,
                                 note = content.note,
