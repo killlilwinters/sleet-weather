@@ -51,6 +51,9 @@ internal class SkyDirector {
     /** The sky to draw. */
     val frame = SkyFrame()
 
+    /** The same for what stands in front of the sky. */
+    val stage = SkyStage()
+
     private val transition = SkyTransition()
     private var from: WeatherSceneState? = null
     private var to: WeatherSceneState? = null
@@ -120,6 +123,7 @@ internal class SkyDirector {
         settleStart = Float.NaN
         frame.set(scene)
         noteWeather(scene, scene, 2f)
+        stage.show(scene, isChanging = false)
         jumps++
     }
 
@@ -211,7 +215,25 @@ internal class SkyDirector {
                 frame.setBetween(frozen, wanted, k.coerceAtLeast(0f))
             }
         }
+        noteStage(aim, now, settleSeconds)
         noteWeather(left, right, if (aim.isBetween) 1f - aim.progress else 2f)
+    }
+
+    private fun noteStage(aim: SkyAim, now: Float, settleSeconds: Float) {
+        val left = from ?: return
+        val right = to ?: return
+        when {
+            aim.isBetween -> stage.show(null, isChanging = false)
+            // One plain change for all of it
+            !settleStart.isNaN() -> stage.show(resting(), isChanging = true, look = ((now - settleStart) / settleSeconds).coerceIn(0f, 1f))
+            left == right -> stage.show(right, isChanging = false)
+            else -> {
+                transition.stage(left, right, progress)
+                // Turned round on the way: it goes back to the left one
+                if (clockGoal == 0f) stage.show(left, isChanging = true, 1f - transition.look, transition.newSnow, transition.oldSnow)
+                else stage.show(right, isChanging = true, transition.look, transition.oldSnow, transition.newSnow)
+            }
+        }
     }
 
     private fun isAtEnd(): Boolean = progress <= 0f || progress >= 1f
@@ -246,7 +268,7 @@ internal class SkyDirector {
         wasFoggy = isFoggy
     }
 
-    private fun snows(scene: WeatherSceneState): Boolean = scene.condition.isSnow && scene.precipIntensity > PRECIP_SEEN
+    private fun snows(scene: WeatherSceneState): Boolean = SceneSky.snows(scene)
 
     companion object {
         /** Less than this does not fall, as in [PrecipitationSimulation]. */

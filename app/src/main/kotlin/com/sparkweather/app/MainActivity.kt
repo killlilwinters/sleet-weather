@@ -9,7 +9,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -42,9 +41,9 @@ class MainActivity : ComponentActivity() {
                 Phase1ShowcaseScreen(
                     start = it,
                     launchCityId = launchCityId,
-                    onLaunchCityShown = { launchCityId = null }
+                    onLaunchCityShown = { launchCityId = null },
+                    onReady = { firstFrame.isReady = true }
                 )
-                SideEffect { firstFrame.isReady = true }
             }
         }
     }

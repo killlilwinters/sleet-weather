@@ -75,6 +75,8 @@ internal fun CityPage(
     forecastTab: ForecastTab,
     detailStore: DetailStore,
     mapMorph: MapMorph,
+    /** Null where the user wants none. */
+    skylines: CitySkylines?,
     statusBar: Dp,
     navigationBar: Dp,
     note: String?,
@@ -147,6 +149,9 @@ internal fun CityPage(
                     snapshot = snapshot,
                     demoOverride = demoOverride,
                     missing = note.takeIf { !hasWeather },
+                    skyline = skylines?.takeIf { hasWeather }?.let { shared ->
+                        HeaderSkyline(content.skylineOf, content.scene, shared, isSeen = { assembly.isSeen }, pageAlpha = { mapMorph.page.value })
+                    },
                     useFahrenheit = prefs.useFahrenheit,
                     scrollState = scroll,
                     pinLine = pinLine,

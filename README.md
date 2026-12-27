@@ -56,6 +56,28 @@ Every sky uses an 8×8 ordered Bayer matrix over curated colour ramps. In **Sett
 
 Swipe across your saved cities and the sky transforms in stages with your finger: precipitation clears, the sun or moon and ambient light shift, clouds gather or thin out, and the next city's rain or snow begins. You can also move a finger along the dots in the dock to run through your cities, with a light tick for each. When a city's weather changes in place, it transitions through the same stages.
 
+**Settings → Immersive Effects → City Landmarks** adds a stylized pixel skyline above every city’s forecast. Cities listed below have hand-drawn landmarks. For other cities, Spark creates a repeatable illustration of rooftops and towers, not a map of real buildings. Windows light up at dusk, snow settles on roofs once it falls, and distant buildings fade into rain or fog, in step with the sky. The artwork is bundled with the app, uses no extra location requests and is off by default.
+
+<details>
+<summary>Hand-drawn skylines</summary>
+
+- **Poland** — Białystok, Bydgoszcz, Częstochowa, Gdańsk, Gdynia, Gorzów Wielkopolski, Katowice, Kielce, Kraków, Lublin, Olsztyn, Opole, Poznań, Radom, Rzeszów, Szczecin, Toruń, Warsaw, Wrocław, Zielona Góra, Łódź.
+- **Germany** — Berlin, Bochum, Bremen, Cologne, Dortmund, Dresden, Duisburg, Düsseldorf, Essen, Frankfurt am Main, Hamburg, Hanover, Leipzig, Munich, Nuremberg, Stuttgart.
+- **France** — Bordeaux, Lille, Lyon, Marseille, Montpellier, Nantes, Nice, Paris, Reims, Rennes, Strasbourg, Toulouse.
+- **Ukraine** — Bila Tserkva, Cherkasy, Chernihiv, Chernivtsi, Dnipro, Donetsk, Horlivka, Ivano-Frankivsk, Kamianske, Kharkiv, Kherson, Khmelnytskyi, Kremenchuk, Kropyvnytskyi, Kryvyi Rih, Kyiv, Luhansk, Lutsk, Lviv, Makiivka, Mariupol, Mykolaiv, Odesa, Poltava, Rivne, Sevastopol, Simferopol, Sumy, Ternopil, Uzhhorod, Vinnytsia, Zaporizhzhia, Zhytomyr.
+- **United Kingdom** — Belfast, Birmingham, Bristol, Cardiff, Edinburgh, Glasgow, Leeds, Liverpool, London, Manchester, Newcastle upon Tyne, Nottingham, Sheffield.
+- **United States** — Atlanta, Baltimore, Boston, Charlotte, Chicago, Dallas, Denver, Detroit, Houston, Los Angeles, Miami, Minneapolis, New York, Orlando, Philadelphia, Phoenix, Portland, Riverside, San Antonio, San Diego, San Francisco, Seattle, St. Louis, Tampa, Washington, DC.
+- **Australia** — Adelaide, Brisbane, Canberra, Darwin, Gold Coast, Hobart, Melbourne, Newcastle, Perth, Sunshine Coast, Sydney, Wollongong.
+- **Japan** — Chiba, Fukuoka, Hamamatsu, Hiroshima, Kawasaki, Kitakyushu, Kobe, Kumamoto, Kyoto, Nagoya, Niigata, Okayama, Osaka, Sagamihara, Saitama, Sakai, Sapporo, Sendai, Shizuoka, Tokyo, Yokohama.
+- **China** — Beijing, Changchun, Chengdu, Chongqing, Dalian, Guangzhou, Hangzhou, Harbin, Hong Kong, Jinan, Macao, Nanjing, Ningbo, Qingdao, Shanghai, Shenyang, Shenzhen, Tianjin, Wuhan, Xiamen, Xi’an.
+- **Brazil** — Aracaju, Belo Horizonte, Belém, Boa Vista, Brasília, Campo Grande, Cuiabá, Curitiba, Florianópolis, Fortaleza, Goiânia, João Pessoa, Macapá, Maceió, Manaus, Natal, Palmas, Porto Alegre, Porto Velho, Recife, Rio Branco, Rio de Janeiro, Salvador, São Luís, São Paulo, Teresina, Vitória.
+- **South Korea** — Andong, Busan, Changwon, Cheongju, Chuncheon, Daegu, Daejeon, Goyang, Gwangju, Hongseong, Hwaseong, Incheon, Jeju City, Jeonju, Muan, Sejong, Seoul, Suwon, Ulsan, Yongin.
+- **Other cities** — Reykjavík, Varna.
+
+City center coordinates adapted from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+</details>
+
 The city list is just as alive: every card shows that city's own sky, with drifting clouds, twinkling stars, falling rain and snow, and flashes of lightning.
 
 In the city list, swipe a card to the left to delete that city, or choose **Edit List** from the `•••` menu to reorder your cities. The cards and their controls move as one.
@@ -202,6 +224,8 @@ Spark Weather has **no accounts, no analytics, no ads, and no API keys**.
 ---
 
 Developed by Opus 5.6, Gemini 4 Neon, and Fable 5.2.
+
+City Landmarks were designed and first built by [kirillserebrykov](https://github.com/kirillserebrykov).
 
 ## Contributing & License
 

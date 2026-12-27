@@ -47,6 +47,7 @@ class PreferencesRepository(private val context: Context) {
     private val keyVibrations = booleanPreferencesKey("vibrations")
     private val keyFrozenGlass = booleanPreferencesKey("frozen_glass")
     private val keyGravityEffects = booleanPreferencesKey("gravity_effects")
+    private val keyCityLandmarks = booleanPreferencesKey("city_landmarks")
     private val keyCards = stringPreferencesKey("cards")
     private val keyWaveCard = booleanPreferencesKey("wave_card_everywhere")
     private val keyCompassEffects = booleanPreferencesKey("compass_effects")
@@ -83,6 +84,7 @@ class PreferencesRepository(private val context: Context) {
             vibrations = p[keyVibrations] ?: true,
             frozenGlass = p[keyFrozenGlass] ?: true,
             gravityEffects = p[keyGravityEffects] ?: true,
+            cityLandmarks = p[keyCityLandmarks] ?: false,
             cardLayout = CardLayout.of(p[keyCards], keepsWaves = p[keyWaveCard] ?: true),
             compassEffects = p[keyCompassEffects] ?: false
         )
@@ -169,6 +171,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setGravityEffects(enabled: Boolean) {
         context.applicationContext.weatherPrefsStore.edit { it[keyGravityEffects] = enabled }
+    }
+
+    suspend fun setCityLandmarks(enabled: Boolean) {
+        context.applicationContext.weatherPrefsStore.edit { it[keyCityLandmarks] = enabled }
     }
 
     /** The standard layout is not stored, so whoever never changed theirs gets a better one of a later version. */

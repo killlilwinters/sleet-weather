@@ -45,6 +45,10 @@ object SamePlace {
             distanceKm(a.latitude, a.longitude, b.latitude, b.longitude) <= SAME_FORECAST_KM
     }
 
+    /** The name of [place] however it is spelled, and null if it has none. The same for every place that is one by name. */
+    fun nameKey(place: SavedLocation): String? =
+        if (place.name == DefaultLocations.UNNAMED) null else plain(place.name).takeIf { it.isNotEmpty() }
+
     /** How far from its middle one can be and still be in a city. Null: saved before Spark kept the figure. */
     internal fun reachKm(population: Int?): Double {
         if (population == null) return MOST_KM

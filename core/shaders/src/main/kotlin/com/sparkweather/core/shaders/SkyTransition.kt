@@ -31,6 +31,37 @@ internal class SkyTransition {
     private var cloudsTo = 1f
     private var wetFrom = 1f
 
+    // The same for what is not in the sky but changes with it, see [SkyStage]
+    private var lookFrom = 0f
+    private var lookTo = 1f
+
+    /** Where [stage] has come to: how much of the look is b's, and how much of either roof snow lies. */
+    var look = 1f
+        private set
+    var oldSnow = 0f
+        private set
+    var newSnow = 0f
+        private set
+
+    /**
+     * Roofs and the like, [p] of the way from [a] to [b]. They take on the other light once it is dry
+     * and before it is wet again. Their snow comes last, under flakes that already fall, and goes first.
+     */
+    fun stage(a: WeatherSceneState, b: WeatherSceneState, p: Float) {
+        val aIsClearer = isClearer(a, b)
+        val x = if (aIsClearer) a else b
+        val y = if (aIsClearer) b else a
+        val q = if (aIsClearer) p else 1f - p
+        plan(x, y)
+        val toY = if (lookTo - lookFrom > 0.01f) part(lookFrom, lookTo, q) else part(0f, 1f, q)
+        look = if (aIsClearer) toY else 1f - toY
+        val snowsInBoth = SceneSky.snows(x) && SceneSky.snows(y)
+        val xSnow = if (snowsInBoth) 1f else 1f - part(0f, lookFrom * ROOF_SHARE, q)
+        val ySnow = if (snowsInBoth) 1f else part(1f - (1f - lookTo) * ROOF_SHARE, 1f, q)
+        oldSnow = if (aIsClearer) xSnow else ySnow
+        newSnow = if (aIsClearer) ySnow else xSnow
+    }
+
     /** The sky [p] of the way from [a] to [b]. At 0 and 1 it is exactly theirs. */
     fun blend(a: WeatherSceneState, b: WeatherSceneState, p: Float, out: SkyFrame) {
         if (p <= 0f || a == b) return out.set(a)
@@ -104,12 +135,15 @@ internal class SkyTransition {
         val clouds = share(cloudChange(x, y), 1f)
         val all = dry + light + clouds + wet
         if (all <= 0f) {
+            lookFrom = 0f; lookTo = 1f
             dryBy = 1f; lightFrom = 0f; lightTo = 1f; cloudsFrom = 0f; cloudsTo = 1f; wetFrom = 0f
             return
         }
         dryBy = dry / all
         val lightEnd = dryBy + light / all
         wetFrom = 1f - wet / all
+        lookFrom = dryBy
+        lookTo = wetFrom
         // The clouds start to gather while the light still changes, or the weather would stop and
         // go between the two. Rain never shares its part with either.
         val overlap = OVERLAP * min(lightEnd - dryBy, wetFrom - lightEnd)
@@ -204,6 +238,9 @@ internal class SkyTransition {
     companion object {
         /** Rain starting or stopping takes less of the way than a whole change of light or cloud. */
         private const val PRECIP_SHARE = 0.55f
+
+        /** Roofs turn white, or bare, in this much of the time in which snow begins or stops to fall. */
+        private const val ROOF_SHARE = 0.7f
 
         /** A step with little to do still takes this much of a full step's part of the way. */
         private const val LEAST_SHARE = 0.45f
