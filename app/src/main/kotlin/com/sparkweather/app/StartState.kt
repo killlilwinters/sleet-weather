@@ -4,14 +4,19 @@ import android.content.Context
 import com.sparkweather.core.data.PreferencesRepository
 import com.sparkweather.core.data.WeatherRepository
 import com.sparkweather.core.model.AppPreferences
+import com.sparkweather.core.model.LocationAccess
+import com.sparkweather.core.model.LocationAnswers
 import com.sparkweather.core.model.LocationList
+import com.sparkweather.core.model.LocationPermission
 import com.sparkweather.core.model.SavedLocation
 import com.sparkweather.core.model.WeatherSnapshot
+import com.sparkweather.core.model.locationAccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import java.time.ZoneId
 
 /**
  * What the phone has stored: the first frame already shows it. Without this the app would open on
@@ -21,19 +26,37 @@ internal class StartState(
     /** As stored: not every one has a page, see [LocationList.shown]. */
     val locations: List<SavedLocation>,
     val snapshots: Map<String, WeatherSnapshot>,
-    val prefs: AppPreferences
+    val prefs: AppPreferences,
+    val locationAnswers: LocationAnswers = LocationAnswers()
 ) {
     /** The page a widget asked for, else the first. */
     fun pageOf(cityId: String?): Int = LocationList.pageOf(locations, cityId).coerceAtLeast(0)
 
     companion object {
-        suspend fun load(context: Context): StartState = withContext(Dispatchers.Default) {
-            val prefs = async { PreferencesRepository(context).preferences.first() }
+        /** [permission] decides whether there is a "My Location" at all, see [LocationAccess]. */
+        suspend fun load(context: Context, permission: LocationPermission): StartState = withContext(Dispatchers.Default) {
+            val prefsRepository = PreferencesRepository(context)
+            val prefs = async { prefsRepository.preferences.first() }
             val repository = WeatherRepository(context)
-            val locations = repository.getSavedLocations()
+            val stored = repository.getSavedLocations()
+            val here = stored.firstOrNull { it.isCurrentLocation }
+            val remembered = prefsRepository.locationAnswers()
+            val answers = (remembered ?: LocationAnswers.ofOlderVersion(wasLocated = here?.isLocated == true)).upToDate(permission)
+            // The next start may no longer have what this follows from
+            if (answers != remembered) prefsRepository.setLocationAnswers(answers)
+            val locations = if (locationAccess(permission, answers).hasPlace) {
+                LocationList.withHere(stored, ZoneId.systemDefault().id)
+            } else {
+                LocationList.withoutHere(stored)
+            }
+            if (here != null && locations.none { it.isCurrentLocation }) {
+                repository.leaveHere(here, locations)
+            } else if (locations != stored) {
+                repository.saveLocationList(locations)
+            }
             // Side by side: each city's sun and moon take a while to work out
             val snapshots = locations.map { async { it.id to repository.loadCachedOrClearSky(it) } }
-            StartState(locations, snapshots.awaitAll().toMap(), prefs.await())
+            StartState(locations, snapshots.awaitAll().toMap(), prefs.await(), answers)
         }
     }
 }

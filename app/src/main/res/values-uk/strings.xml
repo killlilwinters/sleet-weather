@@ -277,6 +277,9 @@
     <string name="status_demo_preview">Демо · %1$s  ·  Натисніть Live у Lab</string>
     <string name="status_saved_forecast">Показано збережений прогноз (%1$s).</string>
 
+    <string name="location_searching">Шукаємо ваше місце…</string>
+    <string name="location_phone_off">Геодані на телефоні вимкнено</string>
+
     <string name="dock_weather_map_cd">Мапа погоди</string>
     <string name="dock_pages_cd">Місто %1$d із %2$d, %3$s. Моє місце та оновлення</string>
     <string name="cards_restore_cd">Повернути стандартні картки</string>
@@ -285,6 +288,7 @@
     <string name="cards_size_large">Великий розмір</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d з %3$d</string>
+    <string name="dock_pages_no_location_cd">Місто %1$d із %2$d, %3$s. Перше місто та оновлення</string>
     <string name="dock_your_cities_cd">Ваші міста</string>
 
     <string name="footer_report_issue_title">Повідомити про проблему</string>
@@ -422,6 +426,8 @@
     <string name="locations_in_list">Уже є у вашому списку</string>
     <string name="locations_you_are_here">Уже є у вашому списку як «Моє місце»</string>
     <string name="locations_airport_cd">Аеропорт</string>
+    <string name="locations_add_cd">Додати: %1$s</string>
+    <string name="locations_open_action">показати погоду</string>
     <string name="locations_reorder_cd">Перемістити %1$s</string>
     <string name="locations_move_up">Вгору</string>
     <string name="locations_move_down">Вниз</string>
@@ -440,6 +446,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Налаштування</string>
+    <string name="settings_location_title">Геолокація</string>
+    <string name="settings_location_summary">Показує погоду там, де ви зараз.</string>
+    <string name="settings_location_blocked">Геолокацію для Spark вимкнено в налаштуваннях Android. Щоб увімкнути її, відкрийте Налаштування &gt; Додатки &gt; Spark &gt; Дозволи &gt; Геодані.</string>
+    <string name="settings_location_phone_off">Геолокацію вимкнено на всьому телефоні. Щоб увімкнути її, відкрийте Налаштування &gt; Місцезнаходження.</string>
+    <string name="settings_location_open">Відкрити налаштування</string>
     <string name="settings_easier_text_title">Читабельніший текст</string>
     <string name="settings_easier_text_summary">Звичайний шрифт для дрібного тексту. Заголовки лишаються піксельними.</string>
     <string name="settings_hdr_title">HDR (експериментально)</string>

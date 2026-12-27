@@ -18,7 +18,7 @@ import com.sparkweather.core.model.PageCard
  */
 @Composable
 internal fun Modifier.arrangedByActions(): Modifier {
-    val item = LocalBoardCard.current ?: return this
+    val item = LocalBoardCard.current?.takeIf { !it.isFixed } ?: return this
     val view = LocalView.current
     val strings = rememberAppStrings()
     val name = stringResource(item.card.nameRes())

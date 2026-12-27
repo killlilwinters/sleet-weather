@@ -30,7 +30,7 @@
     <string name="action_try_again">Tentar novamente</string>
     <string name="state_loading">A carregar…</string>
     <string name="state_updating">A atualizar</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">Los Angeles</string>
     <string name="my_location">O meu local</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -283,6 +283,9 @@
     <string name="status_demo_preview">Demonstração · %1$s  ·  Toque em Live no Lab</string>
     <string name="status_saved_forecast">A mostrar a previsão guardada (%1$s).</string>
 
+    <string name="location_searching">A procurar a sua localização…</string>
+    <string name="location_phone_off">Localização desativada no telemóvel</string>
+
     <string name="dock_weather_map_cd">Mapa do tempo</string>
     <string name="dock_pages_cd">Cidade %1$d de %2$d, %3$s. O meu local e atualizar</string>
     <string name="cards_restore_cd">Restaurar os cartões padrão</string>
@@ -291,6 +294,7 @@
     <string name="cards_size_large">Tamanho grande</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d de %3$d</string>
+    <string name="dock_pages_no_location_cd">Cidade %1$d de %2$d, %3$s. Primeira cidade e atualizar</string>
     <string name="dock_your_cities_cd">As suas cidades</string>
 
     <string name="footer_report_issue_title">Comunicar um problema</string>
@@ -433,6 +437,8 @@
     <string name="locations_in_list">Já está na sua lista</string>
     <string name="locations_you_are_here">Já está na sua lista como “O meu local”</string>
     <string name="locations_airport_cd">Aeroporto</string>
+    <string name="locations_add_cd">Adicionar %1$s</string>
+    <string name="locations_open_action">mostrar o tempo</string>
     <string name="locations_reorder_cd">Reordenar %1$s</string>
     <string name="locations_move_up">Subir</string>
     <string name="locations_move_down">Descer</string>
@@ -451,6 +457,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Definições</string>
+    <string name="settings_location_title">Localização</string>
+    <string name="settings_location_summary">Mostra a meteorologia do local onde está.</string>
+    <string name="settings_location_blocked">A localização está desativada para a Spark nas definições do Android. Para a ativar, aceda a Definições &gt; Apps &gt; Spark &gt; Autorizações &gt; Localização.</string>
+    <string name="settings_location_phone_off">A localização está desativada em todo o telemóvel. Para a ativar, aceda a Definições &gt; Localização.</string>
+    <string name="settings_location_open">Abrir definições</string>
     <string name="settings_easier_text_title">Texto mais legível</string>
     <string name="settings_easier_text_summary">Usa um tipo de letra normal no texto pequeno. Os títulos continuam pixelizados.</string>
     <string name="settings_hdr_title">HDR (experimental)</string>

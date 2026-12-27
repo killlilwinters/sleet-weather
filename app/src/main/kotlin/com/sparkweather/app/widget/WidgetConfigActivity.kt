@@ -24,6 +24,7 @@ import com.sparkweather.core.data.PreferencesRepository
 import com.sparkweather.core.data.WeatherCacheDatabase
 import com.sparkweather.core.designsystem.PixelWeatherTheme
 import com.sparkweather.core.model.AppPreferences
+import com.sparkweather.core.model.DefaultLocations
 import com.sparkweather.core.model.SavedLocation
 import com.sparkweather.core.shaders.LocalAccessibilityStyle
 import kotlinx.coroutines.flow.first
@@ -56,8 +57,13 @@ class WidgetConfigActivity : ComponentActivity() {
         val kind = Widgets.kindOf(this, widgetId)
         setContent {
             val stored by produceState<Stored?>(null) {
-                val locations = WeatherCacheDatabase.get(applicationContext).getSavedLocations()
+                val saved = WeatherCacheDatabase.get(applicationContext).getSavedLocations()
                 val store = WidgetStore(applicationContext)
+                // Without the location "My Location" is not among them, and a widget of it is to stay one
+                val isHere = store.locationId(widgetId) == DefaultLocations.MY_LOCATION_ID
+                val locations = if (isHere && saved.none { it.id == DefaultLocations.MY_LOCATION_ID }) {
+                    DefaultLocations.initialList() + saved
+                } else saved
                 val city = locations.firstOrNull { it.id == store.locationId(widgetId) }
                     ?: Widgets.cityFor(applicationContext, kind, locations, ContextStrings(applicationContext))
                     ?: locations.firstOrNull() ?: return@produceState
@@ -67,7 +73,7 @@ class WidgetConfigActivity : ComponentActivity() {
                 val draft = remember { WidgetDraft(kind, city, settings) }
                 Styled(prefs) {
                     WidgetSetupScreen(
-                        widgetId, draft, locations, prefs, remember { Widgets.uprightSize(this, widgetId) },
+                        widgetId, draft, locations, prefs, remember { Widgets.uprightSizes(this, widgetId) },
                         onClose = ::finish,
                         onDone = { keep(widgetId, draft) }
                     )

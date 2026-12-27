@@ -8,7 +8,7 @@ import org.junit.Test
 /** Reykjavik in December: the sun rises within the hour that is still dark in the hourly data. */
 class SnapshotNowTest {
     private fun snapshot(azimuth: Float) = OpenMeteoClient().toSnapshot(
-        DefaultLocations.kyiv,
+        kyiv,
         OpenMeteoForecastDto(
             timezone = "Atlantic/Reykjavik",
             current = OpenMeteoCurrentDto(time = "2026-12-25T11:45", temperature = 2f, isDay = 1, weatherCode = 0),

@@ -105,6 +105,23 @@ class ScreenGravityTest {
     }
 
     @Test
+    fun theCompassRunsOnlyForWhatFallsAndNothingIsForgottenWhenItTakesOver() {
+        val compass = Pusher()
+        val held = ScreenGravity(source, compass = compass).apply { isInFront = true; isCompassOn = true }
+        held.listen("water", true)
+        assertTrue(isOn && !compass.isOn)
+        held.hear(0.5f, 0.8f, 0f)
+        held.listen("rain", true, needsNorth = true)
+        assertTrue(!isOn && compass.isOn)
+        assertNotNull(held.read(now))
+        held.listen("rain", false)
+        assertTrue(isOn && !compass.isOn)
+        assertNotNull(held.read(now + 16_666_667L))
+        held.listen("water", false)
+        assertTrue(!isOn && !compass.isOn)
+    }
+
+    @Test
     fun switchedOffItNeitherListensNorKnowsAnything() {
         gravity.listen("rain", true)
         gravity.hear(0.5f, 0.8f, 0f)

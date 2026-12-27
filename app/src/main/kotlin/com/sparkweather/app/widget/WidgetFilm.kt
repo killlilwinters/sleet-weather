@@ -28,23 +28,26 @@ internal class WidgetFilm(
     fun placed(dx: Int, dy: Int) = WidgetFilm(left + dx, top + dy, width, height, cell, columns, isInside, open)
 
     /** The pictures of one loop, encoded. [painters] is asked before each: how many threads may work on it. */
-    fun frames(painters: () -> Int = { 1 }): Sequence<ByteArray> = sequence {
+    fun frames(painters: () -> Int = { 1 }): Sequence<ByteArray> = together(listOf(this), painters).map { it.single() }
+
+    private fun pictures(films: List<WidgetFilm>, painters: () -> Int): Sequence<List<ByteArray>> = sequence {
         val next = open()
-        val spans = RowSpans(width, height, isInside)
+        val spans = films.map { RowSpans(it.width, it.height, it.isInside) }
         // While one picture is painted, those before it are encoded
-        val waiting = ArrayDeque<ForkJoinTask<ByteArray>>()
+        val waiting = ArrayDeque<List<ForkJoinTask<ByteArray>>>()
+        fun oldest() = waiting.removeFirst().map { it.join() }
         repeat(SeaWindow.FRAMES) {
             val threads = painters()
             val cells = next(threads)
             if (threads == 1) {
-                while (waiting.isNotEmpty()) yield(waiting.removeFirst().join())
-                yield(PalettePng.encode(cells, columns, cell, spans))
+                while (waiting.isNotEmpty()) yield(oldest())
+                yield(spans.map { PalettePng.encode(cells, columns, cell, it) })
             } else {
-                waiting += ForkJoinPool.commonPool().submit(Callable { PalettePng.encode(cells, columns, cell, spans) })
-                if (waiting.size > MOST_WAITING) yield(waiting.removeFirst().join())
+                waiting += spans.map { ForkJoinPool.commonPool().submit(Callable { PalettePng.encode(cells, columns, cell, it) }) }
+                if (waiting.size > MOST_WAITING) yield(oldest())
             }
         }
-        while (waiting.isNotEmpty()) yield(waiting.removeFirst().join())
+        while (waiting.isNotEmpty()) yield(oldest())
     }
 
     /** One picture after another in pixels, for previews. */
@@ -60,8 +63,11 @@ internal class WidgetFilm(
         }
     }
 
-    private companion object {
-        const val MOST_WAITING = 2
+    companion object {
+        private const val MOST_WAITING = 2
+
+        /** The same for [films] of one sea that are only cut off differently: it is painted once, and encoded for each of them. */
+        fun together(films: List<WidgetFilm>, painters: () -> Int): Sequence<List<ByteArray>> = films.first().pictures(films, painters)
     }
 }
 

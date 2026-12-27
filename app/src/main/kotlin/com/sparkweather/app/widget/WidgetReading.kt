@@ -52,7 +52,8 @@ internal data class WidgetReading(
     val isWet: Boolean get() = plainHours.take(FALL_BEGINS_WITHIN + 1).any { it.precipMm >= WET_HOUR_MM }
 
     /** The sky as the main screen would draw it now. */
-    val scene: WeatherSceneState get() = shown.toSceneState()
+    val scene: WeatherSceneState
+        get() = shown.toSceneState().copy(precipIntensity = strengthOf(shown.current.precipMmHr, shown.current.condition.isSnow))
 
     /** The hours alone, without sunrise and sunset. */
     val plainHours: List<HourReading> get() = hours.filter { it.sun == null }
@@ -164,4 +165,14 @@ internal fun fallSentence(hours: List<HourReading>, strings: AppStrings, clock: 
     val ends = ahead.indexOfFirst { it.precipMm < WET_HOUR_MM }
     if (ends < 0) return null
     return strings.get(if (isSnow) R.string.widget_snow_until else R.string.widget_rain_until, clock(ends))
+}
+
+/**
+ * How thick rain and snow are in a widget, by mm/h. The app's own scale (`FallRate`) is measured for the
+ * room of a whole screen; this one goes with the approved pictures and stays as it is.
+ */
+internal fun strengthOf(mmPerHour: Float, isSnow: Boolean): Float = when {
+    mmPerHour <= 0.02f -> 0f
+    isSnow -> (mmPerHour / 2f).coerceIn(0.28f, 1f)
+    else -> (mmPerHour / 5f).coerceIn(0.22f, 1f)
 }

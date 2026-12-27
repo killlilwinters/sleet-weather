@@ -132,6 +132,7 @@ class ScreenGravity internal constructor(
         }
 
     private val listeners = ArrayList<Any>(2)
+    private val northListeners = ArrayList<Any>(2)
     private val pushListeners = ArrayList<Any>(1)
     private var isPusherOn = false
     private val push = Push()
@@ -152,10 +153,16 @@ class ScreenGravity internal constructor(
     private var silence = 0f
     private var at = 0L
 
-    /** Says whether [who] needs [read] to work. May be repeated on every frame. */
-    fun listen(who: Any, on: Boolean) {
-        if (on == who in listeners) return
-        if (on) listeners += who else listeners -= who
+    /**
+     * Says whether [who] needs [read] to work. May be repeated on every frame. Only who falls through
+     * the air [needsNorth]: the compass has more sensors running than the way down alone.
+     */
+    fun listen(who: Any, on: Boolean, needsNorth: Boolean = false) {
+        if (on == who in listeners && (on && needsNorth) == who in northListeners) return
+        listeners -= who
+        northListeners -= who
+        if (on) listeners += who
+        if (on && needsNorth) northListeners += who
         update()
     }
 
@@ -199,11 +206,11 @@ class ScreenGravity internal constructor(
             pusher?.turn(withPush, this)
         }
         val any = isEnabled && listeners.isNotEmpty() && isInFront && override == null
-        val withCompass = any && isCompassOn && compass != null
+        val withCompass = any && isCompassOn && compass != null && northListeners.isNotEmpty()
         val on = any && !withCompass
         if (on == isOn && withCompass == isCompassTurnedOn) return
-        // Whatever was heard before may no longer be so
-        hasHeard = false
+        // Whatever was heard before may no longer be so, unless one sensor only takes over from the other
+        if (!any || !isOn && !isCompassTurnedOn) hasHeard = false
         silence = 0f
         if (on != isOn) {
             isOn = on

@@ -4,8 +4,8 @@ import kotlin.math.abs
 
 /**
  * One value on its way to a goal: it goes on at the speed it has, slows down once, and is there after
- * a fixed time with no speed left. A spring is never quite there, and one that shoots past its goal
- * is a wall for a page that cannot be larger than the screen.
+ * a fixed time with no speed left. A spring is never quite there. The little that a city gives past its
+ * goal is [FlightSwell]'s, so that this one stays quick and is done when the city can be used.
  *
  * With s from 0 to 1 it is `goal + (from - goal) (1 - s)^3 (1 + 3s) + speed s (1 - s)^3`: position and
  * speed at the start are given, speed and its change at the end are zero. Set anew for every flight
@@ -52,21 +52,76 @@ internal class FlightPath {
 }
 
 /**
+ * The soft end of a flight: the city gets a little larger than its goal, or smaller for a card, and
+ * comes back, once. It is a share of the size that is added to a pose about its middle.
+ *
+ * It sets in while the flight is still slowing down and has no speed of its own there, so the two are
+ * one movement. With u from 0 to 1 it is `u^2 (1 - u)^3`: quick up, slowly back, and no second swing.
+ */
+internal class FlightSwell {
+    /** What was left of the one before when another flight took over. */
+    private val rest = FlightPath()
+    private var amount = 0f
+    private var onset = 0f
+
+    /** From the start of the flight until all is still. */
+    val seconds: Float get() = if (amount == 0f) rest.seconds else maxOf(rest.seconds, onset + SWELL_S)
+
+    /** [amount] is the most it gives, [flight] how long the flight takes that it belongs to. */
+    fun start(from: Float, speed: Float, amount: Float, flight: Float) {
+        rest.start(from, 0f, speed, flight)
+        this.amount = amount
+        onset = flight - BEFORE_LANDING_S
+    }
+
+    fun at(time: Float): Float {
+        val u = ((time - onset) / SWELL_S).coerceIn(0f, 1f)
+        val left = 1f - u
+        return rest.at(time) + amount * TO_ONE * u * u * left * left * left
+    }
+
+    /** Per second. */
+    fun speedAt(time: Float): Float {
+        val u = ((time - onset) / SWELL_S).coerceIn(0f, 1f)
+        val left = 1f - u
+        return rest.speedAt(time) + amount * TO_ONE * u * left * left * (2f - 5f * u) / SWELL_S
+    }
+
+    companion object {
+        /** The most it gives is reached after 2/5 of this, just as the flight has landed. */
+        const val SWELL_S = 0.42f
+        const val BEFORE_LANDING_S = 0.15f
+
+        /** `u^2 (1 - u)^3` at u = 2/5 is 108/3125. */
+        private const val TO_ONE = 3125f / 108f
+    }
+}
+
+/**
  * How a city's card grows into its page and back, for [WeatherTransitionState]. Everything on screen
  * follows from one number, t: 1 is the card in its place in the list, 0 is the page.
  */
 internal object FlightMotion {
     /** From the card to the page or back. */
-    const val FLIGHT_S = 0.36f
+    const val FLIGHT_S = 0.3f
 
     /** From where the fingers let go, which is part of the way already. */
-    const val AFTER_PINCH_S = 0.32f
+    const val AFTER_PINCH_S = 0.27f
 
     /**
      * A tap is answered at this share of the way per flight's length, so it is a third of the way in the
-     * first 70 ms. More looks like a cut at 60 Hz, less like a late start.
+     * first 60 ms. More looks like a cut at 60 Hz, less like a late start.
      */
     const val PUSH = 1.7f
+
+    /** The page grows this much past the screen, whose edges cut it: some 3 dp at each side and 5 at the ends. */
+    const val PAGE_SWELL = 0.014f
+
+    /** The card gets this much smaller than its place in the list. It is small, so it takes more to be felt. */
+    const val CARD_SWELL = -0.025f
+
+    /** [way] is the share of the whole way that is still to go: who turns round near the goal hardly swells. */
+    fun swellOf(toCard: Boolean, way: Float): Float = (if (toCard) CARD_SWELL else PAGE_SWELL) * way.coerceIn(0f, 1f)
 
     /** Whatever is fast and nearly there still needs this long to stop, and goes a little past the goal. */
     private const val LEAST_S = 0.12f
@@ -85,11 +140,15 @@ internal object FlightMotion {
     /** The text of the card is gone before the page's own comes out from under its sky. */
     fun cardTextAlpha(t: Float): Float = smoothStep(0.70f, 0.96f, t)
 
-    /** Hides the page for the first two frames, in which its sky is painted. */
-    fun cardSkyAlpha(t: Float): Float = smoothStep(0.44f, 0.86f, t)
+    /**
+     * How far the sky is from what the card shows of it to what the page does. It is there by the time the
+     * page can be seen through it: both then have the same clouds and the same sun in the same place, and
+     * only the page's text and cards seem to come out.
+     */
+    fun skyShare(t: Float): Float = 1f - smoothStep(0.60f, 1f, t)
 
-    /** The sun or moon of the card is on the page's by the time that can be seen through the card's sky. */
-    fun discShare(t: Float): Float = 1f - smoothStep(0.66f, 0.98f, t)
+    /** Hides the page for the first frames, in which its sky is painted. */
+    fun cardSkyAlpha(t: Float): Float = smoothStep(0.30f, 0.72f, t)
 
     fun borderAlpha(t: Float): Float = smoothStep(0.55f, 1f, t)
 

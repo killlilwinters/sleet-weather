@@ -26,7 +26,7 @@ class SnapshotPressureTest {
             )
         )
         val snapshot = OpenMeteoClient().toSnapshot(
-            DefaultLocations.kyiv, forecast, DefaultLocations.fallbackSnapshot().astronomy, null, 0L
+            kyiv, forecast, DefaultLocations.fallbackSnapshot().astronomy, null, 0L
         )
         assertEquals(1000, snapshot.current.pressureHpa)
         assertEquals("Falling", snapshot.current.pressureTrend)

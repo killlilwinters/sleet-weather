@@ -71,7 +71,11 @@ internal class WidgetPainter(
     private val units: UnitFormat,
     private val around: WidgetSurroundings
 ) {
-    /** @param items what the user picked for this widget: the lines of the details, or the one card of a tile. */
+    /**
+     * @param items what the user picked for this widget: the lines of the details, or the one card of a tile.
+     * @param cutRight how many pixels wider than this one the widget is that both are pictures of, and
+     * [cutBottom] how many higher. This one is the same picture, cut off sooner and with corners of its own.
+     */
     fun draw(
         kind: WidgetKind,
         content: WidgetSubject,
@@ -79,26 +83,32 @@ internal class WidgetPainter(
         items: List<TileMetric>,
         width: Int,
         height: Int,
-        isMoving: Boolean = false
+        isMoving: Boolean = false,
+        cutRight: Int = 0,
+        cutBottom: Int = 0
     ): WidgetPicture {
         val layout = TileLayout.of(width / around.density, height / around.density).takeIf { kind.isTile && content !is WidgetSubject.Message }
         // Round things are round in every launcher's cell, however tall
         val isBead = layout == TileLayout.BEAD
         val w = if (isBead) min(width, height) else width
         val h = if (isBead) min(width, height) else height
+        val right = if (isBead) 0 else cutRight
+        val bottom = if (isBead) 0 else cutBottom
 
         val ink = when (look.material) {
             WidgetMaterial.SKY -> WidgetInk()
             WidgetMaterial.GLASS -> GlassInk
             WidgetMaterial.TINTED -> GlassInk.copy(isTinted = true)
         }.let { if (around.increaseContrast) it.strong() else it }
-        val canvas = WidgetCanvas(w, h, around.density, look.cell(around.pixelSizePx), glyphs, ink, around.isEasyToRead)
+        val canvas = WidgetCanvas(w + right, h + bottom, around.density, look.cell(around.pixelSizePx), glyphs, ink, around.isEasyToRead)
         val parts = WidgetParts(canvas, units, (content as? WidgetSubject.Weather)?.reading?.plainHours)
         val ground = WidgetGround(
             material = look.material,
             opacity = if (around.reduceTransparency) 1f else look.opacity,
             isWallpaperBright = around.isWallpaperBright,
-            cornerDp = if (layout == TileLayout.BEAD || layout == TileLayout.PILL) min(w, h) / 2f / around.density else around.cornerDp
+            cornerDp = if (layout == TileLayout.BEAD || layout == TileLayout.PILL) min(w, h) / 2f / around.density else around.cornerDp,
+            cutRight = right,
+            cutBottom = bottom
         )
         var film: WidgetFilm? = null
         when (content) {
@@ -116,8 +126,8 @@ internal class WidgetPainter(
         val isApart = look.material == WidgetMaterial.TINTED || film != null
         return WidgetPicture(
             width, height,
-            (if (isApart) canvas.ground else canvas.flattened()).centred(w, h, width, height),
-            if (isApart) canvas.front.centred(w, h, width, height) else null,
+            (if (isApart) canvas.ground else canvas.flattened()).cut(canvas.width, w, h).centred(w, h, width, height),
+            if (isApart) canvas.front.cut(canvas.width, w, h).centred(w, h, width, height) else null,
             film?.placed((width - w) / 2, (height - h) / 2)
         )
     }
@@ -171,6 +181,10 @@ internal class WidgetPainter(
         }
         return null
     }
+
+    /** The upper left [w] x [h] of a picture that is [from] wide. */
+    private fun IntArray.cut(from: Int, w: Int, h: Int): IntArray =
+        if (size == w * h) this else IntArray(w * h) { this[it / w * from + it % w] }
 
     /** A picture of [w] x [h] in the middle of a clear one. */
     private fun IntArray.centred(w: Int, h: Int, width: Int, height: Int): IntArray {

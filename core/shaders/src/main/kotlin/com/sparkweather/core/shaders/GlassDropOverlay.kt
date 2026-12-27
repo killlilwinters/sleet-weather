@@ -529,7 +529,7 @@ internal fun GlassDropOverlay(
             // Asleep while the sky is dry and the glass too; woken when rain, snow or fog starts
             snapshotFlow { sky.precipStarts + sky.fogStarts }.collectLatest {
                 drops.resume()
-                gravity?.listen(drops, true)
+                gravity?.listen(drops, true, needsNorth = true)
                 var goesOn = true
                 while (goesOn) {
                     withFrameNanos { nanos ->

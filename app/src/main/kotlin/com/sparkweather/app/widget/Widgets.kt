@@ -48,6 +48,10 @@ import kotlin.math.roundToInt
 internal object Widgets {
     private const val TAG = "PixelWidgets"
     private const val TABLET_DP = 600
+
+    /** For a foldable of whose sizes some are there twice. A widget can hold sixteen. */
+    private const val MOST_SIZES = 8
+    private const val MOST_CLASSIC_SIZES = 4
     private const val WATCHED_MS = 60_000L
     private val lock = Mutex()
 
@@ -157,7 +161,7 @@ internal object Widgets {
         val locations = WeatherCacheDatabase.get(context).getSavedLocations()
         val store = WidgetStore(context)
         return idsWithForecast(context).any { id ->
-            val location = locations.firstOrNull { it.id == store.locationId(id) } ?: return@any false
+            val location = locations.firstOrNull { it.id == store.locationId(id) && it.isLocated } ?: return@any false
             val snapshot = WeatherCacheDatabase.get(context).getSnapshot(location.id)
             snapshot == null || snapshot.location.isAwayFrom(location)
         }
@@ -175,12 +179,12 @@ internal object Widgets {
         val cityId = WidgetStore(context).locationId(id)
         val location = locations.firstOrNull { it.id == cityId }
         val content = content(context, cityId, location, strings)
-        val click = if (location == null) configureIntent(context, id) else openAppIntent(context, id, location.id)
+        val click = if (cityId == null || isGone(cityId, location)) configureIntent(context, id) else openAppIntent(context, id, cityId)
         val description = describeWidget(content, units)
         val density = context.resources.displayMetrics.density
         val cellPx = density.roundToInt().coerceAtLeast(2)
 
-        val views = sizes(manager.getAppWidgetOptions(id)).associateWith { size ->
+        val views = sizes(manager.getAppWidgetOptions(id), MOST_CLASSIC_SIZES).associateWith { size ->
             val width = (size.width * density).roundToInt()
             val height = (size.height * density).roundToInt()
             val image = renderer.encode(content, width, height, cellPx, units.useFahrenheit)
@@ -207,11 +211,16 @@ internal object Widgets {
         }
     }
 
-    /** The size a placed widget has on an upright phone, in dp. */
-    fun uprightSize(context: Context, id: Int): SizeF {
+    /** The size a placed widget has on an upright phone, in dp, and then those that share its film. */
+    fun uprightSizes(context: Context, id: Int): List<SizeF> {
         val options = AppWidgetManager.getInstance(context)?.getAppWidgetOptions(id) ?: Bundle()
-        val sizes = sizes(options)
-        return upright(options, sizes) ?: sizes.first()
+        val sizes = sizes(options, MOST_SIZES)
+        val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toFloat()
+        val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toFloat()
+        // Only for the preview: which of several that are nearly alike makes no difference
+        val upright = sizes.minBy { hypot(it.width - width, it.height - height) }
+        val together = moving(context, sizes).firstOrNull { upright in it }.orEmpty()
+        return listOf(upright) + (together - upright)
     }
 
     /** The same in one of the looks that came after version 1.2. Returns what is left to do for a widget that moves. */
@@ -232,12 +241,17 @@ internal object Widgets {
         val problem = problem(context, cityId, location, strings)
         val subject = problem?.let { WidgetSubject.Message(it.title, it.detail) } ?: studio.subject(kind, items, checkNotNull(location))
         // A widget of the sea in a city without one is set up anew, not opened
-        val isMisplaced = location == null || subject is WidgetSubject.Message && kind == WidgetKind.WAVES && problem == null && studio.isInland(location)
-        val click = if (isMisplaced) configureIntent(context, id) else openAppIntent(context, id, checkNotNull(location).id)
-        val options = manager.getAppWidgetOptions(id)
-        val sizes = sizes(options)
-        fun views(moving: Map<SizeF, WidgetStudio.Making> = emptyMap()): RemoteViews {
-            val views = sizes.associateWith { moving[it]?.views(click) ?: studio.views(kind, subject, look, items, it, click) }
+        val isMisplaced = isGone(cityId, location) ||
+            subject is WidgetSubject.Message && kind == WidgetKind.WAVES && problem == null && studio.isInland(checkNotNull(location))
+        val click = if (isMisplaced) configureIntent(context, id) else openAppIntent(context, id, checkNotNull(cityId))
+        val sizes = sizes(manager.getAppWidgetOptions(id), MOST_SIZES)
+        val filmed = if (studio.isMoving(kind, subject, settings)) moving(context, sizes) else emptyList()
+        fun views(makings: List<WidgetStudio.Making> = emptyList()): RemoteViews {
+            val sentBytes = makings.sumOf { it.bytes() }
+            val views = sizes.associateWith { size ->
+                makings.firstOrNull { size in it.sizes }?.views(size, click, sentBytes)
+                    ?: studio.views(kind, subject, look, items, size, click, filmed.firstOrNull { size in it } ?: listOf(size))
+            }
             return views.values.singleOrNull() ?: RemoteViews(views)
         }
         if (!studio.isMoving(kind, subject, settings)) {
@@ -252,7 +266,9 @@ internal object Widgets {
             place = listOf(
                 Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0),
                 context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime,
-                sizes
+                // Launchers may report the same ones in another order
+                sizes.toSet(),
+                filmed.map { it.toSet() }
             ).hashCode(),
             content = studio.filmContent(kind, subject, items, settings)
         )
@@ -262,28 +278,28 @@ internal object Widgets {
             return null
         }
         wantedFilms[id]?.takeIf { it.stamp == stamp }?.let { return it }
-        val offered = offer?.takeIf { it.widgetId == id && it.content == stamp.content }
-        val filmed = moving(context, options, sizes)
-        if (offered != null && offered.making.isReady() && filmed == setOf(offered.size)) {
+        // Another screen may need a film that the setup screen has not made
+        val offered = offer?.takeIf { it.widgetId == id && it.content == stamp.content }?.making?.takeIf { making -> filmed.any { it.toSet() == making.sizes } }
+        val ready = listOfNotNull(offered?.takeIf { it.isReady() })
+        if (ready.size == filmed.size) {
             wantedFilms.remove(id)
-            manager.updateAppWidget(id, views(mapOf(offered.size to offered.making)))
+            manager.updateAppWidget(id, views(ready))
             store.setFilmStamp(id, stamp.encode())
             return null
         }
         // A widget that already moves goes on until its new film is ready
         if (shown?.place != stamp.place) {
-            manager.updateAppWidget(id, views())
+            manager.updateAppWidget(id, views(ready))
             store.setFilmStamp(id, null)
         }
         val makings by lazy {
-            filmed.mapNotNull { size ->
-                (offered?.takeIf { it.size == size }?.making ?: studio.making(kind, subject, look, items, size))?.let { size to it }
-            }.toMap()
+            // Not to be taken for a widget that moves if one of them cannot be made
+            filmed.map { sizes -> offered?.takeIf { it.sizes == sizes.toSet() } ?: checkNotNull(studio.making(kind, subject, look, items, sizes)) }
         }
         return Film(
             id = id,
             stamp = stamp,
-            make = { isWanted -> if (makings.values.all { it.goOn(::isWatched, isWanted) }) views(makings) else null },
+            make = { isWanted -> if (makings.all { it.goOn(::isWatched, isWanted) }) views(makings) else null },
             show = {
                 manager.updateAppWidget(id, it)
                 store.setFilmStamp(id, stamp.encode())
@@ -294,27 +310,23 @@ internal object Widgets {
     /** A widget that is to move, once somebody has the time to [make] its film. That is null if it was told to stop. */
     private class Film(val id: Int, val stamp: FilmStamp, val make: (isWanted: () -> Boolean) -> RemoteViews?, val show: (RemoteViews) -> Unit)
 
+    /** The sizes worth a film, one list for each film. */
+    private fun moving(context: Context, sizes: List<SizeF>): List<List<SizeF>> = FilmSizes.of(
+        sizes.map { WidgetDp(it.width, it.height) },
+        context.resources.displayMetrics.density,
+        isLargeScreen = context.resources.configuration.smallestScreenWidthDp >= TABLET_DP
+    ).map { film -> film.map { SizeF(it.width, it.height) } }
+
     /**
-     * The sizes worth a film. Launchers report one for upright and one for sideways, and a phone's home
-     * screen hardly ever turns; the picture for the other way stands still.
+     * The sizes the launcher reports in dp: one for portrait and one for landscape, more where screens
+     * differ or their edges do.
      */
-    private fun moving(context: Context, options: Bundle, sizes: List<SizeF>): Set<SizeF> =
-        if (context.resources.configuration.smallestScreenWidthDp >= TABLET_DP) sizes.take(2).toSet()
-        else setOfNotNull(upright(options, sizes))
-
-    private fun upright(options: Bundle, sizes: List<SizeF>): SizeF? {
-        val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toFloat()
-        val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toFloat()
-        return sizes.minByOrNull { hypot(it.width - width, it.height - height) }
-    }
-
-    /** The sizes the launcher reports in dp: usually one for portrait and one for landscape. */
-    private fun sizes(options: Bundle): List<SizeF> {
+    private fun sizes(options: Bundle, most: Int): List<SizeF> {
         val reported = options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)
             .orEmpty()
             .filter { it.width >= 40f && it.height >= 40f }
             .distinct()
-        if (reported.isNotEmpty()) return reported.take(4)
+        if (reported.isNotEmpty()) return reported.take(most)
         val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
         val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
         return listOf(SizeF(if (width > 0) width.toFloat() else 160f, if (height > 0) height.toFloat() else 160f))
@@ -361,24 +373,33 @@ internal object Widgets {
     }
 
     /** Why there is no weather to show at all, or null. */
-    fun problem(context: Context, cityId: String?, location: SavedLocation?, strings: AppStrings): WidgetContent.Message? {
+    suspend fun problem(context: Context, cityId: String?, location: SavedLocation?, strings: AppStrings): WidgetContent.Message? {
         if (cityId == null) {
             return WidgetContent.Message(strings.get(R.string.widget_app_name), strings.get(R.string.widget_choose_city))
         }
-        if (location == null) {
+        if (isGone(cityId, location)) {
             return WidgetContent.Message(strings.get(R.string.widget_city_removed), strings.get(R.string.widget_choose_another))
         }
-        // Without permission the seeded entry was never located, so it is not where the user is.
-        val neverLocated = location.latitude == DefaultLocations.losAngeles.latitude &&
-            location.longitude == DefaultLocations.losAngeles.longitude
-        if (location.isCurrentLocation && neverLocated && !DeviceLocationProvider(context).hasLocationPermission()) {
+        if (location?.isLocated == true) return null
+        // With the location off there is no such place in the list, except for a widget that is being set up
+        if (location == null || !DeviceLocationProvider(context).hasLocationPermission() ||
+            PreferencesRepository(context).locationAnswers()?.isTurnedOff == true
+        ) {
             return WidgetContent.Message(
                 strings.get(R.string.widget_location_off),
                 strings.get(R.string.widget_location_off_detail)
             )
         }
-        return null
+        // Being online would not help then
+        if (!DeviceLocationProvider(context).isPhoneLocating()) {
+            return WidgetContent.Message(strings.displayLocationName(location), strings.get(R.string.location_phone_off))
+        }
+        return WidgetContent.Message(strings.displayLocationName(location), strings.get(R.string.widget_no_data_detail))
     }
+
+    /** Whether the user has removed the city. "My Location" only goes with the location, and may come back. */
+    private fun isGone(cityId: String?, location: SavedLocation?): Boolean =
+        location == null && cityId != DefaultLocations.MY_LOCATION_ID
 
     private fun openAppIntent(context: Context, widgetId: Int, locationId: String): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)
@@ -433,4 +454,4 @@ internal fun describeWidget(content: WidgetContent, units: UnitFormat): String =
 }
 
 /** A film that the setup screen has begun, and what it is of. */
-internal class FilmOffer(val widgetId: Int, val content: Int, val size: SizeF, val making: WidgetStudio.Making)
+internal class FilmOffer(val widgetId: Int, val content: Int, val making: WidgetStudio.Making)

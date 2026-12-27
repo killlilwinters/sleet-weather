@@ -30,7 +30,7 @@
     <string name="action_try_again">再试一次</string>
     <string name="state_loading">正在加载…</string>
     <string name="state_updating">正在更新</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">洛杉矶</string>
     <string name="my_location">我的位置</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -281,6 +281,9 @@
     <string name="status_demo_preview">演示预览 · %1$s  ·  在 Lab 中轻点 Live</string>
     <string name="status_saved_forecast">显示的是 %1$s 保存的预报。</string>
 
+    <string name="location_searching">正在查找您的位置…</string>
+    <string name="location_phone_off">手机的位置信息已关闭</string>
+
     <string name="dock_weather_map_cd">天气地图</string>
     <string name="dock_pages_cd">第 %1$d 个城市，共 %2$d 个，%3$s。我的位置和刷新</string>
     <string name="cards_restore_cd">恢复标准卡片</string>
@@ -289,6 +292,7 @@
     <string name="cards_size_large">大尺寸</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
+    <string name="dock_pages_no_location_cd">第 %1$d 个城市，共 %2$d 个，%3$s。第一个城市和刷新</string>
     <string name="dock_your_cities_cd">你的城市</string>
 
     <string name="footer_report_issue_title">报告问题</string>
@@ -431,6 +435,8 @@
     <string name="locations_in_list">已在列表中</string>
     <string name="locations_you_are_here">已在列表中，显示为“我的位置”</string>
     <string name="locations_airport_cd">机场</string>
+    <string name="locations_add_cd">添加%1$s</string>
+    <string name="locations_open_action">显示天气</string>
     <string name="locations_reorder_cd">调整%1$s的顺序</string>
     <string name="locations_move_up">上移</string>
     <string name="locations_move_down">下移</string>
@@ -449,6 +455,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">设置</string>
+    <string name="settings_location_title">位置信息</string>
+    <string name="settings_location_summary">显示您所在地的天气。</string>
+    <string name="settings_location_blocked">Android 设置中已关闭 Spark 的位置信息。如需开启，请前往 设置 &gt; 应用 &gt; Spark &gt; 权限 &gt; 位置信息。</string>
+    <string name="settings_location_phone_off">整部手机的位置信息已关闭。如需开启，请前往 设置 &gt; 位置信息。</string>
+    <string name="settings_location_open">打开设置</string>
     <string name="settings_easier_text_title">易读文字</string>
     <string name="settings_easier_text_summary">小号文字使用常规字体，标题仍为像素风格。</string>
     <string name="settings_hdr_title">HDR（实验性）</string>

@@ -15,6 +15,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.Snapshot
@@ -85,7 +86,9 @@ internal fun CityPage(
     sceneOf: (WeatherSnapshot) -> WeatherSceneState,
     onSelectTab: (ForecastTab) -> Unit,
     onOpenDetail: (DetailRequest) -> Unit,
-    onOpenMap: (MapOrigin, WeatherMapLayer) -> Unit
+    onOpenMap: (MapOrigin, WeatherMapLayer) -> Unit,
+    /** Not 0 for a city that is only looked at, see [CityPreview.visit]. */
+    visit: Int = 0
 ) {
     val hours = remember(demoOverride, snapshot) { demoOverride?.let { SampleWeatherData.hourlyFor(it) } ?: snapshot.hourly }
     val days = remember(demoOverride, snapshot) { demoOverride?.let { SampleWeatherData.dailyFor(it) } ?: snapshot.daily }
@@ -93,7 +96,7 @@ internal fun CityPage(
     val strings = rememberAppStrings()
     val units = remember(prefs, strings) { prefs.unitFormat(strings) }
     val windowHeight = LocalWindowInfo.current.containerSize.height
-    val scroll = rememberScrollState()
+    val scroll = key(visit) { rememberScrollState() }
     val pinLine = remember(scroll) { CardPinLine { scroll.value } }
 
     val hasWeather = content.hasWeather
@@ -101,7 +104,7 @@ internal fun CityPage(
     val parts = assembly.parts(isScrolled = { scroll.value > 0 })
         .coerceAtMost(if (hasWeather) PageAssembly.COMPLETE else PagePlan.HEADER)
 
-    val board = remember(scroll) { CardBoard(content.rows, scroll) }
+    val board = remember(scroll) { CardBoard(content.rows, scroll).also { it.isFixed = visit > 0 } }
     val view = LocalView.current
     val dockTop = with(LocalDensity.current) { windowHeight - Dock.cover(navigationBar).toPx() }
     val arranged by rememberUpdatedState { cards: List<SizedCard>, moved: PageCard -> onArrange(content.toStore(cards), moved) }
@@ -134,7 +137,7 @@ internal fun CityPage(
                 .verticalScroll(state = scroll, overscrollEffect = overscroll)
                 .then(room)
                 .onPlaced { pinLine.content = it }
-                .arrangesCards(board, editing)
+                .then(if (hasWeather) Modifier.arrangesCards(board, editing) else Modifier)
                 .padding(top = statusBar + 18.dp, bottom = Dock.cover(navigationBar), start = CardSide, end = CardSide),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -146,13 +149,14 @@ internal fun CityPage(
                     useFahrenheit = prefs.useFahrenheit,
                     scrollState = scroll,
                     pinLine = pinLine,
-                    placement = remember(windowHeight, statusBar, navigationBar) {
+                    placement = remember(windowHeight, statusBar, navigationBar, visit) {
                         HeaderPlacement(
                             windowHeightPx = windowHeight,
                             columnTop = statusBar + 18.dp,
                             pinnedTop = statusBar + 6.dp,
                             bottomCover = Dock.cover(navigationBar),
-                            skyTop = statusBar
+                            skyTop = statusBar,
+                            sideRoom = if (visit > 0) PreviewButtons.Room - CardSide else 0.dp
                         )
                     }
                 )
@@ -225,7 +229,8 @@ internal fun CityPage(
                     ReportIssueCard()
                     Spacer(modifier = Modifier.height(20.dp))
                     FooterRows {
-                        ArrangeCardsRow { if (editing.mayStart()) editing.start(board) }
+                        // The cards are arranged with the dock's buttons, which a city that is only looked at lacks
+                        if (visit == 0) ArrangeCardsRow { if (editing.mayStart()) editing.start(board) }
                         OpenInMapsRow(location)
                     }
                     Spacer(modifier = Modifier.height(20.dp))

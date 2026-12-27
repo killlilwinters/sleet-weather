@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -154,6 +155,9 @@ private class SkyGrid {
     var frost: GraphicsLayer? = null
     var frostRevision = -1L
 
+    /** [SkyDirector.jumps] when it was painted. */
+    var frostJumps = -1
+
     /** True from a jump in mid-flight until the next frame, which paints the frost of the new sky. */
     var isFrostDue = false
     var frostTurn = 0
@@ -166,6 +170,9 @@ private class SkyGrid {
 
     /** Counts the skies taken at once while nothing ticked, each of which is to be drawn. */
     var snaps = 0
+
+    /** [SkyHandover.revision] whose clouds this sky has. */
+    var handed = 0
 }
 
 /** The frost may stay behind the sky for so long, longer than anything takes to fade. */
@@ -178,7 +185,16 @@ class CardWeatherBounds(
     var rectInRoot: Rect,
     var cornerRadiusPx: Float,
     var collidesWithWeather: Boolean = false
-)
+) {
+    /** True while a hand carries the card over the others, and hides what lies on them. */
+    var isCarried = false
+}
+
+/**
+ * True where rain and snow land on a card: on those that come first on a page. Below them other
+ * cards keep the weather off, and the gaps are too narrow for snow.
+ */
+val LocalCatchesWeather = compositionLocalOf { false }
 
 /**
  * Cards that rain and snow can land on. Deliberately plain, main-thread-only state: scrolling
@@ -247,6 +263,11 @@ fun HoistedBackdropHost(
      */
     isFlying: () -> Boolean = { false },
     /**
+     * True for the few frames in which another sky is painted in front of this one. It then stands still,
+     * or the two together would take longer than a frame.
+     */
+    isCovered: () -> Boolean = { false },
+    /**
      * Says on every tick which sky to show, so that the weather can change with the pages as they
      * move, see [SkyAim]. Without it the sky is [scene]'s, and changes to a new one in its own time.
      */
@@ -267,6 +288,8 @@ fun HoistedBackdropHost(
     stretch: SceneStretch? = null,
     /** Whether a bolt may be felt and what then happens, and strikes asked for by hand. */
     lightning: LightningControl? = null,
+    /** Gives this sky the clouds of the card it is opened from, see [SkyHandover]. */
+    handover: SkyHandover? = null,
     scrollableContent: @Composable BoxScope.() -> Unit,
     overlayChrome: @Composable BoxScope.() -> Unit
 ) {
@@ -280,6 +303,7 @@ fun HoistedBackdropHost(
     val sceneLayer = key(layerEpoch) { rememberGraphicsLayer() }
     val skyHolder = remember { WeatherSkyShaderHolder() }
     skyHolder.lightningControl = lightning
+    handover?.stars = skyHolder
     val weatherCardRegistry = remember { WeatherCardBoundsRegistry() }
 
     val blurComposeEffect = remember(layerEpoch > 0) {
@@ -317,6 +341,7 @@ fun HoistedBackdropHost(
     val currentlyMoving by rememberUpdatedState(isMoving)
     val currentlyFading by rememberUpdatedState(isFading)
     val currentlyFlying by rememberUpdatedState(isFlying)
+    val currentlyCovered by rememberUpdatedState(isCovered)
     val currentAim by rememberUpdatedState(skyAim)
     val graphics = LocalGraphicsContext.current
     val bands = remember(graphics, layerEpoch) { SkyBands(graphics) }
@@ -325,6 +350,10 @@ fun HoistedBackdropHost(
     val director = remember { SkyDirector().also { it.snapTo(scene) } }
     val budget = remember { SkyBudget() }
     val pace = remember { SkyPace(budget) }
+    SideEffect {
+        handover?.picture = skyLowResLayer
+        handover?.isAt = { director.isAt(it) && !director.isChanging }
+    }
     val aim = remember { SkyAim() }
     val lean = remember { FallLean() }
     // Switched off or under Reduce Motion there is no such thing: nothing comes towards the glass
@@ -407,7 +436,10 @@ fun HoistedBackdropHost(
                     val isMeasured = pagesMove && pace.isTravelling && grid.width > 0
                     gpu.listen(isMeasured)
                     if (isMeasured) budget.begin(parts, pace.usual, frameNanos) else budget.rest()
-                    if (parts > 1) {
+                    if (currentlyCovered()) {
+                        bands.giveUp()
+                        parts = 1
+                    } else if (parts > 1) {
                         skyHolder.intensity = hdr.intensity
                         skyHolder.prepare(grid.width.toFloat(), grid.height.toFloat(), director.frame, now, currentState.pixelSizePx, headroom = hdr.headroom, lean = lean, towards = currentDrops?.towards ?: 0f, falls = currentAround == null)
                         bands.begin(grid.width, grid.height, parts, tick)
@@ -482,11 +514,16 @@ fun HoistedBackdropHost(
                             val skyRev = skyRevisionState.longValue
                             // Behind a sheet or the city list nothing ticks. A city opened from
                             // there is a jump: its first picture has its own sky.
-                            val isJump = !grid.isTicking && !director.isAt(scene)
-                            if (isJump) {
-                                director.snapTo(scene)
-                                grid.snaps++
+                            val isOther = !grid.isTicking && !director.isAt(scene)
+                            if (isOther) director.snapTo(scene)
+                            // Other clouds are a jump too: the card's sky still covers this one
+                            val isHanded = handover != null && handover.revision != grid.handed
+                            if (isHanded) {
+                                grid.handed = handover.revision
+                                handover.applyTo(skyHolder)
                             }
+                            val isJump = isOther || isHanded
+                            if (isJump) grid.snaps++
                             val turn = frostTurn.intValue
                             val key = "$skyRev|${grid.snaps}|$safePx|${size.width}|${size.height}|$isStill|$layerEpoch|${hdr.headroom}|${hdr.intensity}"
                             var paintsFrost = false
@@ -501,7 +538,7 @@ fun HoistedBackdropHost(
 
                                 // The sky of this tick is in the bands, with the weather it had
                                 // when they were begun; otherwise it is painted here in one go
-                                val isInBands = bands.isReadyFor(skyRev) && !isStill &&
+                                val isInBands = bands.isReadyFor(skyRev) && !isStill && !isHanded &&
                                     grid.width == gridW && grid.height == gridH && grid.revision != skyRev
                                 if (!isInBands) {
                                     bands.giveUp()
@@ -524,6 +561,9 @@ fun HoistedBackdropHost(
                                 grid.revision = skyRev
                                 skyHolder.showPreparedLights()
 
+                                // Drawn twice while the city flies, see CitySkies.inFlight. The bands are textures already
+                                skyLowResLayer.compositingStrategy =
+                                    if (isJump && !isInBands) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                                 skyLowResLayer.record(
                                     density = this,
                                     layoutDirection = layoutDirection,
@@ -541,6 +581,7 @@ fun HoistedBackdropHost(
                                     // Never for long, so it is never an old sky, and not in a storm: a
                                     // flash shows through the frost at once
                                     val holdsFrost = !isJump && grid.frost === skyBlurLayer && !isStormy &&
+                                        grid.frostJumps == director.jumps &&
                                         skyRev - grid.frostRevision < FROST_HELD_NS &&
                                         (isFlight || Snapshot.withoutReadObservation { currentlyFading() })
                                     paintsFrost = !holdsFrost
@@ -550,6 +591,7 @@ fun HoistedBackdropHost(
                                 val whole = size
                                 grid.frost = skyBlurLayer
                                 grid.frostRevision = maxOf(skyRev, grid.tick)
+                                grid.frostJumps = director.jumps
                                 grid.isFrostDue = false
                                 // The same sky again, small, for the blur that all cards share
                                 skyBlurSource.record(
@@ -984,7 +1026,7 @@ private fun RuntimeShader.setCardUniforms(
  * with ZERO RenderEffect FBO allocations!
  *
  * All cards register their bounds so precipitation falls cleanly behind them. Only cards with
- * [participatesInWeatherPhysics] set to true collect rain splashes and snow caps.
+ * [participatesInWeatherPhysics], by default the first ones of a page, collect splashes and snow caps.
  * [weatherPhysicsKey] optionally identifies the card in [WeatherCardBoundsRegistry].
  */
 @Composable
@@ -994,7 +1036,7 @@ fun PixelLiquidGlassCard(
     customTint: Color = Color(0x281B2936),
     specularBoost: Float = 1.0f,
     weatherPhysicsKey: Any? = null,
-    participatesInWeatherPhysics: Boolean = false,
+    participatesInWeatherPhysics: Boolean = LocalCatchesWeather.current,
     content: @Composable BoxScope.() -> Unit
 ) {
     val backdrop = LocalGlassBackdrop.current
@@ -1046,6 +1088,7 @@ fun PixelLiquidGlassCard(
         DisposableEffect(frame, pin, weatherRegistry) {
             val follower = { corner: Offset, topInPage: Float, size: Size ->
                 pin.place(topInPage, size.height)
+                weatherBounds.isCarried = frame.lift > 0f
                 settle(corner, size, isOnScreen = true)
             }
             frame.follow(follower)

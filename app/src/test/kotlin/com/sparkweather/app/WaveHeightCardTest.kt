@@ -32,8 +32,8 @@ class WaveHeightCardTest {
     @Test
     fun `without waves the card has a place only while the cards are arranged`() {
         val page = PageContent(
-            location = DefaultLocations.tokyo,
-            snapshot = DefaultLocations.fallbackSnapshot(DefaultLocations.tokyo).copy(waves = null),
+            location = tokyo,
+            snapshot = DefaultLocations.fallbackSnapshot(tokyo).copy(waves = null),
             demoOverride = null,
             forecastTab = ForecastTab.CONDITIONS,
             note = null,
@@ -47,10 +47,10 @@ class WaveHeightCardTest {
     }
 
     private fun page(size: CardSize, metres: List<Float?> = List(30) { 1f + it * 0.1f }): PageContent {
-        val snapshot = DefaultLocations.fallbackSnapshot(DefaultLocations.tokyo)
+        val snapshot = DefaultLocations.fallbackSnapshot(tokyo)
         val from = snapshot.hourly.firstOrNull()?.epochSec ?: (System.currentTimeMillis() / 1000 / 3600 * 3600)
         return PageContent(
-            location = DefaultLocations.tokyo,
+            location = tokyo,
             snapshot = snapshot.copy(waves = WaveForecast(0L, from, metres)),
             demoOverride = null,
             forecastTab = ForecastTab.CONDITIONS,
