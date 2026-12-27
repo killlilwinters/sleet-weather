@@ -610,9 +610,8 @@ internal fun Phase1ShowcaseScreen(
                         if (accessibility.increaseContrast) {
                             Box(Modifier.fillMaxSize().background(Color(0xA6060B12)))
                         }
-                        // The first frame is where a shader may take its time to compile, and the one in
-                        // which the cards begin to be arranged, with the choice of this one before the user
-                        if (cardLayout.waveForm == WaveForm.WATER || editing.isActive) WaterRehearsal(Modifier.size(1.dp))
+                        // The first frame is where a shader may take its time to compile
+                        if (start.prefs.waveForm == WaveForm.WATER) WaterRehearsal(Modifier.size(1.dp))
                         HorizontalPager(
                             state = pagerState,
                             // While cards are arranged a finger to the side belongs to them
@@ -675,7 +674,6 @@ internal fun Phase1ShowcaseScreen(
                                 overscroll = remember(stretch) { stretch?.ofPage() },
                                 onArrange = { cards, moved -> arrange(cardLayout.with(cards, moved)) },
                                 onShowWaves = { arrange(cardLayout.copy(showsWaves = it)) },
-                                onWaveForm = { arrange(cardLayout.copy(waveForm = it)) },
                                 sceneOf = pageScene,
                                 onSelectTab = { forecastTab = it },
                                 onOpenDetail = { openDetail = it },

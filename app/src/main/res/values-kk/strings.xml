@@ -386,9 +386,6 @@
 
     <string name="card_wave_height">ТОЛҚЫН БИІКТІГІ</string>
     <string name="waves_switch">Теңіз жағасында көрсету</string>
-    <string name="waves_form">Карта көрінісі</string>
-    <string name="waves_form_original">Қарапайым</string>
-    <string name="waves_form_water">Су</string>
     <string name="waves_place_off">Барлық қалада өшірілген.</string>
     <string name="waves_place_inland">Бұл қаланың жанында теңіз жоқ. Карта жағалауда пайда болады.</string>
     <string name="waves_place_no_reading">Қазір толқын биіктігі жоқ. Карта өзі қайта келеді.</string>
@@ -468,6 +465,8 @@
     <string name="settings_gravity_summary">Жаңбыр мен қар телефон еңкейген жаққа қарай жауады. Телефонды төбеңізге көтерсеңіз, олар экранға түседі.</string>
     <string name="settings_compass_title">Компас эффектілері</string>
     <string name="settings_compass_summary">Жаңбыр, қар және тұман сізді қоршап тұрады, ал телефон — сіздің терезеңіз. Бұрылыңыз, желге қарап тұрыңыз немесе оған қарсы жүріңіз.</string>
+    <string name="settings_water_title">Қозғалмалы су</string>
+    <string name="settings_water_summary">Толқын картасы телефонмен бірге қозғалатын суға толады.</string>
     <string name="settings_section_appearance">Көрініс</string>
     <string name="settings_preview_cd">Шыны үлгісі</string>
     <string name="settings_preview_title">Үлгі</string>

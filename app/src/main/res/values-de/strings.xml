@@ -386,9 +386,6 @@
 
     <string name="card_wave_height">WELLENHÖHE</string>
     <string name="waves_switch">Am Meer anzeigen</string>
-    <string name="waves_form">Aussehen der Karte</string>
-    <string name="waves_form_original">Einfach</string>
-    <string name="waves_form_water">Wasser</string>
     <string name="waves_place_off">In allen Städten ausgeschaltet.</string>
     <string name="waves_place_inland">Kein Meer in der Nähe dieser Stadt. Die Karte erscheint an der Küste.</string>
     <string name="waves_place_no_reading">Zurzeit keine Wellenhöhe. Die Karte kommt von selbst wieder.</string>
@@ -468,6 +465,8 @@
     <string name="settings_gravity_summary">Regen und Schnee fallen dorthin, wohin du das Handy neigst. Halte es über dich, dann landen sie auf dem Display.</string>
     <string name="settings_compass_title">Kompasseffekte</string>
     <string name="settings_compass_summary">Regen, Schnee und Nebel sind rings um dich, und das Handy ist dein Fenster. Dreh dich, stell dich in den Wind oder geh ihm entgegen.</string>
+    <string name="settings_water_title">Bewegtes Wasser</string>
+    <string name="settings_water_summary">Die Wellenkarte ist mit Wasser gefüllt, das sich mit deinem Handy bewegt.</string>
     <string name="settings_section_appearance">Darstellung</string>
     <string name="settings_preview_cd">Glasvorschau</string>
     <string name="settings_preview_title">Vorschau</string>

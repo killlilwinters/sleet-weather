@@ -123,6 +123,9 @@ internal class BoardCard(val card: PageCard, size: CardSize, private val board: 
     /** The width of the glass. Read it only where it is drawn. */
     val widthNow: Float get() = if (frame.isLive) frame.widthPx else if (size.columns == 2) fullPx.toFloat() else cellPx.toFloat()
 
+    /** The same for its height. */
+    val heightNow: Float get() = if (frame.isLive) frame.heightPx else if (size.rows == 2) fullPx.toFloat() else cellPx.toFloat()
+
     fun resizeTo(size: CardSize) = board.resize(card, size)
 
     /** One step up (-1) or down (1). Gives the card's new place among how many, or null if there was no further to go. */

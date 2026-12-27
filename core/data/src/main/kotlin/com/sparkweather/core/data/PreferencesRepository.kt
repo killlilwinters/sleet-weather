@@ -79,7 +79,8 @@ class PreferencesRepository(private val context: Context) {
             vibrations = p[keyVibrations] ?: true,
             frozenGlass = p[keyFrozenGlass] ?: true,
             gravityEffects = p[keyGravityEffects] ?: true,
-            cardLayout = CardLayout.of(p[keyCards], showsWaves = p[keyWaveCard] ?: true, waveForm = WaveForm.of(p[keyWaveForm])),
+            cardLayout = CardLayout.of(p[keyCards], showsWaves = p[keyWaveCard] ?: true),
+            waveForm = WaveForm.of(p[keyWaveForm]),
             compassEffects = p[keyCompassEffects] ?: false
         )
     }
@@ -172,8 +173,11 @@ class PreferencesRepository(private val context: Context) {
         context.applicationContext.weatherPrefsStore.edit {
             if (layout.hasStandardCards) it.remove(keyCards) else it[keyCards] = layout.text()
             it[keyWaveCard] = layout.showsWaves
-            if (layout.waveForm == WaveForm.ORIGINAL) it.remove(keyWaveForm) else it[keyWaveForm] = layout.waveForm.id
         }
+    }
+
+    suspend fun setWaveForm(form: WaveForm) {
+        context.applicationContext.weatherPrefsStore.edit { it[keyWaveForm] = form.id }
     }
 
     suspend fun setCompassEffects(enabled: Boolean) {

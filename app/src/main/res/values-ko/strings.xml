@@ -385,9 +385,6 @@
 
     <string name="card_wave_height">파고</string>
     <string name="waves_switch">바닷가에서 표시</string>
-    <string name="waves_form">카드 모양</string>
-    <string name="waves_form_original">단순</string>
-    <string name="waves_form_water">물</string>
     <string name="waves_place_off">모든 도시에서 꺼져 있습니다.</string>
     <string name="waves_place_inland">이 도시 근처에는 바다가 없습니다. 카드는 해안 도시에 나타납니다.</string>
     <string name="waves_place_no_reading">지금은 파도 높이가 없습니다. 카드는 저절로 돌아옵니다.</string>
@@ -467,6 +464,8 @@
     <string name="settings_gravity_summary">휴대전화를 기울이는 방향으로 비와 눈이 내립니다. 머리 위로 들면 화면에 떨어집니다.</string>
     <string name="settings_compass_title">나침반 효과</string>
     <string name="settings_compass_summary">비와 눈, 안개가 사방을 둘러싸고 휴대전화가 창이 됩니다. 몸을 돌리거나 바람을 향해 걸어 보세요.</string>
+    <string name="settings_water_title">움직이는 물</string>
+    <string name="settings_water_summary">파도 카드에 물이 차고 휴대전화를 따라 움직입니다.</string>
     <string name="settings_section_appearance">화면 스타일</string>
     <string name="settings_preview_cd">유리 미리보기</string>
     <string name="settings_preview_title">미리보기</string>

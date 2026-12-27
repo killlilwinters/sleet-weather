@@ -8,7 +8,6 @@ import com.sparkweather.core.model.DefaultLocations
 import com.sparkweather.core.model.ForecastTab
 import com.sparkweather.core.model.PageCard
 import com.sparkweather.core.model.WaveForecast
-import com.sparkweather.core.model.WaveForm
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -47,7 +46,7 @@ class WaveHeightCardTest {
         assertNotNull(page.waveCard)
     }
 
-    private fun page(size: CardSize, form: WaveForm, metres: List<Float?> = List(30) { 1f + it * 0.1f }): PageContent {
+    private fun page(size: CardSize, metres: List<Float?> = List(30) { 1f + it * 0.1f }): PageContent {
         val snapshot = DefaultLocations.fallbackSnapshot(DefaultLocations.tokyo)
         val from = snapshot.hourly.firstOrNull()?.epochSec ?: (System.currentTimeMillis() / 1000 / 3600 * 3600)
         return PageContent(
@@ -56,7 +55,7 @@ class WaveHeightCardTest {
             demoOverride = null,
             forecastTab = ForecastTab.CONDITIONS,
             note = null,
-            cards = CardLayout(CardLayout.Standard.map { if (it.card == PageCard.WAVES) it.copy(size = size) else it }, waveForm = form),
+            cards = CardLayout(CardLayout.Standard.map { if (it.card == PageCard.WAVES) it.copy(size = size) else it }),
             windowHeightDp = 785f
         )
     }
@@ -64,32 +63,45 @@ class WaveHeightCardTest {
     private fun PageContent.waves(rows: List<CardRow> = this.rows) = rows.inOrder().first { it.card == PageCard.WAVES }
 
     @Test
-    fun `only the water has the size that is stored`() {
+    fun `the card has the size that is stored and its empty place has one of its own`() {
         for (size in CardSize.entries) {
-            val water = page(size, WaveForm.WATER)
-            assertTrue(water.hasWater)
-            assertEquals(size, water.waves().size)
-            assertEquals(size, water.waves(water.rowsToArrange).size)
-            val simple = page(size, WaveForm.ORIGINAL)
-            assertFalse(simple.hasWater)
-            assertEquals(CardSize.WIDE, simple.waves().size)
-            // Nor has the empty place of a city without a sea
-            val inland = page(size, WaveForm.WATER, metres = emptyList())
-            assertFalse(inland.hasWater)
+            val sea = page(size)
+            assertTrue(sea.hasWaveCard)
+            assertEquals(size, sea.waves().size)
+            assertEquals(size, sea.waves(sea.rowsToArrange).size)
+            val inland = page(size, metres = emptyList())
+            assertFalse(inland.hasWaveCard)
             assertEquals(CardSize.WIDE, inland.waves(inland.rowsToArrange).size)
         }
     }
 
     @Test
-    fun `cards moved without the water do not change its size`() {
-        for (content in listOf(page(CardSize.LARGE, WaveForm.ORIGINAL), page(CardSize.LARGE, WaveForm.WATER, metres = emptyList()))) {
-            val moved = content.rowsToArrange.inOrder().reversed()
-            assertEquals(CardSize.LARGE, content.toStore(moved).first { it.card == PageCard.WAVES }.size)
-            assertEquals(moved.map { it.card }, content.toStore(moved).map { it.card })
+    fun `cards moved while the wave card is not there do not change its size`() {
+        val inland = page(CardSize.LARGE, metres = emptyList())
+        val moved = inland.rowsToArrange.inOrder().reversed()
+        assertEquals(CardSize.LARGE, inland.toStore(moved).first { it.card == PageCard.WAVES }.size)
+        assertEquals(moved.map { it.card }, inland.toStore(moved).map { it.card })
+        val sea = page(CardSize.LARGE)
+        val smaller = sea.rowsToArrange.inOrder().map { if (it.card == PageCard.WAVES) it.copy(size = CardSize.SMALL) else it }
+        assertEquals(smaller, sea.toStore(smaller))
+    }
+
+    @Test
+    fun `the crests stay between the words and the edge of the card at every size`() {
+        for (square in listOf(138f, 170f, 200f)) for (step in 0..20) for (meters in listOf(0f, 0.4f, 3f, 14f)) {
+            val tallness = step / 20f
+            val height = square + tallness * (square + 12f)
+            val crests = Crests.on(height, square, tallness, meters)!!
+            assertTrue(crests.middle - crests.height >= 84f - 0.01f)
+            assertTrue(crests.middle + crests.height <= height - 12f + 0.01f)
         }
-        val water = page(CardSize.LARGE, WaveForm.WATER)
-        val smaller = water.rowsToArrange.inOrder().map { if (it.card == PageCard.WAVES) it.copy(size = CardSize.SMALL) else it }
-        assertEquals(smaller, water.toStore(smaller))
+        val small = Crests.on(170f, 170f, 0f, 3f)!!
+        val large = Crests.on(352f, 170f, 1f, 3f)!!
+        assertTrue("larger on a large card", large.height > small.height && large.length > small.length)
+        assertEquals("and of the same shape", small.height / small.length, large.height / large.length, 0.001f)
+        assertEquals("flat without waves", 0f, Crests.on(170f, 170f, 0f, 0f)!!.height, 0f)
+        assertEquals("no higher than for 3 m", small.height, Crests.on(170f, 170f, 0f, 9f)!!.height, 0f)
+        assertNull("no room on a card that has just come", Crests.on(70f, 170f, -0.5f, 2f))
     }
 
     @Test

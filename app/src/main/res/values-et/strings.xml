@@ -386,9 +386,6 @@
 
     <string name="card_wave_height">LAINEKÕRGUS</string>
     <string name="waves_switch">Näita mere ääres</string>
-    <string name="waves_form">Kaardi välimus</string>
-    <string name="waves_form_original">Lihtne</string>
-    <string name="waves_form_water">Vesi</string>
     <string name="waves_place_off">Kõigis linnades välja lülitatud.</string>
     <string name="waves_place_inland">Selle linna lähedal pole merd. Kaart ilmub rannikul.</string>
     <string name="waves_place_no_reading">Lainekõrgust praegu pole. Kaart tuleb ise tagasi.</string>
@@ -468,6 +465,8 @@
     <string name="settings_gravity_summary">Vihm ja lumi langevad sinnapoole, kuhu telefoni kallutad. Hoia telefoni enda kohal ja need maanduvad ekraanile.</string>
     <string name="settings_compass_title">Kompassi efektid</string>
     <string name="settings_compass_summary">Vihm, lumi ja udu on sinu ümber ning telefon on sinu aken. Pööra ringi, seisa näoga vastu tuult või kõnni sellele vastu.</string>
+    <string name="settings_water_title">Liikuv vesi</string>
+    <string name="settings_water_summary">Lainekaart on täis vett, mis liigub koos telefoniga.</string>
     <string name="settings_section_appearance">Välimus</string>
     <string name="settings_preview_cd">Klaasi eelvaade</string>
     <string name="settings_preview_title">Eelvaade</string>

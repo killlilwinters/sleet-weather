@@ -244,6 +244,8 @@ data class AppPreferences(
     val gravityEffects: Boolean = true,
     /** Order and sizes of the cards on every city's page. */
     val cardLayout: CardLayout = CardLayout(),
+    /** What the wave card is filled with. */
+    val waveForm: WaveForm = WaveForm.ORIGINAL,
     /** Rain, snow and fog stand around the viewer, and the phone looks into them. Only with [gravityEffects]. */
     val compassEffects: Boolean = false
 )
