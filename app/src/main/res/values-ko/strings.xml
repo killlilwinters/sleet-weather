@@ -283,10 +283,17 @@
 
     <string name="dock_weather_map_cd">날씨 지도</string>
     <string name="dock_pages_cd">도시 %2$d곳 중 %1$d번째, %3$s. 나의 위치 및 새로고침</string>
+    <string name="cards_restore_cd">기본 카드로 되돌리기</string>
+    <string name="cards_size_small">작은 크기</string>
+    <string name="cards_size_wide">넓은 크기</string>
+    <string name="cards_size_large">큰 크기</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
     <string name="dock_your_cities_cd">내 도시</string>
 
     <string name="footer_report_issue_title">문제 신고</string>
     <string name="footer_report_issue_body">앱에 문제가 있나요? GitHub에 이슈를 남겨 Spark를 개선하는 데 도움을 주세요.</string>
+    <string name="footer_arrange_cards">카드 정렬</string>
     <string name="footer_open_in_maps">지도 앱에서 열기</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">날씨 데이터:\u0020</string>
@@ -377,9 +384,21 @@
     <string name="card_pressure_trend_cd">기압 %1$s, %2$s</string>
 
     <string name="card_wave_height">파고</string>
+    <string name="waves_switch">바닷가에서 표시</string>
+    <string name="waves_place_off">모든 도시에서 꺼져 있습니다.</string>
+    <string name="waves_place_inland">이 도시 근처에는 바다가 없습니다. 카드는 해안 도시에 나타납니다.</string>
+    <string name="waves_place_no_reading">지금은 파도 높이가 없습니다. 카드는 저절로 돌아옵니다.</string>
     <string name="card_wind_map_title">바람 지도</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">최고</string>
+    <string name="card_figure_lowest">최저</string>
+    <string name="card_figure_gust">최대 돌풍</string>
+    <string name="card_figure_last_24h">지난 24시간</string>
+    <string name="card_figure_next_24h">다음 24시간</string>
+    <string name="card_figure_chance_today">오늘 확률</string>
+    <string name="card_figure_protection">피부 보호</string>
+    <string name="card_figure_protection_none">필요 없음</string>
     <string name="note_not_saved">저장된 예보에 없습니다.</string>
     <string name="note_feels_wind_colder">바람 때문에 체감 온도가 더 낮습니다.</string>
     <string name="note_feels_colder">체감 온도가 실제보다 낮습니다.</string>

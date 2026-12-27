@@ -230,7 +230,9 @@ data class HourlyForecastItem(
     val tempExactC: Float? = null,
     val humidityPct: Int? = null,
     val pressureHpa: Float? = null,
-    val uvIndex: Float? = null
+    val uvIndex: Float? = null,
+    val feelsLikeC: Float? = null,
+    val visibilityKm: Float? = null
 )
 
 /** Sunrise or sunset, to be set among the hours. */

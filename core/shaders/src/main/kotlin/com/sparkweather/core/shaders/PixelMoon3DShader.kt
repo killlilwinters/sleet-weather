@@ -248,7 +248,7 @@ internal class PixelMoon3DShaderHolder {
     }
 
     /**
-     * Draws [pose] without a halo. Libration is rounded to turns of one virtual pixel at the disc
+     * Draws [pose], without a halo unless it wants one. Libration is rounded to turns of one virtual pixel at the disc
      * centre: craters then step from cell to cell together instead of crawling through the dither
      * pattern, while the terminator still moves continuously.
      */
@@ -257,7 +257,8 @@ internal class PixelMoon3DShaderHolder {
         pose: MoonPose,
         pixelSizePx: Float
     ) {
-        val radius = floor(shortSideCells(drawScope, pixelSizePx) * RADIUS_WITHOUT_GLOW * pose.scale)
+        val fraction = if (pose.hasGlow) RADIUS_WITH_GLOW else RADIUS_WITHOUT_GLOW
+        val radius = floor(shortSideCells(drawScope, pixelSizePx) * fraction * pose.scale)
         if (radius < 1f) return
         draw(
             drawScope = drawScope,
@@ -269,7 +270,7 @@ internal class PixelMoon3DShaderHolder {
             lightX = pose.lightX,
             lightY = pose.lightY,
             lightZ = pose.lightZ,
-            showAtmosphereGlow = false
+            showAtmosphereGlow = pose.hasGlow
         )
     }
 
@@ -356,6 +357,17 @@ class MoonPose {
 
     /** Disc diameter as a fraction of the shorter side. */
     var scale = 1f
+
+    /** Draws the halo of the [PixelMoon3D] that stands still, whose disc is a little smaller to make room for it. */
+    var hasGlow = false
+
+    /** Light for a synodic [phase]: 0 = new, 0.25 = first quarter, 0.5 = full, 0.75 = last quarter. */
+    fun lightFor(phase: Float) {
+        val angle = phase * 2f * PI.toFloat()
+        lightX = sin(angle)
+        lightY = 0f
+        lightZ = -cos(angle)
+    }
 }
 
 /**

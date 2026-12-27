@@ -284,10 +284,17 @@
 
     <string name="dock_weather_map_cd">Väderkarta</string>
     <string name="dock_pages_cd">Stad %1$d av %2$d, %3$s. Min plats och uppdatera</string>
+    <string name="cards_restore_cd">Återställ standardkorten</string>
+    <string name="cards_size_small">Liten storlek</string>
+    <string name="cards_size_wide">Bred storlek</string>
+    <string name="cards_size_large">Stor storlek</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d av %3$d</string>
     <string name="dock_your_cities_cd">Dina städer</string>
 
     <string name="footer_report_issue_title">Rapportera ett problem</string>
     <string name="footer_report_issue_body">Krånglar appen? Öppna ett ärende på vår GitHub och hjälp oss att göra Spark bättre.</string>
+    <string name="footer_arrange_cards">Ordna kort</string>
     <string name="footer_open_in_maps">Öppna i Kartor</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Väderdata från\u0020</string>
@@ -378,9 +385,21 @@
     <string name="card_pressure_trend_cd">Lufttryck %1$s, %2$s</string>
 
     <string name="card_wave_height">VÅGHÖJD</string>
+    <string name="waves_switch">Visa vid havet</string>
+    <string name="waves_place_off">Avstängt i alla städer.</string>
+    <string name="waves_place_inland">Inget hav nära den här staden. Kortet visas vid kusten.</string>
+    <string name="waves_place_no_reading">Ingen våghöjd just nu. Kortet kommer tillbaka av sig självt.</string>
     <string name="card_wind_map_title">VINDKARTA</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Högsta</string>
+    <string name="card_figure_lowest">Lägsta</string>
+    <string name="card_figure_gust">Starkaste by</string>
+    <string name="card_figure_last_24h">Senaste 24 h</string>
+    <string name="card_figure_next_24h">Kommande 24 h</string>
+    <string name="card_figure_chance_today">Chans i dag</string>
+    <string name="card_figure_protection">Skydda huden</string>
+    <string name="card_figure_protection_none">behövs inte</string>
     <string name="note_not_saved">Saknas i den sparade prognosen.</string>
     <string name="note_feels_wind_colder">Vinden gör att det känns kallare.</string>
     <string name="note_feels_colder">Det känns kallare än det är.</string>

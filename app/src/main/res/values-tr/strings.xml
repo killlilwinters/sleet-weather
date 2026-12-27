@@ -284,10 +284,17 @@
 
     <string name="dock_weather_map_cd">Hava durumu haritası</string>
     <string name="dock_pages_cd">Şehir %1$d / %2$d, %3$s. Konumum ve yenileme</string>
+    <string name="cards_restore_cd">Standart kartları geri yükle</string>
+    <string name="cards_size_small">Küçük boyut</string>
+    <string name="cards_size_wide">Geniş boyut</string>
+    <string name="cards_size_large">Büyük boyut</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
     <string name="dock_your_cities_cd">Şehirleriniz</string>
 
     <string name="footer_report_issue_title">Sorun bildir</string>
     <string name="footer_report_issue_body">Uygulamada bir sorun mu var? GitHub sayfamızda bildirerek Spark’ı geliştirmemize yardımcı olabilirsiniz.</string>
+    <string name="footer_arrange_cards">Kartları Düzenle</string>
     <string name="footer_open_in_maps">Haritalar’da aç</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Hava durumu:\u0020</string>
@@ -378,9 +385,21 @@
     <string name="card_pressure_trend_cd">Basınç %1$s, %2$s</string>
 
     <string name="card_wave_height">DALGA YÜKSEKLİĞİ</string>
+    <string name="waves_switch">Deniz kıyısında göster</string>
+    <string name="waves_place_off">Tüm şehirlerde kapalı.</string>
+    <string name="waves_place_inland">Bu şehrin yakınında deniz yok. Kart kıyıda görünür.</string>
+    <string name="waves_place_no_reading">Şu anda dalga yüksekliği yok. Kart kendiliğinden geri gelir.</string>
     <string name="card_wind_map_title">RÜZGÂR HARİTASI</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">En yüksek</string>
+    <string name="card_figure_lowest">En düşük</string>
+    <string name="card_figure_gust">En sert hamle</string>
+    <string name="card_figure_last_24h">Son 24 saat</string>
+    <string name="card_figure_next_24h">Sonraki 24 saat</string>
+    <string name="card_figure_chance_today">Bugün olasılık</string>
+    <string name="card_figure_protection">Cildi koru</string>
+    <string name="card_figure_protection_none">gerekmez</string>
     <string name="note_not_saved">Kaydedilmiş tahminde yok.</string>
     <string name="note_feels_wind_colder">Rüzgâr daha soğuk hissettiriyor.</string>
     <string name="note_feels_colder">Olduğundan soğuk hissediliyor.</string>

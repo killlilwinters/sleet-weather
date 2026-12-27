@@ -39,6 +39,8 @@ internal fun millisUntilRefresh(place: SavedLocation, stored: WeatherSnapshot?, 
         stored.location.isAwayFrom(place) -> 0L
         // Saved by a version that kept a single day of hours, without the figures of each
         stored.hourly.firstOrNull()?.wmoCode == null -> 0L
+        // Saved before the hours had a felt temperature. Only if the server gives one at all, or this would never end
+        stored.current.feelsLikeC != null && stored.hourly.none { it.feelsLikeC != null } -> 0L
         else -> {
             val age = nowMs - stored.fetchedAtEpochMs
             // A negative age means the clock was set back, and then nobody knows how old it is

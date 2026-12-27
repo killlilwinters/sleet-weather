@@ -285,10 +285,17 @@
 
     <string name="dock_weather_map_cd">Laikapstākļu karte</string>
     <string name="dock_pages_cd">%1$d. pilsēta no %2$d, %3$s. Mana vieta un atjaunināšana</string>
+    <string name="cards_restore_cd">Atjaunot standarta kartītes</string>
+    <string name="cards_size_small">Mazs izmērs</string>
+    <string name="cards_size_wide">Plats izmērs</string>
+    <string name="cards_size_large">Liels izmērs</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d no %3$d</string>
     <string name="dock_your_cities_cd">Jūsu pilsētas</string>
 
     <string name="footer_report_issue_title">Ziņot par problēmu</string>
     <string name="footer_report_issue_body">Vai lietotnē kaut kas nedarbojas? Pastāstiet par to mūsu GitHub lapā un palīdziet uzlabot Spark.</string>
+    <string name="footer_arrange_cards">Kārtot kartītes</string>
     <string name="footer_open_in_maps">Atvērt kartēs</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Laikapstākļi:\u0020</string>
@@ -379,9 +386,21 @@
     <string name="card_pressure_trend_cd">Spiediens %1$s, %2$s</string>
 
     <string name="card_wave_height">VIĻŅU AUGSTUMS</string>
+    <string name="waves_switch">Rādīt pie jūras</string>
+    <string name="waves_place_off">Izslēgts visās pilsētās.</string>
+    <string name="waves_place_inland">Šīs pilsētas tuvumā nav jūras. Kartīte parādās piekrastē.</string>
+    <string name="waves_place_no_reading">Pašlaik nav viļņu augstuma. Kartīte atgriezīsies pati.</string>
     <string name="card_wind_map_title">VĒJA KARTE</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Augstākais</string>
+    <string name="card_figure_lowest">Zemākais</string>
+    <string name="card_figure_gust">Stiprākā brāzma</string>
+    <string name="card_figure_last_24h">Pēdējās 24 h</string>
+    <string name="card_figure_next_24h">Nākamās 24 h</string>
+    <string name="card_figure_chance_today">Iespēja šodien</string>
+    <string name="card_figure_protection">Ādas aizsardzība</string>
+    <string name="card_figure_protection_none">nav vajadzīga</string>
     <string name="note_not_saved">Nav saglabātajā prognozē.</string>
     <string name="note_feels_wind_colder">Vēja dēļ šķiet aukstāks.</string>
     <string name="note_feels_colder">Šķiet aukstāks, nekā ir.</string>

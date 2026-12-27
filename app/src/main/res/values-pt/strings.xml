@@ -285,10 +285,17 @@
 
     <string name="dock_weather_map_cd">Mapa do tempo</string>
     <string name="dock_pages_cd">Cidade %1$d de %2$d, %3$s. O meu local e atualizar</string>
+    <string name="cards_restore_cd">Restaurar os cartões padrão</string>
+    <string name="cards_size_small">Tamanho pequeno</string>
+    <string name="cards_size_wide">Tamanho largo</string>
+    <string name="cards_size_large">Tamanho grande</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d de %3$d</string>
     <string name="dock_your_cities_cd">As suas cidades</string>
 
     <string name="footer_report_issue_title">Comunicar um problema</string>
     <string name="footer_report_issue_body">Algo não funciona na app? Pode comunicar o problema no nosso GitHub e ajudar a melhorar o Spark.</string>
+    <string name="footer_arrange_cards">Organizar cartões</string>
     <string name="footer_open_in_maps">Abrir no mapa</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Dados do tempo:\u0020</string>
@@ -379,9 +386,21 @@
     <string name="card_pressure_trend_cd">Pressão %1$s, %2$s</string>
 
     <string name="card_wave_height">ALTURA DAS ONDAS</string>
+    <string name="waves_switch">Mostrar perto do mar</string>
+    <string name="waves_place_off">Desativado em todas as cidades.</string>
+    <string name="waves_place_inland">Não há mar perto desta cidade. O cartão aparece no litoral.</string>
+    <string name="waves_place_no_reading">Sem altura das ondas agora. O cartão volta sozinho.</string>
     <string name="card_wind_map_title">MAPA DO VENTO</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Máximo</string>
+    <string name="card_figure_lowest">Mínimo</string>
+    <string name="card_figure_gust">Rajada máx.</string>
+    <string name="card_figure_last_24h">Últimas 24 h</string>
+    <string name="card_figure_next_24h">Próximas 24 h</string>
+    <string name="card_figure_chance_today">Chance hoje</string>
+    <string name="card_figure_protection">Proteger a pele</string>
+    <string name="card_figure_protection_none">desnecessário</string>
     <string name="note_not_saved">Sem dados guardados.</string>
     <string name="note_feels_wind_colder">O vento faz sentir mais frio.</string>
     <string name="note_feels_colder">Parece estar mais frio do que está.</string>

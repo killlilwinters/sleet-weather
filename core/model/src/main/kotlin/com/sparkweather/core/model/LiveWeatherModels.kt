@@ -242,6 +242,8 @@ data class AppPreferences(
     val frozenGlass: Boolean = true,
     /** Rain and snow lean with the phone, and land on the glass once the screen faces the ground. */
     val gravityEffects: Boolean = true,
+    /** Order and sizes of the cards on every city's page. */
+    val cardLayout: CardLayout = CardLayout(),
     /** Rain, snow and fog stand around the viewer, and the phone looks into them. Only with [gravityEffects]. */
     val compassEffects: Boolean = false
 )

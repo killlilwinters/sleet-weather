@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -76,7 +77,7 @@ val LocalCardPinLine = staticCompositionLocalOf<CardPinLine?> { null }
  * layer and draw lambdas.
  */
 @Stable
-class CardPinState internal constructor(private val line: CardPinLine?) {
+class CardPinState internal constructor(private val line: CardPinLine?, internal val frame: GlassCardFrame? = null) {
     private var contentTop by mutableFloatStateOf(0f)
     private var heightPx by mutableFloatStateOf(0f)
     internal var headerHeightPx by mutableFloatStateOf(0f)
@@ -98,6 +99,12 @@ class CardPinState internal constructor(private val line: CardPinLine?) {
         contentTop = content.localPositionOf(coordinates, Offset.Zero).y
         heightPx = coordinates.size.height.toFloat()
     }
+
+    /** The same for a card that moves by itself. */
+    internal fun place(topInPage: Float, height: Float) {
+        contentTop = topInPage
+        heightPx = height
+    }
 }
 
 internal val LocalCardPin = staticCompositionLocalOf<CardPinState?> { null }
@@ -113,11 +120,20 @@ private val HeaderPadding = 32.dp
 
 /** A rounded rectangle whose top has been moved down to [top]. */
 private data class CutShape(val top: Float, val radius: Dp) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val bottom = size.height.coerceAtLeast(top)
-        val r = with(density) { radius.toPx() }.coerceAtMost(minOf(size.width, bottom - top) / 2f)
-        return Outline.Rounded(RoundRect(0f, top, size.width, bottom, CornerRadius(r)))
-    }
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        cardOutline(size, top, with(density) { radius.toPx() })
+}
+
+/** The same for a card that is drawn with another size than it was laid out with. */
+private data class LiveShape(val top: Float, val radiusPx: Float, val width: Float, val height: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        cardOutline(Size(width, height), top, radiusPx)
+}
+
+private fun cardOutline(size: Size, top: Float, radiusPx: Float): Outline {
+    val bottom = size.height.coerceAtLeast(top)
+    val r = radiusPx.coerceAtMost(minOf(size.width, bottom - top) / 2f)
+    return Outline.Rounded(RoundRect(0f, top, size.width, bottom, CornerRadius(r)))
 }
 
 /**
@@ -128,7 +144,12 @@ internal fun Modifier.cutAtPinLine(pin: CardPinState, cornerRadius: Dp): Modifie
     val whole = RoundedCornerShape(cornerRadius)
     return graphicsLayer {
         val cut = pin.cut
-        shape = if (cut > 0f) CutShape(cut, cornerRadius) else whole
+        val live = pin.frame?.takeIf { it.isLive }
+        shape = when {
+            live != null -> LiveShape(cut, live.radiusOr(cornerRadius.toPx()), live.widthPx, live.heightPx)
+            cut > 0f -> CutShape(cut, cornerRadius)
+            else -> whole
+        }
         clip = true
         alpha = pin.alpha(pin.headerPadding.toPx())
     }
@@ -138,8 +159,16 @@ internal fun Modifier.cutAtPinLine(pin: CardPinState, cornerRadius: Dp): Modifie
 @Composable
 fun Modifier.cutUnderPinnedHeader(cornerRadius: Dp): Modifier {
     val line = LocalCardPinLine.current ?: return this
-    val pin = remember(line) { CardPinState(line) }
-    return onGloballyPositioned(pin::place).cutAtPinLine(pin, cornerRadius)
+    val frame = LocalGlassCardFrame.current
+    val pin = remember(line, frame) { CardPinState(line, frame) }
+    if (frame != null) {
+        DisposableEffect(frame, pin) {
+            val follower = { _: Offset, topInPage: Float, size: Size -> pin.place(topInPage, size.height) }
+            frame.follow(follower)
+            onDispose { frame.unfollow(follower) }
+        }
+    }
+    return onGloballyPositioned { if (frame?.isLive != true) pin.place(it) }.cutAtPinLine(pin, cornerRadius)
 }
 
 /** Keeps a card's header row below the pin line while the card scrolls under it. */
@@ -147,7 +176,10 @@ fun Modifier.cutUnderPinnedHeader(cornerRadius: Dp): Modifier {
 private fun Modifier.pinnedCardHeader(): Modifier {
     val pin = LocalCardPin.current ?: return this
     return onSizeChanged { pin.headerHeightPx = it.height.toFloat() }
-        .graphicsLayer { translationY = pin.headerShift(pin.headerPadding.toPx()) }
+        .graphicsLayer {
+            translationX = pin.frame?.contentX ?: 0f
+            translationY = pin.headerShift(pin.headerPadding.toPx()) + (pin.frame?.contentY ?: 0f)
+        }
 }
 
 /** Cuts the rest of the card at the bottom of its pinned header. */
@@ -156,15 +188,21 @@ private fun Modifier.belowPinnedCardHeader(): Modifier {
     val pin = LocalCardPin.current ?: return this
     return graphicsLayer {
         val shift = pin.headerShift(pin.headerPadding.toPx())
+        translationX = pin.frame?.contentX ?: 0f
+        translationY = pin.frame?.contentY ?: 0f
         clip = shift > 0f
         shape = if (shift > 0f) BelowShape(shift) else RoundedCornerShape(0.dp)
     }
 }
 
+/** Everything below [top]. What a large card has beside and below the column of a small one is inside too. */
 private data class BelowShape(val top: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        Outline.Rectangle(Rect(0f, top, size.width, size.height.coerceAtLeast(top)))
+        Outline.Rectangle(Rect(0f, top, size.width * WHOLE_CARD, (size.height * WHOLE_CARD).coerceAtLeast(top)))
 }
+
+/** How many times the column of a small card the largest card is, at the most. */
+private const val WHOLE_CARD = 4f
 
 /**
  * The column inside a glass card: [header] stays in view while [body] scrolls under it.

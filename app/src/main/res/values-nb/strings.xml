@@ -284,10 +284,17 @@
 
     <string name="dock_weather_map_cd">Værkart</string>
     <string name="dock_pages_cd">Sted %1$d av %2$d, %3$s. Min posisjon og oppdatering</string>
+    <string name="cards_restore_cd">Gjenopprett standardkortene</string>
+    <string name="cards_size_small">Liten størrelse</string>
+    <string name="cards_size_wide">Bred størrelse</string>
+    <string name="cards_size_large">Stor størrelse</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d av %3$d</string>
     <string name="dock_your_cities_cd">Dine steder</string>
 
     <string name="footer_report_issue_title">Rapporter et problem</string>
     <string name="footer_report_issue_body">Har du problemer med appen? Du kan melde fra på GitHub-siden vår og hjelpe oss med å gjøre Spark bedre.</string>
+    <string name="footer_arrange_cards">Ordne kort</string>
     <string name="footer_open_in_maps">Åpne i Kart</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Værdata fra\u0020</string>
@@ -378,9 +385,21 @@
     <string name="card_pressure_trend_cd">Lufttrykk %1$s, %2$s</string>
 
     <string name="card_wave_height">BØLGEHØYDE</string>
+    <string name="waves_switch">Vis ved havet</string>
+    <string name="waves_place_off">Slått av i alle byer.</string>
+    <string name="waves_place_inland">Ikke noe hav nær denne byen. Kortet vises ved kysten.</string>
+    <string name="waves_place_no_reading">Ingen bølgehøyde akkurat nå. Kortet kommer tilbake av seg selv.</string>
     <string name="card_wind_map_title">VINDKART</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Høyeste</string>
+    <string name="card_figure_lowest">Laveste</string>
+    <string name="card_figure_gust">Sterkeste kast</string>
+    <string name="card_figure_last_24h">Siste 24 t</string>
+    <string name="card_figure_next_24h">Neste 24 t</string>
+    <string name="card_figure_chance_today">Sjanse i dag</string>
+    <string name="card_figure_protection">Beskytt huden</string>
+    <string name="card_figure_protection_none">ikke nødvendig</string>
     <string name="note_not_saved">Ikke i det lagrede varselet.</string>
     <string name="note_feels_wind_colder">Vinden gjør at det føles kaldere.</string>
     <string name="note_feels_colder">Det føles kaldere enn det er.</string>

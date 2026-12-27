@@ -1,12 +1,10 @@
 package com.sparkweather.app
 
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,14 +22,19 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sparkweather.app.cards.CardFigure
+import com.sparkweather.app.cards.NextHours
+import com.sparkweather.app.cards.SquareCardColumn
+import com.sparkweather.app.cards.hourFaces
+import com.sparkweather.app.cards.spanFigures
 import com.sparkweather.app.detail.NO_VALUE
+import com.sparkweather.app.detail.UnitFormat
 import com.sparkweather.core.designsystem.PixelTheme
 import com.sparkweather.core.designsystem.PixelWeatherPalette
 import com.sparkweather.core.model.CurrentWeatherMetrics
 import com.sparkweather.core.model.WindUnit
 import com.sparkweather.core.shaders.FinePixels
 import com.sparkweather.core.shaders.LocalGlassBackdrop
-import com.sparkweather.core.shaders.PinnedCardColumn
 import com.sparkweather.core.shaders.PixelLiquidGlassCard
 import com.sparkweather.core.shaders.cellUpTo
 import kotlin.math.PI
@@ -82,6 +85,8 @@ internal object WindCompass {
 internal fun WindBentoCard(
     metrics: CurrentWeatherMetrics,
     windUnit: WindUnit,
+    units: UnitFormat,
+    hours: Lazy<NextHours>,
     modifier: Modifier = Modifier
 ) {
     val typo = PixelTheme.typography
@@ -107,19 +112,18 @@ internal fun WindBentoCard(
     PixelLiquidGlassCard(
         cornerRadius = 28.dp,
         modifier = modifier
-            .aspectRatio(1f)
             .semantics(mergeDescendants = true) {
                 contentDescription = spoken
             }
     ) {
-        PinnedCardColumn(
-            header = { BentoHeader(iconType = "wind", title = stringResource(R.string.card_wind_title)) },
-            modifier = Modifier
-                .fillMaxSize()
-                // The title at the height of the cards beside it; the compass hangs from the lower edge
-                .padding(start = CardPadding, top = MetricCardStyle.Top, end = CardPadding, bottom = MetricCardStyle.Bottom),
-            fillBody = true,
-            headerPadding = MetricCardStyle.FoldedPadding
+        SquareCardColumn(
+            // The title at the height of the cards beside it; the compass hangs from the lower edge
+            padding = PaddingValues(start = CardPadding, top = MetricCardStyle.Top, end = CardPadding, bottom = MetricCardStyle.Bottom),
+            headerPadding = MetricCardStyle.FoldedPadding,
+            faces = hourFaces(hours, NextHours::windChart) { next ->
+                spanFigures(next.wind, units::speed) + CardFigure(stringResource(R.string.card_figure_gust), units.speed(next.gusts?.high))
+            },
+            header = { BentoHeader(iconType = "wind", title = stringResource(R.string.card_wind_title)) }
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 val card = maxWidth + CardPadding * 2

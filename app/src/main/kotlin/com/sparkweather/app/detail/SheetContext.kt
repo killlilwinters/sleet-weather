@@ -89,11 +89,7 @@ internal class SheetContext(
         }
     }
 
-    fun hourTick(hour: Int): String = if (is24Hour) {
-        String.format(Locale.US, "%02d", hour)
-    } else {
-        DetailSummaries.twelveHour(hour).replace(" ", "")
-    }
+    fun hourTick(hour: Int): String = hourTick(hour, is24Hour)
 
     fun xTicks(day: DetailDay): List<ChartTick> = buildList {
         var previous = -1
@@ -109,6 +105,10 @@ internal class SheetContext(
     fun clock(epochSec: Long): String =
         Instant.ofEpochSecond(epochSec).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm", Locale.US))
 }
+
+/** An hour of the day under a chart: "06" or "6AM". */
+internal fun hourTick(hour: Int, is24Hour: Boolean): String =
+    if (is24Hour) String.format(Locale.US, "%02d", hour) else DetailSummaries.twelveHour(hour).replace(" ", "")
 
 internal class Headline(
     val value: String,

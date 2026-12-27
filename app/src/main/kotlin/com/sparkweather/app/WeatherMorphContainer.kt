@@ -155,7 +155,10 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
         settle(toCard = false, initialVelocity = 0f, spec = FlightSpring)
     }
 
-    fun canBeginPinch(): Boolean = !isShowingLocations && morphT < 0.35f
+    /** True while cards are arranged: two fingers then do nothing. */
+    var isHeld = false
+
+    fun canBeginPinch(): Boolean = !isShowingLocations && morphT < 0.35f && !isHeld
 
     fun beginPinch(cityId: String, uptimeMillis: Long) {
         settleToken++

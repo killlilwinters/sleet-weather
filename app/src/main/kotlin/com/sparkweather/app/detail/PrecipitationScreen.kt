@@ -27,7 +27,7 @@ private const val HEAVY_TOP_MM = 20f
 internal val PercentAxisWidth = 46.dp
 
 /** Maps mm per hour onto three equal bands, so drizzle is still visible beside a downpour. */
-private fun intensityHeight(mm: Float): Float = when {
+internal fun intensityHeight(mm: Float): Float = when {
     mm <= 0f -> 0f
     mm <= LIGHT_LIMIT_MM -> mm / LIGHT_LIMIT_MM
     mm <= MODERATE_LIMIT_MM -> 1f + (mm - LIGHT_LIMIT_MM) / (MODERATE_LIMIT_MM - LIGHT_LIMIT_MM)

@@ -174,6 +174,7 @@ private fun WeatherSnapshot.forecastCurrent(index: Int, astronomy: AstronomyInfo
     return unknownCurrent(astronomy).copy(
         tempC = hour.tempC,
         tempExactC = hour.tempExactC,
+        feelsLikeC = hour.feelsLikeC?.roundToInt(),
         wmoCode = hour.wmoCode,
         // Without a code only the icon is known, so it names the weather
         conditionLabel = if (hour.wmoCode != null) mapped.label else hour.icon.forDaylight(isDay).label,
@@ -188,6 +189,7 @@ private fun WeatherSnapshot.forecastCurrent(index: Int, astronomy: AstronomyInfo
         uvIndex = hour.uvIndex,
         uvCategory = hour.uvIndex?.let(WmoCodeMapper::uvCategory),
         humidityPct = hour.humidityPct,
+        visibilityKm = hour.visibilityKm,
         pressureHpa = hour.pressureHpa?.roundToInt(),
         pressureTrend = trend
     )

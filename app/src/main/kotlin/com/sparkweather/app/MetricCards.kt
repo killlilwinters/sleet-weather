@@ -3,8 +3,8 @@ package com.sparkweather.app
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,22 +35,26 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sparkweather.app.cards.CardFace
+import com.sparkweather.app.cards.CardFigure
+import com.sparkweather.app.cards.NextHours
+import com.sparkweather.app.cards.SquareCardColumn
+import com.sparkweather.app.cards.highest
+import com.sparkweather.app.cards.hourFaces
+import com.sparkweather.app.cards.hourLabel
+import com.sparkweather.app.cards.lowest
+import com.sparkweather.app.cards.spanFigures
 import com.sparkweather.app.detail.NO_VALUE
 import com.sparkweather.app.detail.UnitFormat
 import com.sparkweather.app.detail.withSmallPeriod
-import com.sparkweather.core.data.WmoCodeMapper
 import com.sparkweather.core.designsystem.PixelTheme
 import com.sparkweather.core.designsystem.PixelWeatherPalette
 import com.sparkweather.core.model.AstronomyInfo
 import com.sparkweather.core.model.CurrentWeatherMetrics
 import com.sparkweather.core.model.SunEvent
-import com.sparkweather.core.shaders.LocalGlassBackdrop
-import com.sparkweather.core.shaders.PinnedCardColumn
 import com.sparkweather.core.shaders.PixelLiquidGlassCard
-import com.sparkweather.core.shaders.PixelMoon3D
 import java.time.Instant
 import java.time.ZoneId
-import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -64,6 +67,7 @@ internal object MetricCardStyle {
     val Side = 16.dp
     val Top = 8.dp
     val Bottom = 12.dp
+    val Padding = PaddingValues(top = Top, bottom = Bottom)
 
     /** Around the title of a card that has folded under the page's header, where 36 dp are left of it. */
     val FoldedPadding = 18.dp
@@ -137,31 +141,33 @@ internal fun Modifier.snug(style: TextStyle): Modifier {
     }
 }
 
-/** A square glass card with a [title]; [body] reaches the card's sides and pads itself. */
+/**
+ * A square glass card with a [title]; [body] reaches the card's sides and pads itself. [faces] is what
+ * there is to see besides when the card is larger.
+ */
 @Composable
 internal fun MetricCard(
     icon: String,
     title: String,
     modifier: Modifier,
+    faces: List<CardFace> = emptyList(),
     body: @Composable ColumnScope.() -> Unit
 ) {
-    PixelLiquidGlassCard(cornerRadius = 28.dp, modifier = modifier.aspectRatio(1f)) {
-        PinnedCardColumn(
+    PixelLiquidGlassCard(cornerRadius = 28.dp, modifier = modifier) {
+        SquareCardColumn(
+            padding = MetricCardStyle.Padding,
+            headerPadding = MetricCardStyle.FoldedPadding,
+            faces = faces,
             header = {
                 Box(Modifier.padding(horizontal = MetricCardStyle.Side)) { BentoHeader(iconType = icon, title = title) }
             },
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = MetricCardStyle.Top, bottom = MetricCardStyle.Bottom),
-            fillBody = true,
-            headerPadding = MetricCardStyle.FoldedPadding,
             body = body
         )
     }
 }
 
 @Composable
-private fun CardNumber(text: AnnotatedString) {
+internal fun CardNumber(text: AnnotatedString) {
     Spacer(Modifier.height(MetricCardStyle.gap(10.dp)))
     Text(text = text, style = MetricText.number, maxLines = 1, softWrap = false, modifier = MetricCardStyle.Inset.snug(MetricText.number))
 }
@@ -170,7 +176,7 @@ private fun CardNumber(text: AnnotatedString) {
 internal fun CardNumber(text: String) = CardNumber(AnnotatedString(text))
 
 @Composable
-private fun CardNote(text: String, maxLines: Int = 2) =
+internal fun CardNote(text: String, maxLines: Int = 2) =
     BoxWithConstraints(MetricCardStyle.Inset) {
         Text(
             text = text,
@@ -183,7 +189,7 @@ private fun CardNote(text: String, maxLines: Int = 2) =
 
 /** "Sunset: 9:01 PM" on one line, whose time must never be cut off. */
 @Composable
-private fun EventNote(text: String, modifier: Modifier = Modifier, textAlign: TextAlign = TextAlign.Start) =
+internal fun EventNote(text: String, modifier: Modifier = Modifier, textAlign: TextAlign = TextAlign.Start) =
     BoxWithConstraints(MetricCardStyle.Inset.then(modifier)) {
         Text(
             text = withSmallPeriod(text),
@@ -196,11 +202,17 @@ private fun EventNote(text: String, modifier: Modifier = Modifier, textAlign: Te
     }
 
 @Composable
-internal fun FeelsLikeBentoCard(metrics: CurrentWeatherMetrics, units: UnitFormat, modifier: Modifier = Modifier) {
+internal fun FeelsLikeBentoCard(
+    metrics: CurrentWeatherMetrics,
+    units: UnitFormat,
+    hours: Lazy<NextHours>,
+    modifier: Modifier = Modifier
+) {
     val strings = rememberAppStrings()
     val feels = metrics.feelsLikeC?.toFloat()
     val actual = metrics.tempC?.toFloat()
-    MetricCard(icon = "thermo", title = stringResource(R.string.card_feels_like_title), modifier = modifier) {
+    val faces = hourFaces(hours, NextHours::feltChart) { next -> spanFigures(next.felt, units::temp) }
+    MetricCard(icon = "thermo", title = stringResource(R.string.card_feels_like_title), modifier = modifier, faces = faces) {
         CardNumber(units.temp(feels))
         Text(
             text = stringResource(R.string.card_feels_like_actual, units.temp(actual)),
@@ -281,10 +293,32 @@ private const val FeltColder = 0xFF51C0F6.toInt()
 private const val FeltWarmer = 0xFFD9702E.toInt()
 
 @Composable
-internal fun UvIndexBentoCard(metrics: CurrentWeatherMetrics, modifier: Modifier = Modifier) {
+internal fun UvIndexBentoCard(
+    metrics: CurrentWeatherMetrics,
+    /** Tomorrow's highest. */
+    tomorrow: Float?,
+    zone: ZoneId,
+    hours: Lazy<NextHours>,
+    modifier: Modifier = Modifier
+) {
     val strings = rememberAppStrings()
+    val is24Hour = rememberIs24Hour()
     val uv = metrics.uvIndex?.roundToInt()
-    MetricCard(icon = "uv", title = stringResource(R.string.card_uv_title), modifier = modifier) {
+    val faces = hourFaces(hours, NextHours::uvChart, isAllOfNextHours = false) { next ->
+        val today = listOfNotNull(metrics.uvIndex, metrics.uvMaxToday).maxOrNull()
+        val protection = next.sunProtection?.let { (from, to) ->
+            stringResource(R.string.visibility_range_value, hourLabel(from, zone, is24Hour), hourLabel(to, zone, is24Hour))
+        }
+        listOf(
+            CardFigure(stringResource(R.string.today), today?.roundToInt()?.toString() ?: NO_VALUE),
+            CardFigure(stringResource(R.string.tomorrow), tomorrow?.roundToInt()?.toString() ?: NO_VALUE),
+            CardFigure(
+                stringResource(R.string.card_figure_protection),
+                protection ?: stringResource(R.string.card_figure_protection_none)
+            )
+        )
+    }
+    MetricCard(icon = "uv", title = stringResource(R.string.card_uv_title), modifier = modifier, faces = faces) {
         CardNumber(uv?.toString() ?: NO_VALUE)
         val category = uv?.let { stringResource(uvCategoryRes(it)) }.orEmpty()
         Text(text = category, style = MetricText.second, maxLines = 1, modifier = MetricCardStyle.Inset.snug(MetricText.second))
@@ -315,11 +349,23 @@ internal fun SpectrumBar(fraction: Float?, colors: List<Color>, modifier: Modifi
 internal fun PrecipitationBentoCard(
     todayMm: Float?,
     tomorrowMm: Float?,
+    /** Of the last 24 hours. */
+    lastMm: Float?,
+    todaysChancePct: Int?,
     units: UnitFormat,
+    hours: Lazy<NextHours>,
     modifier: Modifier = Modifier
 ) {
     val strings = rememberAppStrings()
-    MetricCard(icon = "drop", title = stringResource(R.string.card_precip_title), modifier = modifier) {
+    // Its figures are of other hours too, so they carry their own names
+    val faces = hourFaces(hours, NextHours::precipChart, isAllOfNextHours = false) { next ->
+        listOf(
+            CardFigure(stringResource(R.string.card_figure_last_24h), units.precipAmount(lastMm)),
+            CardFigure(stringResource(R.string.card_figure_next_24h), units.precipAmount(next.precipMm)),
+            CardFigure(stringResource(R.string.card_figure_chance_today), todaysChancePct?.let(strings::percent) ?: NO_VALUE)
+        )
+    }
+    MetricCard(icon = "drop", title = stringResource(R.string.card_precip_title), modifier = modifier, faces = faces) {
         CardNumber(units.precipAmount(todayMm))
         Text(text = stringResource(R.string.today), style = MetricText.second, maxLines = 1, modifier = MetricCardStyle.Inset.snug(MetricText.second))
         Spacer(Modifier.weight(1f))
@@ -328,9 +374,17 @@ internal fun PrecipitationBentoCard(
 }
 
 @Composable
-internal fun HumidityBentoCard(metrics: CurrentWeatherMetrics, units: UnitFormat, modifier: Modifier = Modifier) {
+internal fun HumidityBentoCard(
+    metrics: CurrentWeatherMetrics,
+    units: UnitFormat,
+    hours: Lazy<NextHours>,
+    modifier: Modifier = Modifier
+) {
     val strings = rememberAppStrings()
-    MetricCard(icon = "humidity", title = stringResource(R.string.card_humidity_title), modifier = modifier) {
+    val faces = hourFaces(hours, NextHours::humidityChart) { next ->
+        spanFigures(next.humidity) { it?.let { pct -> strings.percent(pct.roundToInt()) } ?: NO_VALUE }
+    }
+    MetricCard(icon = "humidity", title = stringResource(R.string.card_humidity_title), modifier = modifier, faces = faces) {
         CardNumber(metrics.humidityPct?.let(strings::percent) ?: NO_VALUE)
         Spacer(Modifier.weight(1f))
         CardNote(MetricNotes.dewPoint(metrics.dewPointC, units, strings))
@@ -338,43 +392,18 @@ internal fun HumidityBentoCard(metrics: CurrentWeatherMetrics, units: UnitFormat
 }
 
 @Composable
-internal fun VisibilityBentoCard(metrics: CurrentWeatherMetrics, units: UnitFormat, modifier: Modifier = Modifier) {
-    val strings = rememberAppStrings()
-    MetricCard(icon = "visibility", title = stringResource(R.string.card_visibility_title), modifier = modifier) {
-        CardNumber(units.distanceText(metrics.visibilityKm))
-        Spacer(Modifier.weight(1f))
-        CardNote(MetricNotes.visibility(metrics.visibilityKm, strings), maxLines = 4)
-    }
-}
-
-@Composable
-internal fun MoonPhaseBentoCard(
-    astronomy: AstronomyInfo,
-    timezoneId: String,
-    isSouthernHemisphere: Boolean,
+internal fun VisibilityBentoCard(
+    metrics: CurrentWeatherMetrics,
+    units: UnitFormat,
+    hours: Lazy<NextHours>,
     modifier: Modifier = Modifier
 ) {
     val strings = rememberAppStrings()
-    val px = LocalGlassBackdrop.current?.pixelSizePx ?: 2f
-    val is24Hour = rememberIs24Hour()
-    MetricCard(
-        icon = "moon",
-        title = strings.displayMoonPhase(astronomy.moonPhaseName).uppercase(strings.locale),
-        modifier = modifier
-    ) {
-        PixelMoon3D(
-            phase = astronomy.moonPhase,
-            pixelSizePx = px,
-            rollRad = astronomy.moonTiltRad,
-            isSouthernHemisphere = isSouthernHemisphere,
-            showAtmosphereGlow = true,
-            modifier = MetricCardStyle.Inset.fillMaxWidth().weight(1f)
-        )
-        EventNote(
-            moonEventText(astronomy, zoneOf(timezoneId), is24Hour, strings),
-            Modifier.fillMaxWidth(),
-            TextAlign.Center
-        )
+    val faces = hourFaces(hours, NextHours::visibilityChart) { next -> spanFigures(next.visibility, units::distanceText) }
+    MetricCard(icon = "visibility", title = stringResource(R.string.card_visibility_title), modifier = modifier, faces = faces) {
+        CardNumber(units.distanceText(metrics.visibilityKm))
+        Spacer(Modifier.weight(1f))
+        CardNote(MetricNotes.visibility(metrics.visibilityKm, strings), maxLines = 4)
     }
 }
 
@@ -383,31 +412,6 @@ internal fun moonEventText(astronomy: AstronomyInfo, zone: ZoneId, is24Hour: Boo
     val at = astronomy.nextMoonEventEpochSec ?: return ""
     val res = if (astronomy.nextMoonEventIsSet) R.string.card_moon_set_note else R.string.card_moon_rise_note
     return strings.get(res, clockLabel(at, zone, is24Hour))
-}
-
-@Composable
-internal fun SunPathBentoCard(
-    astronomy: AstronomyInfo,
-    events: List<SunEvent>,
-    timezoneId: String,
-    modifier: Modifier = Modifier
-) {
-    val strings = rememberAppStrings()
-    val is24Hour = rememberIs24Hour()
-    val epochMinute by rememberEpochMinute()
-    val card = remember(astronomy, events, timezoneId, epochMinute, is24Hour, strings) {
-        SunCard.of(astronomy, events, zoneOf(timezoneId), epochMinute * 60, is24Hour, strings)
-    }
-    MetricCard(
-        icon = if (card.isUp) "sunset" else "sunrise",
-        title = stringResource(if (card.isUp) R.string.card_sunset_title else R.string.card_sunrise_title),
-        modifier = modifier
-    ) {
-        CardNumber(withSmallPeriod(card.time))
-        // From edge to edge of the card
-        CellPicture(Modifier.fillMaxWidth().weight(1f), card) { sunPath(card) }
-        EventNote(card.note)
-    }
 }
 
 /**

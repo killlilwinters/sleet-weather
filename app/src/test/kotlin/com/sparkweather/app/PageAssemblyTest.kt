@@ -1,13 +1,20 @@
 package com.sparkweather.app
 
+import com.sparkweather.app.cards.inOrder
+import com.sparkweather.app.cards.inRows
+import com.sparkweather.core.model.AirQualityInfo
+import com.sparkweather.core.model.CardLayout
 import com.sparkweather.core.model.DefaultLocations
 import com.sparkweather.core.model.ForecastTab
+import com.sparkweather.core.model.PageCard
+import com.sparkweather.core.model.SizedCard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.random.Random
 
 class PageAssemblyTest {
     private val conditions = PageContent(
@@ -15,13 +22,15 @@ class PageAssemblyTest {
         snapshot = DefaultLocations.fallbackSnapshot(DefaultLocations.tokyo),
         demoOverride = null,
         forecastTab = ForecastTab.CONDITIONS,
-        note = null
+        note = null,
+        windowHeightDp = 785f
     )
+    private val plan = conditions.plan
     private val wind = conditions.copy(forecastTab = ForecastTab.WIND)
 
     private fun page(isInView: Boolean = false) = PageAssembly(startsInView = isInView, first = conditions) { isInView }
 
-    private fun PageAssembly.finish() = apply { repeat(CityPagePart.COUNT) { advance() } }
+    private fun PageAssembly.finish() = apply { repeat(plan.size) { advance() } }
 
     @Test
     fun aPageOutOfSightGrowsByOnePartATurn() {
@@ -30,19 +39,19 @@ class PageAssemblyTest {
         page.advance()
         assertEquals(1, page.parts { false })
         page.finish()
-        assertEquals(CityPagePart.COUNT, page.parts { false })
+        assertEquals(PageAssembly.COMPLETE, page.parts { false })
         assertFalse(page.hasWork)
     }
 
     @Test
     fun aPageInViewIsNeverShorterThanTheScreen() {
-        assertEquals(CityPagePart.FILL_SCREEN, page(isInView = true).parts { false })
+        assertEquals(plan.fillsScreen, page(isInView = true).parts { false })
         var isInView = false
         val early = PageAssembly(startsInView = false, first = conditions) { isInView }
         isInView = true
-        assertEquals(CityPagePart.FILL_SCREEN, early.parts { false })
+        assertEquals(plan.fillsScreen, early.parts { false })
         // Scrolled down, it may show any part
-        assertEquals(CityPagePart.COUNT, early.parts { true })
+        assertEquals(PageAssembly.COMPLETE, early.parts { true })
     }
 
     @Test
@@ -70,7 +79,7 @@ class PageAssemblyTest {
     fun aSwipeWaitsOnlyForANeighbourThatCannotFillTheScreen() {
         val neighbour = page()
         val pages = mapOf(0 to page(), 2 to page(isInView = true), 3 to neighbour)
-        repeat(CityPagePart.FILL_SCREEN) {
+        repeat(plan.fillsScreen) {
             assertSame(neighbour, PageAssemblies.nextPage(pages, current = 2, isScrolling = true))
             neighbour.advance()
         }
@@ -81,7 +90,7 @@ class PageAssemblyTest {
     fun aPageFurtherAwayIsBuiltOnlyAsFarAsAFlingShowsIt() {
         val far = page()
         val pages = mapOf(0 to page(isInView = true).finish(), 1 to page().finish(), 2 to far)
-        repeat(CityPagePart.FILL_SCREEN) {
+        repeat(plan.fillsScreen) {
             assertSame(far, PageAssemblies.nextPage(pages, current = 0, isScrolling = false))
             far.advance()
         }
@@ -104,6 +113,62 @@ class PageAssemblyTest {
         for (height in listOf(480f, 640f, 785f, 914f, 1280f)) {
             val top = height * HeroGeometry.CardTop + 131f
             assertTrue(top + FirstPicture.days(height) * 50f >= height)
+            assertTrue(height * HeroGeometry.CardTop + FirstPicture.days(height, isFirst = true) * 50f >= height)
         }
+    }
+
+    private fun plan(cards: List<SizedCard>, height: Float = 785f) = PagePlan(cards.inRows(), height)
+
+    /** Which cards are there with every number of parts, and what is new with each part. */
+    private fun order(plan: PagePlan, cards: List<SizedCard>) =
+        (1..plan.size).map { built -> cards.filter { plan.has(it.card, built) && !plan.has(it.card, built - 1) }.map { it.card } }
+
+    @Test
+    fun theStandardPageIsBuiltAsItAlwaysWas() {
+        val plan = plan(CardLayout.Standard)
+        // The header, the hours and the days at once, what these leave out, and then one row after another
+        assertEquals(3, plan.fillsScreen)
+        assertEquals(
+            listOf(
+                emptyList(), listOf(PageCard.HOURS), listOf(PageCard.DAYS), emptyList(), emptyList(),
+                listOf(PageCard.MAP), listOf(PageCard.WAVES), listOf(PageCard.AIR_QUALITY),
+                listOf(PageCard.FEELS_LIKE, PageCard.WIND), listOf(PageCard.MOON, PageCard.SUN), listOf(PageCard.UV, PageCard.AVERAGES),
+                listOf(PageCard.PRECIPITATION, PageCard.VISIBILITY), listOf(PageCard.HUMIDITY, PageCard.PRESSURE), emptyList()
+            ),
+            order(plan, CardLayout.Standard)
+        )
+        assertFalse(plan.isWhole(PageCard.HOURS, 3))
+        assertTrue(plan.isWhole(PageCard.HOURS, 4))
+        assertFalse(plan.isWhole(PageCard.DAYS, 4))
+        assertTrue(plan.isWhole(PageCard.DAYS, 5))
+        assertFalse(plan.hasFooter(plan.size - 1))
+    }
+
+    @Test
+    fun anyOrderFillsTheScreenFirstAndMissesNothing() {
+        val random = Random(5)
+        repeat(300) {
+            val cards = PageCard.entries.shuffled(random).map { SizedCard(it, it.sizes.random(random)) }.inRows().inOrder()
+            val plan = plan(cards)
+            // Never more than two rows of squares or their like in the first picture of a phone
+            assertTrue(plan.fillsScreen in 2..5)
+            val shown = cards.filter { plan.has(it.card, plan.fillsScreen) }
+            assertEquals(cards.take(shown.size), shown)
+            // Everything is there in the end, and nothing twice
+            assertEquals(cards.map { it.card }, order(plan, cards).flatten())
+            assertTrue(plan.isWhole(PageCard.DAYS, plan.size) && plan.isWhole(PageCard.HOURS, plan.size))
+            // Two cards with charts never in one part
+            assertTrue(order(plan, cards).all { it.size <= 2 })
+        }
+    }
+
+    @Test
+    fun aCardThatComesLaterDoesNotTakeAFinishedPageApart() {
+        val page = page().finish()
+        val snapshot = conditions.snapshot.copy(airQuality = AirQualityInfo(europeanAqi = 30, usAqi = 40, category = "", pm25 = 5f, pm10 = 9f, no2 = 4f, o3 = 60f))
+        page.update(conditions.copy(snapshot = snapshot))
+        page.advance()
+        assertTrue(page.isComplete)
+        assertFalse(page.hasWork)
     }
 }

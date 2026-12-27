@@ -284,10 +284,17 @@
 
     <string name="dock_weather_map_cd">Wetterkarte</string>
     <string name="dock_pages_cd">Stadt %1$d von %2$d, %3$s. Mein Standort und Aktualisieren</string>
+    <string name="cards_restore_cd">Standardkarten wiederherstellen</string>
+    <string name="cards_size_small">Kleine Größe</string>
+    <string name="cards_size_wide">Breite Größe</string>
+    <string name="cards_size_large">Große Größe</string>
+    <string name="cards_spoken_size">%1$s: %2$s</string>
+    <string name="cards_spoken_place">%1$s: %2$d von %3$d</string>
     <string name="dock_your_cities_cd">Deine Städte</string>
 
     <string name="footer_report_issue_title">Problem melden</string>
     <string name="footer_report_issue_body">Klappt etwas in der App nicht? Melde es auf unserem GitHub und hilf mit, Spark besser zu machen.</string>
+    <string name="footer_arrange_cards">Karten anordnen</string>
     <string name="footer_open_in_maps">In Karten öffnen</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
     <string name="footer_credits_prefix">Wetterdaten von\u0020</string>
@@ -378,9 +385,21 @@
     <string name="card_pressure_trend_cd">Luftdruck %1$s, %2$s</string>
 
     <string name="card_wave_height">WELLENHÖHE</string>
+    <string name="waves_switch">Am Meer anzeigen</string>
+    <string name="waves_place_off">In allen Städten ausgeschaltet.</string>
+    <string name="waves_place_inland">Kein Meer in der Nähe dieser Stadt. Die Karte erscheint an der Küste.</string>
+    <string name="waves_place_no_reading">Zurzeit keine Wellenhöhe. Die Karte kommt von selbst wieder.</string>
     <string name="card_wind_map_title">WINDKARTE</string>
 
     <!-- Short sentences at the foot of the square metric cards -->
+    <string name="card_figure_highest">Höchstwert</string>
+    <string name="card_figure_lowest">Tiefstwert</string>
+    <string name="card_figure_gust">Stärkste Böe</string>
+    <string name="card_figure_last_24h">Letzte 24 Std.</string>
+    <string name="card_figure_next_24h">Nächste 24 Std.</string>
+    <string name="card_figure_chance_today">Chance heute</string>
+    <string name="card_figure_protection">Hautschutz</string>
+    <string name="card_figure_protection_none">nicht nötig</string>
     <string name="note_not_saved">Nicht gespeichert.</string>
     <string name="note_feels_wind_colder">Der Wind lässt es kälter wirken.</string>
     <string name="note_feels_colder">Fühlt sich kälter an, als es ist.</string>
