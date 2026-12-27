@@ -69,7 +69,9 @@ internal fun CityPage(
     onOpenDetail: (DetailRequest) -> Unit,
     onOpenMap: (MapOrigin, WeatherMapLayer) -> Unit,
     /** Not 0 for a city that is only looked at, see [CityPreview.visit]. */
-    visit: Int = 0
+    visit: Int = 0,
+    /** How much of the page's foot is off the screen, on a [CityPreviewSheet]. */
+    cutOff: Dp = 0.dp
 ) {
     val hours = remember(demoOverride, snapshot) { demoOverride?.let { SampleWeatherData.hourlyFor(it) } ?: snapshot.hourly }
     val days = remember(demoOverride, snapshot) { demoOverride?.let { SampleWeatherData.dailyFor(it) } ?: snapshot.daily }
@@ -77,6 +79,7 @@ internal fun CityPage(
     val strings = rememberAppStrings()
     val units = remember(prefs, strings) { prefs.unitFormat(strings) }
     val windowHeight = LocalWindowInfo.current.containerSize.height
+    val cutOffPx = with(LocalDensity.current) { cutOff.roundToPx() }
     val scroll = key(visit) { rememberScrollState() }
     val pinLine = remember(scroll) { CardPinLine { scroll.value } }
 
@@ -98,7 +101,7 @@ internal fun CityPage(
                 .verticalScroll(state = scroll, overscrollEffect = overscroll)
                 .then(room)
                 .onPlaced { pinLine.content = it }
-                .padding(top = statusBar + 18.dp, bottom = Dock.cover(navigationBar), start = CardSide, end = CardSide),
+                .padding(top = statusBar + 18.dp, bottom = Dock.cover(navigationBar) + cutOff, start = CardSide, end = CardSide),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (parts > CityPagePart.HEADER) {
@@ -109,9 +112,9 @@ internal fun CityPage(
                     useFahrenheit = prefs.useFahrenheit,
                     scrollState = scroll,
                     pinLine = pinLine,
-                    placement = remember(windowHeight, statusBar, navigationBar, visit) {
+                    placement = remember(windowHeight, statusBar, navigationBar, visit, cutOff) {
                         HeaderPlacement(
-                            windowHeightPx = windowHeight,
+                            windowHeightPx = windowHeight - cutOffPx,
                             columnTop = statusBar + 18.dp,
                             pinnedTop = statusBar + 6.dp,
                             bottomCover = Dock.cover(navigationBar),
