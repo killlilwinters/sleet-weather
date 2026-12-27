@@ -306,6 +306,7 @@ Holding a card picks it up, and from then on all cards can be moved, and resized
   - **Icons**: `wave` follows the tint, for headers; `wave_blue` is for badges. Widgets draw the same `WaveIconGrid` and `WaveIconPalette`.
 - Sources are Open-Meteo (weather, marine, air quality, archive, geocoding), SunCalc and OpenFreeMap. Keep their credits visible, and go through the repositories in `core/data`, which cache and respect Open-Meteo's free quota. Don't add requests per frame, per card or per recomposition.
 - Explanations are short, plain and our own.
+- **Credit and tell.** A new dependency, font or data source also goes on the Licenses & Credits page (`app/detail/Notices.kt`, license texts in `res/raw`; `NoticesTest` holds the release's libraries and the fonts against it). Anything new that leaves the phone goes into the privacy policy (`docs/privacy/index.html`, linked from Settings and served by GitHub Pages), with a new date on it.
 
 ## Languages
 

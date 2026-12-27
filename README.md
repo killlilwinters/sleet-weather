@@ -206,10 +206,11 @@ adb shell cmd package compile -m speed -f com.sparkweather.app
 
 ### Privacy
 
-Spark Weather has **no accounts, no analytics, no ads, and no API keys**.
+Spark Weather has **no accounts, no analytics, no ads, and no API keys**. The full [Privacy Policy](https://killlilwinters.github.io/spark-weather/privacy/) is linked in the app's Settings too, next to **Licenses & Credits**.
 
-- **Location:** Optional coarse location (`ACCESS_COARSE_LOCATION`) is asked for at the first start and used only for **My Location**. You can refuse it, or turn it off later in Settings. City names are resolved using Android's on-device Geocoder.
+- **Location:** Optional coarse location (`ACCESS_COARSE_LOCATION`) is asked for at the first start and used only for **My Location**. You can refuse it, or turn it off later in Settings. City names come from Android's geocoder, which on most phones sends the coordinates to a network service, usually Google's.
 - **Open-Meteo:** Requests send only the coordinates of your saved cities (and map lattice points when you open the map) to `api.open-meteo.com`, `air-quality-api.open-meteo.com`, `marine-api.open-meteo.com` (to check for nearby wave forecasts), and `archive-api.open-meteo.com` (when viewing climate Averages), plus search text to `geocoding-api.open-meteo.com` when searching for a city. Forecasts, detail data, climate history, and map grids are cached locally to keep traffic low. Wave forecasts are asked for again after three hours at the earliest, and after a day where there is no sea nearby.
+- **Voice search:** The microphone in the city search opens your phone's own speech recognition service, often Google's. Spark receives only the recognized text, which goes to the city search.
 - **OpenFreeMap:** Viewing the map fetches vector tiles by tile coordinates from `tiles.openfreemap.org`, cached locally on disk.
 - **On-device:** Sun and moon astronomy is calculated locally; airport search uses a bundled offline table. **Open in Maps** hands coordinates to your maps app only when you tap it.
 
@@ -219,13 +220,13 @@ Spark Weather has **no accounts, no analytics, no ads, and no API keys**.
 - **[OpenFreeMap](https://openfreemap.org/)** — Vector map tiles ([MIT](https://github.com/hyperknot/openfreemap/blob/main/LICENSE.md)), using the **[OpenMapTiles](https://www.openmaptiles.org/)** schema (© OpenMapTiles, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and **[OpenStreetMap](https://www.openstreetmap.org/copyright)** data (© OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/)).
 - **[commons-suncalc](https://github.com/shred/commons-suncalc)** — On-device sun and moon astronomy ([Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)).
 - **[OurAirports](https://ourairports.com/data/)** — Bundled airport search dataset (Public Domain).
-- **Fonts** (all licensed under the [SIL Open Font License 1.1](https://openfontlicense.org/)): **[DotGothic16](https://github.com/fontworks-fonts/DotGothic16)** (extended for Spark: Cyrillic at Latin width, Latin letters with marks, and Korean and simplified Chinese characters from [GNU Unifont](https://unifoundry.com/unifont/)), **[Inter](https://rsms.me/inter/)**, **[Silkscreen](https://github.com/googlefonts/silkscreen)**, and bundled **[Pixelify Sans](https://github.com/eifetx/Pixelify-Sans)**.
+- **Fonts** (all licensed under the [SIL Open Font License 1.1](https://openfontlicense.org/)): **[DotGothic16](https://github.com/fontworks-fonts/DotGothic16)** (extended for Spark: Cyrillic at Latin width, Latin letters with marks, and Korean and simplified Chinese characters from [GNU Unifont](https://unifoundry.com/unifont/)), **[Inter](https://rsms.me/inter/)** and **[Silkscreen](https://github.com/googlefonts/silkscreen)**. Their copyright lines and the license are in [OFL.txt](core/designsystem/src/main/OFL.txt).
 
 ---
 
 Developed by Opus 5.6, Gemini 4 Neon, and Fable 5.2.
 
-City Landmarks were designed and first built by [kirillserebrykov](https://github.com/kirillserebrykov).
+City Landmarks were designed and first built by [kirillserebrykov](https://github.com/kirillserebrykov), who also contributed the Wave Height card and its forecast.
 
 ## Contributing & License
 
