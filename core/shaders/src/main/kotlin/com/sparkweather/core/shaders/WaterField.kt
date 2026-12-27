@@ -1,26 +1,43 @@
 package com.sparkweather.core.shaders
 
+import com.sparkweather.core.shaders.WaterOptics.APRON_DP
+import com.sparkweather.core.shaders.WaterOptics.APRON_RISES
 import com.sparkweather.core.shaders.WaterOptics.BEAM_DP
+import com.sparkweather.core.shaders.WaterOptics.DAMPS_DP
 import com.sparkweather.core.shaders.WaterOptics.DIFFUSE_DP
+import com.sparkweather.core.shaders.WaterOptics.DRIES_S
 import com.sparkweather.core.shaders.WaterOptics.EYE_AT
 import com.sparkweather.core.shaders.WaterOptics.FADES
 import com.sparkweather.core.shaders.WaterOptics.FOAM_DEEP_DP
 import com.sparkweather.core.shaders.WaterOptics.GAP_POINTS
+import com.sparkweather.core.shaders.WaterOptics.HOLDS
+import com.sparkweather.core.shaders.WaterOptics.HOLDS_MORE
 import com.sparkweather.core.shaders.WaterOptics.JET_COLUMNS
+import com.sparkweather.core.shaders.WaterOptics.LAID_DP
 import com.sparkweather.core.shaders.WaterOptics.LEAST_SAND_DP
+import com.sparkweather.core.shaders.WaterOptics.LIES_DP
 import com.sparkweather.core.shaders.WaterOptics.LONG_DP
 import com.sparkweather.core.shaders.WaterOptics.LONG_X
 import com.sparkweather.core.shaders.WaterOptics.LONG_Z
 import com.sparkweather.core.shaders.WaterOptics.MARKS_DP
+import com.sparkweather.core.shaders.WaterOptics.MOST_FROM_SAND
 import com.sparkweather.core.shaders.WaterOptics.MOST_WATER_DP
 import com.sparkweather.core.shaders.WaterOptics.RIPPLES_DP
+import com.sparkweather.core.shaders.WaterOptics.SAND_REACHES
+import com.sparkweather.core.shaders.WaterOptics.SAND_SENDS
+import com.sparkweather.core.shaders.WaterOptics.SHEET_POINTS
 import com.sparkweather.core.shaders.WaterOptics.SHORT_DP
 import com.sparkweather.core.shaders.WaterOptics.SHORT_X
 import com.sparkweather.core.shaders.WaterOptics.SHORT_Z
 import com.sparkweather.core.shaders.WaterOptics.SOFTER_DP
+import com.sparkweather.core.shaders.WaterOptics.THIN_TO_DP
+import com.sparkweather.core.shaders.WaterOptics.TONGUES_DP
+import com.sparkweather.core.shaders.WaterOptics.TONGUES_X
+import com.sparkweather.core.shaders.WaterOptics.TONGUES_Z
 import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan
+import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
@@ -71,6 +88,13 @@ class WaterField(private val tank: WaterTank, private val surface: WaterSurface,
     /** The top of the sea itself, dp: what is far above it has been thrown there. */
     internal val sea = FloatArray(wide)
 
+    // The sheet on the beach, at points as far apart as those of the grid and also beyond the walls
+    private val apron = ceil(APRON_DP / pitch).toInt()
+    private val lain = FloatArray(wide + 2 * apron)
+    private val lies = FloatArray(lain.size)
+    private val damp = FloatArray(lain.size)
+    private var dampAt = -1f
+
     /** The highest water at each point, thrown or not. */
     internal val crowns = FloatArray(wide)
     internal var eyeX = 0f
@@ -101,6 +125,7 @@ class WaterField(private val tank: WaterTank, private val surface: WaterSurface,
         this.seconds = seconds
         surface.distance.copyInto(skin, topPoint * wide, topPoint * wide)
         closeGaps()
+        lieOnSand()
         findSea()
         shine(light)
         froth.gather()
@@ -114,6 +139,9 @@ class WaterField(private val tank: WaterTank, private val surface: WaterSurface,
         val marks = abs(((place / MARKS_DP + 0.8f * WaterRipples.at(place * 0.004f, 0.3f)) % 1f + 1f) % 1f - 0.4f) * 2.6f
         return tank.groundAt(inTank) - LEAST_SAND_DP + marks + 1.6f * WaterRipples.at(place * 0.0031f, 0.7f)
     }
+
+    /** The top of the beach, which goes on rising beyond the left wall. */
+    internal fun beachAt(x: Float): Float = if (x < 0f) sandAt(0f) + x * APRON_RISES else sandAt(x)
 
     /**
      * The sand sinks and rises with the size of the card, and for a moment the water does not lie on all
@@ -130,6 +158,122 @@ class WaterField(private val tank: WaterTank, private val surface: WaterSurface,
             for (k in j..ground) skin[k * wide + i] = min(skin[k * wide + i], -FOAM_DEEP_DP - 1f)
         }
     }
+
+    /**
+     * Where waves run up the beach the water is a sheet a few parcels thick, and as much of the sand is drawn
+     * over the bed: by the surface alone it would be seen only where a few more of them lie, in pieces. So its
+     * thickness is that of the parcels themselves, which goes to nothing at the edge, and it lies on the sand.
+     */
+    private fun lieOnSand() {
+        weigh()
+        val last = points - 2 + apron
+        val right = width / pitch + apron
+        val atLeft = atWall(lies[apron])
+        val atRight = atWall(lies[last])
+        for (i in 0 until apron) lies[i] = atLeft - (apron - i) * pitch * APRON_RISES
+        for (i in last + 1 until min(points + 2 * apron, lies.size)) lies[i] = atRight - (i - right) * pitch * APRON_RISES
+        val end = min(points + 2 * apron, lies.size) - 1
+        var deepest = apron
+        for (i in apron..last) if (lies[i] > lies[deepest]) deepest = i
+        if (lies[deepest] > LAID_DP) {
+            hold(deepest, end, 1)
+            hold(deepest, 0, -1)
+        }
+        val dries = if (dampAt < 0f || seconds < dampAt) 1f else (seconds - dampAt) / DRIES_S
+        dampAt = seconds
+        for (i in 0..end) damp[i] = max(clamp(lies[i] / DAMPS_DP, 0f, 1f), damp[i] - dries)
+        for (i in 0 until points) {
+            val x = i * pitch
+            val thick = liesAt(shoreAt(x, 0f))
+            if (thick < LAID_DP) lay(i, sandAt(x), thick)
+        }
+    }
+
+    /** Water that is no sheet at a wall is none beyond it either, as far as one can see there. */
+    private fun atWall(thick: Float): Float = thick + clamp((thick - LAID_DP) / 2f, 0f, 1f) * APRON_DP * APRON_RISES
+
+    /** How thick the parcels lie on the bed at each point. */
+    private fun weigh() {
+        val end = min(points + 2 * apron, lain.size)
+        lain.fill(0f, 0, end)
+        val each = tank.parcel / pitch
+        val beside = (SHEET_POINTS + 2) * pitch
+        for (p in 0 until tank.count) {
+            val x = tank.px[p]
+            if (tank.groundAt(x) - tank.py[p] > LIES_DP) continue
+            weigh(x, each)
+            // At a wall as if there were as much beyond it
+            if (x < beside) weigh(-x, each)
+            if (x > width - beside) weigh(2f * width - x, each)
+        }
+        for (i in apron until min(points + apron, end)) {
+            var sum = 0f
+            for (k in -SHEET_POINTS..SHEET_POINTS) sum += lain[i + k] * (SHEET_POINTS + 1 - abs(k))
+            lies[i] = sum / ((SHEET_POINTS + 1) * (SHEET_POINTS + 1))
+        }
+    }
+
+    private fun weigh(x: Float, much: Float) {
+        val at = x / pitch + apron
+        val i = at.toInt()
+        if (i < 0 || i + 1 >= lain.size) return
+        lain[i] += much * (1f - (at - i))
+        lain[i + 1] += much * (at - i)
+    }
+
+    /** From the sea at [from] on it is only as thick as the thinnest water on the way lets it be, so that nothing lies there alone. */
+    private fun hold(from: Int, to: Int, step: Int) {
+        var least = lies[from]
+        var i = from
+        while (i != to) {
+            i += step
+            least = min(least, lies[i])
+            lies[i] = min(lies[i], if (least < 0f) least else least * (HOLDS + HOLDS_MORE * least))
+        }
+    }
+
+    /** The surface at a point lies [thick] dp over the [sand], and what flies over it stays. */
+    private fun lay(point: Int, sand: Float, thick: Float) {
+        val ground = min((sand / pitch).toInt(), high - 2)
+        var top = ground
+        while (top > topPoint && skin[top * wide + point] < 0f) top--
+        var surface = sand + pitch
+        if (thick > 0f) {
+            // Towards deeper water it goes over into the surface that is there
+            val over = skin[top * wide + point]
+            val under = skin[(top + 1) * wide + point]
+            val there = if (over >= 0f && under < 0f) (top + over / (over - under)) * pitch else sand
+            val share = clamp(thick / LAID_DP, 0f, 1f)
+            surface = sand - thick
+            surface += (there - surface) * share * share * (3f - 2f * share)
+        }
+        for (j in max(min(top, (surface / pitch).toInt()) - SHEET_POINTS, topPoint)..ground) {
+            val at = j * wide + point
+            val distance = surface - j * pitch
+            skin[at] = if (j > top) distance else min(skin[at], distance)
+        }
+        // A look that ends in the sand below it has come through it
+        for (j in ground + 1..min(ground + GAP_POINTS, high - 1)) skin[j * wide + point] = if (thick > 0f) min(skin[j * wide + point], surface - j * pitch) else pitch
+    }
+
+    /** From which place on the beach the edge of the water has come to [x], as far back as [deep]. */
+    internal fun shoreAt(x: Float, deep: Float): Float =
+        x + TONGUES_DP * WaterRipples.at((x + travelled) * TONGUES_X - seconds * (3f * 0.055f), deep * TONGUES_Z + seconds * (3f * 0.012f))
+
+    /** How thick the water lies on the sand there, dp, and 0 or less where that is bare. */
+    internal fun liesAt(shore: Float): Float = onShore(lies, shore)
+
+    /** How wet the sand is there, 0 to 1. */
+    internal fun dampAt(shore: Float): Float = onShore(damp, shore)
+
+    private fun onShore(of: FloatArray, shore: Float): Float {
+        val at = clamp(shore / pitch + apron, 0f, min(points + 2 * apron, of.size) - 1.001f)
+        val i = at.toInt()
+        return of[i] + (of[i + 1] - of[i]) * (at - i)
+    }
+
+    /** How much of its small waves the water has there, 0 to 1: they are no higher than it is thick. */
+    internal fun carries(x: Float, deep: Float): Float = clamp(liesAt(shoreAt(x, deep)) / THIN_TO_DP, 0f, 1f)
 
     /** From the bottom up to the first air, and what is as narrow as a jet does not count. */
     private fun findSea() {
@@ -200,8 +344,17 @@ class WaterField(private val tank: WaterTank, private val surface: WaterSurface,
             shed(light)
             soften()
         }
-        for (j in topPoint until high) for (at in j * wide until j * wide + points) {
-            lit[at] = 0.14f + 0.52f * fade(under[at]) + light.strength * 0.24f * min(beam[at], 1.9f)
+        for (i in 0 until points) {
+            val sand = tank.groundAt(i * pitch) - LEAST_SAND_DP
+            tops[i] = sand
+            softTops[i] = SAND_SENDS * fade(under[min((sand / pitch).toInt(), high - 1) * wide + i])
+        }
+        for (j in topPoint until high) for (i in 0 until points) {
+            val at = j * wide + i
+            val own = 0.14f + 0.52f * fade(under[at]) + light.strength * 0.24f * min(beam[at], 1.9f)
+            // And what comes back up from the sand
+            val fromSand = softTops[i] * fade(max(tops[i] - j * pitch, 0f) * SAND_REACHES)
+            lit[at] = min(own + fromSand, max(own, MOST_FROM_SAND))
         }
     }
 

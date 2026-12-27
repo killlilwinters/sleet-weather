@@ -49,7 +49,8 @@ class WaterSurface(private val tank: WaterTank) {
         var highest = tank.floor
         for (p in 0 until tank.count) if (py[p] < highest) highest = py[p]
         val from = clamp(floor((highest - reach) / pitch).toInt() - 1, top, rows - 1)
-        val until = min(deepFrom * FINER, rows)
+        // The last points lie on the floor, below all cells, and belong to those over them
+        val until = if (deepFrom == tank.ny) rows else deepFrom * FINER
         distance.fill(reach, 0, from * columns)
         if (until < rows) distance.fill(-reach, until * columns, rows * columns)
         weight.fill(0f, from * columns, until * columns)

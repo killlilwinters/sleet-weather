@@ -100,21 +100,25 @@ internal class WaterDrawing(private val graphics: GraphicsContext) : RememberObs
     private var bottom = 0f
     private var sky: GraphicsLayer? = null
     private var skyAt = IntOffset.Zero
+    private val behind = LightBehind()
+    private val behindNow = LightBehind()
 
     /**
      * In a card of [size] px whose left side has [moved] so many dp since the picture was ordered, and whose
-     * corner is [origin] px from that of the sky in [backdrop]. Without one the water is opaque.
+     * corner is [origin] px from that of the sky in [backdrop]. Without one the water is opaque. What is
+     * bright in that sky shines through the water, above white if [hdr] has the room.
      */
     fun draw(
         scope: DrawScope, picture: WaterPicture, size: Size, cellPx: Float, radiusPx: Float, moved: Float, words: WordsOverWater,
-        backdrop: LiquidGlassBackdropState?, origin: Offset
+        backdrop: LiquidGlassBackdropState?, origin: Offset, hdr: HdrLight
     ) {
         val right = words.right
         val bottom = words.bottom
         val sky = backdrop?.skyLowResLayer
         // By whole cells, as everything behind glass
         val skyAt = if (sky == null) IntOffset.Zero else IntOffset((origin.x / cellPx).roundToInt(), (origin.y / cellPx).roundToInt())
-        val isOther = picture.number != number || size != this.size || cellPx != this.cellPx || moved != this.moved ||
+        look(behindNow, backdrop, skyAt, cellPx, scope.density, picture.moment.discBody, hdr)
+        val isOther = !behindNow.isSameAs(behind) || picture.number != number || size != this.size || cellPx != this.cellPx || moved != this.moved ||
             right != this.right || bottom != this.bottom || sky != this.sky || skyAt != this.skyAt
         if (isOther) {
             number = picture.number
@@ -125,15 +129,34 @@ internal class WaterDrawing(private val graphics: GraphicsContext) : RememberObs
             this.bottom = bottom
             this.sky = sky
             this.skyAt = skyAt
+            behind.copyFrom(behindNow)
             val density = scope.density
             WaterProgram.shader.setInputBuffer("uData", WaterProgram.numbers(picture.bitmap, Shader.TileMode.CLAMP, BitmapShader.FILTER_MODE_LINEAR))
             picture.moment.show(
                 uniforms, (size.width - 2f * cellPx) / density, (size.height - 2f * cellPx) / density,
-                moved, cellPx / density, radiusPx / density, right, bottom, isClear = sky != null
+                moved, cellPx / density, radiusPx / density, right, bottom, isClear = sky != null, behind
             )
             record(scope, size, cellPx)
         }
         card?.let { scope.drawLayer(it) }
+    }
+
+    /** Where the lights of the sky are behind the card. Read while drawing, so a light that changes has it drawn anew. */
+    private fun look(into: LightBehind, backdrop: LiquidGlassBackdropState?, skyAt: IntOffset, cellPx: Float, density: Float, body: Float, hdr: HdrLight) {
+        if (backdrop == null) return into.clear()
+        val lights = backdrop.lights
+        val wide = backdrop.blurScaleX * SKY_BLUR_W
+        val high = backdrop.blurScaleY * SKY_BLUR_H
+        fun put(to: FloatArray, light: SkyLights.Light) {
+            // The water begins inside the rim, which is one cell wide
+            to[0] = (light.x * wide - (skyAt.x + 1) * cellPx) / density
+            to[1] = (light.y * high - (skyAt.y + 1) * cellPx) / density
+            to[2] = light.radius * high / density
+            to[3] = if (lights.revision >= 0) light.level else 0f
+        }
+        put(into.disc, lights.disc)
+        put(into.flash, lights.lightning)
+        into.giveRoom(hdr.headroom, body, into.disc[3])
     }
 
     private fun record(scope: DrawScope, size: Size, cellPx: Float) = with(scope) {
@@ -159,7 +182,7 @@ internal class WaterDrawing(private val graphics: GraphicsContext) : RememberObs
         val nothing = Bitmap.createBitmap(1, 1, Bitmap.Config.RGBA_F16)
         WaterProgram.shader.setInputBuffer("uData", WaterProgram.numbers(nothing, Shader.TileMode.CLAMP, BitmapShader.FILTER_MODE_LINEAR))
         // A card with no cells inside its rim
-        WaterMoment().show(uniforms, 0f, 0f, 0f, 1f, 0f, 0f, 0f, isClear = false)
+        WaterMoment().show(uniforms, 0f, 0f, 0f, 1f, 0f, 0f, 0f, isClear = false, behind)
         record(scope, Size(REHEARSED_PX, REHEARSED_PX), 1f)
         card?.let { scope.drawLayer(it) }
     }

@@ -150,7 +150,7 @@ class WaterAtlasTest {
         val moment = WaterMoment()
         moment.take(sea.water.tank, sea.water.field, sea.atlas, sea.light, 0f)
         val given = HashMap<String, Int>()
-        moment.show({ name, values -> given[name] = values.size }, 350f, 169f, 0f, CELL, 26f, 176f, 84f, isClear = true)
+        moment.show({ name, values -> given[name] = values.size }, 350f, 169f, 0f, CELL, 26f, 176f, 84f, isClear = true, LightBehind())
         val declared = Regex("""uniform float(\d?) (\w+)(?:\[(\d+)])?;""").findAll(WATER_AGSL)
             .associate { it.groupValues[2] to (it.groupValues[1].toIntOrNull() ?: 1) * (it.groupValues[3].toIntOrNull() ?: 1) }
         assertEquals(declared, given)

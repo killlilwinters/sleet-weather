@@ -119,6 +119,19 @@ class WaterTankTest {
         assertTrue("any sea fits into the tank", targets.last() < HEIGHT / 3f)
     }
 
+    /** Waves run in from the right, no two alike. A tank that rocks instead shows the same few pictures over and over. */
+    @Test
+    fun `waves travel and do not repeat`() {
+        inEach(SIZES.flatMap { size -> listOf(1f, 3f, 5f, 8f).map { size to it } }) { (size, meters) ->
+            val sea = sea(meters, size.first, size.second).also { it.advance(120 * 6) }
+            val pattern = WavePattern(sea, 30f)
+            val name = "$size, $meters m"
+            assertTrue("$name rocks: ${pattern.rocking}", pattern.rocking < 0.45f)
+            assertTrue("$name stands: ${pattern.running}", pattern.running > 0.4f)
+            assertTrue("$name repeats after ${pattern.repeatsAfter} s: ${pattern.repeats}", pattern.repeats < 0.7f)
+        }
+    }
+
     @Test
     fun `it moves the same on a screen of 60 and of 120 Hz`() {
         val slow = sea(2f)
@@ -275,8 +288,9 @@ class WaterTankTest {
                 }
                 assertAccounted(sea, start)
             }
-            sea.pull(card, 0.5f) {}
-            assertTrue("${squeezed(sea.tank)} is squeezed", squeezed(sea.tank) < 0.02f)
+            // A wall that comes in faster than any hand squeezes the deep water before it, but not for long
+            sea.pull(card, 1f) {}
+            assertTrue("${squeezed(sea.tank)} is squeezed", squeezed(sea.tank) < 0.01f)
             sea.meters = 0f
             sea.pull(card, 14f) {}
             assertTrue("still moves at ${sea.tank.motion()} after $seconds", sea.tank.motion() < 400f)
@@ -303,6 +317,13 @@ class WaterTankTest {
         assertEquals(levels.map { it.first }.average(), levels.map { it.second }.average(), 1.5)
     }
 
+    /** Dp² of water between two places across. */
+    private fun volume(tank: WaterTank, from: Float, to: Float): Float {
+        var sum = 0f
+        for (j in tank.topRow until tank.ny) for (i in (from / tank.h).toInt() until (to / tank.h).toInt()) sum += tank.dense[tank.at(i, j)]
+        return sum * tank.h * tank.h
+    }
+
     @Test
     fun `more room lets the water run into it and less room piles it up`() {
         val sea = sea(0f, SMALL)
@@ -310,15 +331,17 @@ class WaterTankTest {
         sea.pull(card, 3f) {}
         val calm = levels(sea.tank).average()
         sea.pull(card, 0.1f) { width = WIDTH }
-        // At first there is nothing at the far wall, and then all of a wave
-        assertTrue(levels(sea.tank).takeLast(8).average() > calm + 20)
-        var highest = Float.MAX_VALUE
+        // At first there is next to nothing beyond the old wall, and then all of a wave
+        fun beyond() = volume(sea.tank, SMALL + 20f, WIDTH)
+        val first = beyond()
+        var most = 0f
         repeat(20) {
             sea.pull(card, 0.1f) {}
-            highest = minOf(highest, levels(sea.tank).takeLast(4).average().toFloat())
+            most = max(most, beyond())
         }
-        assertTrue("$highest against $calm", highest < calm - 5)
         sea.pull(card, 6f) {}
+        val settled = beyond()
+        assertTrue("$first and at most $most against $settled", first < settled * 0.25f && most > settled * 1.02f)
         sea.pull(card, 0.2f) { width = SMALL }
         assertTrue("it stands higher than before", levels(sea.tank).average() < calm - 2)
     }

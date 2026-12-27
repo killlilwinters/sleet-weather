@@ -1,5 +1,6 @@
 package com.sparkweather.core.shaders
 
+import com.sparkweather.core.shaders.WaterOptics.APRON_DP
 import com.sparkweather.core.shaders.WaterOptics.EYE_AWAY
 import com.sparkweather.core.shaders.WaterOptics.LARGE_FROM
 import com.sparkweather.core.shaders.WaterOptics.LOOKS
@@ -23,7 +24,7 @@ import kotlin.math.min
  *     SKIN     drift of the foam; 1 where some is near; height of the sea; water over the sand around
  *     RIPPLES  small waves where the looks go, 1 to 4
  *     RIPPLES  5 to 8
- *     RIPPLES  0
+ *     RIPPLES  0; how thick the water lies on the beach and how wet the sand is, from beyond one wall to beyond the other
  *     surface  distance to it; brightness of the water; how much of it light has come through, dp; a drop near here, see [scatter]
  *     foam     slices 0 to 3, and beside them 4 to 6
  *
@@ -101,7 +102,7 @@ class WaterAtlas(private val tank: WaterTank, private val field: WaterField) {
             val back = field.mirrored(far)
             val from = if (far < 0f) 0 else clamp((min(x, back) / pitch).toInt() - 1, 0, last)
             val to = if (far > field.width) last else min((max(x, back) / pitch).toInt() + 2, last)
-            var top = sand
+            var top = min(sand, field.beachAt(far))
             for (k in from..to) top = min(top, field.crowns[k])
             if (top > eyeY) top = eyeY + (top - eyeY) / AT_BACK
 
@@ -110,12 +111,13 @@ class WaterAtlas(private val tank: WaterTank, private val field: WaterField) {
             val apart = ((x - eyeX) * (AT_BACK - 1f) + SKEW) / LOOKS
             put(columns * RIPPLES + i, small(x, apart, 1), small(x, apart, 2), small(x, apart, 3), small(x, apart, 4))
             put(columns * (RIPPLES + 1) + i, small(x, apart, 5), small(x, apart, 6), small(x, apart, 7), small(x, apart, 8))
-            put(columns * (RIPPLES + 2) + i, small(x, apart, 0), 0f, 0f, 0f)
+            val shore = i * (field.width + 2f * APRON_DP) / last - APRON_DP
+            put(columns * (RIPPLES + 2) + i, small(x, apart, 0), field.liesAt(shore), field.dampAt(shore), 0f)
         }
     }
 
     private fun small(x: Float, apart: Float, look: Int): Float =
-        field.ripple(x + look * apart + field.travelled, look * (THICK / LOOKS))
+        field.carries(x + look * apart, look * (THICK / LOOKS)) * field.ripple(x + look * apart + field.travelled, look * (THICK / LOOKS))
 
     private fun surface(points: Int) {
         val skin = field.skin
