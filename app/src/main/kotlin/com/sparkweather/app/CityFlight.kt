@@ -20,11 +20,24 @@ internal class FlightPath {
         private set
 
     /** [speed] is per second. [most] is how long it may take; something fast and near is there sooner. */
-    fun start(from: Float, goal: Float, speed: Float, most: Float) {
+    fun start(from: Float, goal: Float, speed: Float, most: Float) =
+        startFor(FlightMotion.secondsFor(from, goal, speed, most), from, goal, speed)
+
+    /** Takes [seconds] in any case. Something fast goes past its goal and comes back meanwhile. */
+    fun startFor(seconds: Float, from: Float, goal: Float, speed: Float) {
         this.from = from
         this.goal = goal
         this.speed = speed
-        seconds = FlightMotion.secondsFor(from, goal, speed, most)
+        this.seconds = seconds
+    }
+
+    /**
+     * Takes up all of [speed] however near the goal is, and gives way past it: for a page that the fingers
+     * open again. The faster and nearer it is, the sooner it is still, so that it never gives much.
+     */
+    fun carryOn(from: Float, goal: Float, speed: Float, most: Float) {
+        val way = goal - from
+        startFor(if (speed * way > 0f) minOf(most, (3f * abs(way) + FlightMotion.GIVE) / abs(speed)) else most, from, goal, speed)
     }
 
     /** Only slows down, over the way that this takes. For what the fingers have let go of. */
@@ -107,6 +120,28 @@ internal object FlightMotion {
 
     /** From where the fingers let go, which is part of the way already. */
     const val AFTER_PINCH_S = 0.27f
+
+    /**
+     * A pinched city is smaller than its card, so it has been taken back already. It goes on at the speed of
+     * the fingers, turns once, and comes forward into its place, all within this. A dip as after a tap would
+     * be a second turn: the growing and the dip then cancel out, and the city stands still in between.
+     */
+    const val FORWARD_S = 0.46f
+
+    /** With no way left, [FlightPath.carryOn] goes about a tenth of this past its goal. */
+    const val GIVE = 0.25f
+
+    /** A curve of [FlightPath] with speed v and length T goes at most this share of v T further back. */
+    private const val MOST_BACK = 27f / 256f
+
+    /** The smallest that a city may get by the speed of the fingers, as a share of its card. */
+    private const val LEAST_WIDTH = 0.12f
+
+    /** True where the fingers take a city further back than the dip after a tap would. [width] is a share of the card's. */
+    fun comesForward(width: Float, speed: Float): Boolean = width - 1f + speed * FORWARD_S * MOST_BACK < CARD_SWELL
+
+    /** The speed of the fingers, unless the city would vanish by it. */
+    fun backSpeed(width: Float, speed: Float): Float = maxOf(speed, -(width - LEAST_WIDTH).coerceAtLeast(0f) / (FORWARD_S * MOST_BACK))
 
     /**
      * A tap is answered at this share of the way per flight's length, so it is a third of the way in the

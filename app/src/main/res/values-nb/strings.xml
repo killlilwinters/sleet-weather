@@ -389,8 +389,8 @@
     <string name="card_pressure_trend_cd">Lufttrykk %1$s, %2$s</string>
 
     <string name="card_wave_height">BØLGEHØYDE</string>
-    <string name="waves_switch">Vis ved havet</string>
-    <string name="waves_place_off">Slått av i alle byer.</string>
+    <string name="waves_switch">Vis i alle byer</string>
+    <string name="waves_none">Ingen bølgedata for denne byen.</string>
     <string name="waves_place_inland">Ikke noe hav nær denne byen. Kortet vises ved kysten.</string>
     <string name="waves_place_no_reading">Ingen bølgehøyde akkurat nå. Kortet kommer tilbake av seg selv.</string>
     <string name="card_wind_map_title">VINDKART</string>

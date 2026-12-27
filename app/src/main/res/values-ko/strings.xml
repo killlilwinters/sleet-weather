@@ -388,8 +388,8 @@
     <string name="card_pressure_trend_cd">기압 %1$s, %2$s</string>
 
     <string name="card_wave_height">파고</string>
-    <string name="waves_switch">바닷가에서 표시</string>
-    <string name="waves_place_off">모든 도시에서 꺼져 있습니다.</string>
+    <string name="waves_switch">모든 도시에서 표시</string>
+    <string name="waves_none">이 도시의 파도 데이터가 없습니다.</string>
     <string name="waves_place_inland">이 도시 근처에는 바다가 없습니다. 카드는 해안 도시에 나타납니다.</string>
     <string name="waves_place_no_reading">지금은 파도 높이가 없습니다. 카드는 저절로 돌아옵니다.</string>
     <string name="card_wind_map_title">바람 지도</string>

@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -74,12 +75,9 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** Whether the wave card is shown, and if not, why. */
+/** Whether the wave card has a height to show, and if not, why. */
 internal enum class WaveCardState {
-    SHOWN,
-
-    /** The user does not want it. */
-    OFF,
+    READING,
 
     /** The city has no sea nearby. */
     INLAND,
@@ -88,9 +86,8 @@ internal enum class WaveCardState {
     NO_READING;
 
     companion object {
-        fun of(waves: WaveForecast?, hasReading: Boolean, isWanted: Boolean): WaveCardState = when {
-            !isWanted -> OFF
-            hasReading -> SHOWN
+        fun of(waves: WaveForecast?, hasReading: Boolean): WaveCardState = when {
+            hasReading -> READING
             waves != null && !waves.isCoastal -> INLAND
             else -> NO_READING
         }
@@ -102,31 +99,34 @@ internal enum class WaveCardState {
  * same in both forms and at every size: the small card stands in the upper left square, a larger one has
  * more of the waves, and the large one also says how high they get in the next 24 hours.
  *
- * The card is there only while it has something to show, so it is the one card with a switch, which stands
- * on it while the cards are arranged ([onShow] is not null). Where there is no card then, an empty place
- * says why and has the same switch. That one is as wide as the page and only as high as its words.
+ * Few cities have a sea, so it is the one card with a switch, which stands on it while the cards are
+ * arranged ([onKeep] is not null). On, it [isKept] in every city and says where there are no waves. Off, it
+ * is only where there are some, and elsewhere an empty place has the same switch while cards are arranged.
+ * That one is as wide as the page and only as high as its words.
  */
 @Composable
 internal fun WaveHeightCard(
     waves: WaveForecast?,
     state: WaveCardState,
+    isKept: Boolean,
     form: WaveForm,
     units: UnitFormat,
     /** The sky of the city, whose light is in the water. */
     scene: @Composable () -> WeatherSceneState,
     /** Each city has a sea of its own. */
     seed: Int,
-    onShow: ((Boolean) -> Unit)?,
+    onKeep: ((Boolean) -> Unit)?,
     onOpen: () -> Unit
 ) {
+    val isCard = isKept || state == WaveCardState.READING
+    val now = WavesNow(waves.takeIf { state == WaveCardState.READING }, state)
     // A card that is just leaving keeps its last figures
-    var shown by remember { mutableStateOf(waves) }
-    if (state == WaveCardState.SHOWN && shown != waves) shown = waves
+    var shown by remember { mutableStateOf(now) }
+    if (isCard && shown != now) shown = now
     val item = LocalBoardCard.current
-    val switch: (@Composable () -> Unit)? = onShow?.let { show -> { WaveSwitch(state != WaveCardState.OFF, show) } }
+    val switch: (@Composable () -> Unit)? = onKeep?.let { keep -> { WaveSwitch(isKept, keep) } }
 
     // From one to the other: the glass grows or shrinks to the height of what comes, and that fades in
-    val isCard = state == WaveCardState.SHOWN
     val cardShare = animateFloatAsState(if (isCard) 1f else 0f, tween(EXCHANGE_MS), label = "wave card")
     val hasCard by remember { derivedStateOf { cardShare.value > 0f } }
     val hasPlace by remember { derivedStateOf { cardShare.value < 1f } }
@@ -171,6 +171,8 @@ internal fun WaveHeightCard(
 
 private const val EXCHANGE_MS = 220
 
+private data class WavesNow(val waves: WaveForecast?, val state: WaveCardState)
+
 @Composable
 private fun WaveSwitch(isOn: Boolean, onSwitch: (Boolean) -> Unit) {
     val label = stringResource(R.string.waves_switch)
@@ -181,9 +183,18 @@ private fun WaveSwitch(isOn: Boolean, onSwitch: (Boolean) -> Unit) {
     )
 }
 
+/** What the switch does, for who sees it. A screen reader hears it from the switch itself. */
+@Composable
+private fun SwitchLabel(modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.waves_switch)
+    BoxWithConstraints(modifier.clearAndSetSemantics { }) {
+        Text(label, style = MetricText.note.fittedTo(label, maxWidth), maxLines = 1, softWrap = false)
+    }
+}
+
 @Composable
 private fun WaveCard(
-    waves: WaveForecast?,
+    now: WavesNow,
     form: WaveForm,
     units: UnitFormat,
     scene: @Composable () -> WeatherSceneState,
@@ -191,6 +202,7 @@ private fun WaveCard(
     switch: (@Composable () -> Unit)?,
     onOpen: () -> Unit
 ) {
+    val waves = now.waves
     val item = LocalBoardCard.current
     val minute by rememberEpochMinute()
     // Null for the moment until the page leaves the card out
@@ -201,7 +213,7 @@ private fun WaveCard(
         val span = remember(waves, hour) { waves?.nextHours(hour * 3600L) }
         CardFigures(spanFigures(span, units::waveHeight), stringResource(R.string.precip_next_24h))
     }
-    PixelLiquidGlassCard(cornerRadius = CardCorner.SQUARE.dp, modifier = Modifier.fillMaxSize().quietClickable(onOpen)) {
+    PixelLiquidGlassCard(cornerRadius = CardCorner.SQUARE.dp, modifier = Modifier.fillMaxSize().then(if (now.state == WaveCardState.INLAND) Modifier else Modifier.quietClickable(onOpen))) {
         if (height != null && form == WaveForm.WATER) {
             WaterInCard(
                 meters = height,
@@ -216,7 +228,7 @@ private fun WaveCard(
         SquareCardColumn(
             padding = MetricCardStyle.Padding,
             headerPadding = MetricCardStyle.FoldedPadding,
-            faces = listOf(next24),
+            faces = if (now.state == WaveCardState.READING) listOf(next24) else emptyList(),
             header = {
                 Box(Modifier.padding(horizontal = MetricCardStyle.Side)) { BentoHeader("wave", stringResource(R.string.card_wave_height)) }
             },
@@ -226,7 +238,7 @@ private fun WaveCard(
             BoxWithConstraints(MetricCardStyle.Inset.fillMaxWidth()) {
                 val style = PixelTheme.typography.metricValueLarge.copy(fontSize = 26.sp)
                 if (switch == null) {
-                    WaveFigure(value, style)
+                    WaveFigure(value, style, isNow = height != null)
                 } else {
                     // Beside the switch on a small card
                     val fitted = style.fittedTo(value, maxWidth - WaveStyle.SwitchRoom)
@@ -236,20 +248,25 @@ private fun WaveCard(
                     }
                 }
             }
+            if (switch != null) SwitchLabel(MetricCardStyle.Inset)
+            if (now.state != WaveCardState.READING) {
+                Spacer(Modifier.weight(1f))
+                CardNote(stringResource(if (now.state == WaveCardState.INLAND) R.string.waves_none else R.string.waves_empty))
+            }
         }
     }
 }
 
 /** The figure and "Now", which stands below it where a long unit leaves no room. */
 @Composable
-private fun WaveFigure(value: String, style: TextStyle) {
+private fun WaveFigure(value: String, style: TextStyle, isNow: Boolean) {
     FlowRow(
         Modifier.heightIn(min = WaveStyle.FigureHeight).wrapContentHeight(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
         Text(value, style = style, maxLines = 1, softWrap = false)
-        Text(stringResource(R.string.time_now), style = PixelTheme.typography.caption, maxLines = 1, softWrap = false)
+        if (isNow) Text(stringResource(R.string.time_now), style = PixelTheme.typography.caption, maxLines = 1, softWrap = false)
     }
 }
 
@@ -369,13 +386,10 @@ private fun WavePlace(state: WaveCardState, switch: @Composable () -> Unit) {
             Column(Modifier.weight(1f)) {
                 BentoHeader("wave", stringResource(R.string.card_wave_height))
                 Spacer(Modifier.height(6.dp))
+                SwitchLabel()
                 Text(
                     stringResource(
-                        when (state) {
-                            WaveCardState.OFF -> R.string.waves_place_off
-                            WaveCardState.INLAND -> R.string.waves_place_inland
-                            WaveCardState.NO_READING, WaveCardState.SHOWN -> R.string.waves_place_no_reading
-                        }
+                        if (state == WaveCardState.INLAND) R.string.waves_place_inland else R.string.waves_place_no_reading
                     ),
                     style = MetricText.note.copy(color = PixelWeatherPalette.TextSecondary)
                 )
