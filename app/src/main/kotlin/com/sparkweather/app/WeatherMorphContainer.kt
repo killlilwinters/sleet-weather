@@ -55,14 +55,7 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.node.ModifierNodeElement
-import androidx.compose.ui.node.ObserverModifierNode
-import androidx.compose.ui.node.SemanticsModifierNode
-import androidx.compose.ui.node.invalidateSemantics
-import androidx.compose.ui.node.observeReads
-import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.sparkweather.app.detail.DetailSheetState
@@ -1169,45 +1162,15 @@ private fun Modifier.placementZIndex(zIndex: () -> Float): Modifier = layout { m
     layout(placeable.width, placeable.height) { placeable.place(0, 0, zIndex()) }
 }
 
-/**
- * Hides a kept-alive layer from accessibility services. The modifier itself stays what it is: taken in and
- * out it had all of the layer painted anew, in the very frame in which a sheet comes to rest over the list.
- */
+/** Hides a kept-alive layer from accessibility services. Isolates the state read to this scope. */
 @Composable
 private fun SemanticsGate(
     isHidden: () -> Boolean,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    Box(modifier = modifier.fillMaxSize().then(GateElement(isHidden))) { content() }
-}
-
-private data class GateElement(private val isHidden: () -> Boolean) : ModifierNodeElement<GateNode>() {
-    override fun create() = GateNode(isHidden)
-    override fun update(node: GateNode) = node.follow(isHidden)
-    override fun InspectorInfo.inspectableProperties() {
-        name = "semanticsGate"
-    }
-}
-
-private class GateNode(private var isHidden: () -> Boolean) : Modifier.Node(), SemanticsModifierNode, ObserverModifierNode {
-    private var isClosed = false
-
-    override val shouldClearDescendantSemantics: Boolean get() = isClosed
-    override fun SemanticsPropertyReceiver.applySemantics() = Unit
-    override fun onAttach() = look()
-    override fun onObservedReadsChanged() = look()
-
-    fun follow(next: () -> Boolean) {
-        isHidden = next
-        look()
-    }
-
-    private fun look() {
-        val wasClosed = isClosed
-        observeReads { isClosed = isHidden() }
-        if (isClosed != wasClosed) invalidateSemantics()
-    }
+    val gate = if (isHidden()) Modifier.clearAndSetSemantics { } else Modifier
+    Box(modifier = modifier.fillMaxSize().then(gate)) { content() }
 }
 
 /** While the list is hidden, keeps the active city's card scrolled in so the flight has a real slot. */
