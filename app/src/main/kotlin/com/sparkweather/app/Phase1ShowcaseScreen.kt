@@ -267,7 +267,7 @@ internal fun Phase1ShowcaseScreen(
             preview.close()?.let { pagerState.requestScrollToPage(LocationList.pageOf(allLocations, it).coerceAtLeast(0)) }
         }
     }
-    val assemblies = rememberPageAssemblies(pagerState) { transitionState.inMotion }
+    val assemblies = rememberPageAssemblies(pagerState) { transitionState.isUnsettled }
     val windowHeightDp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp().value }
     SideEffect {
         editing.mayStart = { transitionState.showDetailLayer && !transitionState.isSheet && !transitionState.inMotion && !pagerState.isScrollInProgress && !mapMorph.isOnItsWay }
@@ -612,7 +612,7 @@ internal fun Phase1ShowcaseScreen(
         WaterStage(gravity).apply {
             mayMove = {
                 !detailCovering && !mapCovering && openDetail == null && !showMap && !showUnits && !showSettings &&
-                    !transitionState.isShowingLocations && !transitionState.inMotion && !mapMorph.isOnItsWay &&
+                    !transitionState.isShowingLocations && !transitionState.isUnsettled && !mapMorph.isOnItsWay &&
                     !pagerState.isScrollInProgress
             }
         }
@@ -717,7 +717,7 @@ internal fun Phase1ShowcaseScreen(
                     isDark = true,
                     modifier = Modifier.fillMaxSize(),
                     isPaused = detailCovering || mapCovering || !transitionState.showDetailLayer,
-                    isMoving = { pagerState.isScrollInProgress || mapMorph.isOnItsWay || transitionState.inMotion },
+                    isMoving = { pagerState.isScrollInProgress || mapMorph.isOnItsWay || transitionState.isUnsettled },
                     isFading = { mapMorph.isPageFaded },
                     isFlying = { transitionState.isFlying },
                     skyAim = pagerSky,

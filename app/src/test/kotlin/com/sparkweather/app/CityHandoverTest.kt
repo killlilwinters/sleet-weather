@@ -5,9 +5,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,7 +28,8 @@ class CityHandoverTest {
         val state = WeatherTransitionState("tokyo")
         state.viewport = Size(1080f, 2160f)
         home.forEach { (id, rect) -> state.setCardBounds(id, rect) }
-        withContext(clock) { test(state) }
+        // A flight that is short of frames would wait for ever
+        withTimeout(10_000) { withContext(clock) { test(state) } }
     }
 
     private suspend fun frames(count: Int) = repeat(count) {
@@ -70,7 +73,7 @@ class CityHandoverTest {
             assertTrue("turns back", state.leavingT >= last)
             last = state.leavingT
         }
-        frames(30)
+        frames(40)
         assertNull(state.leavingId)
         assertFalse(state.inMotion)
         assertEquals(0f, state.morphT, 0f)
@@ -92,7 +95,7 @@ class CityHandoverTest {
         assertEquals("paris", state.leavingId)
         assertSamePlace(tokyo, placeOf(state, "tokyo"))
         assertSamePlace(paris, placeOf(state, "paris"))
-        frames(30)
+        frames(40)
         assertEquals("tokyo", state.activeCityId)
         assertEquals(0f, state.morphT, 0f)
         assertNull(state.leavingId)
@@ -109,5 +112,75 @@ class CityHandoverTest {
         repeat(12) { state.pinchBy(0.98f, middle, middle, 0f, 16L * (it + 1)) }
         assertNull(state.leavingId)
         assertTrue(state.isPinching)
+    }
+
+    @Test
+    fun `the page can be used while it still swells`() = flights { state ->
+        state.closeAndRest()
+        launch { state.openFromCard("tokyo") }
+        frames(19)
+        assertFalse(state.inMotion)
+        assertTrue(state.isSwelling && state.canBeginPinch())
+        assertTrue("larger than the screen", placeOf(state, "tokyo").run { width > 1080f && height > 2160f })
+        assertTrue(placeOf(state, "tokyo").isPage(state.viewport))
+        frames(20)
+        assertFalse(state.isUnsettled)
+        assertEquals(0f, state.swell, 0f)
+    }
+
+    @Test
+    fun `a card gives a little and is home`() = flights { state ->
+        launch { state.closeToLocations("tokyo") }
+        frames(19)
+        val place = placeOf(state, "tokyo")
+        assertFalse(state.inMotion)
+        assertTrue("still drawn in flight", state.isAway("tokyo"))
+        assertTrue(place.width < home.getValue("tokyo").width - 10f)
+        assertEquals(home.getValue("tokyo").center.y, place.centerY, 0.01f)
+        frames(20)
+        assertFalse(state.isAway("tokyo"))
+        assertEquals(home.getValue("tokyo").width, placeOf(state, "tokyo").width, 0f)
+    }
+
+    @Test
+    fun `a swelling city that is turned round goes on from its size`() = flights { state ->
+        state.closeAndRest()
+        launch { state.openFromCard("tokyo") }
+        frames(19)
+        val before = placeOf(state, "tokyo")
+        launch { state.closeToLocations("tokyo") }
+        yield()
+        assertSamePlace(before, placeOf(state, "tokyo"))
+        frames(19)
+        val card = placeOf(state, "tokyo")
+        // Another one is opened: this one goes on by itself
+        launch { state.openFromCard("paris") }
+        yield()
+        assertEquals("tokyo", state.leavingId)
+        assertSamePlace(card, placeOf(state, "tokyo"))
+        assertEquals(home.getValue("paris").width, placeOf(state, "paris").width, 0f)
+        frames(40)
+        assertFalse(state.isUnsettled)
+        assertNull(state.leavingId)
+    }
+
+    @Test
+    fun `a pinch takes over a page that still swells`() = flights { state ->
+        state.closeAndRest()
+        launch { state.openFromCard("tokyo") }
+        frames(19)
+        val before = placeOf(state, "tokyo")
+        state.beginPinch("tokyo", 0L)
+        assertSamePlace(before, placeOf(state, "tokyo"))
+        val middle = Offset(540f, 1000f)
+        repeat(20) { state.pinchBy(0.99f, middle, middle, 0f, 16L * (it + 1)) }
+        assertEquals(0f, state.swell, 0f)
+        assertFalse(state.isSwelling)
+    }
+
+    private suspend fun WeatherTransitionState.closeAndRest() = coroutineScope {
+        launch { closeToLocations("tokyo") }
+        frames(45)
+        assertFalse(isUnsettled)
     }
 }
