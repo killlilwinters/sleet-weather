@@ -58,11 +58,15 @@ import com.sparkweather.core.designsystem.PixelTheme
 import com.sparkweather.core.designsystem.PixelWeatherPalette
 import com.sparkweather.core.model.CardSize
 import com.sparkweather.core.model.WaveForecast
+import com.sparkweather.core.model.WaveForm
+import com.sparkweather.core.model.WeatherSceneState
 import com.sparkweather.core.shaders.GlassCardFrame
 import com.sparkweather.core.shaders.LocalGlassBackdrop
 import com.sparkweather.core.shaders.LocalGlassCardFrame
 import com.sparkweather.core.shaders.PixelLiquidGlassCard
 import com.sparkweather.core.shaders.PixelLiquidGlassSwitch
+import com.sparkweather.core.shaders.WaterInCard
+import com.sparkweather.core.shaders.WordsOverWater
 import com.sparkweather.core.shaders.cutUnderPinnedHeader
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -90,9 +94,9 @@ internal enum class WaveCardState {
 }
 
 /**
- * The waves of this hour, over a line of small crests. Words and places are the same at every size: the small
- * card stands in the upper left square, a larger one has more of the waves, and the large one also says how
- * high they get in the next 24 hours.
+ * The waves of this hour, over a line of small crests or over a sea ([WaveForm]). Words and places are the
+ * same in both forms and at every size: the small card stands in the upper left square, a larger one has
+ * more of the waves, and the large one also says how high they get in the next 24 hours.
  *
  * Few cities have a sea, so it is the one card with a switch. On, it [isKept] in every city and says where there
  * are no waves. Off, it is only where there are some. The switch is there while the cards are arranged
@@ -104,7 +108,12 @@ internal fun WaveHeightCard(
     waves: WaveForecast?,
     state: WaveCardState,
     isKept: Boolean,
+    form: WaveForm,
     units: UnitFormat,
+    /** The sky of the city, whose light is in the water. */
+    scene: @Composable () -> WeatherSceneState,
+    /** Each city has a sea of its own. */
+    seed: Int,
     onKeep: ((Boolean) -> Unit)?,
     onOpen: () -> Unit
 ) {
@@ -125,7 +134,7 @@ internal fun WaveHeightCard(
         content = {
             for (card in faces) key(card) {
                 if (card) {
-                    Box(Modifier.graphicsLayer { alpha = cardShare.value }) { WaveCard(shown, units, switch, onOpen) }
+                    Box(Modifier.graphicsLayer { alpha = cardShare.value }) { WaveCard(shown, form, units, scene, seed, switch, onOpen) }
                 } else {
                     Box(
                         Modifier.graphicsLayer {
@@ -179,7 +188,10 @@ private fun WaveSwitch(isOn: Boolean, onSwitch: (Boolean) -> Unit) {
 @Composable
 private fun WaveCard(
     now: WavesNow,
+    form: WaveForm,
     units: UnitFormat,
+    scene: @Composable () -> WeatherSceneState,
+    seed: Int,
     switch: (@Composable () -> Unit)?,
     onOpen: () -> Unit
 ) {
@@ -195,6 +207,17 @@ private fun WaveCard(
         CardFigures(spanFigures(span, units::waveHeight), stringResource(R.string.precip_next_24h))
     }
     PixelLiquidGlassCard(cornerRadius = CardCorner.SQUARE.dp, modifier = Modifier.fillMaxSize().then(if (now.state == WaveCardState.INLAND) Modifier else Modifier.quietClickable(onOpen))) {
+        if (height != null && form == WaveForm.WATER) {
+            WaterInCard(
+                meters = height,
+                scene = scene(),
+                cornerRadius = CardCorner.SQUARE.dp,
+                words = remember(item) { WaterWords(item) },
+                largestPx = { item?.fullPx ?: 0 },
+                modifier = Modifier.matchParentSize(),
+                seed = seed
+            )
+        }
         SquareCardColumn(
             padding = MetricCardStyle.Padding,
             headerPadding = MetricCardStyle.FoldedPadding,
@@ -202,7 +225,7 @@ private fun WaveCard(
             header = {
                 Box(Modifier.padding(horizontal = MetricCardStyle.Side)) { BentoHeader("wave", stringResource(R.string.card_wave_height)) }
             },
-            behind = if (height != null) ({ WaveCrests(height, item) }) else null
+            behind = if (height != null && form == WaveForm.ORIGINAL) ({ WaveCrests(height, item) }) else null
         ) {
             Spacer(Modifier.height(MetricCardStyle.gap(6.dp)))
             BoxWithConstraints(MetricCardStyle.Inset.fillMaxWidth()) {
@@ -316,11 +339,22 @@ internal fun WaveForecast.nextHours(fromEpochSec: Long): HourSpan? {
     return if (heights.size < 2) null else HourSpan(heights.min(), heights.max(), heights.average().toFloat())
 }
 
+/** The corner of the card its words stand in, which reaches further as the figures of the large card come out. */
+private class WaterWords(private val item: BoardCard?) : WordsOverWater {
+    private val figures: Float
+        get() = if (item == null) 0f else CardFaces.shown(CardSize.LARGE, item.wideness, item.tallness)
+    override val right: Float get() = lerp(WaveStyle.WORDS_RIGHT, WaveStyle.FIGURES_RIGHT, figures)
+    override val bottom: Float get() = lerp(WaveStyle.WORDS_BOTTOM, WaveStyle.FIGURES_BOTTOM, figures)
+}
+
 private object WaveStyle {
     val Side = 18.dp
 
-    /** Dp from the top of the card to the end of its words. */
+    /** Dp from the corner of the card to the end of its words, and of the figures beside them on the large card. */
+    const val WORDS_RIGHT = 176f
     const val WORDS_BOTTOM = 84f
+    const val FIGURES_RIGHT = 400f
+    const val FIGURES_BOTTOM = 164f
 
     /** The line of the figure, and what of its width the switch takes. */
     val FigureHeight = 40.dp

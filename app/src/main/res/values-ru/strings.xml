@@ -479,6 +479,8 @@
     <string name="settings_gravity_summary">Дождь и снег летят туда, куда вы наклоняете телефон. Поднимите его над собой, и они будут падать на экран.</string>
     <string name="settings_compass_title">Эффекты компаса</string>
     <string name="settings_compass_summary">Дождь, снег и туман вокруг вас, а телефон — ваше окно. Повернитесь, встаньте лицом к ветру или идите ему навстречу.</string>
+    <string name="settings_water_title">Движущаяся вода</string>
+    <string name="settings_water_summary">Карточка волн наполнена водой, которая движется вместе с телефоном.</string>
     <string name="settings_section_appearance">Оформление</string>
     <string name="settings_preview_cd">Предпросмотр стекла</string>
     <string name="settings_preview_title">Предпросмотр</string>

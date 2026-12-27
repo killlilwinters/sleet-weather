@@ -479,6 +479,8 @@
     <string name="settings_gravity_summary">Deszcz i śnieg padają w stronę, w którą przechylasz telefon. Unieś go nad siebie, a spadną na ekran.</string>
     <string name="settings_compass_title">Efekty kompasu</string>
     <string name="settings_compass_summary">Deszcz, śnieg i mgła są wokół ciebie, a telefon jest twoim oknem. Obróć się, stań twarzą do wiatru albo idź pod wiatr.</string>
+    <string name="settings_water_title">Ruchoma woda</string>
+    <string name="settings_water_summary">Karta fal jest pełna wody, która porusza się razem z telefonem.</string>
     <string name="settings_section_appearance">Wygląd</string>
     <string name="settings_preview_cd">Podgląd szkła</string>
     <string name="settings_preview_title">Podgląd</string>

@@ -478,6 +478,8 @@
     <string name="settings_gravity_summary">Lietus un sniegs krīt uz to pusi, uz kuru sasverat tālruni. Turiet to virs sevis, un tie kritīs uz ekrāna.</string>
     <string name="settings_compass_title">Kompasa efekti</string>
     <string name="settings_compass_summary">Lietus, sniegs un migla ir visapkārt, un tālrunis ir jūsu logs. Pagriezieties, nostājieties pret vēju vai ejiet tam pretī.</string>
+    <string name="settings_water_title">Kustīgs ūdens</string>
+    <string name="settings_water_summary">Viļņu kartīte ir pilna ar ūdeni, kas kustas līdzi tālrunim.</string>
     <string name="settings_section_appearance">Izskats</string>
     <string name="settings_preview_cd">Stikla priekšskats</string>
     <string name="settings_preview_title">Priekšskats</string>

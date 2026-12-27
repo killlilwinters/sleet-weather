@@ -73,6 +73,7 @@ import com.sparkweather.core.model.HdrIntensity
 import com.sparkweather.core.model.LocationAccess
 import com.sparkweather.core.model.PixelScale
 import com.sparkweather.core.model.TypographyMode
+import com.sparkweather.core.model.WaveForm
 import com.sparkweather.core.model.WeatherSceneState
 import com.sparkweather.core.shaders.LiquidGlassBackdropState
 import com.sparkweather.core.shaders.LocalAccessibilityStyle
@@ -83,10 +84,12 @@ import com.sparkweather.core.shaders.PixelLiquidGlassCircleButton
 import com.sparkweather.core.shaders.PixelLiquidGlassSlider
 import com.sparkweather.core.shaders.PixelLiquidGlassSurface
 import com.sparkweather.core.shaders.PixelLiquidGlassSwitch
+import com.sparkweather.core.shaders.WaterRehearsal
 import com.sparkweather.core.shaders.WeatherSkyShaderHolder
 import com.sparkweather.core.shaders.hasCompassSensors
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The look of the app: readability, glass opacity and pixel size, opened from the city list's menu. */
@@ -178,6 +181,7 @@ internal fun AppSettingsSheet(
                     prefsRepository.setGravityEffects(defaults.gravityEffects)
                     prefsRepository.setCityLandmarks(defaults.cityLandmarks)
                     prefsRepository.setCompassEffects(defaults.compassEffects)
+                    prefsRepository.setWaveForm(defaults.waveForm)
                     prefsRepository.setHdrEnabled(defaults.hdrEnabled)
                     prefsRepository.setVibrations(defaults.vibrations)
                 }
@@ -456,6 +460,24 @@ private fun LocationRow(location: LocationControl, pixelSizePx: Float, tint: Flo
  * The effects that bring the weather on to the screen itself, one [SwitchRow] each. A new one needs
  * its row here and its line in the sheet's reset.
  */
+/**
+ * Has the shader of the water compiled here, once its switch has come to rest and nothing moves. The page
+ * with the wave card would do it in the middle of its flight out of the list.
+ */
+@Composable
+private fun WaterGetsReady(hasWater: Boolean) {
+    val hadWater = remember { hasWater }
+    var isTime by remember { mutableStateOf(false) }
+    LaunchedEffect(hasWater) {
+        if (!hasWater || hadWater) return@LaunchedEffect
+        delay(SWITCH_RESTS_MS)
+        isTime = true
+    }
+    if (isTime) WaterRehearsal(Modifier.size(1.dp))
+}
+
+private const val SWITCH_RESTS_MS = 500L
+
 @Composable
 private fun ImmersiveEffects(
     prefs: AppPreferences,
@@ -497,6 +519,18 @@ private fun ImmersiveEffects(
                 tint = tint,
                 enabled = prefs.gravityEffects
             )
+        }
+        Box {
+            val hasWater = prefs.waveForm == WaveForm.WATER
+            SwitchRow(
+                title = stringResource(R.string.settings_water_title),
+                caption = stringResource(R.string.settings_water_summary),
+                checked = hasWater,
+                onCheckedChange = { on -> onStore { setWaveForm(if (on) WaveForm.WATER else WaveForm.ORIGINAL) } },
+                pixelSizePx = prefs.pixelSizePx,
+                tint = tint
+            )
+            WaterGetsReady(hasWater)
         }
         SwitchRow(
             title = stringResource(R.string.settings_landmarks_title),

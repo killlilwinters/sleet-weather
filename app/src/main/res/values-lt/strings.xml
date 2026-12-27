@@ -479,6 +479,8 @@
     <string name="settings_gravity_summary">Lietus ir sniegas krinta ten, kur pakreipiate telefoną. Iškelkite jį virš savęs, ir jie kris ant ekrano.</string>
     <string name="settings_compass_title">Kompaso efektai</string>
     <string name="settings_compass_summary">Lietus, sniegas ir rūkas supa jus, o telefonas yra jūsų langas. Pasisukite, atsistokite prieš vėją arba eikite prieš jį.</string>
+    <string name="settings_water_title">Judantis vanduo</string>
+    <string name="settings_water_summary">Bangų kortelė pripildyta vandens, kuris juda kartu su telefonu.</string>
     <string name="settings_section_appearance">Išvaizda</string>
     <string name="settings_preview_cd">Stiklo peržiūra</string>
     <string name="settings_preview_title">Peržiūra</string>
