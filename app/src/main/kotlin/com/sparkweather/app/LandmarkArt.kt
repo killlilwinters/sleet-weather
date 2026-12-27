@@ -102,7 +102,18 @@ internal enum class Landmark(val latitude: Double, val longitude: Double, val ra
     LUTSK(50.758, 25.35, 7),
     KREMENCHUK(49.063, 33.405, 7),
     BILA_TSERKVA(49.799, 30.116, 7),
-    UZHHOROD(48.624, 22.295, 7);
+    UZHHOROD(48.624, 22.295, 7),
+    BELFAST(54.597, -5.925, 8),
+    BIRMINGHAM(52.481, -1.9, 10),
+    BRISTOL(51.455, -2.597, 9),
+    CARDIFF(51.48, -3.18, 8),
+    GLASGOW(55.865, -4.258, 9),
+    LEEDS(53.796, -1.548, 9),
+    LIVERPOOL(53.411, -2.978, 10),
+    MANCHESTER(53.481, -2.237, 10),
+    NEWCASTLE_UPON_TYNE(54.973, -1.614, 9),
+    NOTTINGHAM(52.954, -1.15, 9),
+    SHEFFIELD(53.383, -1.466, 8);
 
     companion object {
         // A saved city's coordinates mark its centre, not an arbitrary GPS fix in its suburbs.
@@ -289,6 +300,17 @@ internal val Landmark.rows: List<String> get() = when (this) {
     Landmark.KREMENCHUK -> KremenchukArt.rows
     Landmark.BILA_TSERKVA -> BilaTserkvaArt.rows
     Landmark.UZHHOROD -> UzhhorodArt.rows
+    Landmark.BELFAST -> BelfastArt.rows
+    Landmark.BIRMINGHAM -> BirminghamArt.rows
+    Landmark.BRISTOL -> BristolArt.rows
+    Landmark.CARDIFF -> CardiffArt.rows
+    Landmark.GLASGOW -> GlasgowArt.rows
+    Landmark.LEEDS -> LeedsArt.rows
+    Landmark.LIVERPOOL -> LiverpoolArt.rows
+    Landmark.MANCHESTER -> ManchesterArt.rows
+    Landmark.NEWCASTLE_UPON_TYNE -> NewcastleuponTyneArt.rows
+    Landmark.NOTTINGHAM -> NottinghamArt.rows
+    Landmark.SHEFFIELD -> SheffieldArt.rows
 }
 
 /** Backlit stone, copper and windows. Distant buildings pick up some of the real sky behind them. */
