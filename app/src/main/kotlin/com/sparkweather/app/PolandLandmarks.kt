@@ -75,13 +75,14 @@ internal object LodzArt {
 internal object PoznanArt {
     val rows = listOf(
         "g", "b", "b", "b", "gtg", "b", "gtttb", "bbbbb", "g.b.g", "g.b.g", "ggggg", "gbobg", "gbobg",
-        "ggggggg", "gtttssb", "gwbwbwg", "gwbwbwg", "gwwwbbbg", "gww*wwg", "ggggggg", "gbwbwbg",
-        "g.....gbwbwbs.....s", "ggg........ggggggg........ggg", "gwg...g...ggwss...s...sws",
-        "gbg.gggwgwwgwswwswsss.sbs", "gwgwgwwgwggggssswswwswsws", "gggggggggggggggggggggggggbb",
-        "wwwwwwwwwwwwwwwwwwwwwwwwwww", "gbbwgbbwgbbwgbbwgbbwgbbwgbg", "gbbwgbbwgbbwgbbwgbbwgbbwgbg",
-        "ggggggggggggggggggggggggggg", "wbbwwbbwwbbwwbbwwbbwwbbwwbw", "wbbwwbbwwbbwwbbwwbbwwbbwwbw",
-        "wwwwwwwwwwwwwwwwwwwwwwwwwww", "wbbbwbbbwbbbwbbbwbbbwbbbwbw", "wbbbwbbbwbbbwbbbwbbbwbbbwbw",
-        "wbbbwbbbwbbbwbbbwbbbwbbbwbw", "ggggggggggggggggggggggggggg", "bbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        "ggggggg", "gtttssb", "ggggggg", "gwbbbws", "ggwb*bws.", "gwbbbws", "g........gggggss........g",
+        "ttt.......gggbgss.......ttt", "wws.......gggbgss.......wws", "wws.....................wws",
+        "wbs.g.g.g.g.g.g.g.g.g.g.wbs", "wwsgggggggggggggggggggggwws", "wwswwwwwwwwwwwwwwwwwwwwwwws",
+        "gggwrwwrwwrwwrwwrwwrwwrwgss", "bbbbbbbbbbbbbbbbbbbbbbbbbss", "gggggggggggggggggggggggggss",
+        "ggbbggbbggbbggbbggbbggbbgss", "ggbbggbbggbbggbbggbbggbbgss", "wwwwwwwwwwwwwwwwwwwwwwwwwss",
+        "gggggggggggggggggggggggggss", "ggbbggbbggbbggbbggbbggbbgss", "ggbbggbbggbbggbbggbbggbbgss",
+        "wwwwwwwwwwwwwwwwwwwwwwwwwss", "gggggggggggggggggggggggggss", "ggddggddggddggddggddggddgss",
+        "ggddggddggddggddggddggddgss"
     )
 }
 
@@ -105,28 +106,28 @@ internal object GdanskArt {
 // Bydgoszcz — Brda granaries
 internal object BydgoszczArt {
     val rows = listOf(
-        "g", "b", ".......rrr....rrr", "........rwbrb...rrrsb", "........rwbwbrb.rrrwwsb",
-        "..........rwbwbwbrbrwwbbwwssb", "........r..rwbwwwbwbrbrwbwwbwwssb",
-        ".......rrr.rwbwbwbwbwbrbwbwwbwwbssb", ".....rbwbrbbbbbbbbbbbbbbbbbbbbbbb",
-        "...rbwbwbrwbwwbwwbwwbwbwbwwbwwbwb", "...bbbbbbbwbwwbwwbwwbwbwbwwbwwbwb",
-        "...bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "wbbwwbbwwbbwwbbwwbbwwbbwwbbwwbbww",
-        "wbbwwbbwwbbwwbbwwbbwwbbwwbbwwbbww", "wbbwwbbwwbbwwbbwwbbwwbbwwbbwwbbww",
-        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "wbwbwbwbwbwbwbwbwbwbwbwbwbwbwbwbw",
-        "wbwbwbwbwbwbwbwbwbwbwbwbwbwbwbwbw", "wbwbwbwbwbwbwbwbwbwbwbwbwbwbwbwbw",
-        "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww", "wbbbwbbbwbbbwbbbwbbbwbbbwbbbwbbbw",
-        "wbbbwbbbwbbbwbbbwbbbwbbbwbbbwbbbw", "wbbbwbbbwbbbwbbbwbbbwbbbwbbbwbbbw"
+        "rr.", "rrrr.", "rrwwrr.", "rrwwwwrr.", "rwwwwwwr.", "rwwwwwwwwr.",
+        "r........rbbbbbbbbbrr........r.", "rrr......rrwwwwbwwwwwrrrrrrrrrrr.",
+        "rwr.....rrwwwwwbwwwwwwrrrrrrrrwrr", "rwwwr...rrwwwwwwwwwwwwwwrrrrrrwwwrr",
+        "rrwwwrr..bbbbbbbbbbbbbbbbbbrrrrwwwrrr", ".rwwbwwr..bbbbbbbbbbbbbbbbbbrrrwwbwwrrr",
+        "rwwwbwwwr.wwbwwwbwwwbwwwbwwsrrwwwbwwwrr", "rrwwwwwwwrrwwbwwwbwwwbwwwbwwsrrwwwwwwwrr.",
+        "bbbbbbbbbbbwwwwwwwwwwwwwwwwwsbbbbbbbbbbb.", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.",
+        "wwbwwwbwwwswwbwwwbwwwbwwwbwwswwbwwwbwwws.", "wwbwwwbwwwswwbwwwbwwwbwwwbwwswwbwwwbwwws.",
+        "wwwwwwwwwwswwwwwwwwwwwwwwwwwswwwwwwwwwws.", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.",
+        "wwbwwwbwwwswwbwwwbwwwbwwwbwwswwbwwwbwwws.", "wwbwwwbwwwswwbwwwbwwwbwwwbwwswwbwwwbwwws.",
+        "wwwwwwwwwwswwwwwwwwwwwwwwwwwswwwwwwwwwws.", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb."
     )
 }
 
 // Lublin — Kraków Gate
 internal object LublinArt {
     val rows = listOf(
-        "g", "b", "gtg", "gbg", "gbg", "gttss", "gttttss", "ggggggggg", "wwbwbwwss", "wwbwbwwss",
-        "wwwbbbwwws", "wwwb*bwwws", "wwwwwwwwwss", "ggggggggggggggg", "rrrbrrrbrrrbrrs",
-        "rrrbrrrbrrrbrrs", "rrrbrrrbrrrbrrs", "rrrrrrrrrrrrrrrss", "rrrbrrrbrrrbrrsss",
-        "rrrbrrrbrrrbrrsss", "ggggggggggggggggggg", "rrrrrrrrrrrrrrrrbbb", "rrrrrrrrrrrrrrrrbbb",
-        "rrrrrrrrbbbrrrrrrrr", "rrrrrrrb...brrrrrrr", "rrrrrrb.....brrrrrr", "rrrrrb.......brrrrr",
-        "rrrrrb.......brrrrr", "rrrrrb.......brrrrr", "rrrrrb.......brrrrr", "rrrrrb.......brrrrr"
+        "g", "b", "gtg", "gbg", "gbg", "gttss", "gttttss", "ggggggggg", "wwbwwwbss", "wwbwwwbss",
+        "wwwbbbwss", "wwwb*bwss", "wwwbbbwss", "wwwwwwwss", "ggggggggggggg", "rrrrrrrrrrrss",
+        "rrrrrrrrrrrss", "rrbrrrbrrbrss", "rrbrrrbrrbrss", "rrrrrrrrrrrss", "r.rrrrrrrrrrrsr.r",
+        "bbbbbbbbbbbbbbbbb", "rrrrrrrrrrrrrrrss", "rrrrrrrrgrrrrrrss", "rrrbrrrrrrrrrbrss",
+        "rrrrrrrrrrrrrrrss", "rrrrrrrdddrrrrrss", "rrrrrrdddddrrrrss", "rrrrrrdddddrrrrss",
+        "rrrrrrdddddrrrrss", "rrrrrrdddddrrrrss"
     )
 }
 
@@ -134,14 +135,16 @@ internal object LublinArt {
 internal object SzczecinArt {
     val rows = listOf(
         "g", "b", "gts", "b", "gbwbg", "wbobs", "wbobs", "wbobs", "ggggg", "gttttss", "wwbwbss",
-        "wwbwbss", "wwwwwss", "wwwwwss", "wwwwwss", "wwwwwwwss", "wwb*bsw", "ggggggggg", "wwbwbwbss",
-        "wwbwbwbss", "...........wwbwbwbss..........g", "............wwbwbwbss.........gts",
-        ".............wwbwbwbss........gttss", ".......g....wwbwbwbss..g....bbbbb",
-        ".......gwg.gwwbwbwbss.gwg.g.wwbss", "........wwwwwwwwwwwwwwsswwwwwwwwwwwwwss",
-        "ggggggggggggggggggggggggggggg", "wbwbwbwbwbwbwbwbwbwbwbwbwbwbw", "wbwbwbwbwbwbwbwbwbwbwbwbwbwbw",
-        "wwwwwwwwwwwwwwwwwwwwwwwwwwwww", "wbbwwbbwwbbwwbbwwbbwwbbwwbbww", "wbbwwbbwwbbwwbbwwbbwwbbwwbbww",
-        "wwwwwwwwwwwwwwwwwwwwwwwwwwwww", "wbbbwbbbwbbbwbbbwbbbwbbbwbbbw", "wbbbwbbbwbbbwbbbwbbbwbbbwbbbw",
-        "wbbbwbbbwbbbwbbbwbbbwbbbwbbbw", "wbbbwbbbwbbbwbbbwbbbwbbbwbbbw"
+        "wwbwbss", "wwwwwss", "wwwwwss", "wwwwwss", "wwwwwwwss", "wwwwwws", "ggggggggg", "wwwbbbwss",
+        "...............wwwb*bwss..............g", "...............wwwbbbwss..............t",
+        "................wwwwwwwss.............ttb", ".................wwwwwwwss............tttbb",
+        ".................wwbwwbwss............bbbbb", "......w...w...w..wwbwwbwss..w...w...w.wwwss",
+        ".....www.www.www.wwwwwwwss.www.www.wwwwwwss", ".....gggggggggggggggggggggggggggggggggwbwss",
+        ".....wwwwwwwwwwwwwwwwwwwsswwwwwwwwwwsswbwss", ".....wbwwbwwbwwbwwwwwwwwsswbwwbwwbwwsswwwss",
+        ".....wbwwbwwbwwbwwwwwwwwsswbwwbwwbwwsswwwss", ".....wwwwwwwwwwwwwwbwwbwsswwwwwwwwwwsswbwss",
+        ".....wwwwwwwwwwwwwwbwwbwsswwwwwwwwwwsswbwss", ".....wbwwbwwbwwbwwwwwwwwsswbwwbwwbwwsswwwss",
+        ".....wbwwbwwbwwbwwwwwwwwsswbwwbwwbwwsswwwss", ".....wwwwwwwwwwwwwwwdddwsswwwwwwwwwwsswwwss",
+        ".....wwwwwwwwwwwwwwwdddwsswwwwwwwwwwsswwwss", ".....wwwwwwwwwwwwwwwdddwsswwwwwwwwwwsswwwss"
     )
 }
 
@@ -253,13 +256,13 @@ internal object TorunArt {
 // Rzeszów — Town Hall
 internal object RzeszowArt {
     val rows = listOf(
-        "g", "b", "b", "gwg", "gw*wg", "ggggg", "wwwwwwwss", "gwbwbwbss", "gwwwwwwwss",
-        "g....gwwwwwwwwws....s", "g...gwwwwwwwwwwws...s", "g..gwwwbbwwwbbwwws..s",
-        "g.gwwwwbbwwwbbwwwws.s", "gwwwwgggwwwwwwwssswwwws", "gwwwbwwbwwgwwbwwbwwws",
-        "gwwwbwwbwwgwwbwwbwwws", "gwwwwwwwwwwwwwwwwwwws", "rrrrrrrrrrrrrrrrrrrrrrr",
-        "wwwwwwwwwwwwwwwwwwwwwww", "wbbwwwbbwwwbbwwwbbwwwss", "wbbwwwbbwwwbbwwwbbwwwss",
-        "wbbwwwbbwwwbbwwwbbwwwss", "ggggggggggggggggggggggg", "wbbbwbbbwbbbwbbbwbbbwss",
-        "wbbbwbbbwbbbwbbbwbbbwss", "wbbbwbbbwbbbwbbbwbbbwss", "wbbbwbbbwbbbwbbbwbbbwss"
+        "g", "b", "b", "gwg", "gw*wg", "ggggg", "wwwwwwwss", "gwwwwwwwwwsss", "gwwwrwwwrwsss",
+        "gwwwrwwwrwwss", "g.wwwwwwwwwwwwwss.s", "g.wwwwwwwwwwwwwss.s", "gwwwwrwwwrwwwrwwsss",
+        "wwwwwrwwwrwwwrwwwss", "wwwwwrwwwrwwwrwwwss", "wwwwwwwwwwwwwwwwwss", "wwwwwwwwwwwwwwwwwss",
+        "rrrrrrrrrrrrrrrrrrrrrrr", "wwwwwwwwwwwwwwwwwwwwwss", "wwbwwwbwwbbwbbwbwwwbwss",
+        "wwbwwwbwwbbwbbwbwwwbwss", "wwwwwwwwwbbwbbwwwwwwwss", "wwwwwwwwgggggggwwwwwwss",
+        "ggggggggggggggggggggggs", "wwwdwwwwdwwwwdwwwwdwwss", "wwdddwwdddwwdddwwdddwss",
+        "wwdddwwdddwwdddwwdddwss"
     )
 }
 
@@ -314,10 +317,10 @@ internal object ZielonaGoraArt {
         "g", "b", "b", "gtg", "b", "gttss", "g.b.s", "g.b.s", "g.b.s", "ttttt", "gttttts", "gbwbwbs",
         "gbwbwbs", "ggggggg", "wwbwbws", "wwbwbws", "wwbwbws", "ggggggggg", "wwwwwwwss", "wwwwwwwss",
         "wwwwwwwss", "r..wwwwwwwwwwwww..r", "rrrwwwwwwwwwwwwwrrr", "rrrrrwwwbwwwbwwwrrrrr",
-        "rrrrrrrwwbwwwwwbwwrrrrrrr", "rrrrrrrrrwwwwwwwwwrrrrrrrrr", "rrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
-        "wwwwwwwwwwwwwwwwwwwwwwwwwwwww", "wbbwwbbwwbbwwbbwwbbwwbbwwbbww", "wbbwwbbwwbbwwbbwwbbwwbbwwbbww",
-        "wbbwwbbwwbbwwbbwwbbwwbbwwbbww", "wwwwwwwwwwwwwwwwwwwwwwwwwwwww", "wbbwwbbwwbbwwbbwwbbwwbbwwbbww",
-        "wbbwwbbwwbbwwbbwwbbwwbbwwbbww", "wbbwwbbwwbbwwbbwwbbwwbbwwbbww", "wbbwwbbwwbbwwbbwwbbwwbbwwbbww"
+        "rrrrrrrwwbwwwwwbwwrrrrrrr", "rrrrrrrrrwwwwwwwwwrrrrrrrrr", "ggggggggggggggggggggggggggggg",
+        "wwwwwwwwwwwwwwwwwwwwwwwwwwwss", "wwbwwwbwwwbwwwbwwwbwwwbwwwwss", "wwbwwwbwwwbwwwbwwwbwwwbwwwwss",
+        "wwwwwwwwwwwwwwwwwwwwwwwwwwwss", "ggggggggggggggggggggggggggggg", "wwbwwwbwwwbwwdddwwbwwwbwwwwss",
+        "wwbwwwbwwwbwwdddwwbwwwbwwwwss", "wwwwwwwwwwwwwdddwwwwwwwwwwwss", "wwwwwwwwwwwwwdddwwwwwwwwwwwss"
     )
 }
 
