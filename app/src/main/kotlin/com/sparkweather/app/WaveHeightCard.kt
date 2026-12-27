@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -215,11 +216,13 @@ private fun WaveCard(
     }
     PixelLiquidGlassCard(cornerRadius = CardCorner.SQUARE.dp, modifier = Modifier.fillMaxSize().then(if (now.state == WaveCardState.INLAND) Modifier else Modifier.quietClickable(onOpen))) {
         if (height != null && form == WaveForm.WATER) {
+            // The label of the switch stands a line further down, where the waves are
+            val label = animateFloatAsState(if (switch != null) 1f else 0f, tween(EXCHANGE_MS), label = "words over water")
             WaterInCard(
                 meters = height,
                 scene = scene(),
                 cornerRadius = CardCorner.SQUARE.dp,
-                words = remember(item) { WaterWords(item) },
+                words = remember(item) { WaterWords(item, label) },
                 largestPx = { item?.fullPx ?: 0 },
                 modifier = Modifier.matchParentSize(),
                 seed = seed
@@ -342,12 +345,16 @@ internal fun WaveForecast.nextHours(fromEpochSec: Long): HourSpan? {
     return if (heights.size < 2) null else HourSpan(heights.min(), heights.max(), heights.average().toFloat())
 }
 
-/** The corner of the card its words stand in, which reaches further as the figures of the large card come out. */
-private class WaterWords(private val item: BoardCard?) : WordsOverWater {
+/**
+ * The corner of the card its words stand in, which reaches further as the figures of the large card come out,
+ * and with the [label] of the switch.
+ */
+private class WaterWords(private val item: BoardCard?, private val label: State<Float>) : WordsOverWater {
     private val figures: Float
         get() = if (item == null) 0f else CardFaces.shown(CardSize.LARGE, item.wideness, item.tallness)
     override val right: Float get() = lerp(WaveStyle.WORDS_RIGHT, WaveStyle.FIGURES_RIGHT, figures)
-    override val bottom: Float get() = lerp(WaveStyle.WORDS_BOTTOM, WaveStyle.FIGURES_BOTTOM, figures)
+    override val bottom: Float
+        get() = max(lerp(WaveStyle.WORDS_BOTTOM, WaveStyle.FIGURES_BOTTOM, figures), lerp(WaveStyle.WORDS_BOTTOM, WaveStyle.LABEL_BOTTOM, label.value))
 }
 
 private object WaveStyle {
@@ -356,6 +363,7 @@ private object WaveStyle {
     /** Dp from the corner of the card to the end of its words, and of the figures beside them on the large card. */
     const val WORDS_RIGHT = 176f
     const val WORDS_BOTTOM = 84f
+    const val LABEL_BOTTOM = 108f
     const val FIGURES_RIGHT = 400f
     const val FIGURES_BOTTOM = 164f
 
