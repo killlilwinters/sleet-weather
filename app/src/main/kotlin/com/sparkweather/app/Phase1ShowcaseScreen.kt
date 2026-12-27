@@ -656,7 +656,8 @@ internal fun Phase1ShowcaseScreen(
                                 },
                                 cards = cardLayout,
                                 windowHeightDp = windowHeightDp,
-                                scene = remember(snap, demoOverride, labFall) { sceneOf(snap) }
+                                scene = remember(snap, demoOverride, labFall) { sceneOf(snap) },
+                                skylineOf = remember(loc, allLocations) { LocationList.standsFor(loc, allLocations) ?: loc }
                             )
                             val assembly = assemblies.rememberPage(pageIdx, pagerState, latest)
                             val content = assembly.content(latest)

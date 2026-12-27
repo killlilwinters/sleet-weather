@@ -4,7 +4,10 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 
-/** Match the city centre, not the translated name or the position of a particular building. */
+/**
+ * Match the city centre, not the translated name or the position of a particular building. [radiusKm]
+ * is how far from it a GPS fix may be. Areas of neighbours may overlap: the nearer centre wins.
+ */
 internal enum class Landmark(val latitude: Double, val longitude: Double, val radiusKm: Int) {
     TOKYO_TOWER(35.69, 139.69, 18),
     EIFFEL_TOWER(48.86, 2.35, 10),
@@ -150,7 +153,7 @@ internal enum class Landmark(val latitude: Double, val longitude: Double, val ra
     SAPPORO(43.067, 141.35, 9),
     FUKUOKA(33.6, 130.417, 10),
     KOBE(34.691, 135.183, 9),
-    KAWASAKI(35.521, 139.717, 0),
+    KAWASAKI(35.521, 139.717, 8),
     KYOTO(35.021, 135.754, 10),
     SAITAMA(35.908, 139.657, 6),
     HIROSHIMA(34.4, 132.45, 9),
@@ -163,7 +166,7 @@ internal enum class Landmark(val latitude: Double, val longitude: Double, val ra
     OKAYAMA(34.65, 133.933, 9),
     SHIZUOKA(34.983, 138.383, 9),
     KUMAMOTO(32.806, 130.692, 9),
-    SAKAI(34.582, 135.467, 0),
+    SAKAI(34.582, 135.467, 5),
     BEIJING(39.907, 116.397, 9),
     TIANJIN(39.142, 117.177, 9),
     CHONGQING(29.56, 106.558, 10),

@@ -1,6 +1,7 @@
 package com.sparkweather.app
 
 import com.sparkweather.core.data.isAwayFrom
+import com.sparkweather.core.model.SamePlace
 import com.sparkweather.core.model.SavedLocation
 import java.util.Random
 import kotlin.math.abs
@@ -77,23 +78,25 @@ internal data class CitySkyline(val landmark: Landmark?, val seed: Int = 0) {
     }
 }
 
+/** Not an airport, and not the city that stands in for "My Location" until the phone is located. */
 private val SavedLocation.canShowSkyline: Boolean
-    get() = airportCode.isEmpty() && latitude in -90.0..90.0 && longitude in -180.0..180.0
+    get() = isLocated && airportCode.isEmpty() && latitude in -90.0..90.0 && longitude in -180.0..180.0
 
-/** Keep the first fix across small corrections, including those straddling a grid boundary. */
+/** Keep the first fix across small corrections, which could cross the edge of a landmark's area. */
 internal fun SavedLocation.skylineAnchor(previous: SavedLocation): SavedLocation =
     if (isCurrentLocation && previous.isCurrentLocation && id == previous.id && canShowSkyline &&
-        previous.canShowSkyline && !isAwayFrom(previous)
+        previous.canShowSkyline && !isAwayFrom(previous) && name == previous.name
     ) previous else this
 
+/**
+ * One city, one skyline: its landmark, or a town made up from its name, which a saved city keeps in
+ * every language and which "My Location" has too. Without a name only a rough place is left.
+ */
 internal fun SavedLocation.skyline(): CitySkyline? {
     if (!canShowSkyline) return null
     Landmark.near(latitude, longitude, isCurrentLocation)?.let { return CitySkyline(it) }
-    // Saved place IDs survive translation. My Location keeps the same ID everywhere, so use
-    // broad coordinate cells there rather than changing the roofs on every small GPS correction.
-    val seed = if (isCurrentLocation) {
-        (latitude * 10).roundToInt() * 4001 + (longitude * 10).roundToInt()
-    } else id.hashCode()
+    val seed = SamePlace.nameKey(this)?.hashCode()
+        ?: ((latitude * 10).roundToInt() * 4001 + (longitude * 10).roundToInt())
     return CitySkyline(null, seed)
 }
 

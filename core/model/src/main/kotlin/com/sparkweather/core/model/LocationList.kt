@@ -14,10 +14,14 @@ object LocationList {
         return all.filterNot { SamePlace.isIn(here, it) }
     }
 
+    /** The saved city that "My Location" stands for while the phone is in it, or null. */
+    fun standsFor(here: SavedLocation, all: List<SavedLocation>): SavedLocation? =
+        if (here.isCurrentLocation) all.firstOrNull { SamePlace.isIn(here, it) } else null
+
     /** [here], where Android has no name for it, by the name of the saved city that it is in. */
     fun named(here: SavedLocation, all: List<SavedLocation>): SavedLocation {
         if (here.name != DefaultLocations.UNNAMED) return here
-        val city = all.firstOrNull { SamePlace.isIn(here, it) } ?: return here
+        val city = standsFor(here, all) ?: return here
         return here.copy(name = city.name, admin1 = city.admin1, country = city.country)
     }
 

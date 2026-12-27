@@ -2,12 +2,15 @@ package com.sparkweather.app
 
 import com.sparkweather.core.model.AppPreferences
 import com.sparkweather.core.model.DefaultLocations
+import com.sparkweather.core.model.LocationList
 import com.sparkweather.core.model.SavedLocation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.cos
+import kotlin.math.hypot
 
 class LandmarkArtTest {
     @Test
@@ -25,6 +28,40 @@ class LandmarkArtTest {
     }
 
     @Test
+    fun everyCityHasItsOwnLandmarkWhetherSavedOrByGps() {
+        for (place in Landmark.entries) {
+            for (gps in listOf(false, true)) {
+                assertEquals(place, Landmark.near(place.latitude, place.longitude, gps))
+                // The search and Android put a city's middle a little elsewhere
+                for ((north, east) in listOf(2.0 to 0.0, -2.0 to 0.0, 0.0 to 2.0, 0.0 to -2.0)) {
+                    val lat = place.latitude + north / 111.2
+                    val lon = place.longitude + east / 111.2 / cos(Math.toRadians(place.latitude))
+                    assertEquals("$place $north $east", place, Landmark.near(lat, lon, gps))
+                }
+            }
+        }
+        for (gps in listOf(false, true)) {
+            assertNull(Landmark.near(37.503, 126.766, gps)) // Bucheon
+            assertNull(Landmark.near(37.394, 126.957, gps)) // Anyang
+            assertNull(Landmark.near(37.804, -122.271, gps)) // Oakland
+            assertNull(Landmark.near(0.0, 0.0, gps))
+        }
+    }
+
+    @Test
+    fun neighbouringCitiesShareNoCentre() {
+        for (place in Landmark.entries) for (other in Landmark.entries.take(place.ordinal)) {
+            val scale = cos(Math.toRadians((place.latitude + other.latitude) / 2))
+            val km = hypot(place.latitude - other.latitude, (place.longitude - other.longitude) * scale) * 111.2
+            assertTrue("$place and $other", km > maxOf(place.radiusKm, other.radiusKm))
+        }
+        // Between two areas that overlap the nearer city wins
+        assertEquals(Landmark.KAWASAKI, Landmark.near(35.55, 139.70, true))
+        assertEquals(Landmark.TOKYO_TOWER, Landmark.near(35.62, 139.72, true))
+        assertEquals(Landmark.OSAKA_CASTLE, Landmark.near(34.65, 135.50, true))
+    }
+
+    @Test
     fun offByDefaultWithCustomArtNearKnownCityCentres() {
         assertFalse(AppPreferences().cityLandmarks)
         assertEquals(Landmark.TOKYO_TOWER, DefaultLocations.tokyo.skyline()?.landmark)
@@ -38,12 +75,52 @@ class LandmarkArtTest {
     }
 
     @Test
+    fun aPlaceThatIsNotLocatedYetHasNoSkyline() {
+        assertNull(DefaultLocations.losAngeles.skyline())
+        assertEquals(Landmark.GRIFFITH_OBSERVATORY, DefaultLocations.losAngeles.copy(latitude = 34.06).skyline()?.landmark)
+        val saved = DefaultLocations.losAngeles.copy(id = "geo_5368361", isCurrentLocation = false)
+        assertEquals(Landmark.GRIFFITH_OBSERVATORY, saved.skyline()?.landmark)
+    }
+
+    @Test
     fun savedNeighbouringTownsDoNotBorrowBigCityLandmarks() {
         val newark = SavedLocation("newark", "Newark", latitude = 40.736, longitude = -74.172)
         val burbank = SavedLocation("burbank", "Burbank", latitude = 34.18, longitude = -118.31)
         for (city in listOf(newark, burbank)) assertNull(checkNotNull(city.skyline()).landmark)
         // A GPS fix need not coincide with the city's geocoding point.
         assertEquals(Landmark.TOKYO_TOWER, Landmark.near(35.68, 139.76, true))
+    }
+
+    @Test
+    fun smallCorrectionsKeepTheFirstFixUntilThePhoneMovesAway() {
+        val first = SavedLocation("current", "Berlin", latitude = 52.40, longitude = 13.40, isCurrentLocation = true)
+        assertEquals(first, first.copy(latitude = 52.401).skylineAnchor(first))
+        val moved = first.copy(latitude = 52.47)
+        assertEquals(moved, moved.skylineAnchor(first))
+        val named = first.copy(name = "Potsdam")
+        assertEquals(named, named.skylineAnchor(first))
+        val invalid = first.copy(latitude = Double.NaN)
+        assertNull(invalid.skylineAnchor(first).skyline())
+        assertEquals(first, first.skylineAnchor(invalid))
+    }
+
+    @Test
+    fun oneCityHasOneSkylineSavedOrAsMyLocation() {
+        val saved = SavedLocation("geo_3117735", "Madrid", latitude = 40.42, longitude = -3.70, population = 3_200_000)
+        // Across town, as Android names it
+        val here = SavedLocation("my_location", "MADRID", latitude = 40.49, longitude = -3.61, isCurrentLocation = true)
+        assertEquals(checkNotNull(saved.skyline()), here.skyline())
+        assertEquals(saved.skyline(), (LocationList.standsFor(here, listOf(here, saved)) ?: here).skyline())
+        // In another script the saved city lends "My Location" its own
+        val ukrainian = here.copy(name = "Мадрид", latitude = 40.43, longitude = -3.71)
+        assertEquals(saved, LocationList.standsFor(ukrainian, listOf(ukrainian, saved)))
+        assertNull(LocationList.standsFor(saved, listOf(here, saved)))
+        assertFalse(saved.skyline() == SavedLocation("geo_3143244", "Oslo", latitude = 59.91, longitude = 10.75).skyline())
+        // Without a name only the place is left, coarse enough for a fix that wanders
+        val unnamed = here.copy(name = DefaultLocations.UNNAMED)
+        assertEquals(checkNotNull(unnamed.skyline()), unnamed.copy(latitude = 40.491, longitude = -3.609).skyline())
+        assertNull(saved.copy(airportCode = "MAD").skyline())
+        assertNull(saved.copy(latitude = Double.NaN).skyline())
     }
 
     @Test
