@@ -498,8 +498,7 @@
 
     <string name="licenses_people">만든 사람</string>
     <string name="licenses_author_note">앱 제작자</string>
-    <string name="licenses_landmarks">도시 명소 디자인: %s</string>
-    <string name="licenses_waves_note">‘파고’ 카드와 그 예보도 기여</string>
+    <string name="licenses_contributor_note">기여자</string>
     <string name="licenses_section_data">데이터</string>
     <string name="licenses_section_fonts">글꼴</string>
     <string name="licenses_section_libraries">라이브러리</string>

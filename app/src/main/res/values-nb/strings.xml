@@ -499,8 +499,7 @@
 
     <string name="licenses_people">Folk</string>
     <string name="licenses_author_note">Appens utvikler</string>
-    <string name="licenses_landmarks">Landemerker, designet av %s</string>
-    <string name="licenses_waves_note">Også: kortet Bølgehøyde og varselet for det</string>
+    <string name="licenses_contributor_note">Bidragsyter</string>
     <string name="licenses_section_data">Data</string>
     <string name="licenses_section_fonts">Skrifter</string>
     <string name="licenses_section_libraries">Biblioteker</string>

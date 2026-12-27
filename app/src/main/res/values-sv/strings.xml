@@ -499,8 +499,7 @@
 
     <string name="licenses_people">Personer</string>
     <string name="licenses_author_note">Appens upphovsperson</string>
-    <string name="licenses_landmarks">Landmärken, formgivna av %s</string>
-    <string name="licenses_waves_note">Även: kortet Våghöjd och dess prognos</string>
+    <string name="licenses_contributor_note">Bidragsgivare</string>
     <string name="licenses_section_data">Data</string>
     <string name="licenses_section_fonts">Typsnitt</string>
     <string name="licenses_section_libraries">Bibliotek</string>

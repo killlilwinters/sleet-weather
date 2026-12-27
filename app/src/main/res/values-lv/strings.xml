@@ -500,8 +500,7 @@
 
     <string name="licenses_people">Cilvēki</string>
     <string name="licenses_author_note">Lietotnes autors</string>
-    <string name="licenses_landmarks">Pilsētas apskates vietu dizains: %s</string>
-    <string name="licenses_waves_note">Arī: kartīte “Viļņu augstums” un tās prognoze</string>
+    <string name="licenses_contributor_note">Līdzautors</string>
     <string name="licenses_section_data">Dati</string>
     <string name="licenses_section_fonts">Fonti</string>
     <string name="licenses_section_libraries">Bibliotēkas</string>

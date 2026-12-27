@@ -498,8 +498,7 @@
 
     <string name="licenses_people">参与者</string>
     <string name="licenses_author_note">应用作者</string>
-    <string name="licenses_landmarks">城市地标设计：%s</string>
-    <string name="licenses_waves_note">另贡献了“浪高”卡片及其预报</string>
+    <string name="licenses_contributor_note">贡献者</string>
     <string name="licenses_section_data">数据</string>
     <string name="licenses_section_fonts">字体</string>
     <string name="licenses_section_libraries">程序库</string>

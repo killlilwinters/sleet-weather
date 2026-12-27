@@ -501,8 +501,7 @@
 
     <string name="licenses_people">Люди</string>
     <string name="licenses_author_note">Автор приложения</string>
-    <string name="licenses_landmarks">Достопримечательности, дизайн: %s</string>
-    <string name="licenses_waves_note">Также: карточка «Высота волн» и её прогноз</string>
+    <string name="licenses_contributor_note">Участник проекта</string>
     <string name="licenses_section_data">Данные</string>
     <string name="licenses_section_fonts">Шрифты</string>
     <string name="licenses_section_libraries">Библиотеки</string>

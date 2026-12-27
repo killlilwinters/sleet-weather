@@ -500,8 +500,7 @@
 
     <string name="licenses_people">Persone</string>
     <string name="licenses_author_note">Autore dell’app</string>
-    <string name="licenses_landmarks">Luoghi simbolo, design di %s</string>
-    <string name="licenses_waves_note">Inoltre: il riquadro Altezza delle onde e le sue previsioni</string>
+    <string name="licenses_contributor_note">Collaboratore</string>
     <string name="licenses_section_data">Dati</string>
     <string name="licenses_section_fonts">Caratteri</string>
     <string name="licenses_section_libraries">Librerie</string>

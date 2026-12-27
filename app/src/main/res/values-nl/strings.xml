@@ -499,8 +499,7 @@
 
     <string name="licenses_people">Mensen</string>
     <string name="licenses_author_note">Maker van de app</string>
-    <string name="licenses_landmarks">Bezienswaardigheden, ontwerp: %s</string>
-    <string name="licenses_waves_note">Ook: de kaart Golfhoogte en de verwachting daarvan</string>
+    <string name="licenses_contributor_note">Bijdrager</string>
     <string name="licenses_section_data">Gegevens</string>
     <string name="licenses_section_fonts">Lettertypen</string>
     <string name="licenses_section_libraries">Bibliotheken</string>

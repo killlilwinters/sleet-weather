@@ -499,8 +499,7 @@
 
     <string name="licenses_people">Адамдар</string>
     <string name="licenses_author_note">Қолданба авторы</string>
-    <string name="licenses_landmarks">Қаланың көрікті жерлері, дизайны: %s</string>
-    <string name="licenses_waves_note">Сондай-ақ: «Толқын биіктігі» карточкасы мен оның болжамы</string>
+    <string name="licenses_contributor_note">Жобаға үлес қосушы</string>
     <string name="licenses_section_data">Деректер</string>
     <string name="licenses_section_fonts">Қаріптер</string>
     <string name="licenses_section_libraries">Кітапханалар</string>

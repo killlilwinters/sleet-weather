@@ -226,7 +226,7 @@ Spark Weather has **no accounts, no analytics, no ads, and no API keys**. The fu
 
 Developed by Opus 5.6, Gemini 4 Neon, and Fable 5.2.
 
-City Landmarks were designed and first built by [kirillserebrykov](https://github.com/kirillserebrykov), who also contributed the Wave Height card and its forecast.
+Contributor: [kirillserebrykov](https://github.com/kirillserebrykov).
 
 ## Contributing & License
 

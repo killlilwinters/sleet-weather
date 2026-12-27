@@ -500,8 +500,7 @@
 
     <string name="licenses_people">Personnes</string>
     <string name="licenses_author_note">Auteur de l’application</string>
-    <string name="licenses_landmarks">Monuments emblématiques, conception : %s</string>
-    <string name="licenses_waves_note">Également : la carte Hauteur des vagues et ses prévisions</string>
+    <string name="licenses_contributor_note">Contributeur</string>
     <string name="licenses_section_data">Données</string>
     <string name="licenses_section_fonts">Polices</string>
     <string name="licenses_section_libraries">Bibliothèques</string>

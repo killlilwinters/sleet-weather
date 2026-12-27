@@ -500,8 +500,7 @@
 
     <string name="licenses_people">Pessoas</string>
     <string name="licenses_author_note">Autoria da aplicação</string>
-    <string name="licenses_landmarks">Pontos turísticos, design de %s</string>
-    <string name="licenses_waves_note">Também: o cartão Altura das ondas e a sua previsão</string>
+    <string name="licenses_contributor_note">Colaborador</string>
     <string name="licenses_section_data">Dados</string>
     <string name="licenses_section_fonts">Tipos de letra</string>
     <string name="licenses_section_libraries">Bibliotecas</string>

@@ -499,8 +499,7 @@
 
     <string name="licenses_people">Inimesed</string>
     <string name="licenses_author_note">Rakenduse autor</string>
-    <string name="licenses_landmarks">Linna vaatamisväärsused, kujundus: %s</string>
-    <string name="licenses_waves_note">Lisaks: kaart „Lainekõrgus“ ja selle prognoos</string>
+    <string name="licenses_contributor_note">Kaasautor</string>
     <string name="licenses_section_data">Andmed</string>
     <string name="licenses_section_fonts">Fondid</string>
     <string name="licenses_section_libraries">Teegid</string>

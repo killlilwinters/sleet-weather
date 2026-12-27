@@ -501,8 +501,7 @@
 
     <string name="licenses_people">Людзі</string>
     <string name="licenses_author_note">Аўтар праграмы</string>
-    <string name="licenses_landmarks">Славутасці горада, дызайн: %s</string>
-    <string name="licenses_waves_note">Таксама: картка «Вышыня хваль» і яе прагноз</string>
+    <string name="licenses_contributor_note">Удзельнік праекта</string>
     <string name="licenses_section_data">Даныя</string>
     <string name="licenses_section_fonts">Шрыфты</string>
     <string name="licenses_section_libraries">Бібліятэкі</string>

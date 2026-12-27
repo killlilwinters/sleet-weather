@@ -501,8 +501,7 @@
 
     <string name="licenses_people">Ludzie</string>
     <string name="licenses_author_note">Autor aplikacji</string>
-    <string name="licenses_landmarks">Symbole miast, projekt: %s</string>
-    <string name="licenses_waves_note">Także: karta Wysokość fal i jej prognoza</string>
+    <string name="licenses_contributor_note">Współtwórca</string>
     <string name="licenses_section_data">Dane</string>
     <string name="licenses_section_fonts">Czcionki</string>
     <string name="licenses_section_libraries">Biblioteki</string>

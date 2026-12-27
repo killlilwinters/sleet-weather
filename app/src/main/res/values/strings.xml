@@ -512,8 +512,7 @@
     <!-- Licenses & Credits, opened from Settings. The license texts themselves are in res/raw and stay in English -->
     <string name="licenses_people">People</string>
     <string name="licenses_author_note">The app’s author</string>
-    <string name="licenses_landmarks">City Landmarks designed by %s</string>
-    <string name="licenses_waves_note">Also contributed the Wave Height card and its forecast</string>
+    <string name="licenses_contributor_note">Contributor</string>
     <string name="licenses_section_data">Data</string>
     <string name="licenses_section_fonts">Fonts</string>
     <string name="licenses_section_libraries">Libraries</string>

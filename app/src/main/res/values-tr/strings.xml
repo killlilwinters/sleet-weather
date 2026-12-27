@@ -499,8 +499,7 @@
 
     <string name="licenses_people">Kişiler</string>
     <string name="licenses_author_note">Uygulamanın geliştiricisi</string>
-    <string name="licenses_landmarks">Şehrin simgeleri tasarımı: %s</string>
-    <string name="licenses_waves_note">Ayrıca: Dalga Yüksekliği kartı ve tahmini</string>
+    <string name="licenses_contributor_note">Katkıda bulunan</string>
     <string name="licenses_section_data">Veriler</string>
     <string name="licenses_section_fonts">Yazı tipleri</string>
     <string name="licenses_section_libraries">Kütüphaneler</string>

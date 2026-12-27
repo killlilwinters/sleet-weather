@@ -501,8 +501,7 @@
 
     <string name="licenses_people">Lidé</string>
     <string name="licenses_author_note">Autor aplikace</string>
-    <string name="licenses_landmarks">Dominanty měst, návrh: %s</string>
-    <string name="licenses_waves_note">Dále: karta Výška vln a její předpověď</string>
+    <string name="licenses_contributor_note">Přispěvatel</string>
     <string name="licenses_section_data">Data</string>
     <string name="licenses_section_fonts">Písma</string>
     <string name="licenses_section_libraries">Knihovny</string>

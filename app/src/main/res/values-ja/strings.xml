@@ -498,8 +498,7 @@
 
     <string name="licenses_people">制作者</string>
     <string name="licenses_author_note">アプリの作者</string>
-    <string name="licenses_landmarks">街の名所のデザイン: %s</string>
-    <string name="licenses_waves_note">ほかに「波の高さ」カードとその予報も担当</string>
+    <string name="licenses_contributor_note">コントリビューター</string>
     <string name="licenses_section_data">データ</string>
     <string name="licenses_section_fonts">フォント</string>
     <string name="licenses_section_libraries">ライブラリ</string>

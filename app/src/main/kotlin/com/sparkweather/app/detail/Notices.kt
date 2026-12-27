@@ -24,8 +24,8 @@ internal enum class License(val title: String, @param:RawRes val text: Int? = nu
 
 internal const val AUTHOR = "killlilwinters"
 internal const val AUTHOR_URL = "https://github.com/killlilwinters"
-internal const val LANDMARKS_DESIGNER = "kirillserebrykov"
-internal const val LANDMARKS_DESIGNER_URL = "https://github.com/kirillserebrykov"
+internal const val CONTRIBUTOR = "kirillserebrykov"
+internal const val CONTRIBUTOR_URL = "https://github.com/kirillserebrykov"
 
 /** Where the forecasts, maps and places come from. */
 internal class DataSource(val name: String, @param:StringRes val note: Int, val url: String)

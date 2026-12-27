@@ -499,8 +499,7 @@
 
     <string name="licenses_people">Personen</string>
     <string name="licenses_author_note">Autor der App</string>
-    <string name="licenses_landmarks">Wahrzeichen, Gestaltung: %s</string>
-    <string name="licenses_waves_note">Außerdem: die Karte „Wellenhöhe“ und ihre Vorhersage</string>
+    <string name="licenses_contributor_note">Mitwirkender</string>
     <string name="licenses_section_data">Daten</string>
     <string name="licenses_section_fonts">Schriften</string>
     <string name="licenses_section_libraries">Bibliotheken</string>

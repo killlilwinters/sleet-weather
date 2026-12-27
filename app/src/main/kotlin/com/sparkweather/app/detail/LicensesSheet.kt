@@ -200,9 +200,9 @@ private fun LazyListScope.credits(onLicense: (License) -> Unit) {
             )
             RowRule()
             WebRow(
-                title = stringResource(R.string.licenses_landmarks, LANDMARKS_DESIGNER),
-                url = LANDMARKS_DESIGNER_URL,
-                captions = listOf(stringResource(R.string.licenses_waves_note))
+                title = CONTRIBUTOR,
+                url = CONTRIBUTOR_URL,
+                captions = listOf(stringResource(R.string.licenses_contributor_note))
             )
         }
     }

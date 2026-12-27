@@ -501,8 +501,7 @@
 
     <string name="licenses_people">Žmonės</string>
     <string name="licenses_author_note">Programėlės autorius</string>
-    <string name="licenses_landmarks">Miesto įžymybių dizainas: %s</string>
-    <string name="licenses_waves_note">Taip pat: kortelė „Bangų aukštis“ ir jos prognozė</string>
+    <string name="licenses_contributor_note">Bendraautoris</string>
     <string name="licenses_section_data">Duomenys</string>
     <string name="licenses_section_fonts">Šriftai</string>
     <string name="licenses_section_libraries">Bibliotekos</string>

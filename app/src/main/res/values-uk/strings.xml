@@ -489,8 +489,7 @@
 
     <string name="licenses_people">Люди</string>
     <string name="licenses_author_note">Автор застосунку</string>
-    <string name="licenses_landmarks">Визначні місця, дизайн: %s</string>
-    <string name="licenses_waves_note">Також: картка «Висота хвиль» і її прогноз</string>
+    <string name="licenses_contributor_note">Учасник проєкту</string>
     <string name="licenses_section_data">Дані</string>
     <string name="licenses_section_fonts">Шрифти</string>
     <string name="licenses_section_libraries">Бібліотеки</string>
