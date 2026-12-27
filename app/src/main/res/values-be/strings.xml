@@ -496,6 +496,29 @@
     <string name="settings_pixel_fine">Дробныя</string>
     <string name="settings_pixel_bold">Буйныя</string>
     <string name="settings_reset">Скінуць налады</string>
+    <string name="settings_privacy_policy">Палітыка прыватнасці</string>
+    <string name="settings_licenses">Ліцэнзіі і падзякі</string>
+
+    <string name="licenses_people">Людзі</string>
+    <string name="licenses_author_note">Аўтар праграмы</string>
+    <string name="licenses_landmarks">Славутасці горада, дызайн: %s</string>
+    <string name="licenses_waves_note">Таксама: картка «Вышыня хваль» і яе прагноз</string>
+    <string name="licenses_section_data">Даныя</string>
+    <string name="licenses_section_fonts">Шрыфты</string>
+    <string name="licenses_section_libraries">Бібліятэкі</string>
+    <string name="licenses_section_texts">Тэксты ліцэнзій</string>
+    <string name="licenses_data_open_meteo">Надвор’е, хвалі, якасць паветра, клімат мінулых гадоў і пошук гарадоў · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Пліткі карты</string>
+    <string name="licenses_data_openmaptiles">Схема плітак карты · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Даныя карты · © удзельнікі OpenStreetMap, ODbL</string>
+    <string name="licenses_data_geonames">Цэнтры гарадоў для славутасцей, адаптаваныя · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Аэрапорты ў пошуку гарадоў · грамадскі набытак</string>
+    <string name="licenses_data_suncalc">Час Сонца і Месяца · Apache License 2.0</string>
+    <string name="licenses_font_extended">Дапоўнены для Spark літарамі з GNU Unifont</string>
+    <string name="licenses_source">Крыніца гэтага спіса</string>
+    <string name="licenses_open_link">Адкрыць у браўзеры</string>
+    <string name="licenses_read">Чытаць ліцэнзію</string>
+    <string name="licenses_forecast_note">Прагнозы разлічваюцца мадэлямі надвор’я і могуць памыляцца. Гэта не афіцыйныя папярэджанні, таму не спадзявайцеся на іх, калі гаворка пра бяспеку на моры ці ў буру.</string>
 
     <string name="units_title">Адзінкі</string>
     <string name="units_temperature">Тэмпература</string>

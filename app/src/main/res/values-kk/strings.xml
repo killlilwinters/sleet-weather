@@ -494,6 +494,29 @@
     <string name="settings_pixel_fine">Ұсақ</string>
     <string name="settings_pixel_bold">Ірі</string>
     <string name="settings_reset">Әдепкі күйге қайтару</string>
+    <string name="settings_privacy_policy">Құпиялылық саясаты</string>
+    <string name="settings_licenses">Лицензиялар мен алғыс</string>
+
+    <string name="licenses_people">Адамдар</string>
+    <string name="licenses_author_note">Қолданба авторы</string>
+    <string name="licenses_landmarks">Қаланың көрікті жерлері, дизайны: %s</string>
+    <string name="licenses_waves_note">Сондай-ақ: «Толқын биіктігі» карточкасы мен оның болжамы</string>
+    <string name="licenses_section_data">Деректер</string>
+    <string name="licenses_section_fonts">Қаріптер</string>
+    <string name="licenses_section_libraries">Кітапханалар</string>
+    <string name="licenses_section_texts">Лицензия мәтіндері</string>
+    <string name="licenses_data_open_meteo">Ауа райы, толқындар, ауа сапасы, өткен климат және қала іздеу · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Карта тақташалары</string>
+    <string name="licenses_data_openmaptiles">Карта тақташаларының схемасы · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Карта деректері · © OpenStreetMap қатысушылары, ODbL</string>
+    <string name="licenses_data_geonames">Көрікті жерлерге арналған қала орталықтары, бейімделген · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Қала іздеудегі әуежайлар · қоғамдық игілік</string>
+    <string name="licenses_data_suncalc">Күн мен Айдың уақыты · Apache License 2.0</string>
+    <string name="licenses_font_extended">Spark үшін GNU Unifont таңбаларымен толықтырылған</string>
+    <string name="licenses_source">Осы тізімнің дереккөзі</string>
+    <string name="licenses_open_link">Браузерде ашу</string>
+    <string name="licenses_read">Лицензияны оқу</string>
+    <string name="licenses_forecast_note">Болжамдар ауа райы модельдерінен алынады және қате болуы мүмкін. Бұл ресми ескерту емес, сондықтан теңізде не дауыл кезінде қауіпсіздік үшін оларға сенбеңіз.</string>
 
     <string name="units_title">Бірліктер</string>
     <string name="units_temperature">Температура</string>

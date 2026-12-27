@@ -495,6 +495,29 @@
     <string name="settings_pixel_fine">Fino</string>
     <string name="settings_pixel_bold">Grueso</string>
     <string name="settings_reset">Restablecer valores</string>
+    <string name="settings_privacy_policy">Política de privacidad</string>
+    <string name="settings_licenses">Licencias y créditos</string>
+
+    <string name="licenses_people">Personas</string>
+    <string name="licenses_author_note">Autoría de la app</string>
+    <string name="licenses_landmarks">Lugares emblemáticos: diseño de %s</string>
+    <string name="licenses_waves_note">También: la tarjeta de altura de las olas y su pronóstico</string>
+    <string name="licenses_section_data">Datos</string>
+    <string name="licenses_section_fonts">Fuentes</string>
+    <string name="licenses_section_libraries">Bibliotecas</string>
+    <string name="licenses_section_texts">Textos de las licencias</string>
+    <string name="licenses_data_open_meteo">Clima, olas, calidad del aire, clima pasado y búsqueda de ciudades · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Teselas del mapa</string>
+    <string name="licenses_data_openmaptiles">Esquema de las teselas · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Datos del mapa · © colaboradores de OpenStreetMap, ODbL</string>
+    <string name="licenses_data_geonames">Centros de ciudades para Lugares emblemáticos, adaptados · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Aeropuertos de la búsqueda de ciudades · dominio público</string>
+    <string name="licenses_data_suncalc">Horarios del Sol y la Luna · Apache License 2.0</string>
+    <string name="licenses_font_extended">Ampliada para Spark con letras de GNU Unifont</string>
+    <string name="licenses_source">Origen de esta lista</string>
+    <string name="licenses_open_link">Abrir en el navegador</string>
+    <string name="licenses_read">Leer la licencia</string>
+    <string name="licenses_forecast_note">Los pronósticos provienen de modelos meteorológicos y pueden fallar. No son avisos oficiales: no dependas de ellos para tu seguridad en el mar o durante tormentas.</string>
 
     <string name="units_title">Unidades</string>
     <string name="units_temperature">Temperatura</string>

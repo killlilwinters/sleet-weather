@@ -484,6 +484,29 @@
     <string name="settings_pixel_fine">Дрібні</string>
     <string name="settings_pixel_bold">Великі</string>
     <string name="settings_reset">Скинути налаштування</string>
+    <string name="settings_privacy_policy">Політика конфіденційності</string>
+    <string name="settings_licenses">Ліцензії та подяки</string>
+
+    <string name="licenses_people">Люди</string>
+    <string name="licenses_author_note">Автор застосунку</string>
+    <string name="licenses_landmarks">Визначні місця, дизайн: %s</string>
+    <string name="licenses_waves_note">Також: картка «Висота хвиль» і її прогноз</string>
+    <string name="licenses_section_data">Дані</string>
+    <string name="licenses_section_fonts">Шрифти</string>
+    <string name="licenses_section_libraries">Бібліотеки</string>
+    <string name="licenses_section_texts">Тексти ліцензій</string>
+    <string name="licenses_data_open_meteo">Погода, хвилі, якість повітря, клімат минулих років і пошук міст · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Плитки мапи</string>
+    <string name="licenses_data_openmaptiles">Схема плиток мапи · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Дані мапи · © учасники OpenStreetMap, ODbL</string>
+    <string name="licenses_data_geonames">Центри міст для визначних місць, адаптовані · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Аеропорти в пошуку міст · суспільне надбання</string>
+    <string name="licenses_data_suncalc">Час Сонця й Місяця · Apache License 2.0</string>
+    <string name="licenses_font_extended">Доповнений для Spark літерами з GNU Unifont</string>
+    <string name="licenses_source">Джерело цього списку</string>
+    <string name="licenses_open_link">Відкрити в браузері</string>
+    <string name="licenses_read">Читати ліцензію</string>
+    <string name="licenses_forecast_note">Прогнози розраховують моделі погоди, і вони можуть помилятися. Це не офіційні попередження, тож не покладайтеся на них там, де йдеться про безпеку в морі чи під час бурі.</string>
 
     <string name="units_title">Одиниці</string>
     <string name="units_temperature">Температура</string>

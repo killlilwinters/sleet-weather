@@ -496,6 +496,29 @@
     <string name="settings_pixel_fine">Мелкие</string>
     <string name="settings_pixel_bold">Крупные</string>
     <string name="settings_reset">Сбросить настройки</string>
+    <string name="settings_privacy_policy">Политика конфиденциальности</string>
+    <string name="settings_licenses">Лицензии и благодарности</string>
+
+    <string name="licenses_people">Люди</string>
+    <string name="licenses_author_note">Автор приложения</string>
+    <string name="licenses_landmarks">Достопримечательности, дизайн: %s</string>
+    <string name="licenses_waves_note">Также: карточка «Высота волн» и её прогноз</string>
+    <string name="licenses_section_data">Данные</string>
+    <string name="licenses_section_fonts">Шрифты</string>
+    <string name="licenses_section_libraries">Библиотеки</string>
+    <string name="licenses_section_texts">Тексты лицензий</string>
+    <string name="licenses_data_open_meteo">Погода, волны, качество воздуха, климат прошлых лет и поиск городов · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Плитки карты</string>
+    <string name="licenses_data_openmaptiles">Схема плиток карты · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Данные карты · © участники OpenStreetMap, ODbL</string>
+    <string name="licenses_data_geonames">Центры городов для достопримечательностей, адаптированы · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Аэропорты в поиске городов · общественное достояние</string>
+    <string name="licenses_data_suncalc">Время Солнца и Луны · Apache License 2.0</string>
+    <string name="licenses_font_extended">Дополнен для Spark буквами из GNU Unifont</string>
+    <string name="licenses_source">Источник этого списка</string>
+    <string name="licenses_open_link">Открыть в браузере</string>
+    <string name="licenses_read">Читать лицензию</string>
+    <string name="licenses_forecast_note">Прогнозы рассчитываются моделями погоды и могут ошибаться. Это не официальные предупреждения, поэтому не полагайтесь на них там, где речь о безопасности на море или в бурю.</string>
 
     <string name="units_title">Единицы</string>
     <string name="units_temperature">Температура</string>

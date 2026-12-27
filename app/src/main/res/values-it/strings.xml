@@ -495,6 +495,29 @@
     <string name="settings_pixel_fine">Piccoli</string>
     <string name="settings_pixel_bold">Grandi</string>
     <string name="settings_reset">Ripristina predefinite</string>
+    <string name="settings_privacy_policy">Informativa sulla privacy</string>
+    <string name="settings_licenses">Licenze e riconoscimenti</string>
+
+    <string name="licenses_people">Persone</string>
+    <string name="licenses_author_note">Autore dell’app</string>
+    <string name="licenses_landmarks">Luoghi simbolo, design di %s</string>
+    <string name="licenses_waves_note">Inoltre: il riquadro Altezza delle onde e le sue previsioni</string>
+    <string name="licenses_section_data">Dati</string>
+    <string name="licenses_section_fonts">Caratteri</string>
+    <string name="licenses_section_libraries">Librerie</string>
+    <string name="licenses_section_texts">Testi delle licenze</string>
+    <string name="licenses_data_open_meteo">Meteo, onde, qualità dell’aria, clima passato e ricerca delle città · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Riquadri della mappa</string>
+    <string name="licenses_data_openmaptiles">Schema dei riquadri · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Dati cartografici · © contributori di OpenStreetMap, ODbL</string>
+    <string name="licenses_data_geonames">Centri delle città per i Luoghi simbolo, adattati · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Aeroporti nella ricerca delle città · dominio pubblico</string>
+    <string name="licenses_data_suncalc">Orari di Sole e Luna · Apache License 2.0</string>
+    <string name="licenses_font_extended">Ampliato per Spark con caratteri di GNU Unifont</string>
+    <string name="licenses_source">Origine di questo elenco</string>
+    <string name="licenses_open_link">Apri nel browser</string>
+    <string name="licenses_read">Leggi la licenza</string>
+    <string name="licenses_forecast_note">Le previsioni provengono da modelli meteorologici e possono sbagliare. Non sono allerte ufficiali: non affidarti a esse per la tua sicurezza in mare o durante i temporali.</string>
 
     <string name="units_title">Unità</string>
     <string name="units_temperature">Temperatura</string>

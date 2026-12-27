@@ -494,6 +494,29 @@
     <string name="settings_pixel_fine">Fein</string>
     <string name="settings_pixel_bold">Grob</string>
     <string name="settings_reset">Auf Standard setzen</string>
+    <string name="settings_privacy_policy">Datenschutzerklärung</string>
+    <string name="settings_licenses">Lizenzen und Danksagungen</string>
+
+    <string name="licenses_people">Personen</string>
+    <string name="licenses_author_note">Autor der App</string>
+    <string name="licenses_landmarks">Wahrzeichen, Gestaltung: %s</string>
+    <string name="licenses_waves_note">Außerdem: die Karte „Wellenhöhe“ und ihre Vorhersage</string>
+    <string name="licenses_section_data">Daten</string>
+    <string name="licenses_section_fonts">Schriften</string>
+    <string name="licenses_section_libraries">Bibliotheken</string>
+    <string name="licenses_section_texts">Lizenztexte</string>
+    <string name="licenses_data_open_meteo">Wetter, Wellen, Luftqualität, früheres Klima und Städtesuche · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Kartenkacheln</string>
+    <string name="licenses_data_openmaptiles">Schema der Kartenkacheln · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Kartendaten · © OpenStreetMap-Mitwirkende, ODbL</string>
+    <string name="licenses_data_geonames">Stadtzentren für die Wahrzeichen, angepasst · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Flughäfen in der Städtesuche · gemeinfrei</string>
+    <string name="licenses_data_suncalc">Sonnen- und Mondzeiten · Apache License 2.0</string>
+    <string name="licenses_font_extended">Für Spark um Zeichen aus GNU Unifont erweitert</string>
+    <string name="licenses_source">Quelle dieser Liste</string>
+    <string name="licenses_open_link">Im Browser öffnen</string>
+    <string name="licenses_read">Lizenz lesen</string>
+    <string name="licenses_forecast_note">Vorhersagen stammen aus Wettermodellen und können falsch sein. Sie sind keine amtliche Warnung, verlass dich also auf See oder bei Unwetter nicht auf sie.</string>
 
     <string name="units_title">Einheiten</string>
     <string name="units_temperature">Temperatur</string>

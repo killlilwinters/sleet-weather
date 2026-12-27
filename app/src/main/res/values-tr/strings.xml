@@ -494,6 +494,29 @@
     <string name="settings_pixel_fine">İnce</string>
     <string name="settings_pixel_bold">Kalın</string>
     <string name="settings_reset">Varsayılanlara sıfırla</string>
+    <string name="settings_privacy_policy">Gizlilik Politikası</string>
+    <string name="settings_licenses">Lisanslar ve teşekkürler</string>
+
+    <string name="licenses_people">Kişiler</string>
+    <string name="licenses_author_note">Uygulamanın geliştiricisi</string>
+    <string name="licenses_landmarks">Şehrin simgeleri tasarımı: %s</string>
+    <string name="licenses_waves_note">Ayrıca: Dalga Yüksekliği kartı ve tahmini</string>
+    <string name="licenses_section_data">Veriler</string>
+    <string name="licenses_section_fonts">Yazı tipleri</string>
+    <string name="licenses_section_libraries">Kütüphaneler</string>
+    <string name="licenses_section_texts">Lisans metinleri</string>
+    <string name="licenses_data_open_meteo">Hava durumu, dalgalar, hava kalitesi, geçmiş iklim ve şehir araması · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Harita karoları</string>
+    <string name="licenses_data_openmaptiles">Harita karolarının şeması · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Harita verileri · © OpenStreetMap katkıcıları, ODbL</string>
+    <string name="licenses_data_geonames">Simgeler için şehir merkezleri, uyarlanmıştır · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Şehir aramasındaki havalimanları · kamu malı</string>
+    <string name="licenses_data_suncalc">Güneş ve Ay saatleri · Apache License 2.0</string>
+    <string name="licenses_font_extended">Spark için GNU Unifont harfleriyle genişletildi</string>
+    <string name="licenses_source">Bu listenin kaynağı</string>
+    <string name="licenses_open_link">Tarayıcıda aç</string>
+    <string name="licenses_read">Lisansı oku</string>
+    <string name="licenses_forecast_note">Tahminler hava modellerinden gelir ve yanlış olabilir. Resmî uyarı değildir; denizde veya fırtınada güvenliğiniz için bunlara güvenmeyin.</string>
 
     <string name="units_title">Birimler</string>
     <string name="units_temperature">Sıcaklık</string>

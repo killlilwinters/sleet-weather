@@ -496,6 +496,29 @@
     <string name="settings_pixel_fine">Jemné</string>
     <string name="settings_pixel_bold">Hrubé</string>
     <string name="settings_reset">Obnovit výchozí</string>
+    <string name="settings_privacy_policy">Zásady ochrany soukromí</string>
+    <string name="settings_licenses">Licence a poděkování</string>
+
+    <string name="licenses_people">Lidé</string>
+    <string name="licenses_author_note">Autor aplikace</string>
+    <string name="licenses_landmarks">Dominanty měst, návrh: %s</string>
+    <string name="licenses_waves_note">Dále: karta Výška vln a její předpověď</string>
+    <string name="licenses_section_data">Data</string>
+    <string name="licenses_section_fonts">Písma</string>
+    <string name="licenses_section_libraries">Knihovny</string>
+    <string name="licenses_section_texts">Texty licencí</string>
+    <string name="licenses_data_open_meteo">Počasí, vlny, kvalita ovzduší, minulé klima a hledání měst · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Mapové dlaždice</string>
+    <string name="licenses_data_openmaptiles">Schéma mapových dlaždic · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Mapová data · © přispěvatelé OpenStreetMap, ODbL</string>
+    <string name="licenses_data_geonames">Středy měst pro Dominanty měst, upravené · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Letiště při hledání měst · volné dílo</string>
+    <string name="licenses_data_suncalc">Časy Slunce a Měsíce · Apache License 2.0</string>
+    <string name="licenses_font_extended">Rozšířeno pro Spark o znaky z GNU Unifont</string>
+    <string name="licenses_source">Zdroj tohoto seznamu</string>
+    <string name="licenses_open_link">Otevřít v prohlížeči</string>
+    <string name="licenses_read">Přečíst licenci</string>
+    <string name="licenses_forecast_note">Předpovědi vycházejí z meteorologických modelů a mohou se mýlit. Nejsou to oficiální výstrahy, proto na ně nespoléhejte, jde-li o bezpečnost na moři nebo v bouřce.</string>
 
     <string name="units_title">Jednotky</string>
     <string name="units_temperature">Teplota</string>

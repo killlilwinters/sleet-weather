@@ -495,6 +495,29 @@
     <string name="settings_pixel_fine">Fins</string>
     <string name="settings_pixel_bold">Gros</string>
     <string name="settings_reset">Réinitialiser</string>
+    <string name="settings_privacy_policy">Politique de confidentialité</string>
+    <string name="settings_licenses">Licences et crédits</string>
+
+    <string name="licenses_people">Personnes</string>
+    <string name="licenses_author_note">Auteur de l’application</string>
+    <string name="licenses_landmarks">Monuments emblématiques, conception : %s</string>
+    <string name="licenses_waves_note">Également : la carte Hauteur des vagues et ses prévisions</string>
+    <string name="licenses_section_data">Données</string>
+    <string name="licenses_section_fonts">Polices</string>
+    <string name="licenses_section_libraries">Bibliothèques</string>
+    <string name="licenses_section_texts">Textes des licences</string>
+    <string name="licenses_data_open_meteo">Météo, vagues, qualité de l’air, climat passé et recherche de villes · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Tuiles de carte</string>
+    <string name="licenses_data_openmaptiles">Schéma des tuiles · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Données cartographiques · © contributeurs d’OpenStreetMap, ODbL</string>
+    <string name="licenses_data_geonames">Centres-villes des monuments, adaptés · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Aéroports de la recherche de villes · domaine public</string>
+    <string name="licenses_data_suncalc">Heures du Soleil et de la Lune · Apache License 2.0</string>
+    <string name="licenses_font_extended">Complétée pour Spark avec des caractères de GNU Unifont</string>
+    <string name="licenses_source">Source de cette liste</string>
+    <string name="licenses_open_link">Ouvrir dans le navigateur</string>
+    <string name="licenses_read">Lire la licence</string>
+    <string name="licenses_forecast_note">Les prévisions viennent de modèles météo et peuvent se tromper. Ce ne sont pas des alertes officielles : ne vous y fiez pas pour votre sécurité en mer ou pendant les orages.</string>
 
     <string name="units_title">Unités</string>
     <string name="units_temperature">Température</string>

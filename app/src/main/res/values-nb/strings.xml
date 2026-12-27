@@ -494,6 +494,29 @@
     <string name="settings_pixel_fine">Fin</string>
     <string name="settings_pixel_bold">Grov</string>
     <string name="settings_reset">Tilbakestill til standard</string>
+    <string name="settings_privacy_policy">Personvernerklæring</string>
+    <string name="settings_licenses">Lisenser og takk</string>
+
+    <string name="licenses_people">Folk</string>
+    <string name="licenses_author_note">Appens utvikler</string>
+    <string name="licenses_landmarks">Landemerker, designet av %s</string>
+    <string name="licenses_waves_note">Også: kortet Bølgehøyde og varselet for det</string>
+    <string name="licenses_section_data">Data</string>
+    <string name="licenses_section_fonts">Skrifter</string>
+    <string name="licenses_section_libraries">Biblioteker</string>
+    <string name="licenses_section_texts">Lisenstekster</string>
+    <string name="licenses_data_open_meteo">Vær, bølger, luftkvalitet, tidligere klima og bysøk · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Kartfliser</string>
+    <string name="licenses_data_openmaptiles">Skjema for kartflisene · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Kartdata · © bidragsyterne til OpenStreetMap, ODbL</string>
+    <string name="licenses_data_geonames">Bysentre for landemerkene, tilpasset · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Flyplasser i bysøket · offentlig eiendom</string>
+    <string name="licenses_data_suncalc">Tider for Solen og Månen · Apache License 2.0</string>
+    <string name="licenses_font_extended">Utvidet for Spark med tegn fra GNU Unifont</string>
+    <string name="licenses_source">Kilden til listen</string>
+    <string name="licenses_open_link">Åpne i nettleser</string>
+    <string name="licenses_read">Les lisensen</string>
+    <string name="licenses_forecast_note">Varslene kommer fra værmodeller og kan være feil. De er ingen offisiell advarsel, så ikke stol på dem for sikkerheten til sjøs eller i uvær.</string>
 
     <string name="units_title">Enheter</string>
     <string name="units_temperature">Temperatur</string>

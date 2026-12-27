@@ -494,6 +494,29 @@
     <string name="settings_pixel_fine">Fijn</string>
     <string name="settings_pixel_bold">Grof</string>
     <string name="settings_reset">Standaard herstellen</string>
+    <string name="settings_privacy_policy">Privacybeleid</string>
+    <string name="settings_licenses">Licenties en dank</string>
+
+    <string name="licenses_people">Mensen</string>
+    <string name="licenses_author_note">Maker van de app</string>
+    <string name="licenses_landmarks">Bezienswaardigheden, ontwerp: %s</string>
+    <string name="licenses_waves_note">Ook: de kaart Golfhoogte en de verwachting daarvan</string>
+    <string name="licenses_section_data">Gegevens</string>
+    <string name="licenses_section_fonts">Lettertypen</string>
+    <string name="licenses_section_libraries">Bibliotheken</string>
+    <string name="licenses_section_texts">Licentieteksten</string>
+    <string name="licenses_data_open_meteo">Weer, golven, luchtkwaliteit, klimaat van vroeger en steden zoeken · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Kaarttegels</string>
+    <string name="licenses_data_openmaptiles">Schema van de kaarttegels · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Kaartgegevens · © bijdragers van OpenStreetMap, ODbL</string>
+    <string name="licenses_data_geonames">Stadscentra voor de bezienswaardigheden, aangepast · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Luchthavens bij het zoeken naar steden · publiek domein</string>
+    <string name="licenses_data_suncalc">Tijden van zon en maan · Apache License 2.0</string>
+    <string name="licenses_font_extended">Voor Spark uitgebreid met tekens uit GNU Unifont</string>
+    <string name="licenses_source">Bron van deze lijst</string>
+    <string name="licenses_open_link">Openen in browser</string>
+    <string name="licenses_read">Lees de licentie</string>
+    <string name="licenses_forecast_note">Verwachtingen komen uit weermodellen en kunnen fout zijn. Het zijn geen officiële waarschuwingen, dus vertrouw er niet op voor je veiligheid op zee of bij storm.</string>
 
     <string name="units_title">Eenheden</string>
     <string name="units_temperature">Temperatuur</string>

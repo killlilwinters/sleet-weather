@@ -496,6 +496,29 @@
     <string name="settings_pixel_fine">Drobne</string>
     <string name="settings_pixel_bold">Duże</string>
     <string name="settings_reset">Przywróć domyślne</string>
+    <string name="settings_privacy_policy">Polityka prywatności</string>
+    <string name="settings_licenses">Licencje i podziękowania</string>
+
+    <string name="licenses_people">Ludzie</string>
+    <string name="licenses_author_note">Autor aplikacji</string>
+    <string name="licenses_landmarks">Symbole miast, projekt: %s</string>
+    <string name="licenses_waves_note">Także: karta Wysokość fal i jej prognoza</string>
+    <string name="licenses_section_data">Dane</string>
+    <string name="licenses_section_fonts">Czcionki</string>
+    <string name="licenses_section_libraries">Biblioteki</string>
+    <string name="licenses_section_texts">Teksty licencji</string>
+    <string name="licenses_data_open_meteo">Pogoda, fale, jakość powietrza, dawny klimat i wyszukiwanie miast · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_openfreemap">Kafelki mapy</string>
+    <string name="licenses_data_openmaptiles">Schemat kafelków mapy · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_osm">Dane mapy · © współtwórcy OpenStreetMap, ODbL</string>
+    <string name="licenses_data_geonames">Centra miast dla Symboli miast, zaadaptowane · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ourairports">Lotniska w wyszukiwaniu miast · domena publiczna</string>
+    <string name="licenses_data_suncalc">Pory Słońca i Księżyca · Apache License 2.0</string>
+    <string name="licenses_font_extended">Rozszerzona dla Spark o znaki z GNU Unifont</string>
+    <string name="licenses_source">Źródło tej listy</string>
+    <string name="licenses_open_link">Otwórz w przeglądarce</string>
+    <string name="licenses_read">Przeczytaj licencję</string>
+    <string name="licenses_forecast_note">Prognozy pochodzą z modeli pogodowych i mogą być błędne. To nie są oficjalne ostrzeżenia, więc nie polegaj na nich w sprawach bezpieczeństwa na morzu ani podczas burz.</string>
 
     <string name="units_title">Jednostki</string>
     <string name="units_temperature">Temperatura</string>
