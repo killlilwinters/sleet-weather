@@ -120,7 +120,9 @@ class LiquidGlassBackdropState(
     val pixelSizePx: Float,
     val tintAmount: Float,
     val isDark: Boolean,
-    val lights: SkyLights = SkyLights()
+    val lights: SkyLights = SkyLights(),
+    /** How far the weather has changed, for what stands in front of the sky. */
+    val stage: SkyStage? = null
 ) {
     val lowResScale: Float get() = pixelSizePx
     var blurScaleX by mutableFloatStateOf(6f)
@@ -279,6 +281,8 @@ fun HoistedBackdropHost(
         sceneLayer.compositingStrategy = CompositingStrategy.Offscreen
     }
 
+    // The first sky is the scene's own: nothing changes into it
+    val director = remember { SkyDirector().also { it.snapTo(scene) } }
     val safePx = pixelSizePx.coerceAtLeast(2f)
     val state = remember(skyLowResLayer, skyBlurLayer, sceneLayer, safePx, tintAmount, isDark) {
         LiquidGlassBackdropState(
@@ -288,7 +292,8 @@ fun HoistedBackdropHost(
             pixelSizePx = safePx,
             tintAmount = tintAmount,
             isDark = isDark,
-            lights = skyHolder.lights
+            lights = skyHolder.lights,
+            stage = director.stage
         )
     }
 
@@ -305,8 +310,6 @@ fun HoistedBackdropHost(
     val graphics = LocalGraphicsContext.current
     val bands = remember(graphics, layerEpoch) { SkyBands(graphics) }
     val grid = remember { SkyGrid() }
-    // The first sky is the scene's own: nothing changes into it
-    val director = remember { SkyDirector().also { it.snapTo(scene) } }
     val budget = remember { SkyBudget() }
     val pace = remember { SkyPace(budget) }
     val aim = remember { SkyAim() }
