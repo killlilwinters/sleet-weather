@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- As widget_tinted, with the sign that the film is being made -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/widget_ground"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:tint="@android:color/system_accent1_800" />
+
+    <ImageView
+        android:id="@+id/widget_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:tint="@android:color/system_accent1_100" />
+
+    <!-- Two pages: the sign, and nothing. The launcher turns to the second one by itself, and stays there -->
+    <AdapterViewFlipper
+        android:id="@+id/widget_sign"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|right"
+        android:animateFirstView="false"
+        android:autoStart="true"
+        android:flipInterval="@integer/widget_sign_ms"
+        android:inAnimation="@animator/widget_cut"
+        android:loopViews="false"
+        android:outAnimation="@animator/widget_sign_end" />
+</FrameLayout>

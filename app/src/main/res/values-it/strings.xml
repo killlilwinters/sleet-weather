@@ -390,7 +390,7 @@
     <string name="card_pressure_trend_cd">Pressione %1$s, %2$s</string>
 
     <string name="card_wave_height">ALTEZZA DELLE ONDE</string>
-    <string name="waves_switch">Mostra questa scheda in tutte le città, anche lontano dal mare.</string>
+    <string name="waves_switch">Mostra questa scheda in tutte le città, anche se mancano i dati sulle onde.</string>
     <string name="waves_none">Nessun dato sulle onde per questa città.</string>
     <string name="waves_place_no_reading">Ora non c\'è l\'altezza delle onde. La scheda tornerà da sola.</string>
     <string name="card_wind_map_title">MAPPA VENTO</string>
@@ -1025,6 +1025,7 @@
     <string name="widget_setup_moving">Acqua in movimento</string>
     <string name="widget_setup_moving_note">Resta ferma con il risparmio energetico o senza animazioni</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Elaborazione…</string>
     <string name="widget_choose_city">Tocca per scegliere una città</string>
     <string name="widget_city_removed">Città rimossa</string>
     <string name="widget_choose_another">Tocca per sceglierne un\'altra</string>

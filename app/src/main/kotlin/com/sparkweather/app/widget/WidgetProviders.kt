@@ -30,7 +30,8 @@ abstract class PixelWidgetProvider : AppWidgetProvider() {
         newOptions: Bundle
     ) {
         Widgets.onWatched()
-        inBackground { Widgets.update(context, intArrayOf(appWidgetId)) }
+        // Not here: a finger that drags the edge sends one of these after another, and each waits for the last
+        FilmReceiver.send(context, intArrayOf(appWidgetId))
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {

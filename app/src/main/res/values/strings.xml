@@ -396,7 +396,7 @@
 
     <string name="card_wave_height">WAVE HEIGHT</string>
     <!-- Beside a switch, in a city without a sea, while the cards are arranged. Off: the card is only in cities by the sea -->
-    <string name="waves_switch">Show this card in every city, even far from the sea.</string>
+    <string name="waves_switch">Show this card in every city, even if wave data is unavailable.</string>
     <!-- On the card, below two dashes -->
     <string name="waves_none">No wave data for this city.</string>
     <!-- In the empty place of the wave card, while the cards are arranged -->
@@ -1031,6 +1031,8 @@
     <string name="widget_setup_moving">Moving Water</string>
     <string name="widget_setup_moving_note">Stands still in Battery Saver and while animations are off</string>
     <string name="widget_app_name">Spark</string>
+    <!-- In a corner of the widget and over its preview, while its moving picture is being made. As short as possible -->
+    <string name="widget_processing">Processing…</string>
     <string name="widget_choose_city">Tap to choose a city</string>
     <string name="widget_city_removed">City removed</string>
     <string name="widget_choose_another">Tap to choose another</string>

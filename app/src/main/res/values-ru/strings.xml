@@ -391,7 +391,7 @@
     <string name="card_pressure_trend_cd">Давление %1$s, %2$s</string>
 
     <string name="card_wave_height">ВЫСОТА ВОЛН</string>
-    <string name="waves_switch">Показывать эту карточку во всех городах, даже вдали от моря.</string>
+    <string name="waves_switch">Показывать эту карточку во всех городах, даже если данных о волнах нет.</string>
     <string name="waves_none">Для этого города нет данных о волнах.</string>
     <string name="waves_place_no_reading">Сейчас нет высоты волн. Карточка вернётся сама.</string>
     <string name="card_wind_map_title">КАРТА ВЕТРА</string>
@@ -1032,6 +1032,7 @@
     <string name="widget_setup_moving">Движущаяся вода</string>
     <string name="widget_setup_moving_note">Стоит при экономии заряда и выключенной анимации</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Обработка…</string>
     <string name="widget_choose_city">Нажмите, чтобы выбрать город</string>
     <string name="widget_city_removed">Город удалён</string>
     <string name="widget_choose_another">Нажмите, чтобы выбрать другой</string>

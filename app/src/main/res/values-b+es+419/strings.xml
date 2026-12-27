@@ -390,7 +390,7 @@
     <string name="card_pressure_trend_cd">Presión %1$s, %2$s</string>
 
     <string name="card_wave_height">ALTURA DE LAS OLAS</string>
-    <string name="waves_switch">Mostrar esta tarjeta en todas las ciudades, incluso lejos del mar.</string>
+    <string name="waves_switch">Mostrar esta tarjeta en todas las ciudades, aunque no haya datos de olas.</string>
     <string name="waves_none">No hay datos de olas para esta ciudad.</string>
     <string name="waves_place_no_reading">Ahora no hay altura de olas. La tarjeta volverá sola.</string>
     <string name="card_wind_map_title">MAPA DE VIENTO</string>
@@ -1025,6 +1025,7 @@
     <string name="widget_setup_moving">Agua en movimiento</string>
     <string name="widget_setup_moving_note">Se queda quieta con el ahorro de batería o sin animaciones</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Procesando…</string>
     <string name="widget_choose_city">Toca para elegir ciudad</string>
     <string name="widget_city_removed">Ciudad eliminada</string>
     <string name="widget_choose_another">Toca para elegir otra</string>

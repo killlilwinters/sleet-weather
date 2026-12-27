@@ -388,7 +388,7 @@
     <string name="card_pressure_trend_cd">기압 %1$s, %2$s</string>
 
     <string name="card_wave_height">파고</string>
-    <string name="waves_switch">바다에서 먼 도시에서도 이 카드를 표시합니다.</string>
+    <string name="waves_switch">파도 데이터가 없는 도시에서도 이 카드를 표시합니다.</string>
     <string name="waves_none">이 도시의 파도 데이터가 없습니다.</string>
     <string name="waves_place_no_reading">지금은 파도 높이가 없습니다. 카드는 저절로 돌아옵니다.</string>
     <string name="card_wind_map_title">바람 지도</string>
@@ -1011,6 +1011,7 @@
     <string name="widget_setup_moving">움직이는 물</string>
     <string name="widget_setup_moving_note">절전 모드이거나 애니메이션이 꺼져 있으면 멈춥니다</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">처리 중…</string>
     <string name="widget_choose_city">탭하여 도시 선택</string>
     <string name="widget_city_removed">도시가 제거됨</string>
     <string name="widget_choose_another">탭하여 다른 도시 선택</string>

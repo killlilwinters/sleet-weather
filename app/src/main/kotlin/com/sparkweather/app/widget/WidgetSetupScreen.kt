@@ -4,6 +4,8 @@ import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.util.SizeF
 import android.widget.RemoteViews
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,18 +47,25 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.RenderEffect
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,6 +85,7 @@ import com.sparkweather.app.detail.SwitchRow
 import com.sparkweather.app.detail.cornerInsets
 import com.sparkweather.app.displayLocationName
 import com.sparkweather.app.rememberAppStrings
+import com.sparkweather.core.designsystem.PixelSpinner
 import com.sparkweather.core.designsystem.PixelTinyIcon
 import com.sparkweather.core.model.AppPreferences
 import com.sparkweather.core.model.PixelScale
@@ -85,6 +95,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -95,6 +106,19 @@ import kotlin.math.roundToInt
 internal class WidgetDraft(val kind: WidgetKind, location: SavedLocation, settings: WidgetSettings) {
     var location by mutableStateOf(location)
     var settings by mutableStateOf(settings)
+
+    /** The check mark was tapped: from now on nothing is chosen any more. */
+    var isKept by mutableStateOf(false)
+
+    /** Whether the widget moves with what was chosen when the preview was last drawn. */
+    private var moves by mutableStateOf<Pair<Any, Boolean>?>(null)
+
+    fun tellMoves(location: SavedLocation, settings: WidgetSettings, isMoving: Boolean) {
+        moves = (location to settings) to isMoving
+    }
+
+    /** The widget is being made ready, which takes a while, since it moves. */
+    val isProcessing: Boolean get() = isKept && moves == (location to settings) to true
 
     /** Picks a card of a tile, or adds a line to the details and takes it away again. */
     fun pick(metric: TileMetric) {
@@ -139,9 +163,14 @@ private fun WidgetPreviewBox(widgetId: Int, draft: WidgetDraft, prefs: AppPrefer
     var views by remember { mutableStateOf<RemoteViews?>(null) }
     LaunchedEffect(previewer) {
         var film: Job? = null
+        // The widget itself goes on with the film as far as it has come
+        launch { snapshotFlow { draft.isKept }.first { it }.also { film?.cancel() } }
         snapshotFlow { draft.location to draft.settings }.conflate().collect { (location, settings) ->
             film?.cancel()
-            views = withContext(Dispatchers.Default) { previewer.still(location, settings) }
+            val (still, isMoving) = withContext(Dispatchers.Default) { previewer.still(location, settings) }
+            views = still
+            draft.tellMoves(location, settings, isMoving)
+            if (draft.isKept) return@collect
             film = launch(Dispatchers.Default) {
                 // Not while something is still being changed: a film takes seconds
                 delay(FILM_AFTER_MS)
@@ -149,12 +178,17 @@ private fun WidgetPreviewBox(widgetId: Int, draft: WidgetDraft, prefs: AppPrefer
             }
         }
     }
-    val spoken = stringResource(R.string.widget_setup_preview)
+    val isProcessing = draft.isProcessing
+    val dim by animateFloatAsState(if (isProcessing) 1f else 0f, tween(DIM_MS), label = "widgetDim")
+    val spoken = stringResource(if (isProcessing) R.string.widget_processing else R.string.widget_setup_preview)
     Box(
         Modifier
             .padding(vertical = 18.dp)
             .size((size.width * scale).dp, (size.height * scale).dp)
-            .clearAndSetSemantics { contentDescription = spoken },
+            .clearAndSetSemantics {
+                contentDescription = spoken
+                if (isProcessing) liveRegion = LiveRegionMode.Polite
+            },
         contentAlignment = Alignment.Center
     ) {
         AndroidView(
@@ -170,8 +204,18 @@ private fun WidgetPreviewBox(widgetId: Int, draft: WidgetDraft, prefs: AppPrefer
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
+                    renderEffect = if (dim > 0f) dimming(dim) else null
                 }
         )
+        if (isProcessing) {
+            Text(
+                text = stringResource(R.string.widget_processing),
+                style = SheetText.heading,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+        }
     }
 }
 
@@ -210,6 +254,8 @@ private fun SetupPanel(
         Column(
             Modifier
                 .fillMaxSize()
+                // Too late for another choice
+                .then(if (draft.isKept) Modifier.pointerInput(Unit) { swallowTouches() }.clearAndSetSemantics { } else Modifier)
                 // Kept as a layer for the buttons to refract
                 .drawWithContent {
                     layer.record {
@@ -232,21 +278,36 @@ private fun SetupPanel(
             }
         }
         Box(Modifier.widthIn(max = MOST_WIDTH).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-            PanelButton("close", stringResource(R.string.action_close), onClose, prefs, layer, origin, Modifier.align(Alignment.TopStart))
-            PanelButton("check", stringResource(R.string.action_done), onDone, prefs, layer, origin, Modifier.align(Alignment.TopEnd))
+            PanelButton(stringResource(R.string.action_close), onClose, prefs, layer, origin, Modifier.align(Alignment.TopStart)) { PixelTinyIcon("close", modifier = it) }
+            PanelButton(stringResource(R.string.action_done), onDone, prefs, layer, origin, Modifier.align(Alignment.TopEnd), isEnabled = !draft.isKept) {
+                if (draft.isProcessing) PixelSpinner(it) else PixelTinyIcon("check", modifier = it)
+            }
         }
     }
 }
 
+/** Darkens the widget and not the wallpaper around it. Clear glass becomes denser too, or words could not be read on it. */
+private fun dimming(amount: Float): RenderEffect {
+    val light = 1f - DIMMED * amount
+    val body = 1f + DENSER * amount
+    val matrix = floatArrayOf(light, 0f, 0f, 0f, 0f, 0f, light, 0f, 0f, 0f, 0f, 0f, light, 0f, 0f, 0f, 0f, 0f, body, 0f)
+    return android.graphics.RenderEffect.createColorFilterEffect(android.graphics.ColorMatrixColorFilter(matrix)).asComposeRenderEffect()
+}
+
+private suspend fun PointerInputScope.swallowTouches() = awaitPointerEventScope {
+    while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+}
+
 @Composable
 private fun PanelButton(
-    icon: String,
     spoken: String,
     onClick: () -> Unit,
     prefs: AppPreferences,
     layer: GraphicsLayer,
     origin: Offset,
-    modifier: Modifier
+    modifier: Modifier,
+    isEnabled: Boolean = true,
+    icon: @Composable (Modifier) -> Unit
 ) = PixelLiquidGlassCircleButton(
     onClick = onClick,
     size = 48.dp,
@@ -254,9 +315,10 @@ private fun PanelButton(
     customBackdropRootOrigin = origin,
     pixelSizePxOverride = prefs.pixelSizePx,
     tintAmountOverride = prefs.tintAmount,
+    isEnabled = isEnabled,
     modifier = modifier.semantics { contentDescription = spoken }
 ) {
-    PixelTinyIcon(type = icon, modifier = Modifier.align(Alignment.Center).size(20.dp))
+    icon(Modifier.align(Alignment.Center).size(20.dp))
 }
 
 @Composable
@@ -421,5 +483,10 @@ private val WidgetMaterial?.noteRes: Int
 /** A large widget is shown smaller, so that there is room for what can be chosen. */
 private const val MOST_OF_SCREEN = 0.36f
 private const val FILM_AFTER_MS = 600L
+
+/** White words have to be read on it, also over a bright sky. */
+private const val DIMMED = 0.62f
+private const val DENSER = 0.9f
+private const val DIM_MS = 180
 private val PANEL_CORNER = 28.dp
 private val MOST_WIDTH = 560.dp

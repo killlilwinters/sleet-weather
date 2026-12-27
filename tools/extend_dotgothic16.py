@@ -8,6 +8,7 @@
 - Korean syllables and simplified Chinese characters from GNU Unifont (unifont.hex), drawn on 16 rows
   with thin strokes as well, and under the SIL Open Font License 1.1 too. Characters outside the
   national standard sets (KS X 1001, GB 2312) are left to the phone's font.
+- "…" with its dots on the line, as in all but Japanese and Chinese text.
 
 Usage: python extend_dotgothic16.py original.ttf unifont.hex out.ttf
 (needs fonttools and Pillow)
@@ -249,6 +250,16 @@ def standard_set(codec, rows_of_it):
     return out
 
 
+def lower_ellipsis(font):
+    """The original has the three dots of "…" at half height, as in Japanese. Here they stand on the line."""
+    names, glyphs = font.getBestCmap(), font["glyf"]
+    dots, period = glyphs[names[ord("…")]], glyphs[names[ord(".")]]
+    middle = (dots.yMin + dots.yMax) / 2
+    for i, (x, y) in enumerate(dots.coordinates):
+        dots.coordinates[i] = (x, period.yMax if y > middle else period.yMin)
+    dots.recalcBounds(glyphs)
+
+
 def main(source, unifont, target):
     font = TTFont(source)
     names = font.getBestCmap()
@@ -290,6 +301,7 @@ def main(source, unifont, target):
         if table.isUnicode() and table.format != 14:
             # The short table cannot hold that many; whoever reads the long one, as Android does, has all
             table.cmap.update({c: n for c, n in new.items() if table.format == 12 or c < 0x3000})
+    lower_ellipsis(font)
     if "DSIG" in font:
         del font["DSIG"]
     font.save(target)

@@ -389,7 +389,7 @@
     <string name="card_pressure_trend_cd">Қысым %1$s, %2$s</string>
 
     <string name="card_wave_height">ТОЛҚЫН БИІКТІГІ</string>
-    <string name="waves_switch">Бұл картаны барлық қалада, теңізден алыс жерде де көрсету.</string>
+    <string name="waves_switch">Толқын деректері болмаса да, бұл картаны барлық қалада көрсету.</string>
     <string name="waves_none">Бұл қала үшін толқын деректері жоқ.</string>
     <string name="waves_place_no_reading">Қазір толқын биіктігі жоқ. Карта өзі қайта келеді.</string>
     <string name="card_wind_map_title">ЖЕЛ КАРТАСЫ</string>
@@ -1018,6 +1018,7 @@
     <string name="widget_setup_moving">Қозғалмалы су</string>
     <string name="widget_setup_moving_note">Батарея үнемделгенде және анимация өшірулі кезде тоқтайды</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Өңделуде…</string>
     <string name="widget_choose_city">Қала таңдау үшін түртіңіз</string>
     <string name="widget_city_removed">Қала жойылды</string>
     <string name="widget_choose_another">Басқасын таңдау: түртіңіз</string>

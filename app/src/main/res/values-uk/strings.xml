@@ -379,7 +379,7 @@
     <string name="card_pressure_trend_cd">Тиск %1$s, %2$s</string>
 
     <string name="card_wave_height">ВИСОТА ХВИЛЬ</string>
-    <string name="waves_switch">Показувати цю картку в усіх містах, навіть далеко від моря.</string>
+    <string name="waves_switch">Показувати цю картку в усіх містах, навіть якщо даних про хвилі немає.</string>
     <string name="waves_none">Для цього міста немає даних про хвилі.</string>
     <string name="waves_place_no_reading">Зараз немає висоти хвиль. Картка повернеться сама.</string>
     <string name="card_wind_map_title">МАПА ВІТРУ</string>
@@ -1016,6 +1016,7 @@
     <string name="widget_setup_moving">Рухома вода</string>
     <string name="widget_setup_moving_note">Стоїть, коли заощаджується заряд або вимкнено анімації</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Обробка…</string>
     <string name="widget_choose_city">Торкніться, щоб обрати місто</string>
     <string name="widget_city_removed">Місто видалено</string>
     <string name="widget_choose_another">Торкніться, щоб обрати інше</string>

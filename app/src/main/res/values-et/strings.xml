@@ -389,7 +389,7 @@
     <string name="card_pressure_trend_cd">Õhurõhk %1$s, %2$s</string>
 
     <string name="card_wave_height">LAINEKÕRGUS</string>
-    <string name="waves_switch">Näita seda kaarti kõigis linnades, ka merest kaugel.</string>
+    <string name="waves_switch">Näita seda kaarti kõigis linnades, ka siis, kui laineandmeid pole.</string>
     <string name="waves_none">Selle linna kohta laineandmeid pole.</string>
     <string name="waves_place_no_reading">Lainekõrgust praegu pole. Kaart tuleb ise tagasi.</string>
     <string name="card_wind_map_title">TUULEKAART</string>
@@ -1018,6 +1018,7 @@
     <string name="widget_setup_moving">Liikuv vesi</string>
     <string name="widget_setup_moving_note">Seisab paigal, kui akusäästja on sees või animatsioonid väljas</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Töötlemine…</string>
     <string name="widget_choose_city">Puuduta ja vali linn</string>
     <string name="widget_city_removed">Linn eemaldatud</string>
     <string name="widget_choose_another">Puuduta ja vali teine</string>

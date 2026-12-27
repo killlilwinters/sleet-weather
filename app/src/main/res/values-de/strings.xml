@@ -389,7 +389,7 @@
     <string name="card_pressure_trend_cd">Luftdruck %1$s, %2$s</string>
 
     <string name="card_wave_height">WELLENHÖHE</string>
-    <string name="waves_switch">Diese Karte in jeder Stadt anzeigen, auch fern vom Meer.</string>
+    <string name="waves_switch">Diese Karte in jeder Stadt anzeigen, auch ohne Wellendaten.</string>
     <string name="waves_none">Keine Wellendaten für diese Stadt.</string>
     <string name="waves_place_no_reading">Zurzeit keine Wellenhöhe. Die Karte kommt von selbst wieder.</string>
     <string name="card_wind_map_title">WINDKARTE</string>
@@ -1018,6 +1018,7 @@
     <string name="widget_setup_moving">Bewegtes Wasser</string>
     <string name="widget_setup_moving_note">Steht still, wenn der Energiesparmodus an ist oder Animationen aus sind</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Wird erstellt…</string>
     <string name="widget_choose_city">Tippen, um eine Stadt zu wählen</string>
     <string name="widget_city_removed">Stadt entfernt</string>
     <string name="widget_choose_another">Tippen, um eine andere zu wählen</string>

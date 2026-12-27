@@ -389,7 +389,7 @@
     <string name="card_pressure_trend_cd">Lufttryck %1$s, %2$s</string>
 
     <string name="card_wave_height">VÅGHÖJD</string>
-    <string name="waves_switch">Visa det här kortet i alla städer, även långt från havet.</string>
+    <string name="waves_switch">Visa det här kortet i alla städer, även om vågdata saknas.</string>
     <string name="waves_none">Inga vågdata för den här staden.</string>
     <string name="waves_place_no_reading">Ingen våghöjd just nu. Kortet kommer tillbaka av sig självt.</string>
     <string name="card_wind_map_title">VINDKARTA</string>
@@ -1018,6 +1018,7 @@
     <string name="widget_setup_moving">Rörligt vatten</string>
     <string name="widget_setup_moving_note">Står stilla i batterisparläge och när animationer är avstängda</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Bearbetar…</string>
     <string name="widget_choose_city">Tryck för att välja stad</string>
     <string name="widget_city_removed">Staden borttagen</string>
     <string name="widget_choose_another">Tryck för att välja en annan</string>

@@ -26,6 +26,11 @@
             </intent-filter>
         </activity>
 
+        <!-- For the app itself: makes the film of a widget that somebody waits for -->
+        <receiver
+            android:name=".widget.FilmReceiver"
+            android:exported="false" />
+
         <activity
             android:name=".widget.WidgetConfigActivity"
             android:exported="true"

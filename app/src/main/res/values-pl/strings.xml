@@ -391,7 +391,7 @@
     <string name="card_pressure_trend_cd">Ciśnienie %1$s, %2$s</string>
 
     <string name="card_wave_height">WYSOKOŚĆ FAL</string>
-    <string name="waves_switch">Pokazuj tę kartę we wszystkich miastach, nawet daleko od morza.</string>
+    <string name="waves_switch">Pokazuj tę kartę we wszystkich miastach, nawet jeśli brak danych o falach.</string>
     <string name="waves_none">Brak danych o falach dla tego miasta.</string>
     <string name="waves_place_no_reading">Brak teraz wysokości fal. Karta sama wróci.</string>
     <string name="card_wind_map_title">MAPA WIATRU</string>
@@ -1032,6 +1032,7 @@
     <string name="widget_setup_moving">Ruchoma woda</string>
     <string name="widget_setup_moving_note">Stoi przy oszczędzaniu baterii i wyłączonych animacjach</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">Przetwarzanie…</string>
     <string name="widget_choose_city">Dotknij, aby wybrać miasto</string>
     <string name="widget_city_removed">Miasto usunięte</string>
     <string name="widget_choose_another">Dotknij, aby wybrać inne</string>

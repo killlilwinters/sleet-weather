@@ -388,7 +388,7 @@
     <string name="card_pressure_trend_cd">気圧%1$s、%2$s</string>
 
     <string name="card_wave_height">波の高さ</string>
-    <string name="waves_switch">海から遠い都市でも、このカードを表示します。</string>
+    <string name="waves_switch">波のデータがない都市でも、このカードを表示します。</string>
     <string name="waves_none">この都市の波のデータはありません。</string>
     <string name="waves_place_no_reading">現在、波の高さのデータがありません。カードは自動的に戻ります。</string>
     <string name="card_wind_map_title">風マップ</string>
@@ -1011,6 +1011,7 @@
     <string name="widget_setup_moving">動く水面</string>
     <string name="widget_setup_moving_note">バッテリーセーバー中とアニメーションがオフの間は止まります</string>
     <string name="widget_app_name">Spark</string>
+    <string name="widget_processing">処理中…</string>
     <string name="widget_choose_city">タップして 都市を選択</string>
     <string name="widget_city_removed">都市は削除済み</string>
     <string name="widget_choose_another">タップして 別の都市を 選択</string>
