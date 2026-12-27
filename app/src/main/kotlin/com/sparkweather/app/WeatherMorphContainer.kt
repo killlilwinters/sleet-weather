@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.CompositingStrategy as LayerStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -119,6 +120,10 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
     var isFading by mutableStateOf(false)
         private set
 
+    /** The page is that of a [CityPreview]: it has no card, and comes up over the list like a sheet. */
+    var isSheet by mutableStateOf(false)
+        private set
+
     // Plain layout data: written during layout, read while drawing, never observed.
     private val cardBounds = HashMap<String, Rect>()
     var viewport: Size = Size.Zero
@@ -150,12 +155,49 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
 
     suspend fun openFromCard(cityId: String) {
         // Redirecting to another city mid-flight: that card is still sitting in its slot
-        if (cityId != activeCityId) morphT = 1f
+        if (cityId != activeCityId || isSheet) morphT = 1f
+        isSheet = false
         activeCityId = cityId
         settle(toCard = false, initialVelocity = 0f, spec = FlightSpring)
     }
 
-    fun canBeginPinch(): Boolean = !isShowingLocations && morphT < 0.35f
+    /** Before its page is made, which looks different for a sheet. [openSheet] then brings it up. */
+    fun readySheet(cityId: String) {
+        if (cityId != activeCityId || !isSheet) morphT = 1f
+        isSheet = true
+        activeCityId = cityId
+    }
+
+    suspend fun openSheet() = settle(toCard = false, initialVelocity = 0f, spec = SheetSpring)
+
+    /** True once it is gone, false if something else has been opened meanwhile. */
+    suspend fun closeSheet(): Boolean {
+        settle(toCard = true, initialVelocity = 0f, spec = SheetSpring)
+        val isGone = isShowingLocations && !inMotion
+        if (isGone) isSheet = false
+        return isGone
+    }
+
+    /** The sheet is no longer one, at once and wherever it is, because another city takes its place. */
+    fun dropSheet() {
+        if (!isSheet) return
+        settleToken++
+        settleJob?.cancel()
+        isSheet = false
+        isFading = false
+        inMotion = false
+        morphT = if (isShowingLocations) 1f else 0f
+    }
+
+    /** Waits until a city that has just been added has its card. Not for ever: the list may be scrolled. */
+    suspend fun awaitCard(cityId: String) {
+        repeat(CARD_WAIT_FRAMES) {
+            if (cityId in cardBounds) return
+            withFrameNanos { }
+        }
+    }
+
+    fun canBeginPinch(): Boolean = !isShowingLocations && morphT < 0.35f && !isSheet
 
     fun beginPinch(cityId: String, uptimeMillis: Long) {
         settleToken++
@@ -304,6 +346,10 @@ internal class WeatherTransitionState(initialCityId: String = DefaultLocations.M
 
     private companion object {
         const val FADE_MS = 180
+        const val CARD_WAIT_FRAMES = 20
+
+        // The iPhone's sheet, as for the detail sheets
+        val SheetSpring = spring(dampingRatio = 1f, stiffness = 324f, visibilityThreshold = 0.0005f)
 
         // Timed against the 60 fps reference capture: ~270 ms to the slot, about 1% overshoot
         val FlightSpring = spring(dampingRatio = 0.82f, stiffness = 380f, visibilityThreshold = 0.001f)
@@ -338,7 +384,11 @@ internal fun WeatherMorphHost(
     onSelectLocation: (Int, String) -> Unit,
     onEditLocations: (List<SavedLocation>) -> Unit,
     onSearch: (String) -> Flow<SearchResults>,
+    /** A tap on a search result: shows the city without adding it. */
+    onLookAt: (GeocodingResult) -> Unit,
     onAddCity: (GeocodingResult) -> Unit,
+    /** True while such a city is shown: the search waits behind it with its words and results. */
+    isLookingAt: () -> Boolean,
     onSelectFahrenheit: (Boolean) -> Unit,
     onOpenUnits: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -360,7 +410,8 @@ internal fun WeatherMorphHost(
     val cardLayer = key(LocalHdrLight.current.layerEpoch) { rememberGraphicsLayer() }
     val geometry = remember { FlightGeometry() }
     val citySkies = rememberCitySkies(
-        isRunning = { transitionState.isShowingLocations && !isListCovered() },
+        // Still behind a sheet that slides over them, so that the list is one picture meanwhile
+        isRunning = { transitionState.isShowingLocations && !transitionState.isSheet && !isListCovered() },
         isMoving = { transitionState.inMotion || listState.isScrollInProgress }
     )
     val listSkies = remember(citySkies, sceneOf) { ListSkies(citySkies, sceneOf) }
@@ -441,6 +492,12 @@ internal fun WeatherMorphHost(
                     // Alpha only: the layer keeps its display lists and glass textures while hidden
                     .graphicsLayer {
                         alpha = if (transitionState.showLocationsLayer || isWarmingUp) 1f else 0f
+                        // The search's glass is costly, and nothing in it changes while a sheet slides over it
+                        compositingStrategy = if (transitionState.isSheet && transitionState.inMotion) {
+                            LayerStrategy.Offscreen
+                        } else {
+                            LayerStrategy.Auto
+                        }
                     }
             ) {
                 WeatherLocationsScreen(
@@ -452,15 +509,19 @@ internal fun WeatherMorphHost(
                     pixelSizePx = pixelSizePx,
                     tintAmount = tintAmount,
                     isActive = { transitionState.isShowingLocations },
+                    keepsSearch = { transitionState.isShowingLocations || isLookingAt() },
                     hiddenLocationId = {
-                        if (transitionState.inMotion && !transitionState.isFading) transitionState.activeCityId else null
+                        if (transitionState.inMotion && !transitionState.isFading && !transitionState.isSheet) transitionState.activeCityId else null
                     },
-                    searchBarMorphProvider = { if (transitionState.isFading) 1f else transitionState.morphT },
+                    searchBarMorphProvider = {
+                        if (transitionState.isFading || transitionState.isSheet) 1f else transitionState.morphT
+                    },
                     skies = listSkies,
                     onCardBoundsChanged = onCardBoundsChanged,
                     onSelectLocation = onSelectLocation,
                     onEditLocations = onEditLocations,
                     onSearch = onSearch,
+                    onLookAt = onLookAt,
                     onAddCity = onAddCity,
                     onSelectFahrenheit = onSelectFahrenheit,
                     onOpenUnits = onOpenUnits,
@@ -542,6 +603,11 @@ private fun DrawScope.drawFlight(
         return
     }
 
+    if (state.isSheet) {
+        drawSheet(state, detailLayer, cardLayer)
+        return
+    }
+
     geometry.update(state, slot, fullCornerPx = 40.dp.toPx(), cardCornerPx = CityCardCorner.toPx())
     val t = state.morphT.coerceIn(0f, 1f)
 
@@ -575,6 +641,21 @@ private fun DrawScope.drawFlight(
         drawLayer(detailLayer)
     }
     cardLayer.applyPose(geometry, state.pinchRotationDeg, slot.width, slot.height, smoothStep(0.04f, 0.42f, t))
+    drawLayer(cardLayer)
+}
+
+/** All of the page, on its way over the list from below. */
+private fun DrawScope.drawSheet(state: WeatherTransitionState, detailLayer: GraphicsLayer, cardLayer: GraphicsLayer) {
+    val t = state.morphT.coerceIn(0f, 1f)
+    drawRect(color = Color.Black, alpha = 0.6f * (1f - t))
+    detailLayer.resetPose()
+    // One texture that is only moved, unless the page itself changes
+    detailLayer.compositingStrategy = CompositingStrategy.Offscreen
+    detailLayer.translationY = (t * size.height).roundToInt().toFloat()
+    detailLayer.setRoundRectOutline(Offset.Zero, size, 40.dp.toPx() * smoothStep(0f, 0.08f, t))
+    detailLayer.clip = true
+    drawLayer(detailLayer)
+    cardLayer.alpha = 0f
     drawLayer(cardLayer)
 }
 

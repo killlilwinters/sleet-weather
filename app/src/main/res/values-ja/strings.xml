@@ -412,6 +412,8 @@
     <string name="locations_in_list">リストに追加済みです</string>
     <string name="locations_you_are_here">「現在地」としてリストに表示されています</string>
     <string name="locations_airport_cd">空港</string>
+    <string name="locations_add_cd">%1$sを追加</string>
+    <string name="locations_open_action">天気を表示</string>
     <string name="locations_reorder_cd">%1$sを並べ替え</string>
     <string name="locations_move_up">上へ移動</string>
     <string name="locations_move_down">下へ移動</string>

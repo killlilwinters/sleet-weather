@@ -413,6 +413,8 @@
     <string name="locations_in_list">Staat al in je lijst</string>
     <string name="locations_you_are_here">Staat al in je lijst als ‘Mijn locatie’</string>
     <string name="locations_airport_cd">Luchthaven</string>
+    <string name="locations_add_cd">%1$s toevoegen</string>
+    <string name="locations_open_action">het weer tonen</string>
     <string name="locations_reorder_cd">Verplaats %1$s</string>
     <string name="locations_move_up">Omhoog</string>
     <string name="locations_move_down">Omlaag</string>

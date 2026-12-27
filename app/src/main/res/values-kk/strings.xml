@@ -413,6 +413,8 @@
     <string name="locations_in_list">Тізіміңізде бар</string>
     <string name="locations_you_are_here">Тізіміңізде «Менің орным» ретінде бар</string>
     <string name="locations_airport_cd">Әуежай</string>
+    <string name="locations_add_cd">%1$s қосу</string>
+    <string name="locations_open_action">ауа райын көрсету</string>
     <string name="locations_reorder_cd">Ретін өзгерту: %1$s</string>
     <string name="locations_move_up">Жоғары жылжыту</string>
     <string name="locations_move_down">Төмен жылжыту</string>

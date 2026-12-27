@@ -414,6 +414,8 @@
     <string name="locations_in_list">Já está na sua lista</string>
     <string name="locations_you_are_here">Já está na sua lista como “O meu local”</string>
     <string name="locations_airport_cd">Aeroporto</string>
+    <string name="locations_add_cd">Adicionar %1$s</string>
+    <string name="locations_open_action">mostrar o tempo</string>
     <string name="locations_reorder_cd">Reordenar %1$s</string>
     <string name="locations_move_up">Subir</string>
     <string name="locations_move_down">Descer</string>

@@ -101,6 +101,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -152,6 +153,7 @@ import kotlin.random.Random
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 
 /** Shared by the list and the flying card so both are pixel-identical at the hand-over frame. */
 internal val CityCardHeight = 121.dp
@@ -188,6 +190,8 @@ internal fun WeatherLocationsScreen(
     pixelSizePx: Float = 2f,
     tintAmount: Float = 0.5f,
     isActive: () -> Boolean,
+    /** False once a city of the list opens: the search is over then. */
+    keepsSearch: () -> Boolean,
     hiddenLocationId: () -> String?,
     searchBarMorphProvider: () -> Float,
     skies: ListSkies,
@@ -195,6 +199,7 @@ internal fun WeatherLocationsScreen(
     onSelectLocation: (Int, String) -> Unit,
     onEditLocations: (List<SavedLocation>) -> Unit,
     onSearch: (String) -> Flow<SearchResults>,
+    onLookAt: (GeocodingResult) -> Unit,
     onAddCity: (GeocodingResult) -> Unit,
     onSelectFahrenheit: (Boolean) -> Unit,
     onOpenUnits: () -> Unit,
@@ -355,9 +360,11 @@ internal fun WeatherLocationsScreen(
                 pixelSizePx = pixelSizePx,
                 tintAmount = tintAmount,
                 isActive = isActive,
+                keepsSearch = keepsSearch,
                 morphProvider = searchBarMorphProvider,
                 locations = locations,
                 onSearch = onSearch,
+                onLookAt = onLookAt,
                 onAddCity = onAddCity
             )
         }
@@ -555,9 +562,11 @@ private fun LocationsSearchLayer(
     pixelSizePx: Float,
     tintAmount: Float,
     isActive: () -> Boolean,
+    keepsSearch: () -> Boolean,
     morphProvider: () -> Float,
     locations: List<SavedLocation>,
     onSearch: (String) -> Flow<SearchResults>,
+    onLookAt: (GeocodingResult) -> Unit,
     onAddCity: (GeocodingResult) -> Unit
 ) {
     val typo = PixelTheme.typography
@@ -609,14 +618,13 @@ private fun LocationsSearchLayer(
         }
     }
 
-    // The screen outlives a visit, so drop the keyboard and the query when a city opens
-    LaunchedEffect(isActive) {
-        snapshotFlow { isActive() }.drop(1).collect { active ->
-            if (!active) {
-                focusManager.clearFocus()
-                searchFieldState.clearText()
-            }
+    // The screen outlives a visit, so drop the keyboard when a city opens, and the query with it unless
+    // that is one of the results
+    LaunchedEffect(isActive, keepsSearch) {
+        launch {
+            snapshotFlow { isActive() }.drop(1).collect { active -> if (!active) focusManager.clearFocus() }
         }
+        snapshotFlow { keepsSearch() }.drop(1).collect { keeps -> if (!keeps) searchFieldState.clearText() }
     }
 
     val navBarPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -662,12 +670,10 @@ private fun LocationsSearchLayer(
                             locations = locations,
                             addGlass = { touch ->
                                 AddGlass(touch, sceneLayer, sceneOriginInRoot, pixelSizePx, tintAmount)
-                            }
-                        ) { result ->
-                            searchFieldState.clearText()
-                            results = null
-                            onAddCity(result)
-                        }
+                            },
+                            onLookAt = onLookAt,
+                            onAdd = onAddCity
+                        )
                     }
                 }
             }
@@ -791,6 +797,10 @@ private fun LocationsSearchLayer(
     }
 }
 
+/** The "+" of a search result, and the room in which a finger finds it. */
+private val AddSize = 30.dp
+private val AddTarget = 48.dp
+
 @Composable
 private fun AddGlass(
     touch: GlassTouchState,
@@ -806,22 +816,23 @@ private fun AddGlass(
         customBackdropRootOrigin = sceneOriginInRoot,
         pixelSizePxOverride = pixelSizePx,
         tintAmountOverride = tintAmount,
-        modifier = Modifier.size(30.dp)
+        modifier = Modifier.size(AddSize)
     ) {
         PixelTinyIcon(type = "plus", tint = Color.White, modifier = Modifier.size(14.5.dp))
     }
 }
 
 /**
- * [addGlass] draws the "+" of a row; it lights up wherever on the row the finger is. A place that is among
- * the [locations] already has a check mark instead, says so, and only opens.
+ * A row opens its place with [onLookAt]; only its "+", drawn by [addGlass], adds it. A place that is among
+ * the [locations] already has a check mark instead and says so.
  */
 @Composable
 private fun SearchResultRows(
     results: SearchResults?,
     locations: List<SavedLocation>,
     addGlass: @Composable (GlassTouchState) -> Unit,
-    onPick: (GeocodingResult) -> Unit
+    onLookAt: (GeocodingResult) -> Unit,
+    onAdd: (GeocodingResult) -> Unit
 ) {
     val typo = PixelTheme.typography
 
@@ -844,6 +855,7 @@ private fun SearchResultRows(
         return
     }
     val airportCd = stringResource(R.string.locations_airport_cd)
+    val openLabel = stringResource(R.string.locations_open_action)
     results.items.forEachIndexed { index, result ->
         if (index > 0) HorizontalDivider(color = PixelWeatherPalette.Divider, thickness = 1.dp)
         val touch = remember { GlassTouchState() }
@@ -851,12 +863,16 @@ private fun SearchResultRows(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .trackGlassTouch(touch)
-                .clickable(interactionSource = null, indication = null) { onPick(result) }
-                .padding(horizontal = 16.dp, vertical = 11.dp),
+                .clickable(
+                    interactionSource = null,
+                    indication = null,
+                    onClickLabel = openLabel,
+                    role = Role.Button
+                ) { onLookAt(result) }
+                .padding(start = 16.dp, end = 16.dp - (AddTarget - AddSize) / 2),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f).padding(vertical = 11.dp)) {
                 Text(
                     text = result.name,
                     style = typo.metricValue.copy(color = PixelWeatherPalette.TextPrimary),
@@ -895,11 +911,18 @@ private fun SearchResultRows(
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(8.dp))
             if (existing == null) {
-                addGlass(touch)
+                val addCd = stringResource(R.string.locations_add_cd, result.name)
+                Box(
+                    modifier = Modifier
+                        .size(AddTarget)
+                        .trackGlassTouch(touch)
+                        .clickable(interactionSource = null, indication = null, role = Role.Button) { onAdd(result) }
+                        .semantics { contentDescription = addCd },
+                    contentAlignment = Alignment.Center
+                ) { addGlass(touch) }
             } else {
-                Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(AddTarget), contentAlignment = Alignment.Center) {
                     PixelTinyIcon(
                         type = "check",
                         tint = PixelWeatherPalette.TextSecondary,

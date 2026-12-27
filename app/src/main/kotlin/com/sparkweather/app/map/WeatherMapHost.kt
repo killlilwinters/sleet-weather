@@ -98,7 +98,8 @@ private enum class MapPanel { NONE, LOCATIONS, SOURCES }
  * Full-screen weather map above the whole app, growing out of [MapMorph.origin].
  *
  * [onCoveringChange] reports when the map hides everything below it, so the screen underneath can
- * stop drawing. [onReopen] is a touch on the map while it is on its way back.
+ * stop drawing. [onReopen] is a touch on the map while it is on its way back. The [locations] have a
+ * pin each; those the user has [saved] are also in the list of places.
  */
 @Composable
 internal fun WeatherMapHost(
@@ -112,7 +113,8 @@ internal fun WeatherMapHost(
     onReopen: () -> Unit,
     initialLayer: WeatherMapLayer? = null,
     onSelectLocation: (SavedLocation) -> Unit = {},
-    onCoveringChange: (Boolean) -> Unit = {}
+    onCoveringChange: (Boolean) -> Unit = {},
+    saved: List<SavedLocation> = locations
 ) {
     var lastLayer by rememberSaveable { mutableStateOf(WeatherMapLayer.PRECIPITATION) }
     val report by rememberUpdatedState(onCoveringChange)
@@ -127,6 +129,7 @@ internal fun WeatherMapHost(
             isOpen = visible,
             activeLocation = start,
             locations = locations,
+            saved = saved,
             snapshots = snapshots,
             prefs = prefs,
             startLayer = remember { initialLayer ?: lastLayer },
@@ -144,6 +147,7 @@ private fun WeatherMapScreen(
     isOpen: Boolean,
     activeLocation: SavedLocation,
     locations: List<SavedLocation>,
+    saved: List<SavedLocation>,
     snapshots: Map<String, WeatherSnapshot>,
     prefs: AppPreferences,
     startLayer: WeatherMapLayer,
@@ -440,7 +444,7 @@ private fun WeatherMapScreen(
             modifier = bottomPanel
         ) {
             MapGlassPanel(glass, Modifier.fillMaxWidth(), corner = 30.dp) {
-                MapLocationsSheet(state, locations, snapshots, prefs, onSelect = {
+                MapLocationsSheet(state, saved, snapshots, prefs, onSelect = {
                     panel = MapPanel.NONE
                     choose(it)
                 }, onClose = { panel = MapPanel.NONE })

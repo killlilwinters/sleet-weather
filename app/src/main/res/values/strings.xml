@@ -414,6 +414,8 @@
     <string name="locations_in_list">Already in your list</string>
     <string name="locations_you_are_here">Already in your list as My Location</string>
     <string name="locations_airport_cd">Airport</string>
+    <string name="locations_add_cd">Add %1$s</string>
+    <string name="locations_open_action">show the weather</string>
     <string name="locations_reorder_cd">Reorder %1$s</string>
     <string name="locations_move_up">Move up</string>
     <string name="locations_move_down">Move down</string>

@@ -43,6 +43,10 @@ object LocationList {
         return all.map { if (it.id == stored.id) place.copy(id = it.id, sortOrder = it.sortOrder) else it }
     }
 
+    /** What [place] is in the list once it is [add]ed. */
+    fun entryOf(all: List<SavedLocation>, place: SavedLocation): SavedLocation =
+        add(all, place).first { SamePlace.isSameCity(it, place) }
+
     /** The stored list after the user has changed the [shown] cards to [edited]: the others stay in their places. */
     fun afterEdit(all: List<SavedLocation>, edited: List<SavedLocation>): List<SavedLocation> {
         val removed = shown(all).mapTo(HashSet()) { it.id } - edited.mapTo(HashSet()) { it.id }

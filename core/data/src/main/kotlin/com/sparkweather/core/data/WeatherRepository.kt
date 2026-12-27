@@ -70,10 +70,15 @@ class WeatherRepository(
      * The waves at [location], asked for if the stored ones are no longer recent, and stored with its
      * weather. Call it after [refresh], once the weather is on screen, which never waits for this. Null
      * if there are none to show; no failure takes stored ones away. [isAsked] is for the user's own wish.
+     * A city that is not in the list has none stored, only those [known] to the screen.
      */
-    suspend fun refreshWaves(location: SavedLocation, isAsked: Boolean = false): WaveForecast? =
+    suspend fun refreshWaves(
+        location: SavedLocation,
+        isAsked: Boolean = false,
+        known: WaveForecast? = null
+    ): WaveForecast? =
         withContext(Dispatchers.IO) {
-            val stored = cache.getSnapshot(location.id)?.waves
+            val stored = cache.getSnapshot(location.id)?.waves ?: known
             val waves = MarineRequests.get(app).wavesFor(
                 location, stored, isAsked,
                 onFailure = { Log.w(TAG, "Marine forecast unavailable", it) }
@@ -88,8 +93,11 @@ class WeatherRepository(
     /** The city [id] is somewhere else now, see [RefreshGate.moved]. */
     suspend fun wavesMoved(id: String) = withContext(Dispatchers.IO) { MarineRequests.get(app).moved(id) }
 
-    /** The weather of [location]. The result has the stored waves with it, for new ones see [refreshWaves]. */
-    suspend fun refresh(location: SavedLocation): Result<WeatherSnapshot> = runCatching {
+    /**
+     * The weather of [location]. The result has the stored waves with it, for new ones see [refreshWaves].
+     * Without [isStored] nothing of it is written down, see [keep].
+     */
+    suspend fun refresh(location: SavedLocation, isStored: Boolean = true): Result<WeatherSnapshot> = runCatching {
         coroutineScope {
             val forecastDeferred = async {
                 client.fetchForecast(location.latitude, location.longitude)
@@ -108,21 +116,27 @@ class WeatherRepository(
                 airQuality = aqi,
                 fetchedAtEpochMs = System.currentTimeMillis()
             ).copy(sunEvents = sunCalc.sunEvents(location.latitude, location.longitude, tz))
-            val saved = cache.saveSnapshot(snapshot)
-            // The list may have been reordered, or this place removed, while the request ran
-            cache.updateLocation(snapshot.location)
+            val result = if (isStored) keep(snapshot) else snapshot
             Log.i(
                 TAG,
                 "Live update ${snapshot.location.name}: ${snapshot.current.tempC}°C " +
                     "${snapshot.current.conditionLabel}, AQI=${snapshot.airQuality?.europeanAqi}, " +
                     "hourly=${snapshot.hourly.size}, daily=${snapshot.daily.size}"
             )
-            saved
+            result
         }
     }.onFailure { err ->
         // A screen that closed has not been refused anything
         if (err is CancellationException) throw err
         Log.w(TAG, "Refresh failed for ${location.name}: ${err.message}", err)
+    }
+
+    /** Stores [snapshot] as the weather of its city, with the newest waves there are. */
+    suspend fun keep(snapshot: WeatherSnapshot): WeatherSnapshot {
+        val saved = cache.saveSnapshot(snapshot)
+        // The list may have been reordered, or this place removed, while the request ran
+        cache.updateLocation(snapshot.location)
+        return saved
     }
 
     /** Where the phone is; [known] is where it was, and [cities] the stored list. */

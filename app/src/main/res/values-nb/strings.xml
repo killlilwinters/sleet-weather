@@ -413,6 +413,8 @@
     <string name="locations_in_list">Finnes allerede i listen din</string>
     <string name="locations_you_are_here">Finnes allerede i listen din som «Min posisjon»</string>
     <string name="locations_airport_cd">Flyplass</string>
+    <string name="locations_add_cd">Legg til %1$s</string>
+    <string name="locations_open_action">vis været</string>
     <string name="locations_reorder_cd">Flytt %1$s</string>
     <string name="locations_move_up">Flytt opp</string>
     <string name="locations_move_down">Flytt ned</string>

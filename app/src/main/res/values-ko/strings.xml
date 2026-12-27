@@ -412,6 +412,8 @@
     <string name="locations_in_list">이미 목록에 있습니다</string>
     <string name="locations_you_are_here">이미 목록에 ‘나의 위치’로 있습니다</string>
     <string name="locations_airport_cd">공항</string>
+    <string name="locations_add_cd">%1$s 추가</string>
+    <string name="locations_open_action">날씨 보기</string>
     <string name="locations_reorder_cd">%1$s 순서 변경</string>
     <string name="locations_move_up">위로 이동</string>
     <string name="locations_move_down">아래로 이동</string>

@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
@@ -66,7 +67,9 @@ internal fun CityPage(
     overscroll: OverscrollEffect?,
     onSelectTab: (ForecastTab) -> Unit,
     onOpenDetail: (DetailRequest) -> Unit,
-    onOpenMap: (MapOrigin, WeatherMapLayer) -> Unit
+    onOpenMap: (MapOrigin, WeatherMapLayer) -> Unit,
+    /** Not 0 for a city that is only looked at, see [CityPreview.visit]. */
+    visit: Int = 0
 ) {
     val hours = remember(demoOverride, snapshot) { demoOverride?.let { SampleWeatherData.hourlyFor(it) } ?: snapshot.hourly }
     val days = remember(demoOverride, snapshot) { demoOverride?.let { SampleWeatherData.dailyFor(it) } ?: snapshot.daily }
@@ -74,7 +77,7 @@ internal fun CityPage(
     val strings = rememberAppStrings()
     val units = remember(prefs, strings) { prefs.unitFormat(strings) }
     val windowHeight = LocalWindowInfo.current.containerSize.height
-    val scroll = rememberScrollState()
+    val scroll = key(visit) { rememberScrollState() }
     val pinLine = remember(scroll) { CardPinLine { scroll.value } }
 
     val hasWeather = demoOverride != null || snapshot.isLive
@@ -106,13 +109,14 @@ internal fun CityPage(
                     useFahrenheit = prefs.useFahrenheit,
                     scrollState = scroll,
                     pinLine = pinLine,
-                    placement = remember(windowHeight, statusBar, navigationBar) {
+                    placement = remember(windowHeight, statusBar, navigationBar, visit) {
                         HeaderPlacement(
                             windowHeightPx = windowHeight,
                             columnTop = statusBar + 18.dp,
                             pinnedTop = statusBar + 6.dp,
                             bottomCover = Dock.cover(navigationBar),
-                            skyTop = statusBar
+                            skyTop = statusBar,
+                            sideRoom = if (visit > 0) PreviewButtons.Room - CardSide else 0.dp
                         )
                     }
                 )

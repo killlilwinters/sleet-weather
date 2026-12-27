@@ -413,6 +413,8 @@
     <string name="locations_in_list">Zaten listenizde</string>
     <string name="locations_you_are_here">Zaten listenizde: “Konumum”</string>
     <string name="locations_airport_cd">Havalimanı</string>
+    <string name="locations_add_cd">%1$s ekle</string>
+    <string name="locations_open_action">hava durumunu göster</string>
     <string name="locations_reorder_cd">%1$s konumunu taşı</string>
     <string name="locations_move_up">Yukarı taşı</string>
     <string name="locations_move_down">Aşağı taşı</string>

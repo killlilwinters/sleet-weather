@@ -414,6 +414,8 @@
     <string name="locations_in_list">Déjà dans votre liste</string>
     <string name="locations_you_are_here">Déjà dans votre liste sous « Ma position »</string>
     <string name="locations_airport_cd">Aéroport</string>
+    <string name="locations_add_cd">Ajouter %1$s</string>
+    <string name="locations_open_action">afficher la météo</string>
     <string name="locations_reorder_cd">Déplacer %1$s</string>
     <string name="locations_move_up">Monter</string>
     <string name="locations_move_down">Descendre</string>

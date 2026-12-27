@@ -99,7 +99,11 @@ internal class PageAssembly(startsInView: Boolean, first: PageContent, private v
  * pager rests, the nearest first, and stand ready before anybody swipes to them.
  */
 @Stable
-internal class PageAssemblies(private val pager: PagerState) {
+internal class PageAssemblies(
+    private val pager: PagerState,
+    /** True while a page flies out of its card or back: it shows only what fills the screen, and needs all of the time. */
+    private val isInFlight: () -> Boolean = { false }
+) {
     private val pages = mutableStateMapOf<Int, PageAssembly>()
 
     fun add(page: Int, assembly: PageAssembly) {
@@ -110,11 +114,13 @@ internal class PageAssemblies(private val pager: PagerState) {
         if (pages[page] === assembly) pages.remove(page)
     }
 
-    private fun next(): PageAssembly? = nextPage(pages, pager.currentPage, pager.isScrollInProgress)
+    private fun next(): PageAssembly? = nextPage(pages, pager.currentPage, isMoving())
+
+    private fun isMoving(): Boolean = pager.isScrollInProgress || isInFlight()
 
     /** Returns once there is nothing left to build and the pages stand still. */
     suspend fun awaitDone() {
-        snapshotFlow { !pager.isScrollInProgress && next() == null }.first { it }
+        snapshotFlow { !isMoving() && next() == null }.first { it }
     }
 
     suspend fun run() {
@@ -150,8 +156,8 @@ internal class PageAssemblies(private val pager: PagerState) {
 }
 
 @Composable
-internal fun rememberPageAssemblies(pager: PagerState): PageAssemblies {
-    val assemblies = remember(pager) { PageAssemblies(pager) }
+internal fun rememberPageAssemblies(pager: PagerState, isInFlight: () -> Boolean): PageAssemblies {
+    val assemblies = remember(pager) { PageAssemblies(pager, isInFlight) }
     LaunchedEffect(assemblies) { assemblies.run() }
     return assemblies
 }
