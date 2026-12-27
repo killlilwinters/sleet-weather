@@ -55,7 +55,14 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.ObserverModifierNode
+import androidx.compose.ui.node.SemanticsModifierNode
+import androidx.compose.ui.node.invalidateSemantics
+import androidx.compose.ui.node.observeReads
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.sparkweather.app.detail.DetailSheetState
@@ -133,6 +140,9 @@ internal class WeatherTransitionState(
 
     /** Between [readySheet] and [openSheet]: its page is made, and nothing of it is on screen. */
     val isSheetWaiting: Boolean get() = isSheet && !showDetailLayer
+
+    /** From the tap until the sheet lies still. What is under it needs no new layout until then. */
+    val isSheetComing: Boolean get() = isSheet && (isSheetWaiting || !isShowingLocations && inMotion)
 
     /** The sheet lies still over the list. Not while it is waiting: all of the list is on screen then. */
     val isListUnderSheet: Boolean get() = isSheet && !showLocationsLayer
@@ -232,8 +242,11 @@ internal class WeatherTransitionState(
     /** How far the list has come out from behind the cities in flight: 1 is all of it. */
     fun listT(): Float = minOf(morphT, leavingT)
 
-    /** The card of [id] is in the air, and its place in the list empty. */
-    fun isAway(id: String): Boolean = isUnsettled && !isFading && !isSheet && (id == activeCityId || id == leavingId)
+    /**
+     * The card of [id] is in the air, and its place in the list empty. A sheet is asked about first, or
+     * every card would watch it on its way and be painted anew as it comes to rest.
+     */
+    fun isAway(id: String): Boolean = !isSheet && isUnsettled && !isFading && (id == activeCityId || id == leavingId)
 
     /** True while the page flies by itself, and not under a finger or in a cross-fade. */
     val isFlying: Boolean get() = isUnsettled && !isPinching && !isFading
@@ -789,6 +802,7 @@ internal fun WeatherMorphHost(
                     pixelSizePx = pixelSizePx,
                     tintAmount = tintAmount,
                     isActive = { transitionState.isShowingLocations },
+                    isSheetComing = { transitionState.isSheetComing },
                     isAway = { id -> transitionState.isAway(id) || rehearsal.isOn && id == transitionState.activeCityId },
                     keepsSearch = { transitionState.isShowingLocations || isLookingAt() },
                     searchBarMorphProvider = {
@@ -1155,15 +1169,45 @@ private fun Modifier.placementZIndex(zIndex: () -> Float): Modifier = layout { m
     layout(placeable.width, placeable.height) { placeable.place(0, 0, zIndex()) }
 }
 
-/** Hides a kept-alive layer from accessibility services. Isolates the state read to this scope. */
+/**
+ * Hides a kept-alive layer from accessibility services. The modifier itself stays what it is: taken in and
+ * out it had all of the layer painted anew, in the very frame in which a sheet comes to rest over the list.
+ */
 @Composable
 private fun SemanticsGate(
     isHidden: () -> Boolean,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    val gate = if (isHidden()) Modifier.clearAndSetSemantics { } else Modifier
-    Box(modifier = modifier.fillMaxSize().then(gate)) { content() }
+    Box(modifier = modifier.fillMaxSize().then(GateElement(isHidden))) { content() }
+}
+
+private data class GateElement(private val isHidden: () -> Boolean) : ModifierNodeElement<GateNode>() {
+    override fun create() = GateNode(isHidden)
+    override fun update(node: GateNode) = node.follow(isHidden)
+    override fun InspectorInfo.inspectableProperties() {
+        name = "semanticsGate"
+    }
+}
+
+private class GateNode(private var isHidden: () -> Boolean) : Modifier.Node(), SemanticsModifierNode, ObserverModifierNode {
+    private var isClosed = false
+
+    override val shouldClearDescendantSemantics: Boolean get() = isClosed
+    override fun SemanticsPropertyReceiver.applySemantics() = Unit
+    override fun onAttach() = look()
+    override fun onObservedReadsChanged() = look()
+
+    fun follow(next: () -> Boolean) {
+        isHidden = next
+        look()
+    }
+
+    private fun look() {
+        val wasClosed = isClosed
+        observeReads { isClosed = isHidden() }
+        if (isClosed != wasClosed) invalidateSemantics()
+    }
 }
 
 /** While the list is hidden, keeps the active city's card scrolled in so the flight has a real slot. */

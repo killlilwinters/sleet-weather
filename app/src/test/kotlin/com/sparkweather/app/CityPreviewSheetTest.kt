@@ -77,6 +77,23 @@ class CityPreviewSheetTest {
     }
 
     @Test
+    fun theSearchHoldsStillFromTheTapUntilTheSheetLiesStill() {
+        assertFalse(state.isSheetComing)
+        state.readySheet("lisbon")
+        assertTrue(state.isSheetComing)
+        bringUp()
+        frames(6)
+        assertTrue(state.isSheetComing)
+        frames(120)
+        assertFalse(state.isSheetComing)
+        close()
+        frames(4)
+        assertFalse(state.isSheetComing)
+        frames(120)
+        assertFalse(state.isSheetComing)
+    }
+
+    @Test
     fun comesUpFromBelowAndRestsOverTheList() {
         state.readySheet("lisbon")
         assertEquals(1f, sheet.hidden)

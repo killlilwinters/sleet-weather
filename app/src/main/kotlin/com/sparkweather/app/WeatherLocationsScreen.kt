@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -195,6 +194,8 @@ internal fun WeatherLocationsScreen(
     pixelSizePx: Float = 2f,
     tintAmount: Float = 0.5f,
     isActive: () -> Boolean,
+    /** True from the tap on a search result until its sheet lies still. */
+    isSheetComing: () -> Boolean,
     /** False once a city of the list opens: the search is over then. */
     keepsSearch: () -> Boolean,
     /** True for a city whose card is in the air: its place in the list is empty then. */
@@ -365,6 +366,7 @@ internal fun WeatherLocationsScreen(
                 pixelSizePx = pixelSizePx,
                 tintAmount = tintAmount,
                 isActive = isActive,
+                isSheetComing = isSheetComing,
                 keepsSearch = keepsSearch,
                 morphProvider = searchBarMorphProvider,
                 locations = locations,
@@ -579,6 +581,7 @@ private fun LocationsSearchLayer(
     pixelSizePx: Float,
     tintAmount: Float,
     isActive: () -> Boolean,
+    isSheetComing: () -> Boolean,
     keepsSearch: () -> Boolean,
     morphProvider: () -> Float,
     locations: List<SavedLocation>,
@@ -637,14 +640,16 @@ private fun LocationsSearchLayer(
 
     // The screen outlives a visit, so drop the keyboard when a city opens, and the query with it unless
     // that is one of the results
-    LaunchedEffect(isActive, keepsSearch) {
+    LaunchedEffect(isActive, isSheetComing, keepsSearch) {
         launch {
-            snapshotFlow { isActive() }.drop(1).collect { active -> if (!active) focusManager.clearFocus() }
+            // At the tap for a sheet: a keyboard that goes while the sheet comes takes time from its frames
+            snapshotFlow { isActive() && !isSheetComing() }.drop(1).collect { active -> if (!active) focusManager.clearFocus() }
         }
         snapshotFlow { keepsSearch() }.collect { keeps -> if (!keeps) searchFieldState.clearText() }
     }
 
     val navBarPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val keyboard = rememberHeldKeyboard(isHeld = isSheetComing, isSeen = isActive)
     Box(modifier = Modifier.fillMaxSize()) {
         // Full-screen dark scrim + bounded scrollable Open-Meteo Geocoding search results
         AnimatedVisibility(
@@ -664,7 +669,7 @@ private fun LocationsSearchLayer(
                         onClick = {}
                     )
                     .statusBarsPadding()
-                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+                    .windowInsetsPadding(WindowInsets.navigationBars.union(keyboard))
                     .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 72.dp),
                 contentAlignment = Alignment.BottomCenter
             ) {
@@ -713,7 +718,7 @@ private fun LocationsSearchLayer(
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(
                     WindowInsets(bottom = Dock.bottom(navBarPad))
-                        .union(WindowInsets.ime.add(WindowInsets(bottom = 10.dp)))
+                        .union(keyboard.add(WindowInsets(bottom = 10.dp)))
                 )
                 .padding(horizontal = Dock.Side)
                 .fillMaxWidth()
