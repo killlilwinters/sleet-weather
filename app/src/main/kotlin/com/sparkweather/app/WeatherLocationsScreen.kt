@@ -639,7 +639,7 @@ private fun LocationsSearchLayer(
         launch {
             snapshotFlow { isActive() }.drop(1).collect { active -> if (!active) focusManager.clearFocus() }
         }
-        snapshotFlow { keepsSearch() }.drop(1).collect { keeps -> if (!keeps) searchFieldState.clearText() }
+        snapshotFlow { keepsSearch() }.collect { keeps -> if (!keeps) searchFieldState.clearText() }
     }
 
     val navBarPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()

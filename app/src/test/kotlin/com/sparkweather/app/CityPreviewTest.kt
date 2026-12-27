@@ -1,5 +1,6 @@
 package com.sparkweather.app
 
+import androidx.compose.runtime.saveable.SaverScope
 import com.sparkweather.core.data.REFRESH_AGE_MS
 import com.sparkweather.core.model.DefaultLocations
 import com.sparkweather.core.model.GeocodingResult
@@ -118,6 +119,17 @@ class CityPreviewTest {
         lookAt(tokyo)
         val back = LocationList.add(list, tokyo)
         assertEquals(LocationList.shown(back), pages(back))
+    }
+
+    @Test
+    fun aScreenMadeAnewForgetsTheCityButGoesBackAndGoesOnCounting() {
+        lookAt(tokyo)
+        val saved = with(CityPreview.Saver) { SaverScope { true }.save(preview) }!!
+        val restored = CityPreview.Saver.restore(saved)!!
+        assertNull(restored.city)
+        assertEquals(lisbon.id, restored.returnTo)
+        restored.lookAt(list, haneda, open = lisbon.id)
+        assertEquals(preview.visit + 1, restored.visit)
     }
 
     @Test
