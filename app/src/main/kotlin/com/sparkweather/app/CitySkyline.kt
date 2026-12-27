@@ -17,7 +17,9 @@ internal data class CitySkyline(val landmark: Landmark?, val seed: Int = 0) {
         Landmark.WROCLAW, Landmark.POZNAN, Landmark.BYDGOSZCZ,
         Landmark.SZCZECIN, Landmark.BIALYSTOK, Landmark.CZESTOCHOWA,
         Landmark.TORUN, Landmark.KIELCE, Landmark.OPOLE,
-        Landmark.GORZOW_WIELKOPOLSKI -> true
+        Landmark.GORZOW_WIELKOPOLSKI, Landmark.HAMBURG, Landmark.COLOGNE,
+        Landmark.FRANKFURT_AM_MAIN, Landmark.DUSSELDORF, Landmark.DORTMUND,
+        Landmark.BREMEN, Landmark.HANOVER, Landmark.DUISBURG -> true
         null -> seed and 2 != 0
         else -> false
     }
@@ -26,7 +28,8 @@ internal data class CitySkyline(val landmark: Landmark?, val seed: Int = 0) {
         Landmark.ROYAL_CASTLE, Landmark.GOLDEN_GATE, Landmark.SYDNEY_OPERA_HOUSE,
         Landmark.OSAKA_CASTLE, Landmark.ORIENTAL_PEARL, Landmark.CHRIST_THE_REDEEMER,
         Landmark.N_SEOUL_TOWER,
-        Landmark.LODZ, Landmark.KATOWICE -> true
+        Landmark.LODZ, Landmark.KATOWICE, Landmark.FRANKFURT_AM_MAIN,
+        Landmark.DUSSELDORF, Landmark.LEIPZIG -> true
         null -> seed and 1 == 0
         else -> false
     }

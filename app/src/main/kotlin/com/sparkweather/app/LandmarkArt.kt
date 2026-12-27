@@ -48,7 +48,22 @@ internal enum class Landmark(val latitude: Double, val longitude: Double, val ra
     OLSZTYN(53.784, 20.493, 7),
     OPOLE(50.671, 17.926, 7),
     ZIELONA_GORA(51.935, 15.506, 7),
-    GORZOW_WIELKOPOLSKI(52.734, 15.225, 7);
+    GORZOW_WIELKOPOLSKI(52.734, 15.225, 7),
+    HAMBURG(53.551, 9.993, 10),
+    MUNICH(48.137, 11.575, 10),
+    COLOGNE(50.933, 6.95, 10),
+    FRANKFURT_AM_MAIN(50.116, 8.684, 12),
+    STUTTGART(48.782, 9.177, 7),
+    DUSSELDORF(51.223, 6.779, 10),
+    LEIPZIG(51.34, 12.371, 10),
+    DORTMUND(51.515, 7.466, 6),
+    ESSEN(51.457, 7.012, 6),
+    BREMEN(53.076, 8.807, 7),
+    DRESDEN(51.051, 13.738, 7),
+    HANOVER(52.371, 9.733, 7),
+    NUREMBERG(49.454, 11.078, 7),
+    DUISBURG(51.432, 6.765, 7),
+    BOCHUM(51.482, 7.216, 6);
 
     companion object {
         // A saved city's coordinates mark its centre, not an arbitrary GPS fix in its suburbs.
@@ -181,6 +196,21 @@ internal val Landmark.rows: List<String> get() = when (this) {
     Landmark.OPOLE -> OpoleArt.rows
     Landmark.ZIELONA_GORA -> ZielonaGoraArt.rows
     Landmark.GORZOW_WIELKOPOLSKI -> GorzowWielkopolskiArt.rows
+    Landmark.HAMBURG -> HamburgArt.rows
+    Landmark.MUNICH -> MunichArt.rows
+    Landmark.COLOGNE -> CologneArt.rows
+    Landmark.FRANKFURT_AM_MAIN -> FrankfurtamMainArt.rows
+    Landmark.STUTTGART -> StuttgartArt.rows
+    Landmark.DUSSELDORF -> DusseldorfArt.rows
+    Landmark.LEIPZIG -> LeipzigArt.rows
+    Landmark.DORTMUND -> DortmundArt.rows
+    Landmark.ESSEN -> EssenArt.rows
+    Landmark.BREMEN -> BremenArt.rows
+    Landmark.DRESDEN -> DresdenArt.rows
+    Landmark.HANOVER -> HanoverArt.rows
+    Landmark.NUREMBERG -> NurembergArt.rows
+    Landmark.DUISBURG -> DuisburgArt.rows
+    Landmark.BOCHUM -> BochumArt.rows
 }
 
 /** Backlit stone, copper and windows. Distant buildings pick up some of the real sky behind them. */

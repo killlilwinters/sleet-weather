@@ -62,7 +62,8 @@ Swipe across your saved cities and the sky transforms in stages with your finger
 <summary>Hand-drawn skylines</summary>
 
 - **Poland** — Białystok, Bydgoszcz, Częstochowa, Gdańsk, Gdynia, Gorzów Wielkopolski, Katowice, Kielce, Kraków, Lublin, Olsztyn, Opole, Poznań, Radom, Rzeszów, Szczecin, Toruń, Warsaw, Wrocław, Zielona Góra, Łódź.
-- **Other cities** — Berlin, Edinburgh, Kharkiv, Kyiv, London, Los Angeles, Lviv, Marseille, New York, Odesa, Osaka, Paris, Reykjavík, Rio de Janeiro, San Francisco, Seoul, Shanghai, Sydney, Tokyo, Varna.
+- **Germany** — Berlin, Bochum, Bremen, Cologne, Dortmund, Dresden, Duisburg, Düsseldorf, Essen, Frankfurt am Main, Hamburg, Hanover, Leipzig, Munich, Nuremberg, Stuttgart.
+- **Other cities** — Edinburgh, Kharkiv, Kyiv, London, Los Angeles, Lviv, Marseille, New York, Odesa, Osaka, Paris, Reykjavík, Rio de Janeiro, San Francisco, Seoul, Shanghai, Sydney, Tokyo, Varna.
 
 City center coordinates adapted from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
