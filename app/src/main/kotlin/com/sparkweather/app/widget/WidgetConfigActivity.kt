@@ -109,7 +109,6 @@ class WidgetConfigActivity : ComponentActivity() {
         if (keeping != null) return
         val app = applicationContext
         Widgets.onWatched()
-        Widgets.await(widgetId)
         WidgetStore(app).apply {
             setLocationId(widgetId, draft.location.id)
             setSettings(widgetId, draft.settings)

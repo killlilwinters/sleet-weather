@@ -5,7 +5,6 @@ import android.app.PendingIntent
 import android.app.WallpaperColors
 import android.app.WallpaperManager
 import android.content.Context
-import android.graphics.drawable.Icon
 import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
@@ -34,24 +33,30 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.math.roundToInt
 
 /** Makes widgets in the new looks out of what is stored on the phone. Nothing here touches the network. */
-internal class WidgetStudio(private val context: Context, prefs: AppPreferences, val units: UnitFormat) {
+internal class WidgetStudio(private val context: Context, private val prefs: AppPreferences, val units: UnitFormat) {
     private val density = context.resources.displayMetrics.density
     private val strings = units.strings
     private val is24Hour = DateFormat.is24HourFormat(context)
-    val painter = WidgetPainter(
-        WidgetGlyphs(AndroidWidgetOutlines(context)),
-        units,
-        WidgetSurroundings(
-            density = density,
-            pixelSizePx = prefs.pixelSizePx,
-            isEasyToRead = prefs.typographyMode == TypographyMode.HYBRID_PIXEL_SANS,
-            increaseContrast = prefs.increaseContrast,
-            reduceTransparency = prefs.reduceTransparency,
-            isWallpaperBright = isWallpaperBright(context),
-            // As round as the other widgets on this phone
-            cornerDp = (context.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / density).coerceIn(LEAST_CORNER_DP, MOST_CORNER_DP)
+
+    /** As round as the other widgets on this phone. */
+    private val cornerDp = (context.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / density).coerceIn(LEAST_CORNER_DP, MOST_CORNER_DP)
+
+    /** Only for whoever paints: fonts take their time, and a film that is kept needs none. */
+    private val painter by lazy {
+        WidgetPainter(
+            WidgetGlyphs(AndroidWidgetOutlines(context)),
+            units,
+            WidgetSurroundings(
+                density = density,
+                pixelSizePx = prefs.pixelSizePx,
+                isEasyToRead = prefs.typographyMode == TypographyMode.HYBRID_PIXEL_SANS,
+                increaseContrast = prefs.increaseContrast,
+                reduceTransparency = prefs.reduceTransparency,
+                isWallpaperBright = isWallpaperBright(context),
+                cornerDp = cornerDp
+            )
         )
-    )
+    }
 
     /** Whether there is no sea near [location], which is something else than not knowing yet. */
     suspend fun isInland(location: SavedLocation): Boolean =
@@ -96,13 +101,15 @@ internal class WidgetStudio(private val context: Context, prefs: AppPreferences,
         items: List<TileMetric>,
         size: SizeF,
         together: List<SizeF>,
-        isMoving: Boolean
+        isMoving: Boolean,
+        water: OldWater? = null
     ): WidgetPicture {
         fun px(dp: Float) = (dp * density).roundToInt()
         return painter.draw(
             kind, subject, look, items, px(size.width), px(size.height), isMoving,
             cutRight = together.maxOf { px(it.width) } - px(size.width),
-            cutBottom = together.maxOf { px(it.height) } - px(size.height)
+            cutBottom = together.maxOf { px(it.height) } - px(size.height),
+            water = water
         )
     }
 
@@ -111,7 +118,7 @@ internal class WidgetStudio(private val context: Context, prefs: AppPreferences,
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
 
     /** What all widgets have in common and their films depend on. */
-    val style: Any = listOf(prefs.pixelSizePx, prefs.typographyMode, prefs.increaseContrast, prefs.reduceTransparency, prefs.distanceUnit, is24Hour, strings.locale)
+    val style: Int = FilmStamp.numberOf(prefs.pixelSizePx, prefs.typographyMode, prefs.increaseContrast, prefs.reduceTransparency, prefs.distanceUnit, is24Hour, strings.locale)
 
     /** Whether this widget has a film, which takes seconds to make. */
     fun isMoving(kind: WidgetKind, subject: WidgetSubject, settings: WidgetSettings): Boolean =
@@ -120,10 +127,10 @@ internal class WidgetStudio(private val context: Context, prefs: AppPreferences,
     /** Everything a film depends on but its place, see [FilmStamp.content]. */
     fun filmContent(kind: WidgetKind, subject: WidgetSubject, items: List<TileMetric>, settings: WidgetSettings): Int {
         val weather = subject as? WidgetSubject.Weather
-        return listOf(
-            settings.encode(), style, describeWidget(kind, subject, items, units), weather?.reading?.shown?.waves?.checkedAtMs,
+        return FilmStamp.numberOf(
+            WidgetFilm.EDITION, settings.encode(), style, describeWidget(kind, subject, items, units), weather?.reading?.shown?.waves?.checkedAtMs,
             weather?.seaLight?.let(FilmStamp::lightStep)
-        ).hashCode()
+        )
     }
 
     /** @param sign says "Processing…" in the corner. */
@@ -177,34 +184,39 @@ internal class WidgetStudio(private val context: Context, prefs: AppPreferences,
         setViewLayoutMargin(R.id.widget_sign, RemoteViews.MARGIN_BOTTOM, (picture.height - sign.top - sign.height).toFloat(), TypedValue.COMPLEX_UNIT_PX)
     }
 
-    /** Begins the film that all [sizes] share, or null if there is nothing that moves. Quick: the work is in [Making.goOn]. */
-    fun making(kind: WidgetKind, subject: WidgetSubject, look: WidgetLook, items: List<TileMetric>, sizes: List<SizeF>): Making? {
+    /** Everything a film has in common with a newer one whose words can stand on its water. */
+    fun filmLook(settings: WidgetSettings, cityId: String?): Int =
+        FilmStamp.numberOf(settings.encode(), cityId, prefs.pixelSizePx, prefs.typographyMode, prefs.increaseContrast, prefs.reduceTransparency, density, cornerDp)
+
+    /**
+     * Begins the film that all [sizes] share, or null if there is nothing that moves. Quick beside the work
+     * in [Making.goOn]. [part] is what an earlier run of the app has made of it.
+     */
+    fun making(kind: WidgetKind, subject: WidgetSubject, look: WidgetLook, items: List<TileMetric>, sizes: List<SizeF>, part: () -> FilmPart? = { null }): Making? {
         val pictures = sizes.associateWith { picture(kind, subject, look, items, it, sizes, isMoving = true) }
         if (pictures.values.any { it.film == null }) return null
-        return Making(context.packageName, pictures, look.material == WidgetMaterial.TINTED, describeWidget(kind, subject, items, units))
+        return Making(pictures, part())
+    }
+
+    /** The sizes of a widget that do not move, for its [FilmRoll]. */
+    fun still(kind: WidgetKind, subject: WidgetSubject, look: WidgetLook, items: List<TileMetric>, size: SizeF): StillSize {
+        val picture = picture(kind, subject, look, items, size, listOf(size), isMoving = false)
+        return StillSize(size.dp(), encoded(picture.ground, picture), picture.content?.let { encoded(it, picture) })
+    }
+
+    /** What stands on the water of [reel], for the weather of now. */
+    fun words(kind: WidgetKind, subject: WidgetSubject, look: WidgetLook, items: List<TileMetric>, edge: FilmEdge, reel: FilmReel): ByteArray {
+        val picture = picture(kind, subject, look, items, edge.size.size(), reel.edges.map { it.size.size() }, isMoving = false, OldWater(edge.light))
+        return encoded(checkNotNull(picture.content), picture)
     }
 
     /**
      * A film on its way, for one size or for several that are nearly alike. Android stops work in the
      * background whenever it likes, on a warm phone after seconds, so it can be left at any picture and
-     * gone on with later.
+     * gone on with later, with [part] even after the app was ended.
      */
-    class Making(private val app: String, pictures: Map<SizeF, WidgetPicture>, private val isTinted: Boolean, private val description: String) {
-        /** One size: what is behind its film and on it, and where in it the film is. */
-        private class Around(picture: WidgetPicture, val film: Int) {
-            val ground = encoded(picture.ground, picture)
-            val content = encoded(checkNotNull(picture.content), picture)
-            val margins = checkNotNull(picture.film).let {
-                listOf(
-                    RemoteViews.MARGIN_LEFT to it.left,
-                    RemoteViews.MARGIN_TOP to it.top,
-                    RemoteViews.MARGIN_RIGHT to picture.width - it.left - it.width,
-                    RemoteViews.MARGIN_BOTTOM to picture.height - it.top - it.height
-                )
-            }
-        }
-
-        private val around: Map<SizeF, Around>
+    class Making(pictures: Map<SizeF, WidgetPicture>, private val part: FilmPart?) {
+        private val edges: List<FilmEdge>
         private val name: String
 
         private val work = ReentrantLock()
@@ -217,18 +229,9 @@ internal class WidgetStudio(private val context: Context, prefs: AppPreferences,
         private var coming: Iterator<List<ByteArray>>?
         private var spentNs = 0L
 
-        init {
-            val films = pictures.values.map { checkNotNull(it.film) }.distinctBy { it.width to it.height }
-            around = pictures.mapValues { (_, picture) -> Around(picture, films.indexOfFirst { it.width == picture.film?.width && it.height == picture.film.height }) }
-            name = films.joinToString { "${it.width}x${it.height}" }
-            coming = WidgetFilm.together(films) { painters }.iterator()
-        }
-
-        val sizes: Set<SizeF> get() = around.keys
-
-        /** Never waits, unlike [goOn] while somebody else is at it. */
+        /** The film, once it is ready. Never waits, unlike [goOn] while somebody else is at it. */
         @Volatile
-        var isReady = false
+        var reel: FilmReel? = null
             private set
 
         /** How much memory its pictures take so far. */
@@ -236,10 +239,30 @@ internal class WidgetStudio(private val context: Context, prefs: AppPreferences,
         var heldBytes = 0
             private set
 
+        init {
+            val films = pictures.values.map { checkNotNull(it.film) }.distinctBy { it.width to it.height }
+            edges = pictures.map { (size, picture) ->
+                val film = checkNotNull(picture.film)
+                FilmEdge(
+                    size.dp(), films.indexOfFirst { it.width == film.width && it.height == film.height },
+                    film.left, film.top, picture.width - film.left - film.width, picture.height - film.top - film.height,
+                    encoded(picture.ground, picture), encoded(checkNotNull(picture.content), picture), film.light
+                )
+            }
+            name = films.joinToString { "${it.width}x${it.height}" }
+            part?.frames.orEmpty().takeWhile { it.size == films.size }.forEach(::keep)
+            coming = WidgetFilm.together(films, from = frames.size) { painters }.iterator()
+        }
+
+        private fun keep(frame: List<ByteArray>) {
+            frames += frame
+            heldBytes += frame.sumOf { it.size }
+        }
+
         /** Works until the film is ready, and true then, or until it is not wanted ([isWanted]) any more. [isUrgent]: somebody waits for it. */
         fun goOn(isUrgent: () -> Boolean, isWanted: () -> Boolean): Boolean {
             // Somebody else may be at it, and whoever asks has not always the time to wait for them
-            while (!work.tryLock(WAIT_MS, TimeUnit.MILLISECONDS)) if (!isWanted()) return isReady
+            while (!work.tryLock(WAIT_MS, TimeUnit.MILLISECONDS)) if (!isWanted()) return reel != null
             return try {
                 paint(isUrgent, isWanted)
             } finally {
@@ -250,44 +273,18 @@ internal class WidgetStudio(private val context: Context, prefs: AppPreferences,
         private fun paint(isUrgent: () -> Boolean, isWanted: () -> Boolean): Boolean {
             val coming = coming ?: return true
             val started = System.nanoTime()
+            val before = frames.size
             // Asked anew for each picture: the setup screen, or the app, may have gone meanwhile
             while (frames.size < SeaWindow.FRAMES && isWanted()) paced(isUrgent()) { threads ->
                 painters = threads
-                frames += coming.next().also { all -> heldBytes += all.sumOf { it.size } }
+                coming.next().also { part?.add(frames.size, it) }.also(::keep)
             }
             spentNs += System.nanoTime() - started
-            Log.i(TAG, "$name px film, ${frames.size} of ${SeaWindow.FRAMES}, ${heldBytes / 1024} KB, made in ${spentNs / 1_000_000} ms by $painters")
+            Log.i(TAG, "$name px film, $before to ${frames.size} of ${SeaWindow.FRAMES}, ${heldBytes / 1024} KB, made in ${spentNs / 1_000_000} ms by $painters")
             if (frames.size < SeaWindow.FRAMES) return false
             this.coming = null
-            isReady = true
+            reel = FilmReel(edges, frames)
             return true
-        }
-
-        /** How much the views of all [sizes] hold, once the film is ready. */
-        fun bytes(): Int = around.values.sumOf { mine -> frames.sumOf { it[mine.film].size } }
-
-        /**
-         * What the launcher gets for one of the [sizes], once the film is ready.
-         * @param sentBytes how much film goes there in the same message.
-         */
-        fun views(size: SizeF, click: PendingIntent?, sentBytes: Int = bytes()): RemoteViews {
-            val mine = around.getValue(size)
-            // See PalettePng.padded: a few small pictures may go as they are
-            val least = if (sentBytes > MOST_INLINE_BYTES) SHARED_FROM_BYTES else 0
-            val all = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
-            frames.forEachIndexed { i, frame ->
-                all.addItem(i.toLong(), RemoteViews(app, if (isTinted) R.layout.widget_film_frame_tinted else R.layout.widget_film_frame).apply {
-                    setImageViewIcon(R.id.widget_image, PalettePng.padded(frame[mine.film], least).icon())
-                })
-            }
-            return RemoteViews(app, if (isTinted) R.layout.widget_film_tinted else R.layout.widget_film).apply {
-                setImageViewIcon(R.id.widget_ground, mine.ground.icon())
-                setImageViewIcon(R.id.widget_image, mine.content.icon())
-                setRemoteAdapter(R.id.widget_film, all.build())
-                mine.margins.forEach { (side, px) -> setViewLayoutMargin(R.id.widget_film, side, px.toFloat(), TypedValue.COMPLEX_UNIT_PX) }
-                setContentDescription(R.id.widget_image, description)
-                if (click != null) setOnClickPendingIntent(R.id.widget_root, click)
-            }
         }
     }
 
@@ -298,11 +295,6 @@ internal class WidgetStudio(private val context: Context, prefs: AppPreferences,
             R.id.widget_sign_5, R.id.widget_sign_6, R.id.widget_sign_7, R.id.widget_sign_8
         )
 
-        /** A message between apps holds a megabyte for all that is under way, and only half of one to a launcher. */
-        private const val MOST_INLINE_BYTES = 150 * 1024
-
-        /** Android shares the memory of anything larger than 16 KB instead. */
-        private const val SHARED_FROM_BYTES = 16 * 1024 + 64
         private const val WAIT_MS = 50L
         private const val LEAST_CORNER_DP = 16f
         private const val MOST_CORNER_DP = 28f
@@ -312,8 +304,6 @@ internal class WidgetStudio(private val context: Context, prefs: AppPreferences,
             val colors = WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
             colors != null && colors.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
         }.getOrDefault(false)
-
-        private fun ByteArray.icon(): Icon = Icon.createWithData(this, 0, size)
 
         private fun encoded(pixels: IntArray, picture: WidgetPicture): ByteArray = encode(pixels, picture.width, picture.height)
             .also { Log.i(TAG, "${picture.width}x${picture.height} px, payload ${it.size} bytes") }

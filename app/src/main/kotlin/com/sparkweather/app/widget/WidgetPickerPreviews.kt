@@ -37,7 +37,7 @@ internal object WidgetPickerPreviews {
         val cities = cache.getSavedLocations().filter { cache.getSnapshot(it.id) != null }
         val city = Widgets.cityFor(context, WidgetKind.FORECAST, cities, strings) ?: return
         val version = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
-        val stamp = listOf(LocalDate.now(), studio.style, prefs.useFahrenheit, city.id, version).hashCode()
+        val stamp = FilmStamp.numberOf(LocalDate.now(), studio.style, prefs.useFahrenheit, city.id, version)
         val store = WidgetStore(context)
         if (store.previewStamp == stamp) return
         // Also when Android refuses: asking again and again would not help

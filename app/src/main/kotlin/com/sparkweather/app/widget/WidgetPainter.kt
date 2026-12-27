@@ -54,6 +54,9 @@ internal enum class WidgetKind {
  */
 internal class WidgetPicture(val width: Int, val height: Int, val ground: IntArray, val content: IntArray?, val film: WidgetFilm? = null)
 
+/** The water of a film that is kept while the words on it are drawn anew. [light] is that of its [WidgetFilm]. */
+internal class OldWater(val light: ByteArray?)
+
 /** What the phone and the app's settings say about all widgets. */
 internal data class WidgetSurroundings(
     val density: Float,
@@ -76,6 +79,7 @@ internal class WidgetPainter(
      * @param items what the user picked for this widget: the lines of the details, or the one card of a tile.
      * @param cutRight how many pixels wider than this one the widget is that both are pictures of, and
      * [cutBottom] how many higher. This one is the same picture, cut off sooner and with corners of its own.
+     * @param water that of an older film which is there already: only what stands on it is drawn, as the content.
      */
     fun draw(
         kind: WidgetKind,
@@ -86,7 +90,8 @@ internal class WidgetPainter(
         height: Int,
         isMoving: Boolean = false,
         cutRight: Int = 0,
-        cutBottom: Int = 0
+        cutBottom: Int = 0,
+        water: OldWater? = null
     ): WidgetPicture {
         val layout = TileLayout.of(width / around.density, height / around.density).takeIf { kind.isTile && content !is WidgetSubject.Message }
         // Round things are round in every launcher's cell, however tall
@@ -117,9 +122,9 @@ internal class WidgetPainter(
                 MoonFace(parts, MoonReading.at(content.place, content.zone, content.nowMs, content.is24Hour, units.strings)).draw(layout ?: TileLayout.CARD)
                 with(ground) { if (isBead) canvas.leaveOut() else canvas.paint(MoonFace.Night, DiscPlace.OUTSIDE, content.place.name.hashCode()) }
             }
-            is WidgetSubject.Weather -> film = weather(kind, content, items, layout ?: TileLayout.CARD, parts, ground, isMoving)
+            is WidgetSubject.Weather -> film = weather(kind, content, items, layout ?: TileLayout.CARD, parts, ground, isMoving, water)
         }
-        val isApart = look.material == WidgetMaterial.TINTED || film != null
+        val isApart = look.material == WidgetMaterial.TINTED || film != null || water != null
         return WidgetPicture(
             width, height,
             (if (isApart) canvas.ground else canvas.flattened()).cut(canvas.width, w, h).centred(w, h, width, height),
@@ -163,7 +168,8 @@ internal class WidgetPainter(
         layout: TileLayout,
         parts: WidgetParts,
         ground: WidgetGround,
-        isMoving: Boolean
+        isMoving: Boolean,
+        water: OldWater?
     ): WidgetFilm? {
         val canvas = parts.canvas
         val seed = content.city.hashCode()
@@ -198,6 +204,10 @@ internal class WidgetPainter(
                     with(ground) { canvas.paint(scene, DiscPlace.OUTSIDE, seed) }
                 } else {
                     WaveFace(parts, content, waves).draw(layout)
+                    if (water != null) {
+                        with(ground) { canvas.paintWords(water.light) }
+                        return null
+                    }
                     val sea = SeaWindow(canvas, layout, waves.nowM, scene, content.seaLight ?: SeaLight(-90f, 0f, isMoon = true), seed)
                     return with(ground) { canvas.paint(scene, sea.disc, seed, SEA_CEILING, sea, isMoving) }
                 }

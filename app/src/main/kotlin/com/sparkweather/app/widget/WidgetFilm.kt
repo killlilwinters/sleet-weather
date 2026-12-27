@@ -13,7 +13,8 @@ import java.util.zip.Deflater
  * one at a time, since a loop of them is far too large to hold.
  *
  * @param isInside whether a pixel of the film lies within the corners of the widget.
- * @param open begins the loop; each call then gives the next picture in cells, painted by so many threads.
+ * @param light how brightly each cell of the widget shines through the words of a tinted one, see [WidgetGround.paintWords].
+ * @param open begins the loop at one of its pictures; each call then gives the next one in cells, painted by so many threads.
  */
 internal class WidgetFilm(
     val left: Int,
@@ -23,20 +24,21 @@ internal class WidgetFilm(
     private val cell: Int,
     private val columns: Int,
     private val isInside: (Int, Int) -> Boolean,
-    private val open: () -> (Int) -> IntArray
+    val light: ByteArray?,
+    private val open: (from: Int) -> (Int) -> IntArray
 ) {
-    fun placed(dx: Int, dy: Int) = WidgetFilm(left + dx, top + dy, width, height, cell, columns, isInside, open)
+    fun placed(dx: Int, dy: Int) = WidgetFilm(left + dx, top + dy, width, height, cell, columns, isInside, light, open)
 
     /** The pictures of one loop, encoded. [painters] is asked before each: how many threads may work on it. */
-    fun frames(painters: () -> Int = { 1 }): Sequence<ByteArray> = together(listOf(this), painters).map { it.single() }
+    fun frames(painters: () -> Int = { 1 }): Sequence<ByteArray> = together(listOf(this), painters = painters).map { it.single() }
 
-    private fun pictures(films: List<WidgetFilm>, painters: () -> Int): Sequence<List<ByteArray>> = sequence {
-        val next = open()
+    private fun pictures(films: List<WidgetFilm>, from: Int, painters: () -> Int): Sequence<List<ByteArray>> = sequence {
+        val next = open(from)
         val spans = films.map { RowSpans(it.width, it.height, it.isInside) }
         // While one picture is painted, those before it are encoded
         val waiting = ArrayDeque<List<ForkJoinTask<ByteArray>>>()
         fun oldest() = waiting.removeFirst().map { it.join() }
-        repeat(SeaWindow.FRAMES) {
+        repeat(SeaWindow.FRAMES - from) {
             val threads = painters()
             val cells = next(threads)
             if (threads == 1) {
@@ -52,7 +54,7 @@ internal class WidgetFilm(
 
     /** One picture after another in pixels, for previews. */
     fun pictures(): Sequence<IntArray> = sequence {
-        val next = open()
+        val next = open(0)
         repeat(SeaWindow.FRAMES) {
             val cells = next(1)
             yield(IntArray(width * height) { i ->
@@ -66,8 +68,17 @@ internal class WidgetFilm(
     companion object {
         private const val MOST_WAITING = 2
 
-        /** The same for [films] of one sea that are only cut off differently: it is painted once, and encoded for each of them. */
-        fun together(films: List<WidgetFilm>, painters: () -> Int): Sequence<List<ByteArray>> = films.first().pictures(films, painters)
+        /**
+         * The same for [films] of one sea that are only cut off differently: it is painted once, and encoded for each
+         * of them. Begun at [from] it gives the rest of a loop that was interrupted there.
+         */
+        fun together(films: List<WidgetFilm>, from: Int = 0, painters: () -> Int): Sequence<List<ByteArray>> = films.first().pictures(films, from, painters)
+
+        /**
+         * To be raised with every change to how a widget with a film is painted. Films outlive an update of the
+         * app, and this alone tells that one of them is no longer what the app would make. A test watches it.
+         */
+        const val EDITION = 1
     }
 }
 
