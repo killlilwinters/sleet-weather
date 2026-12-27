@@ -2,6 +2,7 @@ package com.sparkweather.app.widget
 
 import com.sparkweather.app.TestAppStrings
 import com.sparkweather.app.detail.UnitFormat
+import com.sparkweather.app.kyiv as cityOfKyiv
 import com.sparkweather.core.model.DailyForecastItem
 import com.sparkweather.core.model.DefaultLocations
 import com.sparkweather.core.model.DistanceUnit
@@ -25,7 +26,7 @@ class WidgetTimelineTest {
     private val fetched = ZonedDateTime.of(2026, 12, 25, 22, 40, 0, 0, kyiv)
 
     private val snapshot: WeatherSnapshot = DefaultLocations
-        .fallbackSnapshot(DefaultLocations.kyiv, WeatherCondition.CLEAR_DAY)
+        .fallbackSnapshot(cityOfKyiv, WeatherCondition.CLEAR_DAY)
         .let { base ->
             base.copy(
                 fetchedAtEpochMs = fetched.toInstant().toEpochMilli(),

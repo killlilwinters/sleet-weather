@@ -98,14 +98,14 @@ class RefreshPolicyTest {
     @Test
     fun aRefusalHoldsEveryCityAndSideBySideFailuresCountOnce() {
         val gate = RefreshGate()
-        val other = DefaultLocations.tokyo
+        val other = tokyo
         gate.failed(place.id, refusal, now)
         gate.failed(other.id, refusal, now)
         assertEquals(MINUTE, gate.millisUntilRefresh(place, null, now))
-        assertEquals(MINUTE, gate.millisUntilRefresh(DefaultLocations.reykjavik, null, now))
+        assertEquals(MINUTE, gate.millisUntilRefresh(reykjavik, null, now))
         // The next round's failure is the second strike
         gate.failed(place.id, refusal, now + MINUTE)
-        assertEquals(2 * MINUTE, gate.millisUntilRefresh(DefaultLocations.reykjavik, null, now + MINUTE))
+        assertEquals(2 * MINUTE, gate.millisUntilRefresh(reykjavik, null, now + MINUTE))
     }
 
     @Test
@@ -139,7 +139,7 @@ class RefreshPolicyTest {
         val gate = RefreshGate()
         gate.failed(place.id, OpenMeteoHttpException(400, "bad place"), now)
         assertEquals(MINUTE, gate.millisUntilRefresh(place, null, now))
-        assertEquals(0L, gate.millisUntilRefresh(DefaultLocations.tokyo, null, now))
+        assertEquals(0L, gate.millisUntilRefresh(tokyo, null, now))
     }
 
     @Test
@@ -147,10 +147,10 @@ class RefreshPolicyTest {
         val gate = RefreshGate(isConnectionForAll = false)
         gate.failed(place.id, offline, now)
         assertTrue(gate.isHeld(place.id, now))
-        assertFalse(gate.isHeld(DefaultLocations.tokyo.id, now))
+        assertFalse(gate.isHeld(tokyo.id, now))
         assertFalse(gate.isHeld(place.id, now + MINUTE))
         gate.failed(place.id, refusal, now)
-        assertTrue(gate.isHeld(DefaultLocations.tokyo.id, now))
+        assertTrue(gate.isHeld(tokyo.id, now))
     }
 
     @Test

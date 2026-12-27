@@ -19,6 +19,9 @@ internal fun fixture(name: String): String =
     checkNotNull(object {}.javaClass.getResource("/$name")) { "Missing fixture $name" }.readText()
 
 internal val kyiv = SavedLocation("kyiv_ua", "Kyiv", latitude = 50.4501, longitude = 30.5234, timezoneId = "Europe/Kyiv")
+internal val tokyo = SavedLocation("tokyo_jp", "Tokyo", latitude = 35.6762, longitude = 139.6503, timezoneId = "Asia/Tokyo")
+internal val reykjavik =
+    SavedLocation("reykjavik_is", "Reykjavik", latitude = 64.1466, longitude = -21.9426, timezoneId = "Atlantic/Reykjavik")
 
 /** Thread-safe like the database: history blocks are written in parallel. */
 internal class MemoryStore : DetailCacheStore {

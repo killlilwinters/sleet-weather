@@ -14,6 +14,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -462,6 +465,15 @@ private fun LocationsScene(
                             isChanging -> Modifier.animateItem(placementSpec = null)
                             else -> Modifier.animateItem()
                         }
+                    )
+                    // Nothing to delete here, but a swipe is still no tap that opens the city
+                    .then(
+                        if (!isMine) Modifier
+                        else Modifier.draggable(
+                            state = rememberDraggableState { },
+                            orientation = Orientation.Horizontal,
+                            onDragStarted = { onOpenBin(null) }
+                        )
                     )
                     .fillMaxWidth()
                     .cityRowHeight(editMotion)

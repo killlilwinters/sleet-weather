@@ -50,7 +50,7 @@ class LiveEndpointsTest {
         assumeTrue(directory != null)
         directory!!.mkdirs()
         val wanted = System.getenv("LIVE_OPEN_METEO_PLACES")?.split(",")
-        val places = with(DefaultLocations) { listOf(losAngeles, kyiv, tokyo, reykjavik) }
+        val places = listOf(DefaultLocations.losAngeles, kyiv, tokyo, reykjavik)
             .filter { wanted == null || it.name in wanted }
         runBlocking {
             places.forEachIndexed { i, place ->
