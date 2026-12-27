@@ -28,12 +28,9 @@ data class LocationAnswers(
     /** Android has answered in the user's place. */
     val isBlocked: Boolean = false
 ) {
-    /**
-     * Without what [permission] shows to be over. A phone that was located by a version of Spark that
-     * remembered nothing [wasLocated], so somebody has answered there.
-     */
-    fun upToDate(permission: LocationPermission, wasLocated: Boolean = false): LocationAnswers = LocationAnswers(
-        wasAsked = wasAsked || wasLocated || isTurnedOff || permission.isGranted || permission.showsRationale,
+    /** Without what [permission] shows to be over. */
+    fun upToDate(permission: LocationPermission): LocationAnswers = LocationAnswers(
+        wasAsked = wasAsked || isTurnedOff || permission.isGranted || permission.showsRationale,
         // Taken away in Android's settings: giving it back there turns Spark's switch on again
         isTurnedOff = isTurnedOff && permission.isGranted,
         isBlocked = isBlocked && !permission.isGranted && !permission.showsRationale
@@ -56,6 +53,9 @@ data class LocationAnswers(
     )
 
     companion object {
+        /** After a version of Spark that remembered nothing: where it [wasLocated] somebody has said yes once. */
+        fun ofOlderVersion(wasLocated: Boolean) = LocationAnswers(wasAsked = wasLocated)
+
         /**
          * Nobody waits for a question to appear and dismisses it faster. To refuse without one takes
          * Android 0.2 to 0.4 seconds on a phone of 2018.

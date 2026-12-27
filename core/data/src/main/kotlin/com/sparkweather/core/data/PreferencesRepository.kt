@@ -165,9 +165,13 @@ class PreferencesRepository(private val context: Context) {
         context.applicationContext.weatherPrefsStore.edit { it[keyGravityEffects] = enabled }
     }
 
-    /** Kept with the time of installation: a backup restored on a new phone has been asked nothing there. */
-    suspend fun locationAnswers(): LocationAnswers {
+    /**
+     * Null if none were ever stored, as after an older version. Kept with the time of installation: a
+     * backup restored on a new phone has been asked nothing there.
+     */
+    suspend fun locationAnswers(): LocationAnswers? {
         val p = context.applicationContext.weatherPrefsStore.data.first()
+        if (keyLocationBlocked !in p) return null
         val wasAsked = p[keyLocationAsked] == installedAtMs()
         return LocationAnswers(
             wasAsked = wasAsked,

@@ -20,8 +20,8 @@ class LocationAccessTest {
     private val blocked = LocationAnswers(wasAsked = true, isBlocked = true)
 
     /** As at a start or a return: what is remembered meets what Android says. */
-    private fun access(permission: LocationPermission, answers: LocationAnswers, wasLocated: Boolean = false) =
-        locationAccess(permission, answers.upToDate(permission, wasLocated))
+    private fun access(permission: LocationPermission, answers: LocationAnswers) =
+        locationAccess(permission, answers.upToDate(permission))
 
     @Test
     fun everyPermissionWithEverythingRemembered() {
@@ -84,10 +84,15 @@ class LocationAccessTest {
 
     @Test
     fun aPhoneThatWasLocatedByAnOlderVersionIsNotAsked() {
-        assertEquals(ON, access(granted, none, wasLocated = true))
-        assertEquals(OFF, access(nothing, none, wasLocated = true))
-        // Never located, and refused once with the button of an older version
-        assertEquals(OFF, access(refusedOnce, none))
+        val located = LocationAnswers.ofOlderVersion(wasLocated = true)
+        assertEquals(ON, access(granted, located))
+        assertEquals(OFF, access(nothing, located))
+        // Nor at the start after that, when only the answers are left of it
+        assertEquals(OFF, access(nothing, located.upToDate(nothing)))
+        val unlocated = LocationAnswers.ofOlderVersion(wasLocated = false)
+        assertEquals(UNASKED, access(nothing, unlocated))
+        // Refused once with the button of the older version
+        assertEquals(OFF, access(refusedOnce, unlocated))
     }
 
     @Test
