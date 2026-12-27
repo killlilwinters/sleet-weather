@@ -67,7 +67,7 @@ class WidgetConfigActivity : ComponentActivity() {
                 val draft = remember { WidgetDraft(kind, city, settings) }
                 Styled(prefs) {
                     WidgetSetupScreen(
-                        widgetId, draft, locations, prefs, remember { Widgets.uprightSize(this, widgetId) },
+                        widgetId, draft, locations, prefs, remember { Widgets.uprightSizes(this, widgetId) },
                         onClose = ::finish,
                         onDone = { keep(widgetId, draft) }
                     )

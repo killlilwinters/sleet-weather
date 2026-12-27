@@ -9,6 +9,7 @@ import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
 import android.os.CancellationSignal
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.sparkweather.core.model.DefaultLocations
 import com.sparkweather.core.model.SavedLocation
@@ -43,13 +44,22 @@ class DeviceLocationProvider(context: Context) {
         return coarse || fine
     }
 
+    /** False while the location is off for the whole phone. */
+    fun isPhoneLocating(): Boolean =
+        appContext.getSystemService(LocationManager::class.java)?.isLocationEnabled == true
+
+    /**
+     * Indoors Android can take long to find the place anew. While there is [nothingYet] on screen, one that
+     * it has found lately will do, else it gets the time it needs.
+     */
     @SuppressLint("MissingPermission")
-    suspend fun fetchCurrentLocation(): SavedLocation? {
+    suspend fun fetchCurrentLocation(nothingYet: Boolean): SavedLocation? {
         if (!hasLocationPermission()) return null
         val manager = appContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             ?: return null
 
-        val loc = withTimeoutOrNull(3500L) {
+        val recent = if (nothingYet) lastKnownFallback(manager)?.takeIf(::isRecent) else null
+        val loc = recent ?: withTimeoutOrNull(if (nothingYet) LOCATE_MS else RELOCATE_MS) {
             requestFromProvider(manager, LocationManager.FUSED_PROVIDER)
                 ?: requestFromProvider(manager, LocationManager.NETWORK_PROVIDER)
         } ?: lastKnownFallback(manager) ?: return null
@@ -110,6 +120,9 @@ class DeviceLocationProvider(context: Context) {
         }
     }
 
+    private fun isRecent(location: Location): Boolean =
+        SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos < RECENT_NS
+
     private suspend fun reverseGeocode(lat: Double, lon: Double): Address? =
         withContext(Dispatchers.IO) {
             if (!Geocoder.isPresent()) return@withContext null
@@ -130,4 +143,12 @@ class DeviceLocationProvider(context: Context) {
                 }
             }
         }
+
+    private companion object {
+        const val RELOCATE_MS = 3_500L
+        const val LOCATE_MS = 12_000L
+
+        /** Half an hour: hardly time to get to another city. */
+        const val RECENT_NS = 30 * 60_000_000_000L
+    }
 }

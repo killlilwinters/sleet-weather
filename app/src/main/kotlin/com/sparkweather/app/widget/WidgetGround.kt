@@ -40,7 +40,10 @@ internal class WidgetGround(
     private val opacity: Float,
     /** Android says that the wallpaper is so bright that dark text would suit it. */
     private val isWallpaperBright: Boolean,
-    private val cornerDp: Float
+    private val cornerDp: Float,
+    /** Pixels at the right and at the bottom that do not belong to the widget, see [WidgetPainter.draw]. */
+    private val cutRight: Int = 0,
+    private val cutBottom: Int = 0
 ) {
     /**
      * Paints the ground behind everything drawn so far, so call it last. No [scene] is no sky: a plain dark
@@ -122,7 +125,7 @@ internal class WidgetGround(
         val columns = sea.columns
         val rows = sea.rows
         val first = sea.top
-        return WidgetFilm(0, first * cell, width, height - first * cell, cell, columns, { x, y -> isInside(x, y + first * cell) }) {
+        return WidgetFilm(0, first * cell, width - cutRight, height - cutBottom - first * cell, cell, columns, { x, y -> isInside(x, y + first * cell) }) {
             val water = sea.open(plain)
             val picture = IntArray(columns * rows)
             var frame = 0
@@ -269,11 +272,13 @@ internal class WidgetGround(
 
     /** Whether a pixel lies within the stepped corners. */
     private fun WidgetCanvas.corners(): (Int, Int) -> Boolean {
-        val corner = min(px(cornerDp), min(width, height) / 2)
+        val right = width - cutRight
+        val bottom = height - cutBottom
+        val corner = min(px(cornerDp), min(right, bottom) / 2)
         val radius = max(1, (corner / cell.toFloat()).roundToInt())
         return { x, y ->
-            val fromLeft = min(x, width - 1 - x)
-            val fromTop = min(y, height - 1 - y)
+            val fromLeft = min(x, right - 1 - x)
+            val fromTop = min(y, bottom - 1 - y)
             val dx = radius - fromLeft / cell - 0.5f
             val dy = radius - fromTop / cell - 0.5f
             fromLeft >= 0 && fromTop >= 0 && (dx <= 0f || dy <= 0f || dx * dx + dy * dy <= radius * radius + 0.25f)
@@ -282,23 +287,25 @@ internal class WidgetGround(
 
     /** Cuts the stepped corners out of both layers and lays the light along the edge. */
     private fun WidgetCanvas.finish(isInside: (Int, Int) -> Boolean, onTop: Boolean) {
-        val corner = min(px(cornerDp), min(width, height) / 2)
+        val right = width - cutRight
+        val bottom = height - cutBottom
+        val corner = min(px(cornerDp), min(right, bottom) / 2)
         val rim = fine
         val strength = when (material) {
             WidgetMaterial.SKY -> 0.55f
             else -> 1f
         }
         for (y in 0 until height) {
-            val fromTop = min(y, height - 1 - y)
+            val fromTop = min(y, bottom - 1 - y)
             // A glint along the top and a weaker one along the bottom, with little at the sides
-            val share = y / height.toFloat()
+            val share = y / bottom.toFloat()
             val glint = when {
                 share < 0.5f -> 0.10f + 0.36f * (1f - share * 2f).let { it * it }
                 else -> 0.10f + 0.20f * (share * 2f - 1f).let { it * it }
             }
             for (x in 0 until width) {
                 val i = y * width + x
-                val fromLeft = min(x, width - 1 - x)
+                val fromLeft = min(x, right - 1 - x)
                 if (!isInside(x, y)) {
                     ground[i] = 0
                     front[i] = 0

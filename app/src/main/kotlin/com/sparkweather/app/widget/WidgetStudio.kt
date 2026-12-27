@@ -86,8 +86,23 @@ internal class WidgetStudio(private val context: Context, prefs: AppPreferences,
         )
     }
 
-    fun picture(kind: WidgetKind, subject: WidgetSubject, look: WidgetLook, items: List<TileMetric>, size: SizeF): WidgetPicture =
-        painter.draw(kind, subject, look, items, (size.width * density).roundToInt(), (size.height * density).roundToInt())
+    /** One size of a widget. It shows the same picture as those it shares its film with, which are [together] with it. */
+    private fun picture(
+        kind: WidgetKind,
+        subject: WidgetSubject,
+        look: WidgetLook,
+        items: List<TileMetric>,
+        size: SizeF,
+        together: List<SizeF>,
+        isMoving: Boolean
+    ): WidgetPicture {
+        fun px(dp: Float) = (dp * density).roundToInt()
+        return painter.draw(
+            kind, subject, look, items, px(size.width), px(size.height), isMoving,
+            cutRight = together.maxOf { px(it.width) } - px(size.width),
+            cutBottom = together.maxOf { px(it.height) } - px(size.height)
+        )
+    }
 
     /** Whether widgets may move at all right now. Android tells no widget when this changes: the next update asks again. */
     private val mayMove = !prefs.reduceMotion && !context.getSystemService(PowerManager::class.java).isPowerSaveMode &&
@@ -115,9 +130,10 @@ internal class WidgetStudio(private val context: Context, prefs: AppPreferences,
         look: WidgetLook,
         items: List<TileMetric>,
         size: SizeF,
-        click: PendingIntent?
+        click: PendingIntent?,
+        together: List<SizeF> = listOf(size)
     ): RemoteViews {
-        val picture = picture(kind, subject, look, items, size)
+        val picture = picture(kind, subject, look, items, size, together, isMoving = false)
         val content = picture.content
         // The colors of a tinted widget are in its layout, so they follow the wallpaper without waking the app
         return RemoteViews(context.packageName, if (content == null) R.layout.widget_frame else R.layout.widget_tinted).apply {
@@ -128,20 +144,26 @@ internal class WidgetStudio(private val context: Context, prefs: AppPreferences,
         }
     }
 
-    /** Begins a film, or null if there is nothing that moves. Quick: the work is in [Making.goOn]. */
-    fun making(kind: WidgetKind, subject: WidgetSubject, look: WidgetLook, items: List<TileMetric>, size: SizeF): Making? {
-        val picture = painter.draw(kind, subject, look, items, (size.width * density).roundToInt(), (size.height * density).roundToInt(), isMoving = true)
-        return picture.film?.let { Making(picture, it, look.material == WidgetMaterial.TINTED, describeWidget(kind, subject, items, units)) }
+    /** Begins the film that all [sizes] share, or null if there is nothing that moves. Quick: the work is in [Making.goOn]. */
+    fun making(kind: WidgetKind, subject: WidgetSubject, look: WidgetLook, items: List<TileMetric>, sizes: List<SizeF>): Making? {
+        val pictures = sizes.associateWith { picture(kind, subject, look, items, it, sizes, isMoving = true) }
+        if (pictures.values.any { it.film == null }) return null
+        return Making(pictures, look.material == WidgetMaterial.TINTED, describeWidget(kind, subject, items, units))
     }
 
     /**
-     * A film on its way. Android stops work in the background whenever it likes, on a warm phone after
-     * seconds, so it can be left at any picture and gone on with later.
+     * A film on its way, for one size or for several that are nearly alike. Android stops work in the
+     * background whenever it likes, on a warm phone after seconds, so it can be left at any picture and
+     * gone on with later.
      */
-    inner class Making(private val picture: WidgetPicture, private val film: WidgetFilm, private val isTinted: Boolean, private val description: String) {
-        private val frames = ArrayList<ByteArray>()
+    inner class Making(private val pictures: Map<SizeF, WidgetPicture>, private val isTinted: Boolean, private val description: String) {
+        val sizes: Set<SizeF> get() = pictures.keys
+        private val films = pictures.values.map { checkNotNull(it.film) }.distinctBy { it.width to it.height }
+
+        /** For each moment its picture in all [films]. */
+        private val frames = ArrayList<List<ByteArray>>()
         private var painters = 1
-        private val coming = film.frames { painters }.iterator()
+        private val coming = WidgetFilm.together(films) { painters }.iterator()
         private var spentNs = 0L
 
         @Synchronized
@@ -158,17 +180,29 @@ internal class WidgetStudio(private val context: Context, prefs: AppPreferences,
                 frames += coming.next()
             }
             spentNs += System.nanoTime() - started
-            Log.i(TAG, "${film.width}x${film.height} px film, ${frames.size} of ${SeaWindow.FRAMES}, ${frames.sumOf { it.size } / 1024} KB, made in ${spentNs / 1_000_000} ms by $painters")
+            Log.i(TAG, "${films.joinToString { "${it.width}x${it.height}" }} px film, ${frames.size} of ${SeaWindow.FRAMES}, ${frames.sumOf { all -> all.sumOf { it.size } } / 1024} KB, made in ${spentNs / 1_000_000} ms by $painters")
             return isReady()
         }
 
-        /** What the launcher gets, once it is ready. */
-        fun views(click: PendingIntent?): RemoteViews {
+        /** Which of the [films] is that of this [picture]. */
+        private fun filmOf(picture: WidgetPicture): Int = films.indexOfFirst { it.width == picture.film?.width && it.height == picture.film.height }
+
+        /** How much the views of all [sizes] hold, once the film is ready. */
+        fun bytes(): Int = pictures.values.map(::filmOf).sumOf { mine -> frames.sumOf { it[mine].size } }
+
+        /**
+         * What the launcher gets for one of the [sizes], once the film is ready.
+         * @param sentBytes how much film goes there in the same message.
+         */
+        fun views(size: SizeF, click: PendingIntent?, sentBytes: Int = bytes()): RemoteViews {
+            val picture = pictures.getValue(size)
+            val film = checkNotNull(picture.film)
+            val mine = filmOf(picture)
             // See PalettePng.padded: a few small pictures may go as they are
-            val least = if (frames.sumOf { it.size } > MOST_INLINE_BYTES) SHARED_FROM_BYTES else 0
+            val least = if (sentBytes > MOST_INLINE_BYTES) SHARED_FROM_BYTES else 0
             val all = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
             frames.forEachIndexed { i, frame ->
-                val png = PalettePng.padded(frame, least)
+                val png = PalettePng.padded(frame[mine], least)
                 all.addItem(i.toLong(), RemoteViews(context.packageName, if (isTinted) R.layout.widget_film_frame_tinted else R.layout.widget_film_frame).apply {
                     setImageViewIcon(R.id.widget_image, Icon.createWithData(png, 0, png.size))
                 })

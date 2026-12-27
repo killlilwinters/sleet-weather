@@ -64,7 +64,7 @@ class DetailRepository internal constructor(
     private val normalsMemo = ConcurrentHashMap<Pair<String, LocalDate>, DayNormals>()
 
     override suspend fun loadDetail(location: SavedLocation): Result<WeatherDetailData> {
-        val key = "forecast:" + placeKey(location, 2)
+        val key = detailKey(location)
         return guarded(key) {
             val cached = store.read(key, KIND_DETAIL)?.let { decodeOrNull<CachedDetail>(it) }
             val now = clock()
@@ -82,8 +82,7 @@ class DetailRepository internal constructor(
     }
 
     override suspend fun loadClimate(location: SavedLocation): Result<ClimateNormals> {
-        // About 11 km, the grid of the reanalysis, so GPS jitter does not repeat the big download.
-        val key = "climate:" + placeKey(location, 1)
+        val key = climateKey(location)
         return guarded(key) {
             val zone = zoneOrUtc(location.timezoneId)
             val now = clock()
@@ -270,14 +269,22 @@ class DetailRepository internal constructor(
     private inline fun <reified T> decodeOrNull(bytes: ByteArray): T? =
         runCatching { json.decodeFromString<T>(bytes.decodeToString()) }.getOrNull()
 
-    private fun placeKey(location: SavedLocation, decimals: Int): String =
-        String.format(Locale.ROOT, "%.${decimals}f,%.${decimals}f", location.latitude, location.longitude)
-
     private fun warn(message: String, error: Exception) {
         Log.w(TAG, "$message: ${error.message}")
     }
 
     companion object {
+        /** All that is stored for a place is under these. */
+        internal fun keysOf(location: SavedLocation): Set<String> = setOf(detailKey(location), climateKey(location))
+
+        private fun detailKey(location: SavedLocation) = "forecast:" + placeKey(location, 2)
+
+        /** About 11 km, the grid of the reanalysis, so GPS jitter does not repeat the big download. */
+        private fun climateKey(location: SavedLocation) = "climate:" + placeKey(location, 1)
+
+        private fun placeKey(location: SavedLocation, decimals: Int): String =
+            String.format(Locale.ROOT, "%.${decimals}f,%.${decimals}f", location.latitude, location.longitude)
+
         /** For widgets: whatever is not stored fails to load, and nothing is ever downloaded. */
         fun onlyStored(context: Context) = DetailRepository(
             WeatherCacheDatabase.get(context),

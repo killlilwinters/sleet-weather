@@ -30,7 +30,7 @@
     <string name="action_try_again">Spróbuj ponownie</string>
     <string name="state_loading">Wczytywanie…</string>
     <string name="state_updating">Odświeżanie</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">Los Angeles</string>
     <string name="my_location">Moja lokalizacja</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -284,6 +284,9 @@
     <string name="status_demo_preview">Demo · %1$s  ·  Dotknij Live w Lab</string>
     <string name="status_saved_forecast">Wyświetlana jest zapisana prognoza (%1$s).</string>
 
+    <string name="location_searching">Szukanie Twojej lokalizacji…</string>
+    <string name="location_phone_off">Lokalizacja w telefonie wyłączona</string>
+
     <string name="dock_weather_map_cd">Mapa pogody</string>
     <string name="dock_pages_cd">Miasto %1$d z %2$d, %3$s. Moja lokalizacja i odświeżanie</string>
     <string name="cards_restore_cd">Przywróć standardowe karty</string>
@@ -292,6 +295,7 @@
     <string name="cards_size_large">Duży rozmiar</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d z %3$d</string>
+    <string name="dock_pages_no_location_cd">Miasto %1$d z %2$d, %3$s. Pierwsze miasto i odświeżanie</string>
     <string name="dock_your_cities_cd">Twoje miasta</string>
 
     <string name="footer_report_issue_title">Zgłoś problem</string>
@@ -437,6 +441,8 @@
     <string name="locations_in_list">Już jest na Twojej liście</string>
     <string name="locations_you_are_here">Już jest na Twojej liście jako „Moja lokalizacja”</string>
     <string name="locations_airport_cd">Lotnisko</string>
+    <string name="locations_add_cd">Dodaj: %1$s</string>
+    <string name="locations_open_action">pokaż pogodę</string>
     <string name="locations_reorder_cd">Zmień kolejność: %1$s</string>
     <string name="locations_move_up">Przenieś w górę</string>
     <string name="locations_move_down">Przenieś w dół</string>
@@ -455,6 +461,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Ustawienia</string>
+    <string name="settings_location_title">Lokalizacja</string>
+    <string name="settings_location_summary">Pokazuje pogodę tam, gdzie jesteś.</string>
+    <string name="settings_location_blocked">Lokalizacja dla Spark jest wyłączona w ustawieniach Androida. Aby ją włączyć, otwórz Ustawienia &gt; Aplikacje &gt; Spark &gt; Uprawnienia &gt; Lokalizacja.</string>
+    <string name="settings_location_phone_off">Lokalizacja jest wyłączona w całym telefonie. Aby ją włączyć, otwórz Ustawienia &gt; Lokalizacja.</string>
+    <string name="settings_location_open">Otwórz ustawienia</string>
     <string name="settings_easier_text_title">Czytelniejszy tekst</string>
     <string name="settings_easier_text_summary">Zwykła czcionka w drobnym tekście. Nagłówki pozostają pikselowe.</string>
     <string name="settings_hdr_title">HDR (eksperymentalne)</string>

@@ -1,5 +1,6 @@
 package com.sparkweather.core.data
 
+import com.sparkweather.core.model.DefaultLocations
 import com.sparkweather.core.model.WeatherCondition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,5 +24,13 @@ class ClearSkyTest {
     @Test
     fun itSaysThatItsFiguresAreNotReal() {
         assertFalse(at("2026-06-21T10:00:00Z").isLive)
+    }
+
+    @Test
+    fun aPhoneThatIsNowhereYetHasTheHourOfItsTimeZone() {
+        val inTokyo = DefaultLocations.losAngeles.copy(timezoneId = "Asia/Tokyo")
+        fun at(time: String) = clearSky(inTokyo, SunCalcService(), Instant.parse(time)).current.condition
+        assertEquals(WeatherCondition.CLEAR_DAY, at("2026-03-21T03:00:00Z"))
+        assertEquals(WeatherCondition.CLEAR_NIGHT, at("2026-03-21T15:00:00Z"))
     }
 }

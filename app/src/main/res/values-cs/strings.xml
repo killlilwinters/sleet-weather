@@ -30,7 +30,7 @@
     <string name="action_try_again">Zkusit znovu</string>
     <string name="state_loading">Načítání…</string>
     <string name="state_updating">Aktualizace</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">Los Angeles</string>
     <string name="my_location">Moje poloha</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -284,6 +284,9 @@
     <string name="status_demo_preview">Ukázka · %1$s  ·  Klepněte na Live v Labu</string>
     <string name="status_saved_forecast">Zobrazuje se uložená předpověď (%1$s).</string>
 
+    <string name="location_searching">Hledání vaší polohy…</string>
+    <string name="location_phone_off">Poloha je v telefonu vypnutá</string>
+
     <string name="dock_weather_map_cd">Mapa počasí</string>
     <string name="dock_pages_cd">Město %1$d z %2$d, %3$s. Moje poloha a aktualizace</string>
     <string name="cards_restore_cd">Obnovit výchozí karty</string>
@@ -292,6 +295,7 @@
     <string name="cards_size_large">Velká velikost</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d z %3$d</string>
+    <string name="dock_pages_no_location_cd">Město %1$d z %2$d, %3$s. První město a aktualizace</string>
     <string name="dock_your_cities_cd">Vaše města</string>
 
     <string name="footer_report_issue_title">Nahlásit problém</string>
@@ -437,6 +441,8 @@
     <string name="locations_in_list">Už je ve vašem seznamu</string>
     <string name="locations_you_are_here">Už je ve vašem seznamu jako „Moje poloha“</string>
     <string name="locations_airport_cd">Letiště</string>
+    <string name="locations_add_cd">Přidat %1$s</string>
+    <string name="locations_open_action">zobrazit počasí</string>
     <string name="locations_reorder_cd">Přesunout: %1$s</string>
     <string name="locations_move_up">Nahoru</string>
     <string name="locations_move_down">Dolů</string>
@@ -455,6 +461,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Nastavení</string>
+    <string name="settings_location_title">Poloha</string>
+    <string name="settings_location_summary">Ukazuje počasí tam, kde právě jste.</string>
+    <string name="settings_location_blocked">Poloha je pro Spark vypnutá v nastavení Androidu. Zapnete ji v Nastavení &gt; Aplikace &gt; Spark &gt; Oprávnění &gt; Poloha.</string>
+    <string name="settings_location_phone_off">Poloha je vypnutá pro celý telefon. Zapnete ji v Nastavení &gt; Poloha.</string>
+    <string name="settings_location_open">Otevřít nastavení</string>
     <string name="settings_easier_text_title">Čitelnější text</string>
     <string name="settings_easier_text_summary">Malý text používá běžné písmo. Nadpisy zůstanou pixelové.</string>
     <string name="settings_hdr_title">HDR (experimentální)</string>

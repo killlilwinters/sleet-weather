@@ -30,7 +30,7 @@
     <string name="action_try_again">Erneut versuchen</string>
     <string name="state_loading">Wird geladen…</string>
     <string name="state_updating">Aktualisierung</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">Los Angeles</string>
     <string name="my_location">Mein Standort</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -282,6 +282,9 @@
     <string name="status_demo_preview">Demo · %1$s  ·  Im Lab auf Live tippen</string>
     <string name="status_saved_forecast">Gespeicherte Vorhersage, Stand: %1$s.</string>
 
+    <string name="location_searching">Standort wird gesucht…</string>
+    <string name="location_phone_off">Standort ist am Handy aus</string>
+
     <string name="dock_weather_map_cd">Wetterkarte</string>
     <string name="dock_pages_cd">Stadt %1$d von %2$d, %3$s. Mein Standort und Aktualisieren</string>
     <string name="cards_restore_cd">Standardkarten wiederherstellen</string>
@@ -290,6 +293,7 @@
     <string name="cards_size_large">Große Größe</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d von %3$d</string>
+    <string name="dock_pages_no_location_cd">Stadt %1$d von %2$d, %3$s. Erste Stadt und Aktualisieren</string>
     <string name="dock_your_cities_cd">Deine Städte</string>
 
     <string name="footer_report_issue_title">Problem melden</string>
@@ -435,6 +439,8 @@
     <string name="locations_in_list">Bereits in deiner Liste</string>
     <string name="locations_you_are_here">Bereits als „Mein Standort“ in deiner Liste</string>
     <string name="locations_airport_cd">Flughafen</string>
+    <string name="locations_add_cd">%1$s hinzufügen</string>
+    <string name="locations_open_action">Wetter anzeigen</string>
     <string name="locations_reorder_cd">%1$s verschieben</string>
     <string name="locations_move_up">Nach oben</string>
     <string name="locations_move_down">Nach unten</string>
@@ -453,6 +459,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Einstellungen</string>
+    <string name="settings_location_title">Standort</string>
+    <string name="settings_location_summary">Zeigt das Wetter dort, wo du bist.</string>
+    <string name="settings_location_blocked">Der Standort ist für Spark in den Android-Einstellungen ausgeschaltet. Einschalten kannst du ihn unter Einstellungen &gt; Apps &gt; Spark &gt; Berechtigungen &gt; Standort.</string>
+    <string name="settings_location_phone_off">Der Standort ist für das ganze Handy ausgeschaltet. Einschalten kannst du ihn unter Einstellungen &gt; Standort.</string>
+    <string name="settings_location_open">Einstellungen öffnen</string>
     <string name="settings_easier_text_title">Besser lesbarer Text</string>
     <string name="settings_easier_text_summary">Normale Schrift für kleinen Text. Überschriften bleiben verpixelt.</string>
     <string name="settings_hdr_title">HDR (experimentell)</string>

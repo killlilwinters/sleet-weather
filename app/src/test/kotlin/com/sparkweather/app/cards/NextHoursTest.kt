@@ -29,7 +29,7 @@ class NextHoursTest {
         hours: List<HourlyForecastItem>,
         units: UnitFormat = this.units
     ): NextHours {
-        val snapshot = DefaultLocations.fallbackSnapshot(DefaultLocations.tokyo)
+        val snapshot = DefaultLocations.fallbackSnapshot(tokyo)
         val nothing = snapshot.current.copy(
             tempC = null, feelsLikeC = null, humidityPct = null, pressureHpa = null, visibilityKm = null, uvIndex = null,
             windSpeedMs = null, windGustMs = null

@@ -118,23 +118,24 @@ internal fun WidgetSetupScreen(
     draft: WidgetDraft,
     locations: List<SavedLocation>,
     prefs: AppPreferences,
-    size: SizeF,
+    sizes: List<SizeF>,
     onClose: () -> Unit,
     onDone: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        WidgetPreviewBox(widgetId, draft, prefs, size)
+        WidgetPreviewBox(widgetId, draft, prefs, sizes)
         SetupPanel(draft, locations, prefs, onClose, onDone, Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun WidgetPreviewBox(widgetId: Int, draft: WidgetDraft, prefs: AppPreferences, size: SizeF) {
+private fun WidgetPreviewBox(widgetId: Int, draft: WidgetDraft, prefs: AppPreferences, sizes: List<SizeF>) {
+    val size = sizes.first()
     val context = LocalContext.current
     val screen = LocalConfiguration.current
     val scale = minOf(1f, (screen.screenWidthDp - 32f) / size.width, screen.screenHeightDp * MOST_OF_SCREEN / size.height)
     // Not the app's context, which is a moment late when its language was just changed
-    val previewer = remember(prefs, size) { WidgetPreviewer(widgetId, context, prefs, draft.kind, size) }
+    val previewer = remember(prefs, sizes) { WidgetPreviewer(widgetId, context, prefs, draft.kind, sizes) }
     var views by remember { mutableStateOf<RemoteViews?>(null) }
     LaunchedEffect(previewer) {
         var film: Job? = null
@@ -363,7 +364,7 @@ private fun CityOptions(draft: WidgetDraft, locations: List<SavedLocation>) {
                 icon = if (location.isCurrentLocation) "nav" else null,
                 hasIconColumn = hasIcons,
                 name = strings.displayLocationName(location),
-                note = if (location.isCurrentLocation) stringResource(R.string.my_location) else null
+                note = if (location.isCurrentLocation && location.isLocated) stringResource(R.string.my_location) else null
             ) { draft.location = location }
         }
     }

@@ -189,6 +189,69 @@ class WidgetPainterTest {
         }
     }
 
+    /** A moving widget as the launcher puts it together at the first and at a later moment. */
+    private fun WidgetPicture.shownAt(water: List<ByteArray>, moment: Int): IntArray {
+        val film = film!!
+        val shown = javax.imageio.ImageIO.read(water[moment].inputStream())
+        assertEquals(film.width to film.height, shown.width to shown.height)
+        return IntArray(width * height) { i ->
+            val x = i % width - film.left
+            val y = i / width - film.top
+            val under = if (x in 0 until film.width && y in 0 until film.height) WidgetCanvas.over(ground[i], shown.getRGB(x, y)) else ground[i]
+            WidgetCanvas.over(under, content!![i])
+        }
+    }
+
+    /**
+     * Launchers may report two sizes a few pixels apart. They share a film, and each of them is a whole
+     * widget: the same picture to the pixel, up to where its own lower edge and corners are.
+     */
+    @Test
+    fun sizesThatAreNearlyAlikeShowTheSameSeaCutOffWhereTheyEnd() {
+        val coast = subject(WidgetKind.WAVES, InventedWeather.content(InventedWeather.sea(InventedWeather.rain, 1.2f)))
+        fun draw(material: WidgetMaterial, w: Int, h: Int, cutRight: Int = 0, cutBottom: Int = 0) =
+            painter().draw(WidgetKind.WAVES, coast, WidgetLook(material, 0.2f), emptyList(), w, h, isMoving = true, cutRight, cutBottom)
+        for (material in WidgetMaterial.entries) for ((w, h) in listOf(330 to 260, 330 to 84)) {
+            val large = draw(material, w, h)
+            val small = draw(material, w - 3, h - 4, cutRight = 3, cutBottom = 4)
+            assertEquals(w - 3 to h - 4, small.width to small.height)
+            val films = WidgetFilm.together(listOf(large.film!!, small.film!!)) { 4 }.take(5).toList()
+            assertArrayEquals("the larger one is what it is alone", large.film.frames().first(), films[0][0])
+            val a = large.shownAt(films.map { it[0] }, 4)
+            val b = small.shownAt(films.map { it[1] }, 4)
+            // A card's corners, or the round ends of a pill
+            val edge = if (h == 260) 54 else h / 2 + 5
+            for (y in 0 until h - 4) for (x in 0 until w - 3) {
+                if ((x < edge || x >= w - 3 - edge) && (y < edge || y >= h - 4 - edge)) continue
+                // The light along the edges follows the edges
+                if (x >= w - 8 || y >= h - 9 || y < 5 || x < 5) continue
+                assertEquals("$material $x $y", a[y * w + x], b[y * (w - 3) + x])
+            }
+            // Its corners are its own, all four alike, and its sides reach to its ends
+            fun solid(x: Int, y: Int) = b[y * (w - 3) + x] ushr 24 != 0
+            for (y in 0 until (h - 4) / 2) for (x in 0 until w - 3) {
+                assertEquals("$material $x $y", solid(x, y), solid(w - 4 - x, y))
+                assertEquals("$material $x $y", solid(x, y), solid(x, h - 5 - y))
+            }
+            assertTrue(solid(w / 2, h - 5) && solid(0, (h - 4) / 2) && solid(w - 4, (h - 4) / 2) && !solid(0, h - 5) && !solid(w - 4, h - 5))
+        }
+    }
+
+    /** When both have as many rows of cells, not even the horizon differs from that of a widget with a film of its own. */
+    @Test
+    fun aSharedFilmIsTheVeryFilmOfASizeWithAsManyCells() {
+        val coast = subject(WidgetKind.WAVES, InventedWeather.content(InventedWeather.sea(InventedWeather.clear, 1.2f)))
+        fun draw(h: Int, cutBottom: Int) = painter().draw(WidgetKind.WAVES, coast, WidgetLook(), emptyList(), 330, h, isMoving = true, cutBottom = cutBottom)
+        val cell = WidgetLook().cell(5f)
+        val large = 36 * cell
+        val alone = draw(large - cell + 1, 0)
+        val shared = draw(large - cell + 1, cell - 1)
+        assertArrayEquals(alone.ground, shared.ground)
+        assertArrayEquals(alone.content, shared.content)
+        val films = WidgetFilm.together(listOf(draw(large, 0).film!!, shared.film!!)) { 2 }.take(6).toList()
+        alone.film!!.frames().take(6).forEachIndexed { i, png -> assertArrayEquals("picture $i", png, films[i][1]) }
+    }
+
     @Test
     fun anInlandCityHasNoSeaAndSaysSo() {
         val inland = InventedWeather.content(InventedWeather.snow)

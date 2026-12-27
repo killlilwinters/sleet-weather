@@ -43,9 +43,21 @@ class WeatherRepository(
     suspend fun saveLocationList(locations: List<SavedLocation>) =
         listWrites.withLock { cache.replaceLocations(locations) }
 
+    /**
+     * Stores [locations] without the place [here] that the phone was in, and forgets what was kept for it.
+     * What another of the cities has in common with it stays.
+     */
+    suspend fun leaveHere(here: SavedLocation, locations: List<SavedLocation>) {
+        saveLocationList(locations)
+        if (here.isLocated) {
+            cache.deleteDetails(DetailRepository.keysOf(here) - locations.flatMapTo(HashSet()) { DetailRepository.keysOf(it) })
+        }
+    }
+
     /** As fetched, apart from the sun and moon: read it for the present with [readAt] before showing it. */
     suspend fun loadCachedOrClearSky(location: SavedLocation): WeatherSnapshot =
-        cache.getSnapshot(location.id)?.let(::withSkyOfNow)?.withWavesOf(location) ?: clearSky(location)
+        location.takeIf { it.isLocated }?.let { cache.getSnapshot(it.id) }?.let(::withSkyOfNow)?.withWavesOf(location)
+            ?: clearSky(location)
 
     /** The stored forecast if it is newer than one fetched at [thanMs]: the widgets fetch too. */
     suspend fun loadNewer(location: SavedLocation, thanMs: Long): WeatherSnapshot? {
@@ -70,10 +82,15 @@ class WeatherRepository(
      * The waves at [location], asked for if the stored ones are no longer recent, and stored with its
      * weather. Call it after [refresh], once the weather is on screen, which never waits for this. Null
      * if there are none to show; no failure takes stored ones away. [isAsked] is for the user's own wish.
+     * A city that is not in the list has none stored, only those [known] to the screen.
      */
-    suspend fun refreshWaves(location: SavedLocation, isAsked: Boolean = false): WaveForecast? =
+    suspend fun refreshWaves(
+        location: SavedLocation,
+        isAsked: Boolean = false,
+        known: WaveForecast? = null
+    ): WaveForecast? =
         withContext(Dispatchers.IO) {
-            val stored = cache.getSnapshot(location.id)?.waves
+            val stored = cache.getSnapshot(location.id)?.waves ?: known
             val waves = MarineRequests.get(app).wavesFor(
                 location, stored, isAsked,
                 onFailure = { Log.w(TAG, "Marine forecast unavailable", it) }
@@ -88,8 +105,11 @@ class WeatherRepository(
     /** The city [id] is somewhere else now, see [RefreshGate.moved]. */
     suspend fun wavesMoved(id: String) = withContext(Dispatchers.IO) { MarineRequests.get(app).moved(id) }
 
-    /** The weather of [location]. The result has the stored waves with it, for new ones see [refreshWaves]. */
-    suspend fun refresh(location: SavedLocation): Result<WeatherSnapshot> = runCatching {
+    /**
+     * The weather of [location]. The result has the stored waves with it, for new ones see [refreshWaves].
+     * Without [isStored] nothing of it is written down, see [keep].
+     */
+    suspend fun refresh(location: SavedLocation, isStored: Boolean = true): Result<WeatherSnapshot> = runCatching {
         coroutineScope {
             val forecastDeferred = async {
                 client.fetchForecast(location.latitude, location.longitude)
@@ -108,16 +128,14 @@ class WeatherRepository(
                 airQuality = aqi,
                 fetchedAtEpochMs = System.currentTimeMillis()
             ).copy(sunEvents = sunCalc.sunEvents(location.latitude, location.longitude, tz))
-            val saved = cache.saveSnapshot(snapshot)
-            // The list may have been reordered, or this place removed, while the request ran
-            cache.updateLocation(snapshot.location)
+            val result = if (isStored) keep(snapshot) else snapshot
             Log.i(
                 TAG,
                 "Live update ${snapshot.location.name}: ${snapshot.current.tempC}°C " +
                     "${snapshot.current.conditionLabel}, AQI=${snapshot.airQuality?.europeanAqi}, " +
                     "hourly=${snapshot.hourly.size}, daily=${snapshot.daily.size}"
             )
-            saved
+            result
         }
     }.onFailure { err ->
         // A screen that closed has not been refused anything
@@ -125,11 +143,22 @@ class WeatherRepository(
         Log.w(TAG, "Refresh failed for ${location.name}: ${err.message}", err)
     }
 
+    /** Stores [snapshot] as the weather of its city, with the newest waves there are. */
+    suspend fun keep(snapshot: WeatherSnapshot): WeatherSnapshot {
+        val saved = cache.saveSnapshot(snapshot)
+        // The list may have been reordered, or this place removed, while the request ran
+        cache.updateLocation(snapshot.location)
+        return saved
+    }
+
     /** Where the phone is; [known] is where it was, and [cities] the stored list. */
     suspend fun refreshCurrentGpsLocation(known: SavedLocation, cities: List<SavedLocation>): SavedLocation? {
-        val found = locationProvider.fetchCurrentLocation() ?: return null
+        val found = locationProvider.fetchCurrentLocation(nothingYet = !known.isLocated) ?: return null
         val gps = LocationList.named(found.orNamedAs(known), cities)
-        cache.upsertLocation(gps)
+        // An older version has kept the weather of Los Angeles for a phone it had not located
+        if (!known.isLocated) cache.deleteSnapshot(known.id)
+        // Only while it is in the list: the location may have been turned off meanwhile
+        cache.updateLocation(gps)
         return gps
     }
 
@@ -169,7 +198,9 @@ class WeatherRepository(
  * are. Its figures are stand-ins that must not be shown, which `isLive = false` tells.
  */
 internal fun clearSky(location: SavedLocation, sunCalc: SunCalcService, at: Instant = Instant.now()): WeatherSnapshot {
-    val astronomy = sunCalc.compute(location.latitude, location.longitude, location.timezoneId, at)
+    // A phone that is nowhere yet has its time zone, and with it about the right hour of the day
+    val longitude = if (location.isLocated) location.longitude else longitudeOf(location.timezoneId, at)
+    val astronomy = sunCalc.compute(location.latitude, longitude, location.timezoneId, at)
     val condition = if (astronomy.solarElevationDeg > SUNRISE_ELEVATION_DEG) {
         WeatherCondition.CLEAR_DAY
     } else {
@@ -177,3 +208,7 @@ internal fun clearSky(location: SavedLocation, sunCalc: SunCalcService, at: Inst
     }
     return DefaultLocations.fallbackSnapshot(location, condition).copy(astronomy = astronomy)
 }
+
+/** The middle of a time zone, by its hours from Greenwich. */
+private fun longitudeOf(timezoneId: String, at: Instant): Double =
+    zoneOrUtc(timezoneId).rules.getOffset(at).totalSeconds / 240.0

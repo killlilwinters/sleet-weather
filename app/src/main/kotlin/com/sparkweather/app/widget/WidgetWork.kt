@@ -38,7 +38,7 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
         val cityIds = ids.map(store::locationId).toSet()
         var failed = false
         // The current location uses the coordinates the app last saved: no background location.
-        val cities = cache.getSavedLocations().filter { it.id in cityIds }
+        val cities = cache.getSavedLocations().filter { it.id in cityIds && it.isLocated }
         cities.forEach { location ->
             val snapshot = cache.getSnapshot(location.id)
             val fresh = snapshot != null && !snapshot.location.isAwayFrom(location) &&

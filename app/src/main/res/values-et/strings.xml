@@ -30,7 +30,7 @@
     <string name="action_try_again">Proovi uuesti</string>
     <string name="state_loading">Laadimine…</string>
     <string name="state_updating">Uuendamine</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">Los Angeles</string>
     <string name="my_location">Minu asukoht</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -282,6 +282,9 @@
     <string name="status_demo_preview">Demo · %1$s  ·  Puuduta Labis valikut Live</string>
     <string name="status_saved_forecast">Kuvatakse salvestatud prognoos (%1$s).</string>
 
+    <string name="location_searching">Asukoha otsimine…</string>
+    <string name="location_phone_off">Asukoht on telefonis väljas</string>
+
     <string name="dock_weather_map_cd">Ilmakaart</string>
     <string name="dock_pages_cd">Linn %1$d, kokku %2$d, %3$s. Minu asukoht ja uuendamine</string>
     <string name="cards_restore_cd">Taasta vaikimisi kaardid</string>
@@ -290,6 +293,7 @@
     <string name="cards_size_large">Suur suurus</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
+    <string name="dock_pages_no_location_cd">Linn %1$d, kokku %2$d, %3$s. Esimene linn ja uuendamine</string>
     <string name="dock_your_cities_cd">Sinu linnad</string>
 
     <string name="footer_report_issue_title">Teata probleemist</string>
@@ -435,6 +439,8 @@
     <string name="locations_in_list">Juba sinu loendis</string>
     <string name="locations_you_are_here">Juba sinu loendis kui „Minu asukoht“</string>
     <string name="locations_airport_cd">Lennujaam</string>
+    <string name="locations_add_cd">Lisa %1$s</string>
+    <string name="locations_open_action">näita ilma</string>
     <string name="locations_reorder_cd">Muuda järjekorda: %1$s</string>
     <string name="locations_move_up">Üles</string>
     <string name="locations_move_down">Alla</string>
@@ -453,6 +459,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Seaded</string>
+    <string name="settings_location_title">Asukoht</string>
+    <string name="settings_location_summary">Näitab ilma seal, kus oled.</string>
+    <string name="settings_location_blocked">Asukoht on Sparki jaoks Androidi seadetes välja lülitatud. Selle saab sisse lülitada siin: Seaded &gt; Rakendused &gt; Spark &gt; Load &gt; Asukoht.</string>
+    <string name="settings_location_phone_off">Asukoht on kogu telefonis välja lülitatud. Selle saab sisse lülitada siin: Seaded &gt; Asukoht.</string>
+    <string name="settings_location_open">Ava seaded</string>
     <string name="settings_easier_text_title">Kergemini loetav tekst</string>
     <string name="settings_easier_text_summary">Väike tekst kuvatakse tavalises kirjas. Pealkirjad jäävad piksliliseks.</string>
     <string name="settings_hdr_title">HDR (katseline)</string>

@@ -30,7 +30,7 @@
     <string name="action_try_again">Tekrar dene</string>
     <string name="state_loading">Yükleniyor…</string>
     <string name="state_updating">Güncelleniyor</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">Los Angeles</string>
     <string name="my_location">Konumum</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -282,6 +282,9 @@
     <string name="status_demo_preview">Demo · %1$s  ·  Lab’de Live’a dokunun</string>
     <string name="status_saved_forecast">Kaydedilmiş tahmin gösteriliyor (%1$s).</string>
 
+    <string name="location_searching">Konumunuz bulunuyor…</string>
+    <string name="location_phone_off">Telefonda konum kapalı</string>
+
     <string name="dock_weather_map_cd">Hava durumu haritası</string>
     <string name="dock_pages_cd">Şehir %1$d / %2$d, %3$s. Konumum ve yenileme</string>
     <string name="cards_restore_cd">Standart kartları geri yükle</string>
@@ -290,6 +293,7 @@
     <string name="cards_size_large">Büyük boyut</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
+    <string name="dock_pages_no_location_cd">Şehir %1$d / %2$d, %3$s. İlk şehir ve yenileme</string>
     <string name="dock_your_cities_cd">Şehirleriniz</string>
 
     <string name="footer_report_issue_title">Sorun bildir</string>
@@ -435,6 +439,8 @@
     <string name="locations_in_list">Zaten listenizde</string>
     <string name="locations_you_are_here">Zaten listenizde: “Konumum”</string>
     <string name="locations_airport_cd">Havalimanı</string>
+    <string name="locations_add_cd">%1$s ekle</string>
+    <string name="locations_open_action">hava durumunu göster</string>
     <string name="locations_reorder_cd">%1$s konumunu taşı</string>
     <string name="locations_move_up">Yukarı taşı</string>
     <string name="locations_move_down">Aşağı taşı</string>
@@ -453,6 +459,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Ayarlar</string>
+    <string name="settings_location_title">Konum</string>
+    <string name="settings_location_summary">Bulunduğunuz yerin hava durumunu gösterir.</string>
+    <string name="settings_location_blocked">Konum, Android ayarlarında Spark için kapalı. Açmak için şuraya gidin: Ayarlar &gt; Uygulamalar &gt; Spark &gt; İzinler &gt; Konum.</string>
+    <string name="settings_location_phone_off">Konum tüm telefonda kapalı. Açmak için şuraya gidin: Ayarlar &gt; Konum.</string>
+    <string name="settings_location_open">Ayarları aç</string>
     <string name="settings_easier_text_title">Daha okunaklı metin</string>
     <string name="settings_easier_text_summary">Küçük metinlerde normal yazı tipi kullanılır. Başlıklar pikselli kalır.</string>
     <string name="settings_hdr_title">HDR (deneysel)</string>

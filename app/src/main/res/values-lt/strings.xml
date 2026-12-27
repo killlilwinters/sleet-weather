@@ -30,7 +30,7 @@
     <string name="action_try_again">Bandyti dar kartą</string>
     <string name="state_loading">Įkeliama…</string>
     <string name="state_updating">Atnaujinama</string>
-    <!-- Shown until the phone's own location is known -->
+    <!-- The city there is without a location and without any other city -->
     <string name="default_city">Los Andželas</string>
     <string name="my_location">Mano vieta</string>
     <!-- Small uppercase kicker above the current city name -->
@@ -284,6 +284,9 @@
     <string name="status_demo_preview">Demonstracija · %1$s  ·  „Lab“ palieskite „Live“</string>
     <string name="status_saved_forecast">Rodoma išsaugota prognozė (%1$s).</string>
 
+    <string name="location_searching">Ieškoma jūsų vietovės…</string>
+    <string name="location_phone_off">Vietovė telefone išjungta</string>
+
     <string name="dock_weather_map_cd">Orų žemėlapis</string>
     <string name="dock_pages_cd">Miestas %1$d iš %2$d, %3$s. Mano vieta ir atnaujinimas</string>
     <string name="cards_restore_cd">Atkurti standartines korteles</string>
@@ -292,6 +295,7 @@
     <string name="cards_size_large">Didelis dydis</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d iš %3$d</string>
+    <string name="dock_pages_no_location_cd">Miestas %1$d iš %2$d, %3$s. Pirmas miestas ir atnaujinimas</string>
     <string name="dock_your_cities_cd">Jūsų miestai</string>
 
     <string name="footer_report_issue_title">Pranešti apie problemą</string>
@@ -437,6 +441,8 @@
     <string name="locations_in_list">Jau yra jūsų sąraše</string>
     <string name="locations_you_are_here">Jau yra jūsų sąraše kaip „Mano vieta“</string>
     <string name="locations_airport_cd">Oro uostas</string>
+    <string name="locations_add_cd">Pridėti: %1$s</string>
+    <string name="locations_open_action">rodyti orus</string>
     <string name="locations_reorder_cd">Perkelti: %1$s</string>
     <string name="locations_move_up">Aukštyn</string>
     <string name="locations_move_down">Žemyn</string>
@@ -455,6 +461,11 @@
     <!-- Settings and Units sheets                                           -->
     <!-- =================================================================== -->
     <string name="settings_title">Nustatymai</string>
+    <string name="settings_location_title">Vietovė</string>
+    <string name="settings_location_summary">Rodo orus ten, kur esate.</string>
+    <string name="settings_location_blocked">Vietovė programai „Spark“ išjungta „Android“ nustatymuose. Ją įjungsite čia: Nustatymai &gt; Programos &gt; Spark &gt; Leidimai &gt; Vietovė.</string>
+    <string name="settings_location_phone_off">Vietovė išjungta visame telefone. Ją įjungsite čia: Nustatymai &gt; Vietovė.</string>
+    <string name="settings_location_open">Atidaryti nustatymus</string>
     <string name="settings_easier_text_title">Aiškesnis tekstas</string>
     <string name="settings_easier_text_summary">Smulkus tekstas rašomas įprastu šriftu. Antraštės lieka pikselinės.</string>
     <string name="settings_hdr_title">HDR (eksperimentinis)</string>

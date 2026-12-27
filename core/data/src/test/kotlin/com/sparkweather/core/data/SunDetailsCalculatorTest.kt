@@ -48,7 +48,7 @@ class SunDetailsCalculatorTest {
 
     @Test
     fun todaysLightAloneIsTheSameAsInTheFullDetails() {
-        for ((place, at) in listOf(DefaultLocations.tokyo to "2026-12-25T03:00:00Z", DefaultLocations.tokyo to "2026-06-21T03:00:00Z")) {
+        for ((place, at) in listOf(tokyo to "2026-12-25T03:00:00Z", tokyo to "2026-06-21T03:00:00Z")) {
             val calculator = SunDetailsCalculator { Instant.parse(at).toEpochMilli() }
             val zone = ZoneId.of(place.timezoneId)
             val all = calculator.compute(place.latitude, place.longitude, zone, Instant.parse(at).atZone(zone).toLocalDate())

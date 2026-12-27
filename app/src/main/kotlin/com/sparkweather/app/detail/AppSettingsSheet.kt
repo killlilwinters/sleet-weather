@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.sparkweather.app.LocationControl
 import com.sparkweather.app.R
 import com.sparkweather.app.hdrIntensityEnd
 import com.sparkweather.app.isHdrLightSupported
@@ -69,6 +70,7 @@ import com.sparkweather.core.designsystem.PixelTheme
 import com.sparkweather.core.designsystem.PixelTinyIcon
 import com.sparkweather.core.model.AppPreferences
 import com.sparkweather.core.model.HdrIntensity
+import com.sparkweather.core.model.LocationAccess
 import com.sparkweather.core.model.PixelScale
 import com.sparkweather.core.model.TypographyMode
 import com.sparkweather.core.model.WeatherSceneState
@@ -94,6 +96,7 @@ internal fun AppSettingsSheet(
     prefs: AppPreferences,
     prefsRepository: PreferencesRepository,
     scene: WeatherSceneState,
+    location: LocationControl,
     onDismiss: () -> Unit
 ) {
     BackHandler(enabled = visible, onBack = onDismiss)
@@ -156,6 +159,7 @@ internal fun AppSettingsSheet(
             hdr = hdr.shown(storedHdr),
             hdrEnd = hdrEnd,
             scene = scene,
+            location = location,
             onEasierText = { on -> scope.launch { prefsRepository.setTypographyMode(typographyFor(on)) } },
             onStore = { change -> scope.launch { prefsRepository.change() } },
             onTintChange = draft::drag,
@@ -273,6 +277,7 @@ private fun AppSettingsContent(
     hdr: Float,
     hdrEnd: Float,
     scene: WeatherSceneState,
+    location: LocationControl,
     onEasierText: (Boolean) -> Unit,
     onStore: (suspend PreferencesRepository.() -> Unit) -> Unit,
     onTintChange: (Float) -> Unit,
@@ -310,6 +315,7 @@ private fun AppSettingsContent(
             }
 
             DetailCard(padding = 0.dp, margin = 12.dp) {
+                LocationRow(location, prefs.pixelSizePx, tint)
                 SwitchRow(
                     title = stringResource(R.string.settings_easier_text_title),
                     caption = stringResource(R.string.settings_easier_text_summary),
@@ -405,6 +411,43 @@ private fun AppSettingsContent(
         ) {
             PixelTinyIcon(type = "close", modifier = Modifier.align(Alignment.Center).size(20.dp))
         }
+    }
+}
+
+/** The switch for the location, and below it what only Android's settings can turn on. */
+@Composable
+private fun LocationRow(location: LocationControl, pixelSizePx: Float, tint: Float) {
+    val isBlocked = location.access == LocationAccess.BLOCKED
+    SwitchRow(
+        title = stringResource(R.string.settings_location_title),
+        caption = stringResource(R.string.settings_location_summary),
+        checked = location.isSwitchOn,
+        onCheckedChange = location::switch,
+        pixelSizePx = pixelSizePx,
+        tint = tint,
+        enabled = !isBlocked
+    )
+    val isPhoneOff = location.access == LocationAccess.ON && location.isPhoneOff
+    if (!isBlocked && !isPhoneOff) return
+    val typo = PixelTheme.typography
+    Text(
+        text = stringResource(if (isBlocked) R.string.settings_location_blocked else R.string.settings_location_phone_off),
+        style = typo.caption,
+        modifier = Modifier.padding(horizontal = 16.dp)
+    )
+    Box(
+        modifier = Modifier
+            .clickable(interactionSource = null, indication = null, role = Role.Button) {
+                if (isBlocked) location.openAppSettings() else location.openPhoneSettings()
+            }
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Text(
+            text = stringResource(R.string.settings_location_open),
+            style = typo.metricValue.copy(color = DetailColors.Accent)
+        )
     }
 }
 
