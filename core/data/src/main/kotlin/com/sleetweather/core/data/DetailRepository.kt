@@ -55,7 +55,7 @@ class DetailRepository internal constructor(
     constructor(context: Context) :
         this(WeatherCacheDatabase.get(context), OkHttpText(), System::currentTimeMillis)
 
-    private val http: HttpText = BackoffHttpText(transport, clock)
+    private val http: HttpText = BackoffHttpText(transport, clock = clock)
     private val json = Json {
         ignoreUnknownKeys = true
         coerceInputValues = true

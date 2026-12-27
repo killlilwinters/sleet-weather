@@ -30,23 +30,27 @@ internal fun interface HttpText {
 
 /**
  * After a 429 from a host, fails its requests without sending them for a while: as long as the
- * refusal says ([namedWaitMs]), else a minute, doubling on repeats, at most a day.
+ * refusal says ([namedWaitMs]), else a minute, doubling on repeats, at most a day. Only on the same
+ * [network], see [PhoneNetwork].
  */
 internal class BackoffHttpText(
     private val delegate: HttpText,
+    private val network: () -> Long = PhoneNetwork::current,
     private val clock: () -> Long
 ) : HttpText {
-    private class Block(val untilMs: Long, val strikes: Int, val reason: String)
+    private class Block(val untilMs: Long, val strikes: Int, val reason: String, val network: Long)
+
+    private fun Block.isRunning(): Boolean = network == network() && clock() < untilMs
 
     private val blocks = ConcurrentHashMap<String, Block>()
 
     override suspend fun get(url: HttpUrl): String {
         val block = blocks[url.host]
-        if (block != null && clock() < block.untilMs) throw OpenMeteoHttpException(429, block.reason)
+        if (block != null && block.isRunning()) throw OpenMeteoHttpException(429, block.reason)
         try {
             val body = delegate.get(url)
             // A parallel request answered in the meantime does not lift a block that is still running.
-            blocks.computeIfPresent(url.host) { _, old -> old.takeIf { clock() < it.untilMs } }
+            blocks.computeIfPresent(url.host) { _, old -> old.takeIf { it.isRunning() } }
             return body
         } catch (e: OpenMeteoHttpException) {
             if (e.code == 429) blocks.compute(url.host) { _, old -> nextBlock(old, e) }
@@ -57,10 +61,10 @@ internal class BackoffHttpText(
     private fun nextBlock(old: Block?, error: OpenMeteoHttpException): Block {
         val now = clock()
         // Parallel requests rejected together count as one strike.
-        if (old != null && now < old.untilMs) return old
+        if (old != null && old.isRunning()) return old
         val strikes = (old?.strikes ?: 0) + 1
         val wait = namedWaitMs(error, now) ?: (MINUTE_MS shl minOf(strikes - 1, 11)).coerceAtMost(DAY_MS)
-        return Block(now + wait, strikes, error.message.orEmpty())
+        return Block(now + wait, strikes, error.message.orEmpty(), network())
     }
 
     private companion object {

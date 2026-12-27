@@ -118,12 +118,12 @@ class RefreshPolicyTest {
     fun aRefusalOutlivesTheApp() {
         var saved = 0L
         val first = RefreshGate()
-        first.resume(0L, now) { saved = it }
+        first.resume(0L, PhoneNetwork.ANY, now) { until, _ -> saved = until }
         first.failed(place.id, refusal, now)
         assertEquals(now + MINUTE, saved)
 
         val second = RefreshGate()
-        second.resume(saved, now + 1000L) { saved = it }
+        second.resume(saved, PhoneNetwork.ANY, now + 1000L) { until, _ -> saved = until }
         assertEquals(MINUTE - 1000L, second.millisUntilRefresh(place, null, now + 1000L))
         second.succeeded(place.id)
         assertEquals(0L, saved)
@@ -133,11 +133,51 @@ class RefreshPolicyTest {
 
         // Over, or from a clock that has been set back since
         val third = RefreshGate()
-        third.resume(now - 1L, now) {}
+        third.resume(now - 1L, PhoneNetwork.ANY, now) { _, _ -> }
         assertEquals(0L, third.millisUntilRefresh(place, null, now))
         val fourth = RefreshGate()
-        fourth.resume(now + 72 * 60 * MINUTE, now) {}
+        fourth.resume(now + 72 * 60 * MINUTE, PhoneNetwork.ANY, now) { _, _ -> }
         assertEquals(0L, fourth.millisUntilRefresh(place, null, now))
+    }
+
+    @Test
+    fun aUsedUpLimitHoldsOnlyOnItsOwnNetwork() {
+        val daily = OpenMeteoHttpException(429, "rate limit reached: Daily API request limit exceeded.")
+        var network = 1L
+        var saved = 0L to PhoneNetwork.ANY
+        val gate = RefreshGate { network }
+        gate.resume(0L, PhoneNetwork.ANY, now) { until, on -> saved = until to on }
+        gate.failed(place.id, daily, now)
+        assertTrue(gate.isHeld(place.id, now))
+        network = 2L
+        assertFalse(gate.isHeld(place.id, now))
+        assertFalse(gate.isHeld(tokyo.id, now))
+        // Back before asking anywhere else: still used up here
+        network = 1L
+        assertTrue(gate.isHeld(tokyo.id, now))
+
+        // The same after a restart
+        fun restarted(on: Long) = RefreshGate { on }.apply { resume(saved.first, saved.second, now) { _, _ -> } }
+        assertTrue(restarted(on = 1L).isHeld(place.id, now))
+        assertFalse(restarted(on = 2L).isHeld(place.id, now))
+
+        // Refused there too: that holds there, and is what the next start is told
+        network = 2L
+        gate.failed(place.id, daily, now)
+        assertTrue(gate.isHeld(tokyo.id, now))
+        assertEquals(2L, saved.second)
+    }
+
+    @Test
+    fun aMissingConnectionEndsWithANewOneAndAFaultOfTheServerDoesNot() {
+        var network = 1L
+        val gate = RefreshGate { network }
+        gate.failed(place.id, offline, now)
+        network = 2L
+        assertFalse(gate.isHeld(place.id, now))
+        gate.failed(place.id, OpenMeteoHttpException(503, "down"), now)
+        network = 3L
+        assertTrue(gate.isHeld(tokyo.id, now))
     }
 
     @Test

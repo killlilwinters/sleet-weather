@@ -55,9 +55,13 @@ internal fun millisUntilRefresh(place: SavedLocation, stored: WeatherSnapshot?, 
  * failed. A refresh the user asks for does not consult it. Call from the main thread.
  *
  * [isConnectionForAll] says whether a request without any answer holds back the other cities too.
+ * A used up limit or a missing connection holds only on the [network] it was met on, see [PhoneNetwork].
  */
-class RefreshGate(private val isConnectionForAll: Boolean = true) {
-    private class Hold(val strikes: Int, val untilMs: Long)
+class RefreshGate(
+    private val isConnectionForAll: Boolean = true,
+    private val network: () -> Long = PhoneNetwork::current
+) {
+    private class Hold(val strikes: Int, val untilMs: Long, val network: Long)
 
     private val asking = HashMap<String, Int>()
     private val ofCity = HashMap<String, Hold>()
@@ -65,17 +69,24 @@ class RefreshGate(private val isConnectionForAll: Boolean = true) {
     /** After a refusal or without a connection no city can be answered, so all of them wait. */
     private var ofAll: Hold? = null
 
-    private var onHold: ((untilMs: Long) -> Unit)? = null
+    private var onHold: ((untilMs: Long, network: Long) -> Unit)? = null
 
     /**
      * Takes up the wait that an earlier run was told, so that starting the app over and over does not
      * ask over and over, and reports every later one to [save]. Only what a server said: a
      * missing connection may well be back at the next start. Does nothing the second time.
      */
-    fun resume(savedUntilMs: Long, nowMs: Long, save: (untilMs: Long) -> Unit) {
+    fun resume(
+        savedUntilMs: Long,
+        savedNetwork: Long,
+        nowMs: Long,
+        save: (untilMs: Long, network: Long) -> Unit
+    ) {
         if (onHold != null) return
         // Further away than any wait: the clock was set back
-        if (ofAll == null && savedUntilMs - nowMs in 1..DAY_MS + RESET_MARGIN_MS) ofAll = Hold(1, savedUntilMs)
+        if (ofAll == null && savedUntilMs - nowMs in 1..DAY_MS + RESET_MARGIN_MS) {
+            ofAll = Hold(1, savedUntilMs, savedNetwork)
+        }
         onHold = save
     }
 
@@ -91,7 +102,7 @@ class RefreshGate(private val isConnectionForAll: Boolean = true) {
 
     fun succeeded(id: String) {
         ofCity.remove(id)
-        if (ofAll != null) onHold?.invoke(0L)
+        if (ofAll != null) onHold?.invoke(0L, PhoneNetwork.ANY)
         ofAll = null
     }
 
@@ -102,11 +113,11 @@ class RefreshGate(private val isConnectionForAll: Boolean = true) {
             else -> isConnectionForAll && error is IOException
         }
         // Requests that were out side by side and fail together count once
-        val running = ofAll?.takeIf { nowMs < it.untilMs }
+        val running = ofAll?.takeIf { nowMs < it.untilHere() }
         if (isForAll && running == null) {
             val hold = next(ofAll, error, nowMs)
             ofAll = hold
-            if (error is OpenMeteoHttpException) onHold?.invoke(hold.untilMs)
+            if (error is OpenMeteoHttpException) onHold?.invoke(hold.untilMs, hold.network)
         }
     }
 
@@ -115,7 +126,11 @@ class RefreshGate(private val isConnectionForAll: Boolean = true) {
         ofCity.remove(id)
     }
 
-    private fun heldUntilMs(id: String): Long = max(ofCity[id]?.untilMs ?: 0L, ofAll?.untilMs ?: 0L)
+    /** 0 on another network than the one it was met on. */
+    private fun Hold.untilHere(): Long =
+        if (network == PhoneNetwork.ANY || network == this@RefreshGate.network()) untilMs else 0L
+
+    private fun heldUntilMs(id: String): Long = max(ofCity[id]?.untilHere() ?: 0L, ofAll?.untilHere() ?: 0L)
 
     fun isHeld(id: String, nowMs: Long): Boolean = heldUntilMs(id) > nowMs
 
@@ -127,7 +142,9 @@ class RefreshGate(private val isConnectionForAll: Boolean = true) {
 
     private fun next(old: Hold?, error: Throwable, nowMs: Long): Hold {
         val strikes = (old?.strikes ?: 0) + 1
-        return Hold(strikes, nowMs + retryDelayMs(strikes, error, nowMs))
+        // Any other answer is about the server or the place, and the same from everywhere
+        val isOfNetwork = if (error is OpenMeteoHttpException) error.code == 429 else error is IOException
+        return Hold(strikes, nowMs + retryDelayMs(strikes, error, nowMs), if (isOfNetwork) network() else PhoneNetwork.ANY)
     }
 
     companion object {

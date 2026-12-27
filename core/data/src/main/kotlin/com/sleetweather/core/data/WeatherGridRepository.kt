@@ -132,6 +132,7 @@ sealed interface GridStatus {
 class WeatherGridRepository internal constructor(
     private val directory: File,
     private val http: HttpText,
+    private val network: () -> Long = PhoneNetwork::current,
     private val now: () -> Long
 ) {
     constructor(context: Context) : this(
@@ -147,6 +148,9 @@ class WeatherGridRepository internal constructor(
     private val json = Json { ignoreUnknownKeys = true }
     private val recentPoints = ArrayDeque<Pair<Long, Int>>()
     @Volatile private var blockedUntilMs = 0L
+
+    /** The refusal is about this network only, see [PhoneNetwork]. */
+    @Volatile private var blockedOn = PhoneNetwork.ANY
 
     /** Requests and lattice points sent since the process started, for diagnostics. */
     @Volatile var requestCount = 0
@@ -234,7 +238,7 @@ class WeatherGridRepository internal constructor(
 
     private suspend fun download(source: GridSource, wanted: List<Wanted>): GridStatus {
         val nowMs = now()
-        if (nowMs < blockedUntilMs) return GridStatus.RateLimited(blockedUntilMs)
+        if (nowMs < blockedUntilMs && blockedOn == network()) return GridStatus.RateLimited(blockedUntilMs)
         reserve(nowMs, wanted.size)?.let { return GridStatus.RateLimited(it) }
 
         val url = buildString {
@@ -260,6 +264,7 @@ class WeatherGridRepository internal constructor(
             Log.w(TAG, "Grid request refused: ${e.message}")
             if (e.code == 429) {
                 blockedUntilMs = nowMs + (namedWaitMs(e, nowMs) ?: MINUTE_LIMIT_WAIT_MS)
+                blockedOn = network()
                 GridStatus.RateLimited(blockedUntilMs)
             } else {
                 GridStatus.Failed(e.code)

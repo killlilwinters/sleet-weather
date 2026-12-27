@@ -103,7 +103,7 @@ class MarineForecastTest {
     @Test fun aRefusalOfTheServerOutlivesARestartAndHoldsEveryCity() = runBlocking {
         var time = now
         var until = 0L
-        fun start() = MarineRequests(until, { time }) { until = it }
+        fun start() = MarineRequests(until, clock = { time }) { saved, _ -> until = saved }
         val refusal = OpenMeteoHttpException(429, "hourly limit", retryAfterMs = 2 * hour)
         assertNull(start().wavesFor(beach, null, isAsked = false) { throw refusal })
         assertEquals(now + 2 * hour, until)
@@ -116,7 +116,7 @@ class MarineForecastTest {
 
     @Test fun aTimeoutIsNotStoredAndHoldsBackNoOtherCity() = runBlocking {
         var until = 0L
-        val requests = MarineRequests(clock = { now }) { until = it }
+        val requests = MarineRequests(clock = { now }) { saved, _ -> until = saved }
         requests.wavesFor(beach, null, isAsked = false) { throw IOException("timeout") }
         assertEquals(0L, until)
         val fresh = wavesAt(farBeach)

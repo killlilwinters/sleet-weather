@@ -192,4 +192,21 @@ class DetailRepositoryTest {
         assertTrue(!sentAfter(untilTheHour + 60_000))
         assertTrue(sentAfter(1_000))
     }
+
+    @Test
+    fun aRefusalOnOneNetworkDoesNotHoldOnTheNext() = runBlocking {
+        var network = 1L
+        val http = FakeHttp { throw OpenMeteoHttpException(429, "Daily limit") }
+        val backoff = BackoffHttpText(http, { network }) { now }
+        suspend fun sent(): Boolean {
+            val before = http.urls.size
+            runCatching { backoff.get(detailForecastUrl(kyiv)) }
+            return http.urls.size > before
+        }
+        assertTrue(sent())
+        assertTrue(!sent())
+        network = 2L
+        assertTrue(sent())
+        assertTrue(!sent())
+    }
 }

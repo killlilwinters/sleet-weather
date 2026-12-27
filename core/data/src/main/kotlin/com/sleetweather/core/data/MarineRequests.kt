@@ -13,10 +13,13 @@ import kotlinx.coroutines.CancellationException
  */
 internal class MarineRequests(
     savedUntilMs: Long = 0L,
+    savedNetwork: Long = PhoneNetwork.ANY,
     private val clock: () -> Long = System::currentTimeMillis,
-    save: (untilMs: Long) -> Unit = {}
+    network: () -> Long = PhoneNetwork::current,
+    save: (untilMs: Long, network: Long) -> Unit = { _, _ -> }
 ) {
-    private val gate = RefreshGate(isConnectionForAll = false).apply { resume(savedUntilMs, clock(), save) }
+    private val gate = RefreshGate(isConnectionForAll = false, network)
+        .apply { resume(savedUntilMs, savedNetwork, clock(), save) }
 
     /**
      * The waves to show at [place]: the [stored] ones while they are recent, else what [ask] brings. If
@@ -49,13 +52,16 @@ internal class MarineRequests(
 
     companion object {
         private const val UNTIL = "marine_until"
+        private const val ON = "marine_on"
         private var shared: MarineRequests? = null
 
         @Synchronized
         fun get(context: Context): MarineRequests = shared ?: run {
             val file = context.getSharedPreferences("requests", Context.MODE_PRIVATE)
-            MarineRequests(savedUntilMs = file.getLong(UNTIL, 0L)) { file.edit().putLong(UNTIL, it).apply() }
-                .also { shared = it }
+            PhoneNetwork.watch(context)
+            MarineRequests(file.getLong(UNTIL, 0L), file.getLong(ON, PhoneNetwork.ANY)) { until, network ->
+                file.edit().putLong(UNTIL, until).putLong(ON, network).apply()
+            }.also { shared = it }
         }
     }
 }

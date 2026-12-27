@@ -183,6 +183,8 @@ Sleet Weather follows Android's **Remove animations** setting (replacing morphs,
 
 Prebuilt APKs for **Android 13 (API 33) or newer** are published on the [GitHub Releases](https://github.com/killlilwinters/spark-weather/releases) page.
 
+Up to version 1.5.1 the app was called **Spark Weather**. Sleet has a new app ID, so Android installs it as a separate app beside Spark and does not carry over cities or settings.
+
 ### Build from Source
 
 Requires **JDK 21** and the **Android SDK** (`compileSdk` 37.1, `minSdk` 33).
