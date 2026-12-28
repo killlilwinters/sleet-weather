@@ -21,7 +21,7 @@ internal data class SkylineGrid(val columns: Int, val rows: Int, val cell: Int, 
 
         /** Null if it has no place in [width] by [room] px. The picture is never higher than [most] px. */
         fun fit(width: Int, room: Int, most: Int, cell: Int): SkylineGrid? {
-            if (cell <= 0 || width <= 0) return null
+            if (cell <= 0 || width <= 0 || room <= 0) return null
             val height = minOf(room, width * SkylinePainter.HEIGHT / SkylinePainter.WIDTH)
             val whole = height / (SkylinePainter.HEIGHT * cell).toFloat()
             fun fits(scale: Int) = scale * SkylinePainter.HEIGHT * cell <= most && width / cell / scale >= FEWEST_COLUMNS

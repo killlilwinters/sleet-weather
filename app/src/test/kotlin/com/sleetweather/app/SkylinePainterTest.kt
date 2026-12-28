@@ -142,6 +142,14 @@ class SkylinePainterTest {
         assertEquals(1, SkylineGrid.fit(1260, 360, 381, 5)?.scale)
     }
 
+    /** As before the page has its size, in a short window, or with very large text. */
+    @Test
+    fun whereThereIsNoRoomThereIsNoSkyline() {
+        for (cell in 1..8) for (room in -60..0) for (most in listOf(0, room, room + 21, room + 42)) {
+            assertNull(SkylineGrid.fit(912, room, most, cell))
+        }
+    }
+
     @Test
     fun lightGoesByTheSkysOwnSigns() {
         fun light(condition: WeatherCondition, elevation: Float) = LandmarkLight.of(WeatherSceneState(condition, elevation, 0.5f, 0f, 0.2f))

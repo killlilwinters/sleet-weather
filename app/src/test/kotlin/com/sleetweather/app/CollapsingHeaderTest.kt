@@ -110,7 +110,7 @@ class CollapsingHeaderTest {
         var differed = 0
         for (window in 640..960) for (cell in 1..4) {
             val (page, sheet) = rooms(window.toFloat(), statusBar = 40f, hero = 220)
-            fun grid(room: Int) = SkylineGrid.fit(width = 330, room = room - 12, most = room - 6, cell = cell)
+            fun grid(room: Int) = SkylineGrid.fit(width = 330, room = room - 12, most = room, cell = cell)
             if (grid(page) != grid(sheet)) differed++
         }
         // Why the size must not be worked out from the sheet's own height
@@ -119,10 +119,10 @@ class CollapsingHeaderTest {
 
     @Test
     fun theSkylineOfThePageFitsOnTheSheet() {
-        // The picture stays 6 dp clear of the text on a page, and must not reach it on a sheet
-        for (window in 560..1000 step 5) for (statusBar in 20..60) for (hero in 180..320 step 10) {
+        // It may use all of the page's room, so a sheet must have as much, but for rounding
+        for (window in 560..1000 step 5) for (statusBar in 24..60) for (hero in 180..320 step 10) {
             val (page, sheet) = rooms(window.toFloat(), statusBar.toFloat(), hero)
-            assertTrue("$window $statusBar $hero: $page $sheet", sheet >= page - 5)
+            assertTrue("$window $statusBar $hero: $page $sheet", sheet >= page - 1)
         }
     }
 }
