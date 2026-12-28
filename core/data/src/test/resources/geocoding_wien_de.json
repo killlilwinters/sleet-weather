@@ -1,0 +1,6 @@
+{"results": [
+  {"id": 2761369, "name": "Wien", "latitude": 48.20849, "longitude": 16.37208, "feature_code": "PPLC", "timezone": "Europe/Vienna", "population": 1691468, "country": "Österreich", "admin1": "Bundesland Wien"},
+  {"id": 4414672, "name": "Wien", "latitude": 39.66086, "longitude": -92.78436, "feature_code": "PPL", "timezone": "America/Chicago", "country": "Vereinigte Staaten", "admin1": "Missouri"},
+  {"id": 5278997, "name": "Wien", "latitude": 44.90191, "longitude": -90.02458, "feature_code": "PPL", "timezone": "America/Chicago", "country": "Vereinigte Staaten", "admin1": "Wisconsin"},
+  {"id": 2744554, "name": "Wiene", "latitude": 52.235, "longitude": 6.65139, "feature_code": "PPL", "timezone": "Europe/Amsterdam", "population": 520, "country": "Niederlande", "admin1": "Overijssel"}
+]}

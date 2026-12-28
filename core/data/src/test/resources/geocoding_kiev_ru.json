@@ -1,0 +1,6 @@
+{"results": [
+  {"id": 703448, "name": "Киев", "latitude": 50.45466, "longitude": 30.5238, "feature_code": "PPLC", "timezone": "Europe/Kyiv", "population": 2952301, "country": "Украина", "admin1": "Киев"},
+  {"id": 704213, "name": "Киев", "latitude": 47.86401, "longitude": 31.02245, "feature_code": "PPL", "timezone": "Europe/Kyiv", "population": 108, "country": "Украина", "admin1": "Николаевская область"},
+  {"id": 5689962, "name": "Киев", "latitude": 47.8575, "longitude": -100.51153, "feature_code": "PPL", "timezone": "America/Chicago", "population": 14, "country": "США", "admin1": "Северная Дакота"},
+  {"id": 827619, "name": "Kiyev", "latitude": 59.5987, "longitude": 55.2078, "feature_code": "PPL", "timezone": "Asia/Yekaterinburg", "population": 1, "country": "Россия", "admin1": "Пермский край"}
+]}
