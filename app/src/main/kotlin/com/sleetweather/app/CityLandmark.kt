@@ -156,6 +156,12 @@ internal data class SkylineFrame(val grid: SkylineGrid, val left: Int, val top: 
     }
 }
 
+/**
+ * A skyline that fills its room still fades over so much of a scroll, or it would blink out. The
+ * tip of a spire may then come up to the text, but is faint by that time.
+ */
+private val ShortestFade = 16.dp
+
 /** What Increase Contrast lays over the sky, and so over what stands in it. */
 internal val CONTRAST_SHADE = Color(0xA6060B12)
 
@@ -169,7 +175,8 @@ internal fun landmarkAlpha(spare: Float, closed: Float, pageAlpha: Float): Float
  * weather, on another thread, and follows the sky from one to the next, see [SkyStage].
  *
  * [cardTop] is the card's top edge in the window, [room] the free height above it and [closed] how
- * much of that a scroll has used up, all in px.
+ * much of that a scroll has used up, all in px. The size follows [roomOnPage], the free height on the
+ * city's own page: it goes in whole steps, and a sheet with a few dp more would show a larger skyline.
  */
 @Composable
 internal fun CityLandmark(
@@ -181,6 +188,7 @@ internal fun CityLandmark(
     heroTop: () -> Int,
     cardTop: () -> Int,
     room: () -> Int,
+    roomOnPage: () -> Int,
     closed: () -> Float
 ) {
     var previous by remember(place.id) { mutableStateOf(place) }
@@ -250,18 +258,20 @@ internal fun CityLandmark(
         Modifier
             .layout { measurable, constraints ->
                 val gap = room()
+                val sizing = roomOnPage()
                 val x = (window.width - constraints.maxWidth) / 2
-                // Inside the rounded corners of the card, and clear of the last line of text
+                // Inside the rounded corners of the card. A larger skyline may use all of the room: the last
+                // line of text ends well above it
                 val grid = SkylineGrid.fit(
                     width = minOf(constraints.maxWidth - 44.dp.roundToPx(), 360.dp.roundToPx()),
-                    room = gap - 12.dp.roundToPx(),
-                    most = gap - 6.dp.roundToPx(),
+                    room = sizing - 12.dp.roundToPx(),
+                    most = sizing,
                     cell = cell
                 )
                 val frame = grid?.let { SkylineFrame.of(it, x, constraints.maxWidth, cardTop()) }
                 screen.frame = frame
                 val placeable = measurable.measure(Constraints.fixed(frame?.width ?: 0, frame?.height ?: 0))
-                val spare = (gap - (frame?.height ?: 0)).toFloat()
+                val spare = maxOf(gap - (frame?.height ?: 0), ShortestFade.roundToPx()).toFloat()
                 layout(0, 0) {
                     if (frame != null) placeable.placeWithLayer(frame.left, frame.top - heroTop()) {
                         alpha = presence.value * landmarkAlpha(spare, closed(), pageAlpha())

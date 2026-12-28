@@ -1,0 +1,6 @@
+{"results": [
+  {"id": 827619, "name": "Kiev", "latitude": 59.5987, "longitude": 55.2078, "feature_code": "PPL", "timezone": "Asia/Yekaterinburg", "population": 1, "country": "Росія", "admin1": "Пермський край"},
+  {"id": 547912, "name": "Kiyevka", "latitude": 50.7818, "longitude": 48.4515, "feature_code": "PPL", "timezone": "Europe/Saratov", "country": "Росія", "admin1": "Саратовська область"},
+  {"id": 1503237, "name": "Kiyevka", "latitude": 54.3948, "longitude": 62.8789, "feature_code": "PPL", "timezone": "Asia/Yekaterinburg", "country": "Росія", "admin1": "Челябінська область"},
+  {"id": 1539107, "name": "Kiyevskiy Yëgan", "latitude": 59.7675, "longitude": 80.40333, "feature_code": "PPL", "timezone": "Asia/Tomsk", "country": "Росія", "admin1": "Томська область"}
+]}

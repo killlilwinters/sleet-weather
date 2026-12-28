@@ -6,7 +6,6 @@ import com.sleetweather.core.model.CurrentWeatherMetrics
 import com.sleetweather.core.model.DailyForecastItem
 import com.sleetweather.core.model.DayHours
 import com.sleetweather.core.model.FallRate
-import com.sleetweather.core.model.GeocodingResult
 import com.sleetweather.core.model.HourlyForecastItem
 import com.sleetweather.core.model.SavedLocation
 import com.sleetweather.core.model.WeatherSnapshot
@@ -115,36 +114,6 @@ class OpenMeteoClient(
                     o3 = c.ozone ?: 0f
                 )
             }.getOrNull()
-        }
-
-    suspend fun searchLocations(
-        query: String,
-        language: String = ShownLanguage.ofPlaceNames
-    ): List<GeocodingResult> =
-        withContext(Dispatchers.IO) {
-            val trimmed = query.trim()
-            if (trimmed.length < 2) return@withContext emptyList()
-            val url = "https://geocoding-api.open-meteo.com/v1/search".toHttpUrl().newBuilder()
-                .addQueryParameter("name", trimmed)
-                .addQueryParameter("count", "12")
-                .addQueryParameter("language", language)
-                .addQueryParameter("format", "json")
-                .build()
-
-            val body = executeGet(url.toString())
-            val dto = json.decodeFromString(OpenMeteoGeocodingDto.serializer(), body)
-            dto.results.orEmpty().map {
-                GeocodingResult(
-                    id = it.id,
-                    name = it.name,
-                    admin1 = it.admin1.orEmpty(),
-                    country = it.country.orEmpty(),
-                    latitude = it.latitude,
-                    longitude = it.longitude,
-                    timezoneId = it.timezone ?: "UTC",
-                    population = it.population ?: 0
-                )
-            }
         }
 
     private fun executeGet(url: String): String {
@@ -472,5 +441,6 @@ data class OpenMeteoGeoItemDto(
     val latitude: Double,
     val longitude: Double,
     val timezone: String? = null,
-    val population: Int? = null
+    val population: Int? = null,
+    @SerialName("feature_code") val featureCode: String? = null
 )

@@ -103,7 +103,10 @@ private val HeroPadding = 4.dp
 internal object HeroGeometry {
     const val CardTop = 0.55f
 
-    class Place(val heroTop: Float, val cardTop: Float)
+    class Place(val heroTop: Float, val cardTop: Float) {
+        /** The free height between a hero of [heroHeight] and the first card. */
+        fun room(heroHeight: Int): Int = cardTop.roundToInt() - heroTop.roundToInt() - heroHeight
+    }
 
     /**
      * Centres the hero between [skyTop], the foot of the status bar, and the first card. [minTop]
@@ -142,7 +145,9 @@ internal class HeaderPlacement(
     /** Foot of the status bar, where the open sky starts. */
     val skyTop: Dp,
     /** What the pinned lines leave free at each side for buttons. */
-    val sideRoom: Dp = 0.dp
+    val sideRoom: Dp = 0.dp,
+    /** On a sheet, where the same header will be once the city has a page of its own. */
+    val onPage: HeaderPlacement? = null
 ) {
     /** On a [CityPreviewSheet], which has buttons beside the title. */
     val isOnSheet: Boolean get() = sideRoom > 0.dp
@@ -170,6 +175,9 @@ private class HeaderHeights {
     var restTop by mutableIntStateOf(0)
     var cardTop by mutableIntStateOf(0)
     var roomBelow by mutableIntStateOf(0)
+
+    /** [roomBelow] on the city's own page, which is not quite that of a [CityPreviewSheet]. */
+    var roomOnPage by mutableIntStateOf(0)
 
     val hero: Int get() = title + temperature + condition + details
 }
@@ -311,16 +319,18 @@ internal fun CollapsingWeatherHeader(
     // Takes all the room down to the first card, and sets the hero in it
     val placing = Modifier.fillMaxWidth().layout { measurable, constraints ->
         val hero = measurable.measure(constraints.copy(minHeight = 0))
-        val place = HeroGeometry.place(
-            window = placement.windowHeightPx.toFloat(),
+        fun placeOf(on: HeaderPlacement) = HeroGeometry.place(
+            window = on.windowHeightPx.toFloat(),
             heroHeight = hero.height.toFloat(),
-            skyTop = placement.skyTop.toPx(),
-            minTop = columnTopPx + HeroPadding.toPx(),
+            skyTop = on.skyTop.toPx(),
+            minTop = on.columnTop.roundToPx() + HeroPadding.toPx(),
             minGap = minGapPx
         )
+        val place = placeOf(placement)
         heights.restTop = place.heroTop.roundToInt()
         heights.cardTop = place.cardTop.roundToInt()
-        heights.roomBelow = heights.cardTop - heights.restTop - hero.height
+        heights.roomBelow = place.room(hero.height)
+        heights.roomOnPage = placement.onPage?.let { placeOf(it).room(hero.height) } ?: heights.roomBelow
         layout(hero.width, heights.cardTop - columnTopPx) { hero.place(0, heights.restTop - columnTopPx) }
     }
 
@@ -337,6 +347,7 @@ internal fun CollapsingWeatherHeader(
                 heroTop = { heights.restTop },
                 cardTop = { heights.cardTop },
                 room = { heights.roomBelow },
+                roomOnPage = { heights.roomOnPage },
                 closed = {
                     val scroll = scrollState.value.toFloat()
                     scroll - HeaderCollapse.titleWay(scroll, collapseDistance(), (heights.restTop - pinnedTopPx).toFloat())

@@ -89,6 +89,13 @@ class CardPinState internal constructor(private val line: CardPinLine?, internal
         if (line == null || heightPx <= 0f) 0f else CardPinMath.cut(contentTop - line.scroll, heightPx, line.linePx)
     }
 
+    /**
+     * How far the line is below the card's top edge, and above it where this is negative. Both are
+     * measured in the page, which on a sheet begins lower than the window does.
+     */
+    val lineBelowTop: Float
+        get() = if (line == null || heightPx <= 0f) Float.NEGATIVE_INFINITY else line.linePx - (contentTop - line.scroll)
+
     internal fun headerShift(padding: Float): Float =
         CardPinMath.headerShift(cut, heightPx, headerHeightPx + padding)
 

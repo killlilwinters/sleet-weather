@@ -93,7 +93,9 @@ internal fun CityPage(
     /** Not 0 for a city that is only looked at, see [CityPreview.visit]. */
     visit: Int = 0,
     /** How much of the page's foot is off the screen, on a [CityPreviewSheet]. */
-    cutOff: Dp = 0.dp
+    cutOff: Dp = 0.dp,
+    /** The real status bar, which on a sheet is not the page's [statusBar]. */
+    windowStatusBar: Dp = statusBar
 ) {
     val hours = remember(demoOverride, snapshot) { demoOverride?.let { SampleWeatherData.hourlyFor(it) } ?: snapshot.hourly }
     val days = remember(demoOverride, snapshot) { demoOverride?.let { SampleWeatherData.dailyFor(it) } ?: snapshot.daily }
@@ -158,15 +160,26 @@ internal fun CityPage(
                     useFahrenheit = prefs.useFahrenheit,
                     scrollState = scroll,
                     pinLine = pinLine,
-                    placement = remember(windowHeight, statusBar, navigationBar, visit, cutOff) {
-                        HeaderPlacement(
-                            windowHeightPx = windowHeight - cutOffPx,
+                    placement = remember(windowHeight, statusBar, windowStatusBar, navigationBar, visit, cutOff) {
+                        fun below(statusBar: Dp, height: Int, sideRoom: Dp = 0.dp, onPage: HeaderPlacement? = null) = HeaderPlacement(
+                            windowHeightPx = height,
                             columnTop = statusBar + 18.dp,
                             pinnedTop = statusBar + 6.dp,
                             bottomCover = Dock.cover(navigationBar),
                             skyTop = statusBar,
-                            sideRoom = if (visit > 0) PreviewButtons.Room - CardSide else 0.dp
+                            sideRoom = sideRoom,
+                            onPage = onPage
                         )
+                        if (visit == 0) {
+                            below(statusBar, windowHeight)
+                        } else {
+                            below(
+                                statusBar,
+                                windowHeight - cutOffPx,
+                                sideRoom = PreviewButtons.Room - CardSide,
+                                onPage = below(windowStatusBar, windowHeight)
+                            )
+                        }
                     }
                 )
             }
