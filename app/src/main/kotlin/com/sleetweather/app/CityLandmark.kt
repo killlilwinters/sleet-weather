@@ -156,8 +156,11 @@ internal data class SkylineFrame(val grid: SkylineGrid, val left: Int, val top: 
     }
 }
 
-/** A skyline that fills its room still fades over so much of a scroll, and does not just vanish. */
-private val ShortestFade = 6.dp
+/**
+ * A skyline that fills its room still fades over so much of a scroll, or it would blink out. The
+ * tip of a spire may then come up to the text, but is faint by that time.
+ */
+private val ShortestFade = 16.dp
 
 /** What Increase Contrast lays over the sky, and so over what stands in it. */
 internal val CONTRAST_SHADE = Color(0xA6060B12)
