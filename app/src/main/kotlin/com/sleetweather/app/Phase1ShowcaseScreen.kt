@@ -856,7 +856,8 @@ internal fun Phase1ShowcaseScreen(
                                 },
                                 onReportIssue = reportIssue,
                                 visit = if (isPreview) preview.visit else 0,
-                                cutOff = if (isPreview) sheetTop(statusBarPad) else 0.dp
+                                cutOff = if (isPreview) sheetTop(statusBarPad) else 0.dp,
+                                windowStatusBar = statusBarPad
                             )
                         }
                     },

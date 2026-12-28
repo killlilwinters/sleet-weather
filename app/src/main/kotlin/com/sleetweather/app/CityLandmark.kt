@@ -169,7 +169,8 @@ internal fun landmarkAlpha(spare: Float, closed: Float, pageAlpha: Float): Float
  * weather, on another thread, and follows the sky from one to the next, see [SkyStage].
  *
  * [cardTop] is the card's top edge in the window, [room] the free height above it and [closed] how
- * much of that a scroll has used up, all in px.
+ * much of that a scroll has used up, all in px. The size follows [roomOnPage], the free height on the
+ * city's own page: it goes in whole steps, and a sheet with a few dp more would show a larger skyline.
  */
 @Composable
 internal fun CityLandmark(
@@ -181,6 +182,7 @@ internal fun CityLandmark(
     heroTop: () -> Int,
     cardTop: () -> Int,
     room: () -> Int,
+    roomOnPage: () -> Int,
     closed: () -> Float
 ) {
     var previous by remember(place.id) { mutableStateOf(place) }
@@ -250,12 +252,13 @@ internal fun CityLandmark(
         Modifier
             .layout { measurable, constraints ->
                 val gap = room()
+                val sizing = roomOnPage()
                 val x = (window.width - constraints.maxWidth) / 2
                 // Inside the rounded corners of the card, and clear of the last line of text
                 val grid = SkylineGrid.fit(
                     width = minOf(constraints.maxWidth - 44.dp.roundToPx(), 360.dp.roundToPx()),
-                    room = gap - 12.dp.roundToPx(),
-                    most = gap - 6.dp.roundToPx(),
+                    room = sizing - 12.dp.roundToPx(),
+                    most = sizing - 6.dp.roundToPx(),
                     cell = cell
                 )
                 val frame = grid?.let { SkylineFrame.of(it, x, constraints.maxWidth, cardTop()) }

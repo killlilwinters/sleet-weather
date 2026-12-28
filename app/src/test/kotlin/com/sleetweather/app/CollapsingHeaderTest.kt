@@ -98,4 +98,31 @@ class CollapsingHeaderTest {
         assertEquals(0.75f, scale(user = 2f, room = 160f), 1e-4f)
         assertEquals(0.6f, scale(user = 2f, room = 20f), 0f)
     }
+
+    /** Free heights in dp above the first card: on a city's page, and on the sheet that shows it before it is added. */
+    private fun rooms(window: Float, statusBar: Float, hero: Int): Pair<Int, Int> {
+        fun room(height: Float, bar: Float) = HeroGeometry.place(height, hero.toFloat(), bar, bar + 22f, minGap = 20f).room(hero)
+        return room(window, statusBar) to room(window - statusBar - 8f, PreviewButtons.TopRoom.value)
+    }
+
+    @Test
+    fun aSheetHasOtherRoomSoItTakesTheSkylineOfThePage() {
+        var differed = 0
+        for (window in 640..960) for (cell in 1..4) {
+            val (page, sheet) = rooms(window.toFloat(), statusBar = 40f, hero = 220)
+            fun grid(room: Int) = SkylineGrid.fit(width = 330, room = room - 12, most = room - 6, cell = cell)
+            if (grid(page) != grid(sheet)) differed++
+        }
+        // Why the size must not be worked out from the sheet's own height
+        assertTrue(differed > 0)
+    }
+
+    @Test
+    fun theSkylineOfThePageFitsOnTheSheet() {
+        // The picture stays 6 dp clear of the text on a page, and must not reach it on a sheet
+        for (window in 560..1000 step 5) for (statusBar in 20..60) for (hero in 180..320 step 10) {
+            val (page, sheet) = rooms(window.toFloat(), statusBar.toFloat(), hero)
+            assertTrue("$window $statusBar $hero: $page $sheet", sheet >= page - 5)
+        }
+    }
 }
