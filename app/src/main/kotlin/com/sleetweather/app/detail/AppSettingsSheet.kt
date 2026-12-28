@@ -481,7 +481,7 @@ private fun LegalRow(title: String, action: String?, onClick: () -> Unit, icon: 
 }
 
 /** Served by GitHub Pages from docs/privacy/index.html. */
-internal const val PRIVACY_URL = "https://killlilwinters.github.io/spark-weather/privacy/"
+internal const val PRIVACY_URL = "https://killlilwinters.github.io/sleet-weather/privacy/"
 
 /** The switch for the location, and below it what only Android's settings can turn on. */
 @Composable

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/killlilwinters/spark-weather/releases"><img src="https://img.shields.io/badge/Android-13%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 13+" /></a>
+  <a href="https://github.com/killlilwinters/sleet-weather/releases"><img src="https://img.shields.io/badge/Android-13%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 13+" /></a>
   <img src="https://img.shields.io/badge/Kotlin-Compose%20%2B%20AGSL-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin, Jetpack Compose, and AGSL" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-5B8DEF?style=flat-square" alt="MIT License" /></a>
 </p>
@@ -181,7 +181,7 @@ Sleet Weather follows Android's **Remove animations** setting (replacing morphs,
 
 ### Download APK
 
-Prebuilt APKs for **Android 13 (API 33) or newer** are published on the [GitHub Releases](https://github.com/killlilwinters/spark-weather/releases) page.
+Prebuilt APKs for **Android 13 (API 33) or newer** are published on the [GitHub Releases](https://github.com/killlilwinters/sleet-weather/releases) page.
 
 Up to version 1.5.1 the app was called **Spark Weather**. Sleet has a new app ID, so Android installs it as a separate app beside Spark and does not carry over cities or settings.
 
@@ -190,8 +190,8 @@ Up to version 1.5.1 the app was called **Spark Weather**. Sleet has a new app ID
 Requires **JDK 21** and the **Android SDK** (`compileSdk` 37.1, `minSdk` 33).
 
 ```bash
-git clone https://github.com/killlilwinters/spark-weather.git
-cd spark-weather
+git clone https://github.com/killlilwinters/sleet-weather.git
+cd sleet-weather
 
 # Build a debug APK and run unit tests
 ./gradlew --parallel :app:assembleDebug testDebugUnitTest
@@ -208,7 +208,7 @@ adb shell cmd package compile -m speed -f com.sleetweather.app
 
 ### Privacy
 
-Sleet Weather has **no accounts, no analytics, no ads, and no API keys**. The full [Privacy Policy](https://killlilwinters.github.io/spark-weather/privacy/) is linked in the app's Settings too, next to **Licenses & Credits**.
+Sleet Weather has **no accounts, no analytics, no ads, and no API keys**. The full [Privacy Policy](https://killlilwinters.github.io/sleet-weather/privacy/) is linked in the app's Settings too, next to **Licenses & Credits**.
 
 - **Location:** Optional coarse location (`ACCESS_COARSE_LOCATION`) is asked for at the first start and used only for **My Location**. You can refuse it, or turn it off later in Settings. City names come from Android's geocoder, which on most phones sends the coordinates to a network service, usually Google's.
 - **Open-Meteo:** Requests send only the coordinates of your saved cities (and map lattice points when you open the map) to `api.open-meteo.com`, `air-quality-api.open-meteo.com`, `marine-api.open-meteo.com` (to check for nearby wave forecasts), and `archive-api.open-meteo.com` (when viewing climate Averages), plus search text to `geocoding-api.open-meteo.com` when searching for a city. Forecasts, detail data, climate history, and map grids are cached locally to keep traffic low. Wave forecasts are asked for again after three hours at the earliest, and after a day where there is no sea nearby.
