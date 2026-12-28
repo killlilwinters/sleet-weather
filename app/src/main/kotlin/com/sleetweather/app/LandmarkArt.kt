@@ -231,7 +231,31 @@ internal enum class Landmark(val latitude: Double, val longitude: Double, val ra
     MUAN(34.99, 126.479, 9),
     YONGIN(37.241, 127.178, 6),
     GOYANG(37.656, 126.835, 4),
-    HWASEONG(37.207, 126.817, 6);
+    HWASEONG(37.207, 126.817, 6),
+    CALGARY(51.05, -114.085, 13),
+    CHARLOTTETOWN(46.235, -63.126, 5),
+    EDMONTON(53.55, -113.469, 12),
+    FREDERICTON(45.945, -66.666, 6),
+    HALIFAX(44.643, -63.577, 8),
+    HAMILTON(43.25, -79.85, 10),
+    IQALUIT(63.747, -68.517, 4),
+    KITCHENER(43.425, -80.511, 6),
+    LONDON_ONTARIO(42.983, -81.233, 9),
+    MONTREAL(45.509, -73.588, 12),
+    OSHAWA(43.9, -78.85, 6),
+    OTTAWA(45.411, -75.698, 7),
+    QUEBEC_CITY(46.812, -71.215, 6),
+    REGINA(50.45, -104.618, 8),
+    SASKATOON(52.132, -106.669, 8),
+    ST_CATHARINES(43.171, -79.243, 7),
+    ST_JOHNS(47.565, -52.709, 7),
+    TORONTO(43.653, -79.384, 16),
+    VANCOUVER(49.25, -123.119, 11),
+    VICTORIA(48.436, -123.352, 6),
+    WHITEHORSE(60.716, -135.054, 5),
+    WINDSOR(42.3, -83.017, 7),
+    WINNIPEG(49.884, -97.147, 10),
+    YELLOWKNIFE(62.454, -114.372, 5);
 
     companion object {
         // A saved city's coordinates mark its centre, not an arbitrary GPS fix in its suburbs.
@@ -546,4 +570,28 @@ internal val Landmark.rows: List<String> get() = when (this) {
     Landmark.YONGIN -> YonginArt.rows
     Landmark.GOYANG -> GoyangArt.rows
     Landmark.HWASEONG -> HwaseongArt.rows
+    Landmark.CALGARY -> CalgaryArt.rows
+    Landmark.CHARLOTTETOWN -> CharlottetownArt.rows
+    Landmark.EDMONTON -> EdmontonArt.rows
+    Landmark.FREDERICTON -> FrederictonArt.rows
+    Landmark.HALIFAX -> HalifaxArt.rows
+    Landmark.HAMILTON -> HamiltonArt.rows
+    Landmark.IQALUIT -> IqaluitArt.rows
+    Landmark.KITCHENER -> KitchenerArt.rows
+    Landmark.LONDON_ONTARIO -> LondonOntarioArt.rows
+    Landmark.MONTREAL -> MontrealArt.rows
+    Landmark.OSHAWA -> OshawaArt.rows
+    Landmark.OTTAWA -> OttawaArt.rows
+    Landmark.QUEBEC_CITY -> QuebecCityArt.rows
+    Landmark.REGINA -> ReginaArt.rows
+    Landmark.SASKATOON -> SaskatoonArt.rows
+    Landmark.ST_CATHARINES -> StCatharinesArt.rows
+    Landmark.ST_JOHNS -> StJohnsArt.rows
+    Landmark.TORONTO -> TorontoArt.rows
+    Landmark.VANCOUVER -> VancouverArt.rows
+    Landmark.VICTORIA -> VictoriaArt.rows
+    Landmark.WHITEHORSE -> WhitehorseArt.rows
+    Landmark.WINDSOR -> WindsorArt.rows
+    Landmark.WINNIPEG -> WinnipegArt.rows
+    Landmark.YELLOWKNIFE -> YellowknifeArt.rows
 }

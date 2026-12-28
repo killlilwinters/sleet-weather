@@ -47,7 +47,12 @@ internal data class CitySkyline(val landmark: Landmark?, val seed: Int = 0) {
         Landmark.BOA_VISTA, Landmark.ARACAJU, Landmark.BUSAN,
         Landmark.SUWON, Landmark.CHUNCHEON, Landmark.CHEONGJU,
         Landmark.CHANGWON, Landmark.JEJU_CITY, Landmark.MUAN,
-        Landmark.YONGIN, Landmark.HWASEONG -> true
+        Landmark.YONGIN, Landmark.HWASEONG,
+        Landmark.CALGARY, Landmark.EDMONTON, Landmark.FREDERICTON,
+        Landmark.HAMILTON, Landmark.LONDON_ONTARIO, Landmark.MONTREAL,
+        Landmark.OSHAWA, Landmark.QUEBEC_CITY, Landmark.SASKATOON,
+        Landmark.ST_CATHARINES, Landmark.VICTORIA, Landmark.WINNIPEG,
+        Landmark.YELLOWKNIFE -> true
         null -> seed and 2 != 0
         else -> false
     }
@@ -72,7 +77,11 @@ internal data class CitySkyline(val landmark: Landmark?, val seed: Int = 0) {
         Landmark.SHENZHEN, Landmark.NANJING, Landmark.WUHAN,
         Landmark.HONG_KONG, Landmark.MACAO, Landmark.SAO_PAULO,
         Landmark.BUSAN, Landmark.DAEGU, Landmark.ULSAN,
-        Landmark.CHANGWON, Landmark.MUAN, Landmark.GOYANG -> true
+        Landmark.CHANGWON, Landmark.MUAN, Landmark.GOYANG,
+        Landmark.CALGARY, Landmark.EDMONTON, Landmark.HALIFAX,
+        Landmark.HAMILTON, Landmark.KITCHENER, Landmark.LONDON_ONTARIO,
+        Landmark.MONTREAL, Landmark.SASKATOON, Landmark.TORONTO,
+        Landmark.VANCOUVER, Landmark.WINNIPEG -> true
         null -> seed and 1 == 0
         else -> false
     }

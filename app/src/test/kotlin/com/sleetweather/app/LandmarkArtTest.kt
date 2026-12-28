@@ -53,12 +53,35 @@ class LandmarkArtTest {
         for (place in Landmark.entries) for (other in Landmark.entries.take(place.ordinal)) {
             val scale = cos(Math.toRadians((place.latitude + other.latitude) / 2))
             val km = hypot(place.latitude - other.latitude, (place.longitude - other.longitude) * scale) * 111.2
-            assertTrue("$place and $other", km > maxOf(place.radiusKm, other.radiusKm))
+            // Detroit and Windsor face each other across the river. Each centre is inside
+            // the other's GPS area, but their 2 km neighbourhoods must still be distinct.
+            if (place == Landmark.WINDSOR && other == Landmark.DETROIT) {
+                assertTrue(km > 4.0 && km < minOf(place.radiusKm, other.radiusKm))
+            } else {
+                assertTrue("$place and $other", km > maxOf(place.radiusKm, other.radiusKm))
+            }
         }
         // Between two areas that overlap the nearer city wins
         assertEquals(Landmark.KAWASAKI, Landmark.near(35.55, 139.70, true))
         assertEquals(Landmark.TOKYO_TOWER, Landmark.near(35.62, 139.72, true))
         assertEquals(Landmark.OSAKA_CASTLE, Landmark.near(34.65, 135.50, true))
+    }
+
+    @Test
+    fun ontarioCitiesKeepTheirOwnSkylines() {
+        for (gps in listOf(false, true)) {
+            assertEquals(Landmark.TORONTO, Landmark.near(43.653, -79.383, gps))
+            assertEquals(Landmark.HAMILTON, Landmark.near(43.256, -79.871, gps))
+            assertEquals(Landmark.OSHAWA, Landmark.near(43.897, -78.865, gps))
+            assertEquals(Landmark.KITCHENER, Landmark.near(43.451, -80.493, gps))
+            assertEquals(Landmark.ST_CATHARINES, Landmark.near(43.159, -79.247, gps))
+            assertNull(Landmark.near(43.450, -79.683, gps)) // Oakville
+            assertEquals(Landmark.LONDON_ONTARIO, Landmark.near(42.984, -81.249, gps))
+            assertEquals(Landmark.ELIZABETH_TOWER, Landmark.near(51.507, -0.128, gps))
+            // Both points are in range of both cities, even for a saved place.
+            assertEquals(Landmark.WINDSOR, Landmark.near(42.310, -83.025, gps))
+            assertEquals(Landmark.DETROIT, Landmark.near(42.325, -83.040, gps))
+        }
     }
 
     @Test

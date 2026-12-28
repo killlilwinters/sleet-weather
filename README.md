@@ -72,6 +72,7 @@ Swipe across your saved cities and the sky transforms in stages with your finger
 - **China** — Beijing, Changchun, Chengdu, Chongqing, Dalian, Guangzhou, Hangzhou, Harbin, Hong Kong, Jinan, Macao, Nanjing, Ningbo, Qingdao, Shanghai, Shenyang, Shenzhen, Tianjin, Wuhan, Xiamen, Xi’an.
 - **Brazil** — Aracaju, Belo Horizonte, Belém, Boa Vista, Brasília, Campo Grande, Cuiabá, Curitiba, Florianópolis, Fortaleza, Goiânia, João Pessoa, Macapá, Maceió, Manaus, Natal, Palmas, Porto Alegre, Porto Velho, Recife, Rio Branco, Rio de Janeiro, Salvador, São Luís, São Paulo, Teresina, Vitória.
 - **South Korea** — Andong, Busan, Changwon, Cheongju, Chuncheon, Daegu, Daejeon, Goyang, Gwangju, Hongseong, Hwaseong, Incheon, Jeju City, Jeonju, Muan, Sejong, Seoul, Suwon, Ulsan, Yongin.
+- **Canada** — Calgary, Charlottetown, Edmonton, Fredericton, Halifax, Hamilton, Iqaluit, Kitchener, London (Ontario), Montréal, Oshawa, Ottawa, Québec City, Regina, Saskatoon, St. Catharines, St. John’s, Toronto, Vancouver, Victoria, Whitehorse, Windsor, Winnipeg, Yellowknife.
 - **Other cities** — Reykjavík, Varna.
 
 City center coordinates adapted from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
