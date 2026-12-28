@@ -3,6 +3,7 @@ package com.sleetweather.core.data
 import android.content.Context
 import android.util.Log
 import com.sleetweather.core.model.DefaultLocations
+import com.sleetweather.core.model.GeocodingResult
 import com.sleetweather.core.model.LocationList
 import com.sleetweather.core.model.SavedLocation
 import com.sleetweather.core.model.WaveForecast
@@ -31,6 +32,9 @@ class WeatherRepository(
     private val app = context.applicationContext
     private val assets = app.assets
     private val listWrites = Mutex()
+    private val citySearch = OkHttpText().let { http ->
+        CitySearch(http, extra = BackoffHttpText(http, clock = System::currentTimeMillis))
+    }
     private val airportIndex by lazy {
         assets.open("airports.tsv").bufferedReader().useLines { AirportIndex(it) }
     }
@@ -163,33 +167,42 @@ class WeatherRepository(
     }
 
     /**
-     * Airports straight from the bundled list, then the same merged with Open-Meteo's cities.
-     * Without a network the airports remain and the result says cities are unavailable.
+     * Airports straight from the bundled list, then the same merged with Open-Meteo's cities. Where
+     * those hold no city of note, a third answer follows with what other languages find (see
+     * [CitySearch]). Without a network the airports remain and the result says cities are unavailable.
      */
     fun search(query: String): Flow<SearchResults> = flow {
         val airports = airportIndex.search(query)
         emit(SearchResults(AirportIndex.merge(query, emptyList(), airports), isLoading = true))
         delay(SEARCH_DEBOUNCE_MS)
-        val cities = try {
-            client.searchLocations(query)
+        val language = ShownLanguage.ofPlaceNames
+        val first = try {
+            citySearch.first(query, language)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "City search failed: ${e.message}")
             null
         }
-        emit(
-            SearchResults(
-                items = AirportIndex.merge(query, cities.orEmpty(), airports),
-                isLoading = false,
-                citiesUnavailable = cities == null
-            )
+        fun answer(cities: List<GeocodingResult>, isLoading: Boolean) = SearchResults(
+            items = AirportIndex.merge(query, cities, airports),
+            isLoading = isLoading,
+            citiesUnavailable = first == null
         )
+        var cities = first.orEmpty().map { it.result }
+        if (first != null && citySearch.isWorthWidening(query, language, first)) {
+            emit(answer(cities, isLoading = true))
+            // Whoever is still typing does not get as far as the extra requests
+            delay(WIDEN_PAUSE_MS)
+            cities = citySearch.widen(query, language, first)
+        }
+        emit(answer(cities, isLoading = false))
     }.flowOn(Dispatchers.Default)
 
     companion object {
         private const val TAG = "SleetData"
         private const val SEARCH_DEBOUNCE_MS = 200L
+        private const val WIDEN_PAUSE_MS = 300L
     }
 }
 

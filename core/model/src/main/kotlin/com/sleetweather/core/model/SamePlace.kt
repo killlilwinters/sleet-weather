@@ -47,7 +47,10 @@ object SamePlace {
 
     /** The name of [place] however it is spelled, and null if it has none. The same for every place that is one by name. */
     fun nameKey(place: SavedLocation): String? =
-        if (place.name == DefaultLocations.UNNAMED) null else plain(place.name).takeIf { it.isNotEmpty() }
+        if (place.name == DefaultLocations.UNNAMED) null else nameKey(place.name)
+
+    /** The same for a bare [name]. */
+    fun nameKey(name: String): String? = plain(name).takeIf { it.isNotEmpty() }
 
     /** How far from its middle one can be and still be in a city. Null: saved before Sleet kept the figure. */
     internal fun reachKm(population: Int?): Double {
