@@ -192,6 +192,25 @@ class CardWeatherBounds(
 ) {
     /** True while a hand carries the card over the others, and hides what lies on them. */
     var isCarried = false
+
+    /**
+     * How far a pinned header reaches below the card's own top edge, px; negative while it ends above
+     * it. [rectInRoot] begins below the header, so this alone tells a cut card from a whole one.
+     */
+    var headerBelowTopPx = Float.NEGATIVE_INFINITY
+        private set
+
+    /**
+     * The card has its [corner] here in the root now. Rain lands on what [pin] leaves of it below a
+     * pinned header. True if that is another place than before.
+     */
+    internal fun moveTo(corner: Offset, size: Size, pin: CardPinState): Boolean {
+        headerBelowTopPx = pin.lineBelowTop
+        val rect = Rect(corner.x, corner.y + pin.cut, corner.x + size.width, corner.y + size.height)
+        if (rect == rectInRoot) return false
+        rectInRoot = rect
+        return true
+    }
 }
 
 /**
@@ -1092,14 +1111,8 @@ fun PixelLiquidGlassCard(
 
     /** The rain and the sky behind the card learn where it is. */
     fun settle(corner: Offset, size: Size, isOnScreen: Boolean) {
-        // Rain lands on what is left of the card below a pinned header
-        val cut = if (pinLine == null) 0f else CardPinMath.cut(corner.y, size.height, pinLine.linePx)
         originInRoot = if (isOnScreen) corner else Offset.Unspecified
-        val rect = Rect(corner.x, corner.y + cut, corner.x + size.width, corner.y + size.height)
-        if (rect != weatherBounds.rectInRoot) {
-            weatherBounds.rectInRoot = rect
-            weatherRegistry?.hasMoved()
-        }
+        if (weatherBounds.moveTo(corner, size, pin)) weatherRegistry?.hasMoved()
     }
     if (frame != null) {
         DisposableEffect(frame, pin, weatherRegistry) {

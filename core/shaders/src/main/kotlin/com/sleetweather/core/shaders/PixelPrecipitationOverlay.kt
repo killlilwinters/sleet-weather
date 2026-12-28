@@ -1105,9 +1105,10 @@ internal class CardPhysics(val bounds: CardWeatherBounds, private val seed: Int)
         binsForPx = px
     }
 
+    /** As much of it as is seen: none of what the header hides stops a flake above the card. */
     fun snowHeightAt(x: Float): Float {
         if (snow.isEmpty()) return 0f
-        return snow[((x - left) / binWidth).toInt().coerceIn(0, snow.size - 1)]
+        return min(snow[((x - left) / binWidth).toInt().coerceIn(0, snow.size - 1)], max(-bounds.headerBelowTopPx, 0f))
     }
 
     fun depositSnow(x: Float, amount: Float) {
@@ -1178,9 +1179,15 @@ internal class CardPhysics(val bounds: CardWeatherBounds, private val seed: Int)
         return hasSnow
     }
 
-    /** Not where [carried], a card in somebody's hand, is held over it. */
+    /**
+     * Not where [carried], a card in somebody's hand, is held over it, and nothing of it above the line
+     * at which a pinned header cuts the card: it goes under the header with the edge that it lies on.
+     */
     fun drawSnow(out: PixelQuadBatch, px: Float, carried: CardPhysics? = null) {
-        if (!hasSnow || top + radius < 0f) return
+        // The snow lies on the first row of the card's cells. Once that is cut, all of it is hidden
+        val header = bounds.headerBelowTopPx
+        if (!hasSnow || top + radius < 0f || header >= px) return
+        val edge = top - max(header, 0f)
         val n = snow.size
         var runStart = 0
         var runCells = 0
@@ -1197,13 +1204,15 @@ internal class CardPhysics(val bounds: CardWeatherBounds, private val seed: Int)
                     val l = left + runStart * binWidth
                     val r = left + i * binWidth
                     // The rim overlaps the card's own top specular row so the cap sits ON the glass.
-                    val bottom = top + (runBase + 1) * px
+                    val bottom = edge + (runBase + 1) * px
                     val crestTop = bottom - (runCells + 1) * px
                     val crestBottom = crestTop + (if (runCells >= 6) 2f else 1f) * px
                     val rimTop = bottom - px
-                    out.quad(l, crestTop, r, crestBottom, argb(SNOW_CREST_RGB, 1f))
-                    out.quad(l, crestBottom, r, rimTop, argb(SNOW_BODY_RGB, 1f))
-                    out.quad(l, rimTop, r, bottom, argb(SNOW_RIM_RGB, 0.94f))
+                    // Lower at the rounded corners, as the cut edge is too: the cap goes under evenly
+                    val line = edge + header + runBase * px
+                    out.quad(l, max(crestTop, line), r, crestBottom, argb(SNOW_CREST_RGB, 1f))
+                    out.quad(l, max(crestBottom, line), r, rimTop, argb(SNOW_BODY_RGB, 1f))
+                    out.quad(l, max(rimTop, line), r, bottom, argb(SNOW_RIM_RGB, 0.94f))
                 }
                 runStart = i
                 runCells = cells
