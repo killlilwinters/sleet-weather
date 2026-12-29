@@ -1049,8 +1049,8 @@
     <string name="widget_setup_app_pixels">Пікселі як у застосунку</string>
     <string name="widget_setup_app_pixels_note">Розмір пікселів з налаштувань застосунку</string>
     <string name="widget_setup_animated">Анімація</string>
-    <string name="widget_setup_animated_note">Вимкніть, щоб берегти заряд: залишиться нерухома картинка. Віджет стоїть і тоді, коли заощаджується заряд або вимкнено анімації Android.</string>
-    <string name="widget_setup_animated_paused">Зараз віджет стоїть: заощаджується заряд або вимкнено анімації Android.</string>
+    <string name="widget_setup_animated_note">Вимкніть, щоб заощадити заряд: залишиться нерухома картинка. Віджет також не рухається в режимі енергозбереження та коли анімації Android вимкнено.</string>
+    <string name="widget_setup_animated_paused">Зараз віджет не рухається: увімкнено енергозбереження або вимкнено анімації Android.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Обробка…</string>
     <string name="widget_choose_city">Торкніться, щоб обрати місто</string>
