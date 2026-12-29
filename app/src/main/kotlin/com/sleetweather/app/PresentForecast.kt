@@ -60,6 +60,15 @@ internal class PresentSnapshots(
     /** A city is at [place] now: the waves of a coast it has left are not shown until new ones arrive. */
     fun moveTo(place: SavedLocation) = change(place.id) { it.withWavesOf(place) }
 
+    /** Same place, now with a name: updates the shown place without losing its forecast. */
+    fun rename(place: SavedLocation) {
+        val old = stored[place.id] ?: return
+        val updated = place.copy(timezoneId = old.location.timezoneId)
+        if (old.location == updated) return
+        stored[place.id] = old.copy(location = updated)
+        present[place.id]?.let { present[place.id] = it.copy(location = updated) }
+    }
+
     private fun change(id: String, change: (WeatherSnapshot) -> WeatherSnapshot) {
         val old = stored[id] ?: return
         val new = change(old)

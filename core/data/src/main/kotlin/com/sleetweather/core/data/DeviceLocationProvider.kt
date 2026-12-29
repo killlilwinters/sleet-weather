@@ -8,6 +8,7 @@ import android.location.Address
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
+import android.location.LocationRequest
 import android.os.CancellationSignal
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
@@ -18,7 +19,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.ZoneId
-import java.util.Locale
 import kotlin.coroutines.resume
 
 /** Without a network Android cannot name a place. As long as it is the same one as [known], its name still holds. */
@@ -28,6 +28,13 @@ internal fun SavedLocation.orNamedAs(known: SavedLocation): SavedLocation =
     } else {
         this
     }
+
+/** A resolved phone position, with whether it counts as fresh and when Android measured it. */
+data class LocatedPlace(
+    val location: SavedLocation,
+    val isFresh: Boolean,
+    val elapsedRealtimeNanos: Long
+)
 
 class DeviceLocationProvider(context: Context) {
     private val appContext = context.applicationContext
@@ -49,79 +56,52 @@ class DeviceLocationProvider(context: Context) {
         appContext.getSystemService(LocationManager::class.java)?.isLocationEnabled == true
 
     /**
-     * Indoors Android can take long to find the place anew. While there is [nothingYet] on screen, one that
-     * it has found lately will do, else it gets the time it needs.
+     * Asks Android's providers concurrently (see [resolveFix]): FUSED and NETWORK first, with GPS
+     * joining if neither answers soon. On Android 13+ all providers accept ACCESS_COARSE_LOCATION
+     * and Android coarsens the fix. Refuses stale cached positions rather than passing an old city
+     * off as the present one.
      */
     @SuppressLint("MissingPermission")
-    suspend fun fetchCurrentLocation(nothingYet: Boolean): SavedLocation? {
+    suspend fun fetchCurrentLocation(
+        nothingYet: Boolean,
+        allowRecentCache: Boolean = true,
+        lastFixNanos: Long = 0L
+    ): LocatedPlace? {
         if (!hasLocationPermission()) return null
         val manager = appContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             ?: return null
+        if (!manager.isLocationEnabled) return null
 
-        val recent = if (nothingYet) lastKnownFallback(manager)?.takeIf(::isRecent) else null
-        val loc = recent ?: withTimeoutOrNull(if (nothingYet) LOCATE_MS else RELOCATE_MS) {
-            requestFromProvider(manager, LocationManager.FUSED_PROVIDER)
-                ?: requestFromProvider(manager, LocationManager.NETWORK_PROVIDER)
-        } ?: lastKnownFallback(manager) ?: return null
+        val resolved = resolveFix(
+            source = AndroidLocationSource(appContext, manager),
+            nothingYet = nothingYet,
+            allowRecentCache = allowRecentCache,
+            lastFixNanos = lastFixNanos
+        ) ?: return null
 
-        val address = withTimeoutOrNull(2500L) { reverseGeocode(loc.latitude, loc.longitude) }
+        val loc = resolved.fix
+        val address = withTimeoutOrNull(GEOCODE_TIMEOUT_MS) { reverseGeocode(loc.latitude, loc.longitude) }
         val city = address?.locality
             ?: address?.subAdminArea
             ?: address?.adminArea
             ?: DefaultLocations.UNNAMED
 
-        return SavedLocation(
-            id = DefaultLocations.MY_LOCATION_ID,
-            name = city,
-            admin1 = address?.adminArea.orEmpty(),
-            country = address?.countryName.orEmpty(),
-            latitude = loc.latitude,
-            longitude = loc.longitude,
-            timezoneId = ZoneId.systemDefault().id,
-            isCurrentLocation = true,
-            sortOrder = 0
+        return LocatedPlace(
+            location = SavedLocation(
+                id = DefaultLocations.MY_LOCATION_ID,
+                name = city,
+                admin1 = address?.adminArea.orEmpty(),
+                country = address?.countryName.orEmpty(),
+                latitude = loc.latitude,
+                longitude = loc.longitude,
+                timezoneId = ZoneId.systemDefault().id,
+                isCurrentLocation = true,
+                sortOrder = 0
+            ),
+            isFresh = resolved.isFresh,
+            elapsedRealtimeNanos = loc.elapsedRealtimeNanos
         )
     }
-
-    @SuppressLint("MissingPermission")
-    private suspend fun requestFromProvider(
-        manager: LocationManager,
-        provider: String
-    ): Location? = suspendCancellableCoroutine { cont ->
-        val enabled = runCatching { manager.isProviderEnabled(provider) }.getOrDefault(false)
-        if (!enabled) {
-            if (cont.isActive) cont.resume(null)
-            return@suspendCancellableCoroutine
-        }
-        val signal = CancellationSignal()
-        cont.invokeOnCancellation { signal.cancel() }
-        runCatching {
-            manager.getCurrentLocation(
-                provider,
-                signal,
-                appContext.mainExecutor
-            ) { location ->
-                if (cont.isActive) cont.resume(location)
-            }
-        }.onFailure {
-            if (cont.isActive) cont.resume(null)
-        }
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun lastKnownFallback(manager: LocationManager): Location? {
-        val providers = listOf(
-            LocationManager.FUSED_PROVIDER,
-            LocationManager.NETWORK_PROVIDER,
-            LocationManager.PASSIVE_PROVIDER
-        )
-        return providers.firstNotNullOfOrNull { provider ->
-            runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
-        }
-    }
-
-    private fun isRecent(location: Location): Boolean =
-        SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos < RECENT_NS
 
     private suspend fun reverseGeocode(lat: Double, lon: Double): Address? =
         withContext(Dispatchers.IO) {
@@ -145,10 +125,62 @@ class DeviceLocationProvider(context: Context) {
         }
 
     private companion object {
-        const val RELOCATE_MS = 3_500L
-        const val LOCATE_MS = 12_000L
-
-        /** Half an hour: hardly time to get to another city. */
-        const val RECENT_NS = 30 * 60_000_000_000L
+        const val GEOCODE_TIMEOUT_MS = 2_500L
     }
+}
+
+private class AndroidLocationSource(
+    private val appContext: Context,
+    private val manager: LocationManager
+) : LocationSource {
+    override val primaryProviders = listOf(
+        LocationManager.FUSED_PROVIDER,
+        LocationManager.NETWORK_PROVIDER
+    )
+
+    // Android 13–17 allows ACCESS_COARSE_LOCATION on GPS_PROVIDER and coarsens the fix in system_server.
+    override val fallbackProviders = listOf(LocationManager.GPS_PROVIDER)
+
+    override val cachedProviders = listOf(
+        LocationManager.FUSED_PROVIDER,
+        LocationManager.NETWORK_PROVIDER,
+        LocationManager.GPS_PROVIDER,
+        LocationManager.PASSIVE_PROVIDER
+    )
+
+    @SuppressLint("MissingPermission")
+    override suspend fun requestCurrent(provider: String, timeoutMs: Long): LocationFix? =
+        suspendCancellableCoroutine { cont ->
+            val enabled = runCatching { manager.isProviderEnabled(provider) }.getOrDefault(false)
+            if (!enabled) {
+                if (cont.isActive) cont.resume(null)
+                return@suspendCancellableCoroutine
+            }
+            val signal = CancellationSignal()
+            cont.invokeOnCancellation { signal.cancel() }
+            val request = LocationRequest.Builder(0L)
+                .setQuality(LocationRequest.QUALITY_LOW_POWER)
+                .setDurationMillis(timeoutMs)
+                .build()
+            runCatching {
+                manager.getCurrentLocation(
+                    provider,
+                    request,
+                    signal,
+                    appContext.mainExecutor
+                ) { location ->
+                    if (cont.isActive) cont.resume(location?.toFix())
+                }
+            }.onFailure {
+                if (cont.isActive) cont.resume(null)
+            }
+        }
+
+    @SuppressLint("MissingPermission")
+    override fun lastKnown(provider: String): LocationFix? =
+        runCatching { manager.getLastKnownLocation(provider)?.toFix() }.getOrNull()
+
+    override fun elapsedRealtimeNanos(): Long = SystemClock.elapsedRealtimeNanos()
+
+    private fun Location.toFix(): LocationFix = LocationFix(latitude, longitude, elapsedRealtimeNanos)
 }

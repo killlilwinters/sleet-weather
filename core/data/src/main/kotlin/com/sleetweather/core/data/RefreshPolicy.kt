@@ -2,10 +2,10 @@ package com.sleetweather.core.data
 
 import com.sleetweather.core.model.SavedLocation
 import com.sleetweather.core.model.WeatherSnapshot
+import com.sleetweather.core.model.distanceMeters
 import java.io.IOException
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import kotlin.math.abs
 import kotlin.math.max
 
 /** Open-Meteo's current values change every 15 minutes: asking sooner brings nothing new. */
@@ -22,12 +22,12 @@ private const val DAY_MS = 24 * HOUR_MS
 /** Open-Meteo starts counting anew up to a minute after the full hour or day, each client at its own second. */
 private const val RESET_MARGIN_MS = 61_000L
 
-/** About 5 km: nearer than that it is the same forecast. */
-private const val SAME_PLACE_DEG = 0.05
+/** 5 km: nearer than that it is the same forecast, and well above Android's ~2 km approximate blur. */
+internal const val SAME_PLACE_METERS = 5_000.0
 
 /** Whether these two are far enough apart for the weather of one not to be the other's. */
 fun SavedLocation.isAwayFrom(other: SavedLocation): Boolean =
-    abs(latitude - other.latitude) > SAME_PLACE_DEG || abs(longitude - other.longitude) > SAME_PLACE_DEG
+    distanceMeters(latitude, longitude, other.latitude, other.longitude) > SAME_PLACE_METERS
 
 /**
  * How long until [place]'s forecast should be asked for although nobody asked; 0 is now.

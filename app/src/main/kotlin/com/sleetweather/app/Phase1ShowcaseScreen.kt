@@ -105,11 +105,11 @@ import com.sleetweather.app.map.WeatherMapHost
 import com.sleetweather.app.map.pinSpaces
 import com.sleetweather.app.map.rememberMapMorph
 import com.sleetweather.app.widget.WidgetSync
+import com.sleetweather.core.data.LocateTrigger
 import com.sleetweather.core.data.PreferencesRepository
 import com.sleetweather.core.data.REFRESH_AGE_MS
 import com.sleetweather.core.data.RefreshGate
 import com.sleetweather.core.data.WeatherRepository
-import com.sleetweather.core.data.isAwayFrom
 import com.sleetweather.core.data.isFor
 import com.sleetweather.core.data.withWavesOf
 import com.sleetweather.core.designsystem.PixelTheme
@@ -168,9 +168,11 @@ import com.sleetweather.core.shaders.PinnedCardColumn
 import com.sleetweather.core.shaders.PixelLiquidGlassCard
 import com.sleetweather.core.shaders.FreezableGlassCircleButton
 import com.sleetweather.core.shaders.PixelLiquidGlassSegmentedPill
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -273,6 +275,8 @@ internal fun Phase1ShowcaseScreen(
     var refreshing by remember { mutableIntStateOf(0) }
     val isRefreshing = refreshing > 0
     val gate = RefreshGate.ofThisRun
+    val locationRunner = rememberForegroundLocationRunner(repository)
+    val refreshWakes = remember { Channel<LocateTrigger>(Channel.CONFLATED) }
     val statusNotes = remember {
         mutableStateMapOf<String, String>().apply {
             snapshotsById.values.filter { it.isLive }.forEach {
@@ -312,29 +316,6 @@ internal fun Phase1ShowcaseScreen(
         if (page >= 0 && page != pagerState.currentPage) pagerState.requestScrollToPage(page)
     }
 
-    /** Where "My Location" is now. Asks Android only, never Open-Meteo. */
-    suspend fun locate(location: SavedLocation): SavedLocation {
-        if (locationControl.access != LocationAccess.ON) return location
-        val found = repository.refreshCurrentGpsLocation(known = location, cities = allLocations) ?: return location
-        // Turned off meanwhile
-        if (allLocations.none { it.id == location.id }) return location
-        if (found.id != location.id) return found
-        val isMoved = found.isAwayFrom(location)
-        if (isMoved) {
-            gate.moved(found.id)
-            repository.wavesMoved(found.id)
-        }
-        // Waves reach less far than the weather
-        val isOtherCoast = forecasts.fetched(found.id)?.waves?.isFor(found) == false
-        // A step within the same place is not worth composing the screen again for
-        if (isMoved || isOtherCoast || found.name != location.name || !location.isLocated) {
-            pagerState.awaitRest()
-            replaceLocations(allLocations.map { if (it.id == found.id) found else it })
-            if (location.isLocated) forecasts.moveTo(found) else forecasts[found.id] = repository.clearSky(found)
-        }
-        return found
-    }
-
     /** Where a city is by now: "My Location" may have moved while a request was out. */
     fun placeOf(id: String, asked: SavedLocation) = allLocations.firstOrNull { it.id == id } ?: asked
 
@@ -353,19 +334,30 @@ internal fun Phase1ShowcaseScreen(
         if (waves.isFor(placeOf(place.id, place))) forecasts.addWaves(place.id, waves)
     }
 
+    /** Sends one forecast request on [scope] so an already-sent call finishes even if the app is left. */
+    suspend fun fetchSnapshot(place: SavedLocation, isStored: Boolean): Result<WeatherSnapshot> =
+        scope.async {
+            gate.started(place.id)
+            refreshing++
+            try {
+                repository.refresh(place, isStored)
+                    .onSuccess { gate.succeeded(place.id) }
+                    .onFailure { gate.failed(place.id, it, System.currentTimeMillis()) }
+            } finally {
+                gate.ended(place.id)
+                refreshing--
+            }
+        }.await()
+
     /** [isAsked] when it is the user's own wish, see [RefreshGate]. */
     suspend fun fetch(place: SavedLocation, isAsked: Boolean) {
         if (!place.isLocated) return
-        gate.started(place.id)
-        refreshing++
-        try {
+        scope.async {
             val isStored = isInList(place.id)
-            val result = repository.refresh(place, isStored)
-            result.onSuccess { gate.succeeded(place.id) }
-                .onFailure { gate.failed(place.id, it, System.currentTimeMillis()) }
+            val result = fetchSnapshot(place, isStored)
             awaitRest()
             // The location was turned off meanwhile
-            if (place.isCurrentLocation && allLocations.none { it.id == place.id && it.isLocated }) return
+            if (place.isCurrentLocation && allLocations.none { it.id == place.id && it.isLocated }) return@async
             result.onSuccess { liveSnap ->
                 // Added while its weather was on the way
                 if (!isStored && isInList(place.id)) scope.launch { repository.keep(liveSnap) }
@@ -388,63 +380,110 @@ internal fun Phase1ShowcaseScreen(
                     context.getString(R.string.no_weather_data)
                 }
             }
-        } finally {
-            gate.ended(place.id)
-            refreshing--
-        }
-    }
-
-    suspend fun refreshLocation(location: SavedLocation, checkGpsIfPermitted: Boolean = false) {
-        fetch(if (checkGpsIfPermitted && location.isCurrentLocation) locate(location) else location, isAsked = true)
-    }
-
-    /** The visible city first, then the others side by side. Nobody waits for a place that has yet to be found. */
-    suspend fun visibleFirst(refresh: suspend (SavedLocation) -> Unit) {
-        val cities = savedLocations
-        val others = allLocations - cities.toSet()
-        val visible = cities.getOrNull(pagerState.currentPage.coerceIn(0, cities.lastIndex.coerceAtLeast(0)))
-        val first = visible?.takeIf { it.isLocated }
-        if (first != null) refresh(first)
-        coroutineScope {
-            cities.filter { it.id != first?.id }.forEach { launch { refresh(it) } }
-        }
-        // The phone has left them meanwhile, so they have their own cards again
-        others.filter { it in savedLocations }.forEach { refresh(it) }
-    }
-
-    /** What the user asks for always goes out, however young the forecasts and whatever failed. */
-    suspend fun refreshAllLocations(checkGps: Boolean) {
-        visibleFirst { refreshLocation(it, checkGpsIfPermitted = checkGps) }
+        }.await()
     }
 
     fun millisUntilRefresh(city: SavedLocation): Long =
         gate.millisUntilRefresh(city, forecasts.fetched(city.id), System.currentTimeMillis())
 
-    /** Asks only for what has aged, see [RefreshGate]. Returns how long until the next one does. */
-    suspend fun refreshAged(isArrival: Boolean): Long {
-        pagerState.awaitRest()
-        visibleFirst { city ->
-            // The widgets may have fetched it since
-            if (city.isLocated) {
-                repository.loadNewer(city, forecasts.fetched(city.id)?.fetchedAtEpochMs ?: 0L)?.let {
-                    pagerState.awaitRest()
-                    forecasts[city.id] = it
-                }
-            }
-            val place = if (city.isCurrentLocation && (isArrival || millisUntilRefresh(city) <= 0L)) {
-                locate(city)
-            } else {
-                city
-            }
-            if (!place.isLocated) return@visibleFirst
-            if (millisUntilRefresh(place) <= 0L) {
-                fetch(place, isAsked = false)
-            } else if (!gate.isAsking(place.id) && forecasts.fetched(place.id)?.isLive != true) {
-                // Held back after a failure: nothing is on its way
-                statusNotes[place.id] = context.getString(R.string.no_weather_data)
-            }
+    suspend fun loadNewerFromCache(city: SavedLocation) {
+        repository.loadNewer(city, forecasts.fetched(city.id)?.fetchedAtEpochMs ?: 0L)?.let {
+            pagerState.awaitRest()
+            if (allLocations.any { loc -> loc.id == city.id }) forecasts[city.id] = it
         }
-        return savedLocations.minOfOrNull { millisUntilRefresh(it) } ?: REFRESH_AGE_MS
+    }
+
+    fun noteIfHeldWithoutData(city: SavedLocation) {
+        if (city.isLocated && !gate.isAsking(city.id) &&
+            forecasts.fetched(city.id)?.isLive != true && millisUntilRefresh(city) > 0L
+        ) {
+            statusNotes[city.id] = context.getString(R.string.no_weather_data)
+        }
+    }
+
+    suspend fun refreshHere(city: SavedLocation, trigger: LocateTrigger) {
+        locationRunner.refresh(
+            cityId = city.id,
+            trigger = trigger,
+            allLocations = { allLocations },
+            canLocate = { locationControl.access == LocationAccess.ON && !locationControl.isPhoneOff },
+            canCommit = { locationControl.access == LocationAccess.ON },
+            isForecastDue = { millisUntilRefresh(it) <= 0L },
+            loadNewer = ::loadNewerFromCache,
+            onMoved = { moved ->
+                gate.moved(moved.id)
+                repository.wavesMoved(moved.id)
+            },
+            fetchWeather = { place, _ -> fetchSnapshot(place, isStored = false) },
+            awaitRest = ::awaitRest,
+            onCommitLive = { resolved, liveSnap, isAsked ->
+                replaceLocations(allLocations.map { if (it.id == resolved.id) resolved else it })
+                forecasts[resolved.id] = liveSnap.withWavesOf(resolved)
+                statusNotes[resolved.id] = context.getString(
+                    R.string.status_live_at,
+                    formatEpochTime(liveSnap.fetchedAtEpochMs)
+                )
+                scope.launch { repository.keep(liveSnap) }
+                scope.launch { fetchWaves(resolved, isAsked) }
+            },
+            onCommitMovedEmpty = { place, emptySky ->
+                replaceLocations(allLocations.map { if (it.id == place.id) place else it })
+                forecasts[place.id] = emptySky
+                statusNotes[place.id] = context.getString(R.string.no_weather_data)
+                scope.launch { repository.saveUnfetchedMove(place) }
+            },
+            onCommitRenamed = { place ->
+                replaceLocations(allLocations.map { if (it.id == place.id) place else it })
+                forecasts.rename(place)
+                scope.launch { repository.renamePlace(place) }
+            },
+            onRefreshUnchanged = { place, isAsked -> fetch(place, isAsked) },
+            onHeldWithoutData = ::noteIfHeldWithoutData,
+            runUninterrupted = { block -> scope.async { block() }.await() }
+        )
+    }
+
+    suspend fun refreshOtherIfAged(city: SavedLocation) {
+        if (city.isLocated) loadNewerFromCache(city)
+        if (!city.isLocated) return
+        if (millisUntilRefresh(city) <= 0L) fetch(city, isAsked = false) else noteIfHeldWithoutData(city)
+    }
+
+    /** What the user asks for always goes out, however young the forecasts and whatever failed. */
+    suspend fun refreshAllLocations(checkGps: Boolean) {
+        refreshCitiesConcurrently(
+            savedLocations = { savedLocations },
+            allLocations = { allLocations },
+            currentPage = { pagerState.currentPage },
+            refreshHere = { city ->
+                if (checkGps) {
+                    refreshHere(city, LocateTrigger.USER_ASKED)
+                    if (locationRunner.millisUntilRetry() != null) refreshWakes.trySend(LocateTrigger.SCHEDULED)
+                } else {
+                    fetch(city, isAsked = true)
+                }
+            },
+            refreshOther = { city -> fetch(city, isAsked = true) }
+        )
+    }
+
+    /** Asks only for what has aged, see [RefreshGate] and [LocationSchedule]. Returns ms until next due check. */
+    suspend fun refreshAged(trigger: LocateTrigger): Long {
+        pagerState.awaitRest()
+        refreshCitiesConcurrently(
+            savedLocations = { savedLocations },
+            allLocations = { allLocations },
+            currentPage = { pagerState.currentPage },
+            refreshHere = { city -> refreshHere(city, trigger) },
+            refreshOther = ::refreshOtherIfAged
+        )
+        val forecastWait = savedLocations.minOfOrNull { millisUntilRefresh(it) } ?: REFRESH_AGE_MS
+        val locateWait = if (locationControl.access == LocationAccess.ON && !locationControl.isPhoneOff) {
+            locationRunner.millisUntilRetry()
+        } else {
+            null
+        }
+        return minOf(forecastWait, locateWait ?: REFRESH_AGE_MS)
     }
 
     /** Puts [place] at the end of the list, once. False if it is there already. */
@@ -464,7 +503,7 @@ internal fun Phase1ShowcaseScreen(
         scope.launch {
             repository.upsertLocation(added)
             if (known != null) repository.keep(known)
-            if (!known.isRecent(System.currentTimeMillis()) && !gate.isAsking(added.id)) refreshLocation(added)
+            if (!known.isRecent(System.currentTimeMillis()) && !gate.isAsking(added.id)) fetch(added, isAsked = true)
         }
         return true
     }
@@ -533,6 +572,7 @@ internal fun Phase1ShowcaseScreen(
         // A city that is only looked at stays open, behind however many there are now
         val page = if (isLooking) pages.lastIndex else listPage
         if (here != null && !hasPlace) {
+            locationRunner.reset()
             forecasts.remove(here.id)
             statusNotes.remove(here.id)
         }
@@ -541,14 +581,17 @@ internal fun Phase1ShowcaseScreen(
         scope.launch { if (here != null && !hasPlace) repository.leaveHere(here, next) else repository.saveLocationList(next) }
     }
     LaunchedEffect(locationControl) {
-        snapshotFlow { locationControl.access to locationControl.isPhoneOff }.drop(1).collect { (access, _) ->
+        snapshotFlow { locationControl.access to locationControl.isPhoneOff }.drop(1).collect { (access, isPhoneOff) ->
             followLocation(access.hasPlace)
-            // In the screen's scope: what comes next need not wait for it
-            scope.launch { refreshAged(isArrival = true) }
+            if (access != LocationAccess.ON || isPhoneOff) locationRunner.reset()
+            refreshWakes.trySend(
+                if (access == LocationAccess.ON && !isPhoneOff) LocateTrigger.LOCATION_TURNED_ON
+                else LocateTrigger.SCHEDULED
+            )
         }
     }
 
-    KeepForecastsFresh { refreshAged(it) }
+    KeepForecastsFresh(remember(refreshWakes) { refreshWakes.receiveAsFlow() }) { refreshAged(it) }
 
     LaunchedEffect(launchCityId) {
         val id = launchCityId ?: return@LaunchedEffect
