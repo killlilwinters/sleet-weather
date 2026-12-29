@@ -23,7 +23,7 @@
         android:flipInterval="@integer/widget_film_frame_ms"
         android:importantForAccessibility="noHideDescendants"
         android:inAnimation="@animator/widget_cut"
-        android:outAnimation="@animator/widget_cut" />
+        android:outAnimation="@animator/widget_leave" />
 
     <ImageView
         android:id="@+id/widget_image"
