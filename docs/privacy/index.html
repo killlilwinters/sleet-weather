@@ -26,7 +26,7 @@
 <body>
 <main>
 <h1>Sleet Weather: Privacy Policy</h1>
-<p class="date">Last changed: December 27, 2026</p>
+<p class="date">Last changed: December 29, 2026</p>
 
 <p>Sleet Weather (“Sleet”) is a free, open-source weather app for Android, made by an independent developer
 (<a href="https://github.com/killlilwinters">killlilwinters</a> on GitHub), who is responsible for this policy.
@@ -45,10 +45,16 @@ The app’s source code is public, so you can check what is written here.</p>
 
 <h2>Your location</h2>
 <p>Sleet can show the weather where you are (“My Location”). It asks Android for your <em>approximate</em>
-location only, which is accurate to about 3 square kilometers. It never asks for your precise location and never
-reads your location in the background.</p>
-<p>You can refuse, turn it off later in Sleet’s Settings, or take the permission away in Android’s settings.
-Sleet works without it: add cities by searching for them.</p>
+location only, which is accurate to about 3 square kilometers. It never asks for your precise location.</p>
+<p>By default, Sleet reads your approximate location only while the app is open. If you place a
+<strong>My Location</strong> widget on your home screen and choose to allow background location (“Allow all the
+time” in Android’s location settings), Sleet also reads your approximate location in the background—even when the
+app is closed or not in use—so that the widget follows you to other places. Sleet never asks for background
+location for fixed-city widgets, and builds compiled without background location (such as the initial Google Play
+release) never request or read your location in the background.</p>
+<p>You can refuse, change the permission back from “Allow all the time” to “While using the app” or remove it in
+Android’s settings, turn location off in Sleet’s Settings, or remove the My Location widget (or switch it to a
+fixed city). Sleet works without location: add cities by searching for them.</p>
 
 <h2>What leaves your phone</h2>
 <p>Every request below goes over an encrypted connection (HTTPS). As with any request on the internet, the service
@@ -58,9 +64,12 @@ that receives it also sees your IP address. Sleet names itself to the weather an
 <h3>Weather: Open-Meteo</h3>
 <ul>
   <li><strong>Coordinates of your cities.</strong> The latitude and longitude of the cities you save or look at,
-      and of My Location if it is on, to get forecasts, air quality and wave forecasts. This happens when you use
-      the app. While a Sleet widget is on your home screen, it also happens in the background, about every half
-      hour, for the cities the widgets show, with the coordinates saved when you last used the app.</li>
+      of any fixed city kept by a widget, and of My Location if it is on, to get forecasts, air quality and wave
+      forecasts. This happens when you use the app. While a Sleet widget is on your home screen, it also happens in
+      the background, about every half hour (and when a My Location widget notices a move of several kilometers),
+      for the cities the widgets show. If you allowed background location for a My Location widget, those coordinates
+      are the phone’s current approximate location; otherwise they are the coordinates saved when you last used the
+      app.</li>
   <li><strong>Past weather.</strong> The coordinates of a city and a range of dates, when the Averages card or a
       page that compares with past years or days comes on screen.</li>
   <li><strong>City search.</strong> The text you type into the search field (from two characters on) and the
@@ -75,7 +84,9 @@ address of a tile tells which part of the world is shown.</p>
 
 <h3>The name of the place you are at: your phone’s geocoder</h3>
 <p>To show the name of the town you are in, Sleet hands your approximate coordinates and the language to Android’s
-geocoder. On most phones that is a network service, usually Google’s, so the coordinates are sent to it.
+geocoder. This happens when you use the app, and also in the background when you have a My Location widget and
+allowed background location. On most phones that is a network service, usually Google’s, so the coordinates are
+sent to it.
 <a href="https://policies.google.com/privacy">Google’s privacy policy</a> applies to Google’s services.</p>
 
 <h3>Voice search: your phone’s speech service</h3>
