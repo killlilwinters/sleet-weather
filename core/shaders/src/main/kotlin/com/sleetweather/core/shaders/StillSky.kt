@@ -20,6 +20,7 @@ import kotlin.math.sqrt
  * @param discX where the sun or moon stands, as a share of the width. Null leaves it at its own place.
  * @param discY the same down the sky, as a share of [skyRows].
  * @param hasDisc false leaves the sun or moon out and only its light behind the edge.
+ * @param discLight how much of the light of a sun or moon in an open sky is there. A closed sky keeps its own light.
  * @param starRows how many rows of open sky there are, at the top, for the stars to be fitted into, see [StarView.window].
  * @param starSkyRows how high 266 dp are, which the size of the constellations goes by: a window higher than that shows more of them.
  * @param seed other clouds for another place. Its stars are those of [WeatherSceneState.seenFrom].
@@ -34,6 +35,7 @@ class StillSkyView(
     val discY: Float? = null,
     val discScale: Float = 1f,
     val hasDisc: Boolean = true,
+    val discLight: Float = 1f,
     val seed: Int = 0,
     val ceiling: Float = 1f,
     starRows: Int = rows,
@@ -57,6 +59,7 @@ object StillSky {
         val frame = SkyFrame().apply { set(scene) }
         view.discX?.let { frame.discX = it }
         view.discY?.let { frame.discY = it }
+        if (SkyDisc.isShown(scene)) frame.discLight *= view.discLight
         if (view.ceiling < 1f && scene.condition == WeatherCondition.CLEAR_DAY) frame.greyUnderClouds()
         return Painter(frame, view, scene.seenFrom, calm, living).paint()
     }

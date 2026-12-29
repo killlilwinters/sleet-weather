@@ -22,8 +22,12 @@ internal enum class WidgetMaterial {
     TINTED
 }
 
-/** Where the sun or moon stands in a widget, clear of its text. Shares of the width and of the sky's height. */
-internal class DiscPlace(val x: Float, val y: Float, val scale: Float = 1f, val isSeen: Boolean = true) {
+/**
+ * Where the sun or moon stands in a widget, clear of its text. Shares of the width and of the sky's height.
+ *
+ * @param light how much of its light is there: less for a moon that has not risen yet.
+ */
+internal class DiscPlace(val x: Float, val y: Float, val scale: Float = 1f, val isSeen: Boolean = true, val light: Float = 1f) {
     companion object {
         /** Behind the upper edge: only its light reaches the widget. */
         val OUTSIDE = DiscPlace(0.72f, -0.06f, isSeen = false)
@@ -81,6 +85,7 @@ internal class WidgetGround(
                     discY = disc.y * SKY_DP * density / cell / skyRows,
                     discScale = disc.scale * SKY_DP * density / cell / skyRows,
                     hasDisc = disc.isSeen,
+                    discLight = disc.light,
                     seed = seed,
                     ceiling = ceiling,
                     // Down to the water, however high the waves are: other waves must not move the stars

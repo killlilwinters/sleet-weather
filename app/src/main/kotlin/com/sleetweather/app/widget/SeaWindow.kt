@@ -6,6 +6,7 @@ import com.sleetweather.core.shaders.SeaSurface
 import com.sleetweather.core.shaders.SeaView
 import com.sleetweather.core.shaders.StillSea
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -27,7 +28,11 @@ internal class SeaWindow(
         rows = rows,
         horizon = (rows * horizonOf(layout)).roundToInt().toFloat(),
         focal = FOCAL_DP * nearnessOf(layout) * canvas.density / canvas.cell,
-        lightX = columns * if (layout == TileLayout.BEAD) 0.5f else LIGHT_X,
+        lightX = columns * when {
+            layout == TileLayout.BEAD -> 0.5f
+            layout == TileLayout.CARD && light.isMoon -> MOON_X_IN_CARD
+            else -> LIGHT_X
+        },
         light = light
     )
 
@@ -37,12 +42,22 @@ internal class SeaWindow(
     /** Rain or snow in front of everything. It falls through the whole window. */
     val fall = SeaFall(columns, rows, canvas.cell / canvas.density, scene, seed)
 
-    /** Where the sky shows it, if it is low enough for that. A bead has only its light, as the figure is there. */
-    val disc = DiscPlace(
-        x = view.lightX / columns,
-        y = view.lightY * canvas.cell / canvas.density / WidgetGround.SKY_DP,
-        isSeen = layout != TileLayout.BEAD && light.strength > 0f && !light.isMoon && view.lightY > -DISC_DP * canvas.density / canvas.cell
-    )
+    /**
+     * Where the sky shows it. The sun only if it is low enough for that. The moon as long as it is up: one that
+     * stands higher than the window stays right under the name of the city, or its light would come from
+     * nowhere. Below the horizon it has no light either. A bead has only the light, as the figure is there.
+     */
+    val disc: DiscPlace = run {
+        val toDp = canvas.cell / canvas.density
+        val yDp = view.lightY * toDp
+        val highest = min(MOON_TOP_DP, view.horizon * toDp - DISC_DP - MOON_OVER_WATER_DP)
+        DiscPlace(
+            x = view.lightX / columns,
+            y = (if (light.isMoon && layout != TileLayout.BEAD) max(yDp, highest) else yDp) / WidgetGround.SKY_DP,
+            isSeen = layout != TileLayout.BEAD && if (light.isMoon) light.elevationDeg > MOON_GONE_DEG else light.strength > 0f && yDp > -DISC_DP,
+            light = if (light.isMoon) smoothstep(MOON_GONE_DEG, MOON_UP_DEG, light.elevationDeg) else 1f
+        )
+    }
 
     /** The first row that a wave may reach. High ones stand before the sky. */
     val top: Int = if (!fall.isDry) 0 else (view.horizon - rows * (0.02f + 0.035f * heightM).coerceAtMost(0.2f)).toInt().coerceAtLeast(0)
@@ -104,6 +119,19 @@ internal class SeaWindow(
 
         /** Half of the sun. */
         private const val DISC_DP = 15f
+
+        /** In a square window the figures reach further towards the middle. */
+        private const val MOON_X_IN_CARD = 0.80f
+
+        /** The highest that the middle of the moon stands, and in a low window how far it stays over the water. */
+        private const val MOON_TOP_DP = 48f
+        private const val MOON_OVER_WATER_DP = 3f
+
+        /** Heights at which nothing of the moon is seen any more, and at which it has all its light. */
+        private const val MOON_GONE_DEG = -3f
+        private const val MOON_UP_DEG = 0f
+
+        private fun smoothstep(from: Float, to: Float, x: Float): Float = ((x - from) / (to - from)).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
 
         /** The share of the height that is sky. */
         fun horizonOf(layout: TileLayout): Float = when (layout) {
