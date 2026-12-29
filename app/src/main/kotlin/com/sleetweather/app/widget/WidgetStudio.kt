@@ -114,16 +114,14 @@ internal class WidgetStudio(private val context: Context, private val prefs: App
         )
     }
 
-    /** Whether widgets may move at all right now. Android tells no widget when this changes: the next update asks again. */
-    private val mayMove = !prefs.reduceMotion && !context.getSystemService(PowerManager::class.java).isPowerSaveMode &&
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+    private val mayMove = mayMove(context, prefs)
 
     /** What all widgets have in common and their films depend on. */
     val style: Int = FilmStamp.numberOf(prefs.pixelSizePx, prefs.typographyMode, prefs.increaseContrast, prefs.reduceTransparency, prefs.distanceUnit, is24Hour, strings.locale)
 
     /** Whether this widget has a film, which takes seconds to make. */
     fun isMoving(kind: WidgetKind, subject: WidgetSubject, settings: WidgetSettings): Boolean =
-        mayMove && kind == WidgetKind.WAVES && !settings.isStill && subject is WidgetSubject.Weather && subject.reading.waveHeightM != null
+        mayMove && settings.isAnimated(kind) && kind.hasMotion(subject)
 
     /** Everything a film depends on but its place, see [FilmStamp.content]. */
     fun filmContent(kind: WidgetKind, subject: WidgetSubject, items: List<TileMetric>, settings: WidgetSettings): Int {
@@ -303,6 +301,11 @@ internal class WidgetStudio(private val context: Context, private val prefs: App
         private const val WAIT_MS = 50L
         private const val LEAST_CORNER_DP = 16f
         private const val MOST_CORNER_DP = 28f
+
+        /** Whether widgets may move at all right now. Android tells no widget when this changes: the next update asks again. */
+        fun mayMove(context: Context, prefs: AppPreferences): Boolean =
+            !prefs.reduceMotion && !context.getSystemService(PowerManager::class.java).isPowerSaveMode &&
+                Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
 
         /** Android tells this without showing the wallpaper itself. Where it does not, the glass is made for a dark one. */
         fun isWallpaperBright(context: Context): Boolean = runCatching {

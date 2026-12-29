@@ -183,6 +183,7 @@ class WidgetConfigActivity : ComponentActivity() {
             // Whatever moves on it is not what was chosen now
             setFilmStamp(widgetId, null)
         }
+        if (draft.kind.canMove && Widgets.idsThatMove(app).isEmpty()) WidgetWork.cancelFilms(app)
         draft.isKept = true
         setResult(RESULT_OK, resultFor(widgetId))
         keeping = lifecycleScope.launch {
@@ -217,7 +218,9 @@ class WidgetConfigActivity : ComponentActivity() {
             WidgetWork.syncSchedule(app)
         }
         askForWeather(WidgetKind.WAVES)
-        WidgetWork.film(app, isUrgent = true)
+        // One that stands still only has to be drawn, and nothing is planned for it
+        val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        if (widgetId in Widgets.idsThatMove(app)) WidgetWork.film(app, isUrgent = true) else FilmReceiver.send(app, intArrayOf(widgetId))
     }
 
     private fun resultFor(widgetId: Int) = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)

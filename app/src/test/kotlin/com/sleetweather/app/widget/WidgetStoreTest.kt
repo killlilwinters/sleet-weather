@@ -100,6 +100,52 @@ class WidgetStoreTest {
     }
 
     @Test
+    fun whateverCanMoveMovesUntilItsOwnerSwitchesItOff() {
+        WidgetKind.entries.forEach { kind ->
+            assertEquals("$kind", kind.canMove, WidgetSettings().isAnimated(kind))
+            assertFalse("$kind", WidgetSettings(isStill = true).isAnimated(kind))
+        }
+        // Widgets that already hang on somebody's home screen: no other one begins to move, and this one goes on
+        assertEquals(listOf(WidgetKind.WAVES), WidgetKind.entries.filter { it.canMove })
+    }
+
+    /** What the switch was called before does not matter: these texts are on people's phones. */
+    @Test
+    fun aWidgetThatWasSwitchedOffStaysOff() {
+        assertTrue(WidgetSettings.decode("still=1").isStill)
+        assertTrue(WidgetSettings.decode("look=GLASS opacity=0.45 still=1").isStill)
+        assertEquals("still=1", WidgetSettings(isStill = true).encode())
+        // The film of a widget goes by this text, so one that moves must have the same as ever
+        assertEquals("look=GLASS opacity=0.45", WidgetSettings(WidgetMaterial.GLASS, 0.45f).encode())
+        assertEquals("", WidgetSettings.decode("still=1").copy(isStill = false).encode())
+    }
+
+    /** This decides for whom [WidgetFilmWorker] and [FilmReceiver] work, and who gets a stored film back after a start of the phone. */
+    @Test
+    fun ofTwoWidgetsOnlyTheOneThatMovesGetsAFilm() {
+        val store = WidgetStore(MemoryPreferences(mapOf("20" to "la", "21" to "la", "21.look" to "still=1", "22" to "la")))
+        val placed = listOf(20 to WidgetKind.WAVES, 21 to WidgetKind.WAVES, 22 to WidgetKind.MOON)
+        fun moving() = placed.filter { (id, kind) -> store.isAnimated(id, kind) }.map { it.first }
+        assertEquals(listOf(20), moving())
+        store.setSettings(20, store.settings(20).copy(isStill = true))
+        assertEquals("nobody is left to work for", emptyList<Int>(), moving())
+        store.setSettings(21, store.settings(21).copy(isStill = false))
+        assertEquals(listOf(21), moving())
+    }
+
+    @Test
+    fun aWidgetThatStandsStillNeverMakesItsOwnerWait() {
+        val draft = WidgetDraft(WidgetKind.WAVES, InventedWeather.losAngeles, WidgetSettings())
+        draft.tellMoves(draft.location, draft.settings, isMoving = true)
+        // Switched off and kept at once, before the preview knows of it
+        draft.settings = draft.settings.copy(isStill = true)
+        draft.isKept = true
+        assertFalse(draft.isProcessing)
+        draft.tellMoves(draft.location, draft.settings, isMoving = false)
+        assertFalse(draft.isProcessing)
+    }
+
+    @Test
     fun picking() {
         val tile = WidgetDraft(WidgetKind.TILE, InventedWeather.losAngeles, WidgetSettings())
         assertEquals(listOf(TileMetric.UV), tile.settings.items(WidgetKind.TILE))

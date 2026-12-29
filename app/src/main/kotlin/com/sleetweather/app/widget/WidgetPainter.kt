@@ -46,6 +46,16 @@ internal enum class WidgetKind {
 
     /** These are round on one cell and a pill in one row. */
     val isTile: Boolean get() = this == TILE || this == MOON || this == WAVES
+
+    /**
+     * Whether it can move, as a film. This is the one place that says so: its setup screen has the switch
+     * Animated then, and all that has to do with films asks [WidgetSettings.isAnimated], which asks this.
+     */
+    val canMove: Boolean get() = this == WAVES
+
+    /** Whether [subject] gives it anything that moves. Without a forecast or a sea there are only words. */
+    fun hasMotion(subject: WidgetSubject): Boolean =
+        canMove && subject is WidgetSubject.Weather && (this != WAVES || subject.reading.waveHeightM != null)
 }
 
 /**

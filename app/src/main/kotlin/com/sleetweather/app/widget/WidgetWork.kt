@@ -403,6 +403,12 @@ internal object WidgetWork {
         WorkManager.getInstance(context).enqueueUniqueWork(FilmName, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
+    /** No widget moves any more. */
+    fun cancelFilms(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork(FilmName)
+        filmsDone(context)
+    }
+
     /** All that somebody waited for is there. */
     fun filmsDone(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(FilmAfterAllName)

@@ -97,6 +97,21 @@ class FilmArchiveTest {
     }
 
     @Test
+    fun aWidgetThatIsToStandStillLosesItsFilmAndTheOneInTheMaking() {
+        archive.write(7, roll(), setOf(7, 8))
+        archive.write(8, roll(), setOf(7, 8))
+        val part = archive.part(7, 1)
+        part.add(0, listOf(bytes(0)))
+        archive.delete(7)
+        // The picture that was just being painted comes too late
+        part.add(1, listOf(bytes(1)))
+        assertEquals("that of the other one stays", listOf("8.film"), folder.list()?.toList())
+        // Switched on again, it is like a new one
+        assertNull(archive.read(7))
+        assertTrue(archive.part(7, 1).frames.isEmpty())
+    }
+
+    @Test
     fun allFilmsTogetherHaveALimit() {
         val large = roll(size = FilmArchive.MOST_BYTES / SeaWindow.FRAMES / 2)
         (1..3).forEach { id ->

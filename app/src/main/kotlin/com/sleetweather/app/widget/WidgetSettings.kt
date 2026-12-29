@@ -25,9 +25,12 @@ internal data class WidgetSettings(
     val pixelSizePx: Float? = null,
     /** The lines of a details widget or the one card of a tile, in the order they were picked. */
     val items: List<TileMetric>? = null,
-    /** The sea stands still. */
+    /** The switch Animated is off: one still picture and no film, whatever could move. */
     val isStill: Boolean = false
 ) {
+    /** Whether the user lets a widget of this [kind] move. If not, no film is made, kept or announced for it. */
+    fun isAnimated(kind: WidgetKind): Boolean = kind.canMove && !isStill
+
     /** Null for the drawing of version 1.2, which has no looks to choose from. */
     fun look(kind: WidgetKind): WidgetLook? {
         val shown = material ?: if (kind == WidgetKind.FORECAST) return null else WidgetMaterial.SKY

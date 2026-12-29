@@ -248,6 +248,8 @@ internal class FilmPart(private val file: File, private val key: Int) {
 
     /** Not being able to write costs nothing but the work, should it be interrupted. [index]: which picture of the film it is. */
     fun add(index: Int, frame: List<ByteArray>) {
+        // Thrown away meanwhile, with the picture that was just being painted: a file without its beginning is of no use
+        if (!file.isFile) isBroken = true
         if (isBroken) return
         runCatching {
             val body = ByteArrayOutputStream()

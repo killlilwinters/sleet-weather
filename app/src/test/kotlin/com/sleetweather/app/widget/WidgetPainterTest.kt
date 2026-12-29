@@ -174,6 +174,18 @@ class WidgetPainterTest {
         assertTrue("$off pixels differ", off < whole.size / 200)
     }
 
+    @Test
+    fun onlyASeaWithWavesHasMotion() {
+        val coast = InventedWeather.content(InventedWeather.sea(InventedWeather.clear, 1.2f))
+        val inland = InventedWeather.content(InventedWeather.snow)
+        val message = WidgetSubject.Message("Denver", "No data")
+        for (kind in WidgetKind.entries) {
+            assertEquals("$kind", kind.canMove, kind.hasMotion(subject(kind, coast)))
+            assertFalse("$kind", kind.hasMotion(message))
+        }
+        assertFalse(WidgetKind.WAVES.hasMotion(inland))
+    }
+
     /** Android may stop the work at any picture and give it other cores when it goes on. */
     @Test
     fun aFilmIsTheSameHoweverManyMakeIt() {

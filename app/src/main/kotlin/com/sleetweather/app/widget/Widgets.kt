@@ -93,17 +93,22 @@ internal object Widgets {
         WavesWidgetProvider::class.java to WidgetKind.WAVES
     )
 
-    fun placedIds(context: Context): IntArray = placed(context) { true }
+    fun placedIds(context: Context): IntArray = placed(context) { _, _ -> true }
 
     /** The Moon is worked out on the phone, so its widgets need nothing from any server. */
-    fun idsWithForecast(context: Context): IntArray = placed(context) { it != WidgetKind.MOON }
+    fun idsWithForecast(context: Context): IntArray = placed(context) { _, kind -> kind != WidgetKind.MOON }
 
-    fun idsThatMove(context: Context): IntArray = placed(context) { it == WidgetKind.WAVES }
+    /** Those a film may be made for. One that its owner has made stand still is none of them, so work on the others leaves it alone. */
+    fun idsThatMove(context: Context): IntArray {
+        val store = WidgetStore(context)
+        return placed(context, store::isAnimated)
+    }
 
-    private fun placed(context: Context, isWanted: (WidgetKind) -> Boolean): IntArray {
+    private fun placed(context: Context, isWanted: (id: Int, WidgetKind) -> Boolean): IntArray {
         val manager = AppWidgetManager.getInstance(context) ?: return IntArray(0)
-        return providers.filter { isWanted(it.second) }
-            .flatMap { manager.getAppWidgetIds(ComponentName(context, it.first)).asList() }.toIntArray()
+        return providers.flatMap { (provider, kind) ->
+            manager.getAppWidgetIds(ComponentName(context, provider)).filter { isWanted(it, kind) }
+        }.toIntArray()
     }
 
     fun kindOf(context: Context, id: Int): WidgetKind {
@@ -111,7 +116,7 @@ internal object Widgets {
         return providers.firstOrNull { it.first.name == name }?.second ?: WidgetKind.FORECAST
     }
 
-    /** Stops whatever is being made for widgets that are gone, and throws away what was kept for them. */
+    /** Stops whatever is being made for widgets that are gone or are to stand still, and throws away what was kept for them. */
     fun forget(context: Context, ids: IntArray) {
         val archive = FilmArchive(context)
         ids.forEach {
@@ -158,7 +163,7 @@ internal object Widgets {
         if (films.isEmpty()) return@withContext
         fun hasTime() = SystemClock.elapsedRealtime() - started < filmMs
         // Somebody may resize it while this is at work, and Android tells that only once this is done
-        fun isWanted(film: Film) = (wantedFilms[film.id] === film && film.fits()).also { if (it) film.keepSign() }
+        fun isWanted(film: Film) = (wantedFilms[film.id] === film && film.fits()).also { if (it) keepSign(film) }
         // Without the lock, or whoever has a few pictures to draw would wait for seconds
         val job = currentCoroutineContext().job
         // Whoever waits for one widget does not wait for others as well
@@ -184,6 +189,16 @@ internal object Widgets {
         val left = (if (filmMs == UNTIL_READY) others else films).filter(::isWanted)
         if (left.isNotEmpty()) WidgetWork.film(app, isUrgent = isWatched || left.any { it.sign != null })
         else if (filmMs in 1 until UNTIL_READY) WidgetWork.filmsDone(app)
+    }
+
+    /** Under the lock, or the sign might come back onto a widget that has just been drawn without it. If that is taken, the next picture asks again. */
+    private fun keepSign(film: Film) {
+        if (!film.isSignDue || !lock.tryLock()) return
+        try {
+            if (wantedFilms[film.id] === film) film.keepSign()
+        } finally {
+            lock.unlock()
+        }
     }
 
     @Volatile
@@ -326,7 +341,8 @@ internal object Widgets {
             return views.values.singleOrNull() ?: RemoteViews(views)
         }
         if (!studio.isMoving(kind, subject, settings)) {
-            wantedFilms.remove(id)
+            // Under Battery Saver it only pauses and keeps its film. Switched off, it needs none any more
+            if (settings.isAnimated(kind)) wantedFilms.remove(id) else if (kind.canMove) forget(context, intArrayOf(id))
             store.setFilmStamp(id, null)
             manager.updateAppWidget(id, views())
             return null
@@ -410,14 +426,14 @@ internal object Widgets {
         /** Takes the sign off again. */
         val giveUp: () -> Unit
     ) {
+        @Volatile
         private var saidMs = SystemClock.elapsedRealtime()
+        val isSignDue: Boolean get() = sign != null && SystemClock.elapsedRealtime() - saidMs >= SIGN_STAYS_MS
 
         /** The launcher takes the sign off after a while, in case that nobody comes to do it. Whoever is at work says that it stays. */
-        @Synchronized
         fun keepSign() {
-            val now = SystemClock.elapsedRealtime()
-            if (sign == null || now - saidMs < SIGN_STAYS_MS) return
-            saidMs = now
+            if (sign == null || !isSignDue) return
+            saidMs = SystemClock.elapsedRealtime()
             say(sign)
         }
     }

@@ -43,6 +43,9 @@ internal class WidgetStore(private val prefs: SharedPreferences) {
 
     fun setSettings(widgetId: Int, settings: WidgetSettings) = prefs.edit { putString(lookKey(widgetId), settings.encode()) }
 
+    /** See [WidgetSettings.isAnimated]. */
+    fun isAnimated(widgetId: Int, kind: WidgetKind): Boolean = kind.canMove && settings(widgetId).isAnimated(kind)
+
     /** What the film on a widget was shown under, or null when it shows a still picture. */
     fun filmStamp(widgetId: Int): String? = prefs.getString(filmKey(widgetId), null)
 
