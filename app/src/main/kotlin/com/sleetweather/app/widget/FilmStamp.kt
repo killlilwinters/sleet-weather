@@ -1,6 +1,8 @@
 package com.sleetweather.app.widget
 
+import com.sleetweather.core.model.WeatherSceneState
 import com.sleetweather.core.shaders.SeaLight
+import com.sleetweather.core.shaders.nightClarity
 import kotlin.math.roundToInt
 
 /**
@@ -32,6 +34,10 @@ internal data class FilmStamp(val place: Int, val content: Int) {
             return listOf(if (light.isMoon) 1 else 0, step.roundToInt(), (light.strength * 5f).roundToInt())
         }
 
+        /** Changes when there are visibly more or fewer stars over the sea: with the clouds, and never by day. */
+        fun starStep(scene: WeatherSceneState): Int = (nightClarity(scene) * STAR_STEPS).roundToInt()
+
+        private const val STAR_STEPS = 3
         private const val BELOW_ALL_DEG = -14f
         private const val LOW_DEG = 14f
     }

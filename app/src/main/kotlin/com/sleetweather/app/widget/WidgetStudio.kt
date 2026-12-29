@@ -130,7 +130,7 @@ internal class WidgetStudio(private val context: Context, private val prefs: App
         val weather = subject as? WidgetSubject.Weather
         return FilmStamp.numberOf(
             WidgetFilm.EDITION, settings.encode(), style, describeWidget(kind, subject, items, units), weather?.reading?.shown?.waves?.checkedAtMs,
-            weather?.seaLight?.let(FilmStamp::lightStep)
+            weather?.seaLight?.let(FilmStamp::lightStep), weather?.reading?.scene?.let(FilmStamp::starStep)
         )
     }
 

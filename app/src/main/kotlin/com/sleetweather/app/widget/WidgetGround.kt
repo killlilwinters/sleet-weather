@@ -2,6 +2,7 @@ package com.sleetweather.app.widget
 
 import com.sleetweather.core.model.WeatherSceneState
 import com.sleetweather.core.shaders.FALL_UNIT_PX
+import com.sleetweather.core.shaders.LivingStars
 import com.sleetweather.core.shaders.StillSky
 import com.sleetweather.core.shaders.StillSkyView
 import com.sleetweather.core.shaders.bayer8
@@ -63,6 +64,9 @@ internal class WidgetGround(
         val rows = (height + cell - 1) / cell
         val skyRows = max(rows, (SKY_DP * density / cell).roundToInt())
         val calm = IntArray(columns * rows) { PLAIN }
+        // Rain and snow would hang still in the air over moving water, and with them there are no stars
+        val isWet = scene != null && scene.precipIntensity > 0f
+        val stars = if (sea != null && !isWet) LivingStars(SeaWindow.LOOP_S) else null
         val sky = scene?.let {
             StillSky.paint(
                 it,
@@ -79,11 +83,12 @@ internal class WidgetGround(
                     seed = seed,
                     ceiling = ceiling
                 ),
-                calm
+                calm,
+                stars
             )
         } ?: calm
-        // Rain and snow would hang still in the air over moving water
-        val open = if (sea != null && scene != null && scene.precipIntensity > 0f) calm.copyOf() else sky.copyOf()
+        stars?.let { keepOffWords(it, columns, rows) }?.forEach { sky[it] = calm[it] }
+        val open = if (sea != null && isWet) calm.copyOf() else sky.copyOf()
         val plain = calm.copyOf()
         val water = sea?.still(plain)
         val solid = water ?: land?.paint(plain, columns, rows)
@@ -96,13 +101,15 @@ internal class WidgetGround(
         val isInside = corners()
         sea?.fall?.draw(sky, 0f, isCalm)
         val shine = if (sea != null && isMoving && material == WidgetMaterial.TINTED) ByteArray(columns * rows) else null
-        val film = if (sea != null && isMoving) film(sea, open, plain, isCalm, shade, isInside, shine) else null
+        // Above the waves the film has only the cells of stars that fade. All else there stands still, in the ground
+        val fading = if (sea != null && isMoving && stars != null) fadingStars(stars, sea, isCalm) else null
+        val film = if (sea != null && isMoving) film(sea, stars, fading, plain, isCalm, shade, isInside, shine) else null
         soften(calm, columns, rows, isCalm)
         for (row in 0 until rows) for (column in 0 until columns) {
             val i = row * columns + column
             val color = if (isCalm[i]) calm[i] else sky[i]
             // Glass over glass would be darker, so under a film there is only its first picture, if that is opaque
-            val isBare = film != null && row >= film.top / cell && material != WidgetMaterial.SKY
+            val isBare = film != null && sea != null && (row >= sea.top || fading != null && fading[i]) && material != WidgetMaterial.SKY
             val argb = when {
                 material == WidgetMaterial.SKY -> color
                 isBare && material == WidgetMaterial.GLASS -> 0
@@ -137,26 +144,65 @@ internal class WidgetGround(
         finish(corners(), onTop = true)
     }
 
-    /** The moving part of the picture: all below the reach of the highest wave. */
-    private fun WidgetCanvas.film(sea: SeaWindow, open: IntArray, plain: IntArray, isCalm: BooleanArray, shade: FloatArray, isInside: (Int, Int) -> Boolean, light: ByteArray?): WidgetFilm {
+    /** Between a figure and its unit a star would be read as a dot. Returns the cells that are empty now. */
+    private fun WidgetCanvas.keepOffWords(stars: LivingStars, columns: Int, rows: Int): List<Int> {
+        val has = hasText(columns, rows)
+        val besides = max(1, px(STAR_BESIDES_DP) / cell)
+        val above = max(1, px(STAR_ABOVE_DP) / cell)
+        return stars.leaveOut { i ->
+            val row = i / columns
+            val column = i % columns
+            (max(0, row - above)..min(rows - 1, row + above)).any { r -> (max(0, column - besides)..min(columns - 1, column + besides)).any { has[r * columns + it] } }
+        }
+    }
+
+    /** The cells that hold text or an icon. */
+    private fun WidgetCanvas.hasText(columns: Int, rows: Int): BooleanArray {
+        val has = BooleanArray(columns * rows)
+        for (y in 0 until height) for (x in 0 until width) if (front[y * width + x] ushr 24 > FAINT || shadow[y * width + x] ushr 24 > SOLID) has[y / cell * columns + x / cell] = true
+        return has
+    }
+
+    /** Marks the cells above the [sea] in which a star fades out and in. Null if there are none. */
+    private fun fadingStars(stars: LivingStars, sea: SeaWindow, isCalm: BooleanArray): BooleanArray? {
+        val fading = (0 until stars.size).filter { stars.isMoving(it) }.map(stars::cell).filter { it < sea.top * sea.columns && !isCalm[it] }
+        if (fading.isEmpty()) return null
+        return BooleanArray(isCalm.size).also { marked -> fading.forEach { marked[it] = true } }
+    }
+
+    /**
+     * The moving part of the picture: all below the reach of the highest wave, and above it the [fading] stars,
+     * with nothing between them. So a sky full of stars adds next to nothing to the film, and none adds nothing.
+     */
+    private fun WidgetCanvas.film(
+        sea: SeaWindow, stars: LivingStars?, fading: BooleanArray?, plain: IntArray, isCalm: BooleanArray,
+        shade: FloatArray, isInside: (Int, Int) -> Boolean, light: ByteArray?
+    ): WidgetFilm {
         val columns = sea.columns
         val rows = sea.rows
-        val first = sea.top
+        // From the very top or not at all: then both pictures are as large, and a launcher that is a pixel off stretches both alike
+        val first = if (fading != null) 0 else sea.top
         return WidgetFilm(0, first * cell, width - cutRight, height - cutBottom - first * cell, cell, columns, { x, y -> isInside(x, y + first * cell) }, light) { from ->
             val water = sea.open(plain, from)
             val picture = IntArray(columns * rows)
             var frame = from
             val next: (Int) -> IntArray = { painters ->
                 val now = water.next(painters)
-                for (i in picture.indices) picture[i] = if (now[i] != 0) now[i] else if (isCalm[i]) plain[i] else open[i]
+                val t = frame++ % SeaWindow.FRAMES / SeaWindow.FRAMES.toFloat()
+                for (i in picture.indices) picture[i] = if (now[i] != 0) now[i] else plain[i]
                 soften(picture, columns, rows, isCalm)
-                sea.fall.draw(picture, frame++ % SeaWindow.FRAMES / SeaWindow.FRAMES.toFloat(), isCalm)
+                if (stars != null) for (k in 0 until stars.size) {
+                    val i = stars.cell(k)
+                    if (now[i] == 0 && !isCalm[i]) picture[i] = stars.color(k, plain[i], t)
+                }
+                sea.fall.draw(picture, t, isCalm)
                 IntArray(columns * (rows - first)) { k ->
                     val i = k + first * columns
-                    when (material) {
-                        WidgetMaterial.SKY -> picture[i]
-                        WidgetMaterial.GLASS -> glass(picture[i], i % columns, i / columns, rows, shade.getOrElse(i) { 0f })
-                        WidgetMaterial.TINTED -> shineOf(picture[i], now[i] != 0) or WHITE_RGB
+                    when {
+                        i < sea.top * columns && (fading == null || !fading[i]) -> 0
+                        material == WidgetMaterial.SKY -> picture[i]
+                        material == WidgetMaterial.GLASS -> glass(picture[i], i % columns, i / columns, rows, shade.getOrElse(i) { 0f })
+                        else -> shineOf(picture[i], now[i] != 0) or WHITE_RGB
                     }
                 }
             }
@@ -174,8 +220,7 @@ internal class WidgetGround(
      * the whole of any star, flake or drop that reaches in there. Half a flake would look like dirt.
      */
     private fun WidgetCanvas.aroundText(sky: IntArray, calm: IntArray, columns: Int, rows: Int): BooleanArray {
-        val has = BooleanArray(columns * rows)
-        for (y in 0 until height) for (x in 0 until width) if (front[y * width + x] ushr 24 > FAINT || shadow[y * width + x] ushr 24 > SOLID) has[y / cell * columns + x / cell] = true
+        val has = hasText(columns, rows)
         val still = BooleanArray(columns * rows)
         val open = ArrayDeque<Int>()
         fun visit(column: Int, row: Int, reach: Int, onlyBusy: Boolean) {
@@ -373,6 +418,10 @@ internal class WidgetGround(
         /** Darker shadows than those of letters belong to something round, like the dark side of the Moon. */
         private const val SOLID = 0xC0
         private const val CALMING = 0.7f
+
+        /** More than half of the gap between two words. */
+        private const val STAR_BESIDES_DP = 6f
+        private const val STAR_ABOVE_DP = 2.5f
 
         private const val PLAIN = 0xFF1D2C3A.toInt()
         private const val GLASS_BED = 0xFF0B1420.toInt()
