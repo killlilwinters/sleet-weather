@@ -18,6 +18,6 @@ internal fun orientationFor(widthDp: Float, heightDp: Float): Int =
 internal fun Activity.followScreenOrientation() {
     val screen = windowManager.maximumWindowMetrics.bounds
     val density = resources.displayMetrics.density
-    val wanted = orientationFor(screen.width() / density, screen.height() / density)
-    if (requestedOrientation != wanted) requestedOrientation = wanted
+    // Never compared with what is set: where Android ignores it, it also says that nothing is
+    requestedOrientation = orientationFor(screen.width() / density, screen.height() / density)
 }
