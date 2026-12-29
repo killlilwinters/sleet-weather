@@ -318,7 +318,8 @@ internal fun Phase1ShowcaseScreen(
         val isList = if (wasBeside) sidebar.isOpen else transitionState.isShowingLocations || transitionState.isSheet
         val place = listPlaceAfter(isWide, isList, listBusy[0])
         sidebar.jumpTo(place == ListPlace.SIDEBAR)
-        sidebar.letSkyGo()
+        // Under a sheet it stays the sky of the page that is behind it
+        if (!transitionState.isSheet) sidebar.letSkyGo()
         transitionState.changeForm(isBeside = isWide, isList = place == ListPlace.SCREEN)
     }
     val window = rememberWindowLayout(sidebar.isPageNarrow)
@@ -689,7 +690,7 @@ internal fun Phase1ShowcaseScreen(
             val back = preview.close()?.let { LocationList.pageOf(allLocations, it).coerceAtLeast(0) }
             scope.launch {
                 if (back != null) pagerState.scrollToPage(back)
-                if (transitionState.pagePicture == null) return@launch
+                if (!transitionState.isPageCovered) return@launch
                 assemblies.awaitFirstPicture(pagerState.currentPage)
                 repeat(2) { withFrameNanos { } }
                 sidebar.letSkyGo()

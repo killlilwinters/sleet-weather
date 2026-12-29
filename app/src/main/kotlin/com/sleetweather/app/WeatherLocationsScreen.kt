@@ -243,7 +243,9 @@ internal fun WeatherLocationsScreen(
         }
     }
     var hasSearchText by remember { mutableStateOf(false) }
-    SideEffect { onBusy(isEditing || hasSearchText) }
+    // Read here and not in the effect, which is only run again for what the composition has read
+    val isBusy = isEditing || hasSearchText
+    SideEffect { onBusy(isBusy) }
     val window = LocalWindowLayout.current
     BackHandler(enabled = isEditing) { isEditing = false }
     BackHandler(enabled = binOf != null) { binOf = null }

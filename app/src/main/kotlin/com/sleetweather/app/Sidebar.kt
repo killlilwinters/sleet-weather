@@ -77,14 +77,19 @@ internal class Sidebar(private val scope: CoroutineScope) {
         heldSky = null
     }
 
-    fun DrawScope.drawSky() {
+    /** The sky of a window that is [windowWidth] wide, from its left edge as far as there is room. */
+    fun DrawScope.drawSky(windowWidth: Float) {
         val held = heldSky
-        // It is as wide as the window
         clipRect {
             if (held != null) {
                 scale(held.scale.width, held.scale.height, pivot = Offset.Zero) { drawImage(held.picture) }
             } else {
-                backdrop?.let { drawBlurredSky(it) }
+                backdrop?.let {
+                    // The page of a sheet has a sky as wide as the sheet, which is seen here after unfolding under one
+                    val width = it.skyBlurLayer.size.width * it.blurScaleX
+                    val fill = if (width > 0f && width < windowWidth * SHEET_SKY) windowWidth / width else 1f
+                    scale(fill, pivot = Offset.Zero) { drawBlurredSky(it) }
+                }
             }
         }
     }
@@ -170,6 +175,9 @@ internal class Sidebar(private val scope: CoroutineScope) {
         window.skyRoom((if (reduceMotion) (if (isPageNarrow) 1f else 0f) else shown) * window.sidebar / window.width)
 
     private companion object {
+        /** A sky narrower than this share of the window is that of a sheet, and no matter of rounding. */
+        const val SHEET_SKY = 0.95f
+
         // Measured on the Duo, every 50 ms: about 0.35 s for all of it, the cards gone within the first third
         const val SLIDE_MS = 360
         const val OUT_MS = 110
@@ -218,10 +226,11 @@ internal fun rememberSidebarGround(sidebar: Sidebar): DrawScope.() -> Unit {
     val shade = if (style.reduceTransparency) SolidShade else SidebarShade
     // The sky beside it is darker then
     val contrast = if (style.increaseContrast) CONTRAST_SHADE else Color.Transparent
-    return remember(sidebar, shade, contrast) {
+    val windowWidth = LocalWindowLayout.current.width.dp
+    return remember(sidebar, shade, contrast, windowWidth) {
         {
             drawRect(SolidGround)
-            with(sidebar) { drawSky() }
+            with(sidebar) { drawSky(windowWidth.toPx()) }
             if (contrast.alpha > 0f) drawRect(contrast)
             drawRect(shade)
         }

@@ -183,23 +183,37 @@ internal class WeatherTransitionState(
     /** Then the page as it was, for behind a sheet: the sheet needs the pager for its own city. */
     var pagePicture by mutableStateOf<ImageBitmap?>(null)
         private set
+
+    /** By [pagePicture], or by the sky alone where there is none, as after unfolding under a sheet. */
+    var isPageCovered by mutableStateOf(false)
+        private set
     var pictureAlpha by mutableFloatStateOf(1f)
         private set
     var takePicture: (suspend () -> ImageBitmap)? = null
 
     suspend fun freezePage() {
-        if (!isBeside || pagePicture != null) return
+        if (!isBeside || isPageCovered) return
         pagePicture = takePicture?.invoke()
+        coverPage()
+    }
+
+    private fun coverPage() {
         pictureAlpha = 1f
+        isPageCovered = true
+    }
+
+    private fun uncoverPage() {
+        pagePicture = null
+        isPageCovered = false
     }
 
     /** The page is back, or another one is there. */
     suspend fun thawPage() {
-        if (pagePicture == null) return
+        if (!isPageCovered) return
         try {
             animate(1f, 0f, animationSpec = tween(FADE_MS)) { value, _ -> pictureAlpha = value }
         } finally {
-            pagePicture = null
+            uncoverPage()
         }
     }
 
@@ -209,8 +223,12 @@ internal class WeatherTransitionState(
      */
     fun changeForm(isBeside: Boolean, isList: Boolean) {
         this.isBeside = isBeside
-        pagePicture = null
-        if (isSheet) return
+        if (isSheet) {
+            // The picture stays too, for when the window is unfolded again
+            if (isBeside) coverPage()
+            return
+        }
+        uncoverPage()
         isShowingLocations = isList
         land()
     }
@@ -419,7 +437,7 @@ internal class WeatherTransitionState(
         if (!isSheet) return
         isSheet = false
         if (isBeside) isShowingLocations = false
-        pagePicture = null
+        uncoverPage()
         sheet.drop()
         land()
     }
@@ -841,11 +859,16 @@ internal fun WeatherMorphHost(
             }
         }
 
-        transitionState.pagePicture?.let { picture ->
+        if (isBeside && transitionState.isPageCovered) {
             // Under a sheet, and over the page until that is there again
             Spacer(
-                Modifier.fillMaxSize().placementZIndex { if (transitionState.isSheet) -0.5f else 3.5f }.graphicsLayer { }
-                    .drawBehind { drawImage(picture, alpha = transitionState.pictureAlpha) }
+                Modifier.fillMaxSize().placementZIndex { if (transitionState.isSheet) -0.5f else 3.5f }
+                    .graphicsLayer { alpha = transitionState.pictureAlpha }
+                    .drawBehind {
+                        // Only as it was taken, and not in a window of another shape
+                        val picture = transitionState.pagePicture?.takeIf { it.width == size.width.roundToInt() && it.height == size.height.roundToInt() }
+                        if (picture != null) drawImage(picture) else with(sidebar) { drawSky(size.width) }
+                    }
             )
         }
         val ground = rememberSidebarGround(sidebar)
