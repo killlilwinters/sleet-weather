@@ -31,6 +31,9 @@ internal class SeaWindow(
         light = light
     )
 
+    /** So many rows of sky there are over a calm sea. */
+    val openRows: Int = view.horizon.toInt()
+
     /** Rain or snow in front of everything. It falls through the whole window. */
     val fall = SeaFall(columns, rows, canvas.cell / canvas.density, scene, seed)
 

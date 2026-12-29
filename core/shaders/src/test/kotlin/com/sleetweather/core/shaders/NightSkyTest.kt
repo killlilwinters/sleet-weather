@@ -1,5 +1,6 @@
 package com.sleetweather.core.shaders
 
+import com.sleetweather.core.model.SkyPlace
 import com.sleetweather.core.model.WeatherCondition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -9,7 +10,7 @@ import kotlin.random.Random
 
 class NightSkyTest {
     private val clearNight = WeatherCondition.CLEAR_NIGHT.toSceneState()
-    private val field = StarField(540, 1080)
+    private val field = StarField(SkyPlace.NOWHERE, StarView.page(540, 1080))
 
     @Test
     fun onlyClearNightsAreFullyDark() {
@@ -31,19 +32,6 @@ class NightSkyTest {
     }
 
     @Test
-    fun starsShowNoTileGrid() {
-        val lit = field.map.indices.filter { (field.map[it] shr 16) and 0xFF > 0 }
-        assertTrue(lit.size > 600)
-        // With a grid of any size, some columns modulo that size would stay empty or crowded
-        for (tile in 16..64) {
-            val perColumn = IntArray(tile)
-            lit.forEach { perColumn[(it % 540) % tile]++ }
-            val mean = lit.size / tile.toFloat()
-            assertTrue("tile $tile", perColumn.max() < mean * 2.6f && perColumn.min() > mean * 0.1f)
-        }
-    }
-
-    @Test
     fun starsFallAtTheirAverageRateAndNeverOnABeat() {
         val events = NightSkyEvents(Random(7))
         val falls = ArrayList<Float>()
@@ -51,7 +39,7 @@ class NightSkyTest {
         var flareTime = 0
         val steps = 24 * 3600 * 10
         for (i in 0 until steps) {
-            events.advance(i / 24f, field, isStill = false)
+            events.advance(i / 24f, field.spots, isStill = false)
             val lit = events.fallingStar.light > 0f
             if (lit && !wasLit) falls += i / 24f
             wasLit = lit
@@ -68,7 +56,7 @@ class NightSkyTest {
     fun reducedMotionHasNoFlaresOrFallingStars() {
         val events = NightSkyEvents(Random(7))
         for (i in 0 until 24 * 600) {
-            events.advance(i / 24f, field, isStill = i > 24 * 300)
+            events.advance(i / 24f, field.spots, isStill = i > 24 * 300)
             if (i > 24 * 300) {
                 assertEquals(0f, events.fallingStar.light, 0f)
                 assertTrue(events.flares.all { it.light == 0f })

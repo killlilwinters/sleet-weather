@@ -5,6 +5,8 @@ import com.sleetweather.app.detail.UnitFormat
 import com.sleetweather.app.widget.WidgetInk.Companion.strong
 import com.sleetweather.core.model.ClimateNormals
 import com.sleetweather.core.model.SavedLocation
+import com.sleetweather.core.model.SkyPlace
+import com.sleetweather.core.model.WeatherSceneState
 import com.sleetweather.core.shaders.SeaLight
 import java.time.ZoneId
 import kotlin.math.min
@@ -22,8 +24,13 @@ internal sealed interface WidgetSubject {
         /** Null when the history behind it is not stored. */
         val normals: ClimateNormals? = null,
         /** What shines on the sea. Null leaves it without glitter. */
-        val seaLight: SeaLight? = null
-    ) : WidgetSubject
+        val seaLight: SeaLight? = null,
+        /** Whose stars there are, where that is not to be those of now: see [FilmPart.seenFrom]. */
+        val seenFrom: SkyPlace? = null
+    ) : WidgetSubject {
+        /** The sky as the main screen would draw it. */
+        val scene: WeatherSceneState get() = reading.scene.let { if (seenFrom == null) it else it.copy(seenFrom = seenFrom) }
+    }
 
     /** The Moon needs a place and a time, and no forecast. */
     data class Moon(val place: SavedLocation, val zone: ZoneId, val nowMs: Long, val is24Hour: Boolean) : WidgetSubject
@@ -130,7 +137,7 @@ internal class WidgetPainter(
             }
             is WidgetSubject.Moon -> {
                 MoonFace(parts, MoonReading.at(content.place, content.zone, content.nowMs, content.is24Hour, units.strings)).draw(layout ?: TileLayout.CARD)
-                with(ground) { if (isBead) canvas.leaveOut() else canvas.paint(MoonFace.Night, DiscPlace.OUTSIDE, content.place.name.hashCode()) }
+                with(ground) { if (isBead) canvas.leaveOut() else canvas.paint(MoonFace.Night.copy(seenFrom = SkyPlace.of(content.place, content.nowMs / 1000)), DiscPlace.OUTSIDE, content.place.name.hashCode()) }
             }
             is WidgetSubject.Weather -> film = weather(kind, content, items, layout ?: TileLayout.CARD, parts, ground, isMoving, water)
         }
@@ -183,7 +190,7 @@ internal class WidgetPainter(
     ): WidgetFilm? {
         val canvas = parts.canvas
         val seed = content.city.hashCode()
-        val scene = content.reading.scene
+        val scene = content.scene
         val reader = TileReader(content.reading, units, content.nowMs, content.is24Hour, content.normals)
         when (kind) {
             WidgetKind.FORECAST -> {

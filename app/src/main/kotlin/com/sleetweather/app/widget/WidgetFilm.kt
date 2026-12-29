@@ -78,7 +78,7 @@ internal class WidgetFilm(
          * To be raised with every change to how a widget with a film is painted. Films outlive an update of the
          * app, and this alone tells that one of them is no longer what the app would make. A test watches it.
          */
-        const val EDITION = 2
+        const val EDITION = 3
     }
 }
 

@@ -1,5 +1,6 @@
 package com.sleetweather.core.shaders
 
+import com.sleetweather.core.model.SkyPlace
 import com.sleetweather.core.model.WeatherSceneState
 import com.sleetweather.core.shaders.SkyMath.mix
 import com.sleetweather.core.shaders.SkyMath.smoothstep
@@ -42,6 +43,17 @@ internal class SkyFrame {
     /** See [nightClarity]. */
     var clarity = 0f
 
+    /**
+     * Whose stars these are, and how much of their light is there: stars of another place or hour take over
+     * while none are lit. [nextStars] are those on the other side of such a change, to be made ready.
+     */
+    var stars = SkyPlace.NOWHERE
+        private set
+    var starLight = 1f
+        private set
+    var nextStars: SkyPlace? = null
+        private set
+
     /** The sun or moon as in [SkyDisc]. [discShown] is how much of it the clouds leave to see. */
     var discX = SkyDisc.MOON_X
     var discY = SkyDisc.MOON_Y
@@ -78,6 +90,7 @@ internal class SkyFrame {
         lightningFlash = scene.lightningFlash
         moonPhase = scene.moonPhase
         clarity = nightClarity(scene)
+        setStars(scene.seenFrom ?: SkyPlace.NOWHERE)
         hasLightning = condition.isStorm
 
         val open = SkyDisc.openness(cloudCover)
@@ -103,6 +116,27 @@ internal class SkyFrame {
         for (i in 0 until SkyRamp.SIZE) {
             ramp[i] = SkyRamp.tone(kind, i, clarity)
             plainRamp[i] = SkyRamp.tone(kind, i, 0f)
+        }
+    }
+
+    private fun setStars(place: SkyPlace) {
+        stars = place
+        starLight = 1f
+        nextStars = null
+    }
+
+    /** The stars between two scenes, [k] of the way. A day has none, so there it is the other one's all the way. */
+    fun setStarsBetween(a: WeatherSceneState, b: WeatherSceneState, k: Float) {
+        val from = a.seenFrom ?: SkyPlace.NOWHERE
+        val to = b.seenFrom ?: SkyPlace.NOWHERE
+        when {
+            from == to -> setStars(from)
+            SkyDisc.isMoon(a) != SkyDisc.isMoon(b) -> setStars(if (SkyDisc.isMoon(a)) from else to)
+            else -> {
+                stars = if (k < 0.5f) from else to
+                nextStars = if (k < 0.5f) to else from
+                starLight = abs(1f - 2f * k)
+            }
         }
     }
 
@@ -140,6 +174,9 @@ internal class SkyFrame {
         lightningFlash = other.lightningFlash
         moonPhase = other.moonPhase
         clarity = other.clarity
+        stars = other.stars
+        starLight = other.starLight
+        nextStars = other.nextStars
         discX = other.discX
         discY = other.discY
         discLight = other.discLight
@@ -174,6 +211,15 @@ internal class SkyFrame {
         fog = mix(from.fog, to.fog, k)
         moonPhase = mix(from.moonPhase, to.moonPhase, k)
         clarity = mix(from.clarity, to.clarity, k)
+        if (from.stars == to.stars) {
+            stars = to.stars
+            starLight = mix(from.starLight, to.starLight, k)
+            nextStars = to.nextStars
+        } else {
+            stars = if (k < 0.5f) from.stars else to.stars
+            starLight = if (k < 0.5f) from.starLight * (1f - 2f * k) else to.starLight * (2f * k - 1f)
+            nextStars = if (k < 0.5f) to.stars else to.nextStars
+        }
         // Interrupted swipes and Reduce Motion also switch bodies at zero light.
         discShown = when {
             from.discIsSun == to.discIsSun -> mix(from.discShown, to.discShown, k)

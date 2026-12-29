@@ -2,6 +2,7 @@ package com.sleetweather.app.widget
 
 import android.content.Context
 import android.util.Log
+import com.sleetweather.core.model.SkyPlace
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -65,11 +66,12 @@ internal class FilmArchive(private val folder: File) {
 
     /**
      * What there is of a film that is being made for a widget. The [key] tells it from others, and is in the
-     * name too: whoever still works on another film for a moment does not write into this one.
+     * name too: whoever still works on another film for a moment does not write into this one. [seenFrom] is
+     * whose stars it gets if nothing has been made of it.
      */
-    fun part(widgetId: Int, key: Int): FilmPart {
+    fun part(widgetId: Int, key: Int, seenFrom: SkyPlace? = null): FilmPart {
         folder.mkdirs()
-        return FilmPart(partFile(widgetId, key), key)
+        return FilmPart(partFile(widgetId, key), key, seenFrom ?: SkyPlace.NOWHERE)
     }
 
     /** Throws away what was begun for a widget and is no longer wanted. */
@@ -211,19 +213,28 @@ internal class FilmArchive(private val folder: File) {
  * moment, most of all right after the phone's start, and the next one to work on the film begins where this
  * one ended. A picture that was only half written counts as not there.
  */
-internal class FilmPart(private val file: File, private val key: Int) {
+internal class FilmPart(private val file: File, private val key: Int, seenFrom: SkyPlace) {
     /** Those there are already. */
     val frames: List<List<ByteArray>>
+
+    /**
+     * Whose stars the film has: those of the moment when it was begun. Hours may lie between two runs of the
+     * app, and all pictures of a film, and the ground behind it, must have one sky.
+     */
+    val seenFrom: SkyPlace
     private var isBroken = false
 
     init {
         val found = ArrayList<List<ByteArray>>()
         var end = 0L
+        var begunWith: SkyPlace? = null
         runCatching {
             val bytes = if (file.isFile) file.readBytes() else ByteArray(0)
             val input = DataInputStream(ByteArrayInputStream(bytes))
             if (bytes.isNotEmpty() && input.readLong() == FORMAT && input.readInt() == key) {
+                val sky = SkyPlace(input.readFloat(), input.readFloat(), input.readLong())
                 end = (bytes.size - input.available()).toLong()
+                begunWith = sky
                 while (input.available() > 0 && found.size < SeaWindow.FRAMES) with(FilmArchive) {
                     val body = input.picture()
                     if (input.readLong() != sumOf(body)) return@runCatching
@@ -236,11 +247,16 @@ internal class FilmPart(private val file: File, private val key: Int) {
             }
         }
         frames = found
+        val stars = begunWith ?: seenFrom
+        this.seenFrom = stars
         runCatching {
             if (end == 0L) file.writeBytes(ByteArrayOutputStream().also { out ->
                 DataOutputStream(out).run {
                     writeLong(FORMAT)
                     writeInt(key)
+                    writeFloat(stars.latitude)
+                    writeFloat(stars.longitude)
+                    writeLong(stars.epochSec)
                 }
             }.toByteArray()) else FileOutputStream(file, true).use { it.channel.truncate(end) }
         }.onFailure { isBroken = true }
@@ -271,6 +287,6 @@ internal class FilmPart(private val file: File, private val key: Int) {
 
     private companion object {
         /** "PART" and the version of the format. */
-        const val FORMAT = 0x50415254_00000001L
+        const val FORMAT = 0x50415254_00000002L
     }
 }

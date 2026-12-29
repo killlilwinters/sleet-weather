@@ -1,5 +1,6 @@
 package com.sleetweather.app.widget
 
+import com.sleetweather.core.model.SkyPlace
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -138,6 +139,19 @@ class FilmArchiveTest {
         assertArrayEquals(bytes(12), next.frames[2][1])
         next.add(3, listOf(bytes(3), bytes(13)))
         assertEquals(4, archive.part(7, 1).frames.size)
+    }
+
+    /** Hours may lie between two runs of the app, and the sky has turned: a film goes on under the stars it began with. */
+    @Test
+    fun aFilmKeepsTheStarsItBeganWith() {
+        val evening = SkyPlace.of(34.0522, -118.2437, 1_798_610_400L)
+        val later = evening.at(evening.epochSec + 3 * 3600)
+        archive.part(7, 1, evening).add(0, listOf(bytes(0)))
+        assertEquals(evening, FilmArchive(folder).part(7, 1, later).seenFrom)
+        assertEquals(1, archive.part(7, 1, later).frames.size)
+        assertEquals("another film has its own", later, archive.part(7, 2, later).seenFrom)
+        folder.deleteRecursively()
+        assertEquals(later, archive.part(7, 1, later).seenFrom)
     }
 
     @Test

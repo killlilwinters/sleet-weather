@@ -11,6 +11,7 @@ import com.sleetweather.core.model.LocationPermission
 import com.sleetweather.core.model.SavedLocation
 import com.sleetweather.core.model.WeatherSnapshot
 import com.sleetweather.core.model.locationAccess
+import com.sleetweather.core.shaders.StarCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -35,6 +36,8 @@ internal class StartState(
     companion object {
         /** [permission] decides whether there is a "My Location" at all, see [LocationAccess]. */
         suspend fun load(context: Context, permission: LocationPermission): StartState = withContext(Dispatchers.Default) {
+            // A night sky in the first frame has its stars, and they are not read there
+            val stars = async { StarCatalog.load() }
             val prefsRepository = PreferencesRepository(context)
             val prefs = async { prefsRepository.preferences.first() }
             val repository = WeatherRepository(context)
@@ -56,6 +59,7 @@ internal class StartState(
             }
             // Side by side: each city's sun and moon take a while to work out
             val snapshots = locations.map { async { it.id to repository.loadCachedOrClearSky(it) } }
+            stars.await()
             StartState(locations, snapshots.awaitAll().toMap(), prefs.await(), answers)
         }
     }

@@ -1,6 +1,7 @@
 package com.sleetweather.app.widget
 
 import com.sleetweather.app.widget.InventedWeather.content
+import com.sleetweather.core.model.SkyPlace
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -260,6 +261,26 @@ class WidgetPreview {
         sheet("stars-glass", listOf(TestWallpaper.DUSK, TestWallpaper.HILLS, TestWallpaper.BRIGHT).map { paper ->
             listOf(WidgetMaterial.GLASS, WidgetMaterial.TINTED).map { Shown("$paper $it", WidgetKind.WAVES, starry(0f, 0f), 350f, 176f, WidgetLook(it, 0.2f), paper) }
         })
+    }
+
+    /** The sky over several cities, at all pixel sizes: with real stars each has its own. */
+    @Test
+    fun skies() {
+        val skies = listOf(
+            "Los Angeles, December, 10 PM" to SkyPlace.of(34.0522, -118.2437, 1798610400), "Los Angeles, July, 10 PM" to SkyPlace.of(34.0522, -118.2437, 1783141200),
+            "Sydney, December, 10:30 PM" to SkyPlace.of(-33.8688, 151.2093, 1798630200), "Sydney, July, 9 PM" to SkyPlace.of(-33.8688, 151.2093, 1783162800),
+            "Tromso, December, 9 PM" to SkyPlace.of(69.6492, 18.9553, 1798660800), "Singapore, May, 9:30 PM" to SkyPlace.of(1.3521, 103.8198, 1778851800)
+        )
+        for (size in listOf(2f, 5f, 8f)) {
+            sheet("skies-${size.toInt()}", skies.map { (name, sky) ->
+                val weather = starry(0f, 0f).copy(city = name.substringBefore(","), seenFrom = sky)
+                val look = WidgetLook(pixelSizePx = size)
+                listOf(
+                    Shown(name, WidgetKind.WAVES, weather, 350f, 176f, look), Shown("", WidgetKind.WAVES, weather, 166f, 176f, look),
+                    Shown("", WidgetKind.WAVES, weather, 350f, 88f, look), Shown("", WidgetKind.FORECAST, weather, 350f, 176f, look)
+                )
+            })
+        }
     }
 
     /** What a film costs: STAR_COST is a file to write to. The time is that of one core of this computer, for the largest size. */

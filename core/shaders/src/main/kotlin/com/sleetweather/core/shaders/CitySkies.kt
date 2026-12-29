@@ -1,7 +1,6 @@
 package com.sleetweather.core.shaders
 
 import android.graphics.RuntimeShader
-import android.graphics.Shader
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
@@ -160,10 +159,9 @@ internal class CitySky(val id: String, programs: SkyPrograms, private val graphi
     private val holder = WeatherSkyShaderHolder(
         hasLightning = true,
         programs = programs,
-        starSeed = id.hashCode(),
         // Only the light of a storm: a bolt would come down through the card's text
         hasBolts = false,
-        starTiles = Shader.TileMode.REPEAT
+        isCard = true
     )
     private val director = SkyDirector()
     private val aim = SkyAim()
@@ -252,7 +250,8 @@ internal class CitySky(val id: String, programs: SkyPrograms, private val graphi
             view.gridW = SkyMath.mix(cardColumns, ceil(page.width / pixelSizePx), share)
             // By the same factor for each part of the way, or the clouds would rush at its start
             view.gridH = cardRows * (ceil(page.height / pixelSizePx) / cardRows).pow(share)
-            view.pageStars = handover
+            view.pageColumns = ceil(page.width / pixelSizePx).toInt().coerceAtLeast(1)
+            view.pageRows = ceil(page.height / pixelSizePx).toInt().coerceAtLeast(1)
             paint(flying, columns, rows, cardColumns, pixelSizePx, skyHeightPx, isStill, hdr, view)
         }
         if (isOther) layer.record(this, layoutDirection, enlargedTo) { flying.layer?.let { drawLayer(it) } }
@@ -316,7 +315,8 @@ internal class CitySky(val id: String, programs: SkyPrograms, private val graphi
             pixelSizePx = pixelSizePx * CardSky.FALL_SCALE,
             isStill = isStill,
             headroom = min(hdr.headroom, LightLevel.atIntensity(ownRoom(), hdr.intensity)),
-            view = view
+            view = view,
+            jump = director.jumps
         )
         hasClouds = true
         layer.record(this, layoutDirection, IntSize(columns, rows)) { holder.drawPrepared(this) }
@@ -353,6 +353,9 @@ internal class CitySky(val id: String, programs: SkyPrograms, private val graphi
 internal object CardSky {
     /** The sky is this high, and the card shows its top: the clouds are as large as on the iPhone's cards. */
     val Height = 266.dp
+
+    /** The share of it that a card of 121 dp shows, for the stars to be fitted into. */
+    const val SHOWN = 121f / 266f
 
     /** Rain and snow fall this many times smaller and slower than on the whole screen. */
     const val FALL_SCALE = 1.6f
@@ -408,9 +411,8 @@ internal fun asCardSky(agsl: String): String = agsl
     .replace("exp(-distCel * 3.2)", "exp(-distCel * mix(1.1, 3.2, uLit))")
     .replace("1.0 - distCel * 1.85", "1.0 - distCel * mix(0.75, 1.85, uLit)")
     .replace(AMBIENT, "($AMBIENT + (1.0 - uLit) * 0.26 * (1.0 - d1))")
-    .replace("float starAlpha = float(star.r);", "float starAlpha = float(star.r) * uStarLight;")
     .replace("clamp(snowHit, 0.0, 0.94)", "clamp(snowHit, 0.0, 0.94) * uFallLight")
-    .replace("//@strike:uniforms\n", "uniform float uLit;          // As uDiscShown in a card, 1 on the page\nuniform float uStarLight;    // SkyView: 0 where the stars change over\nuniform float uFallLight;    // 1 in a card, 0 on the page\n//@strike:uniforms\n")
+    .replace("//@strike:uniforms\n", "uniform float uLit;          // As uDiscShown in a card, 1 on the page\nuniform float uFallLight;    // 1 in a card, 0 on the page\n//@strike:uniforms\n")
 
 /**
  * The skies of a list of cities, moving while [isRunning]. They stand still under Reduce Motion.

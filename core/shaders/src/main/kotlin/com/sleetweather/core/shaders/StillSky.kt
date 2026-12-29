@@ -1,5 +1,6 @@
 package com.sleetweather.core.shaders
 
+import com.sleetweather.core.model.SkyPlace
 import com.sleetweather.core.model.WeatherCondition
 import com.sleetweather.core.model.WeatherSceneState
 import com.sleetweather.core.shaders.SkyMath.mix
@@ -19,7 +20,8 @@ import kotlin.math.sqrt
  * @param discX where the sun or moon stands, as a share of the width. Null leaves it at its own place.
  * @param discY the same down the sky, as a share of [skyRows].
  * @param hasDisc false leaves the sun or moon out and only its light behind the edge.
- * @param seed other clouds and other stars for another place.
+ * @param starRows how many rows of open sky there are, at the top, for the stars to be fitted into, see [StarView.window].
+ * @param seed other clouds for another place. Its stars are those of [WeatherSceneState.seenFrom].
  * @param ceiling the brightest the sky gets behind text, 0 to 1; only the sun and moon go above it.
  */
 class StillSkyView(
@@ -32,8 +34,11 @@ class StillSkyView(
     val discScale: Float = 1f,
     val hasDisc: Boolean = true,
     val seed: Int = 0,
-    val ceiling: Float = 1f
-)
+    val ceiling: Float = 1f,
+    starRows: Int = rows
+) {
+    internal var stars: StarView = StarView.window(columns, skyRows.coerceAtLeast(1), starRows)
+}
 
 /**
  * One moment of the weather sky, worked out without a GPU: for widgets, which are pictures that another
@@ -51,7 +56,7 @@ object StillSky {
         view.discX?.let { frame.discX = it }
         view.discY?.let { frame.discY = it }
         if (view.ceiling < 1f && scene.condition == WeatherCondition.CLEAR_DAY) frame.greyUnderClouds()
-        return Painter(frame, view, calm, living).paint()
+        return Painter(frame, view, scene.seenFrom, calm, living).paint()
     }
 
     /**
@@ -67,7 +72,7 @@ object StillSky {
 
     private const val MOST_GREY = 0.8f
 
-    private class Painter(private val f: SkyFrame, private val view: StillSkyView, private val calm: IntArray?, private val living: LivingStars?) {
+    private class Painter(private val f: SkyFrame, private val view: StillSkyView, place: SkyPlace?, private val calm: IntArray?, private val living: LivingStars?) {
         private val columns = view.columns
         private val skyRows = view.skyRows.coerceAtLeast(1)
         private val aspect = columns / skyRows.toFloat()
@@ -80,7 +85,7 @@ object StillSky {
         private val time = CloudField.hash21((view.seed and 0xFFF).toFloat(), (view.seed ushr 12 and 0xFFF).toFloat()) * 900f
         private val flow = time * (0.025f + 0.048f * f.wind)
         private val clouds = CloudField(aspect, flow, f.cloudCover, f.discX, f.discY, f.discLight, f.storm)
-        private val field = if (isDay < 1f) StarField(columns, skyRows, StarField.SEED + view.seed, if (living != null) LivingStars.MORE else 0f) else null
+        private val field = if (isDay < 1f) StarField(place ?: SkyPlace.NOWHERE, view.stars, if (living != null) LivingStars.MORE else 0f) else null
         private val stars = field?.map
 
         // One place's figures, kept here so that nothing is allocated for a cell

@@ -394,7 +394,7 @@ internal object Widgets {
             val parts = filmed.map { FilmStamp.numberOf(stamp.content, it.map(SizeF::toString)) }
             archive.dropPartsBut(id, parts)
             // Not to be taken for a widget that moves if one of them cannot be made
-            filmed.indices.map { i -> films.getOrPut(keys[i]) { checkNotNull(studio.making(kind, subject, look, items, filmed[i]) { archive.part(id, parts[i]) }) } }
+            filmed.indices.map { i -> films.getOrPut(keys[i]) { checkNotNull(studio.making(kind, subject, look, items, filmed[i]) { archive.part(id, parts[i], it) }) } }
         }
         return Film(
             id = id,

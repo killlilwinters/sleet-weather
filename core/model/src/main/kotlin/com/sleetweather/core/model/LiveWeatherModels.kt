@@ -196,7 +196,8 @@ data class WeatherSnapshot(
         gustMs = current.windGustMs,
         windFromDeg = current.windDirDeg,
         tempC = current.tempExactC ?: current.tempC?.toFloat(),
-        humidityPct = current.humidityPct
+        humidityPct = current.humidityPct,
+        seenFrom = SkyPlace.of(location, astronomy.nowEpochSec)
     )
 }
 

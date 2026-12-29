@@ -81,7 +81,9 @@ internal class WidgetGround(
                     discScale = disc.scale * SKY_DP * density / cell / skyRows,
                     hasDisc = disc.isSeen,
                     seed = seed,
-                    ceiling = ceiling
+                    ceiling = ceiling,
+                    // Down to the water, however high the waves are: other waves must not move the stars
+                    starRows = sea?.openRows ?: rows
                 ),
                 calm,
                 stars

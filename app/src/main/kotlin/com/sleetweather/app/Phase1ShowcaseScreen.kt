@@ -806,8 +806,10 @@ internal fun Phase1ShowcaseScreen(
     val activeSnapshot = snapshotsById[activeLocation.id] ?: remember(activeLocation) { repository.clearSky(activeLocation) }
 
     fun sceneOf(forecast: WeatherSnapshot): WeatherSceneState {
+        val real = forecast.toSceneState()
         val moonPhase = forecast.astronomy.moonPhase
-        return labFall?.scene(moonPhase) ?: demoOverride?.toSceneState(moonPhase = moonPhase) ?: forecast.toSceneState()
+        // Whatever the lab makes of the weather, the stars are those of the city
+        return (labFall?.scene(moonPhase) ?: demoOverride?.toSceneState(moonPhase = moonPhase))?.copy(seenFrom = real.seenFrom) ?: real
     }
     val scene = remember(demoOverride, labFall, activeSnapshot) { sceneOf(activeSnapshot) }
     val pageScene = remember(demoOverride, labFall) { { forecast: WeatherSnapshot -> sceneOf(forecast) } }

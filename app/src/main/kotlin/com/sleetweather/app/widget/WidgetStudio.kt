@@ -26,6 +26,7 @@ import com.sleetweather.core.data.WeatherCacheDatabase
 import com.sleetweather.core.data.withWavesOf
 import com.sleetweather.core.model.AppPreferences
 import com.sleetweather.core.model.SavedLocation
+import com.sleetweather.core.model.SkyPlace
 import com.sleetweather.core.model.TypographyMode
 import com.sleetweather.core.shaders.SeaLight
 import java.time.ZoneId
@@ -123,7 +124,13 @@ internal class WidgetStudio(private val context: Context, private val prefs: App
     fun isMoving(kind: WidgetKind, subject: WidgetSubject, settings: WidgetSettings): Boolean =
         mayMove && settings.isAnimated(kind) && kind.hasMotion(subject)
 
-    /** Everything a film depends on but its place, see [FilmStamp.content]. */
+    /**
+     * Everything a film depends on but its place, see [FilmStamp.content].
+     *
+     * The hour that its stars are of is left out on purpose. They turn by 15 degrees in an hour, and a film
+     * can cost a phone a minute: one that is made anew for any other reason, several times in a night, has the
+     * stars of then. Until that the water goes on under those it began with.
+     */
     fun filmContent(kind: WidgetKind, subject: WidgetSubject, items: List<TileMetric>, settings: WidgetSettings): Int {
         val weather = subject as? WidgetSubject.Weather
         return FilmStamp.numberOf(
@@ -193,12 +200,15 @@ internal class WidgetStudio(private val context: Context, private val prefs: App
 
     /**
      * Begins the film that all [sizes] share, or null if there is nothing that moves. Quick beside the work
-     * in [Making.goOn]. [part] is what an earlier run of the app has made of it.
+     * in [Making.goOn]. [part] is what an earlier run of the app has made of it, or a new one with the stars it is told.
      */
-    fun making(kind: WidgetKind, subject: WidgetSubject, look: WidgetLook, items: List<TileMetric>, sizes: List<SizeF>, part: () -> FilmPart? = { null }): Making? {
-        val pictures = sizes.associateWith { picture(kind, subject, look, items, it, sizes, isMoving = true) }
+    fun making(kind: WidgetKind, subject: WidgetSubject, look: WidgetLook, items: List<TileMetric>, sizes: List<SizeF>, part: (SkyPlace?) -> FilmPart? = { null }): Making? {
+        val weather = subject as? WidgetSubject.Weather ?: return null
+        val begun = part(weather.scene.seenFrom)
+        val same = if (begun == null) weather else weather.copy(seenFrom = begun.seenFrom)
+        val pictures = sizes.associateWith { picture(kind, same, look, items, it, sizes, isMoving = true) }
         if (pictures.values.any { it.film == null }) return null
-        return Making(pictures, part())
+        return Making(pictures, begun)
     }
 
     /** The sizes of a widget that do not move, for its [FilmRoll]. */

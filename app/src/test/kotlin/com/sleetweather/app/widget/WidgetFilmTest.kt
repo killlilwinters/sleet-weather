@@ -240,7 +240,7 @@ class WidgetFilmTest {
                 pixels.forEach { argb -> repeat(4) { sum.update(argb ushr 8 * it) } }
             }
         }
-        assertEquals("2 3b18906b", "${WidgetFilm.EDITION} ${sum.value.toString(16)}")
+        assertEquals("3 2966286c", "${WidgetFilm.EDITION} ${sum.value.toString(16)}")
     }
 
     /** Letters that are the same on every computer. */

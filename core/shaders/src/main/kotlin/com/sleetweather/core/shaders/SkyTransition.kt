@@ -96,6 +96,7 @@ internal class SkyTransition {
         val canBeClear = mix(flag(SkyDisc.isCalledNight(x)), flag(SkyDisc.isCalledNight(y)), clouds)
         out.clarity = nightClarity(canBeClear, out.solarElevationDeg, out.cloudCover)
         placeDisc(x, y, light, out)
+        out.setStarsBetween(x, y, light)
         // Clouds can fade a shared disc. At sunset the bodies trade while dark, so the
         // incoming moon must never inherit visibility from a sunny afternoon (or vice versa).
         out.discShown = if (SkyDisc.isMoon(x) == SkyDisc.isMoon(y)) {
@@ -290,6 +291,10 @@ internal class SkyTransition {
             return max(max(height, way), trade).coerceAtMost(1f)
         }
 
+        /** Other stars in an open night sky: as long as a whole change of light, so that they go out and come up calmly. */
+        private fun starChange(x: WeatherSceneState, y: WeatherSceneState): Float =
+            if (x.seenFrom != y.seenFrom && min(nightClarity(x), nightClarity(y)) > 0f) 1f else 0f
+
         private fun cloudChange(x: WeatherSceneState, y: WeatherSceneState): Float {
             val a = x.condition
             val b = y.condition
@@ -329,7 +334,10 @@ internal class SkyTransition {
             if (a.dayProgress != b.dayProgress) return a.dayProgress < b.dayProgress
             if (a.lightningFlash != b.lightningFlash) return a.lightningFlash < b.lightningFlash
             // The same sky to look at, and other rain in it
-            return compareValuesBy(a, b, { it.windMs }, { it.windFromDeg }, { it.gustMs }, { it.tempC }, { it.humidityPct }) <= 0
+            return compareValuesBy(
+                a, b, { it.windMs }, { it.windFromDeg }, { it.gustMs }, { it.tempC }, { it.humidityPct },
+                { it.seenFrom?.latitude }, { it.seenFrom?.longitude }, { it.seenFrom?.epochSec }
+            ) <= 0
         }
 
         /** How long the change takes when no finger sets its pace, by how much there is to change. */
@@ -338,7 +346,7 @@ internal class SkyTransition {
             val y = if (x === a) b else a
             val sameKind = x.condition.isSnow == y.condition.isSnow
             val precip = if (sameKind) abs(x.precipIntensity - y.precipIntensity) else x.precipIntensity + y.precipIntensity
-            val steps = PRECIP_SHARE * precip.coerceAtMost(1f) + lightChange(x, y) + cloudChange(x, y)
+            val steps = PRECIP_SHARE * precip.coerceAtMost(1f) + max(lightChange(x, y), starChange(x, y)) + cloudChange(x, y)
             return SHORTEST_MS + PER_STEP_MS * steps
         }
 

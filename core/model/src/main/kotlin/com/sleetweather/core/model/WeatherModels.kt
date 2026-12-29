@@ -179,7 +179,9 @@ data class WeatherSceneState(
     val gustMs: Float? = null,
     val windFromDeg: Float? = null,
     val tempC: Float? = null,
-    val humidityPct: Int? = null
+    val humidityPct: Int? = null,
+    /** Where and when it is seen, for its stars. Null belongs to no place, see [SkyPlace.NOWHERE]. */
+    val seenFrom: SkyPlace? = null
 ) {
     companion object {
         /** For a scene that knows only how high its sun is: an afternoon of a day like in spring. */

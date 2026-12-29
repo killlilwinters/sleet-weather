@@ -1,5 +1,6 @@
 package com.sleetweather.core.shaders
 
+import com.sleetweather.core.model.SkyPlace
 import com.sleetweather.core.model.WeatherCondition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,8 +39,9 @@ class CitySkiesTest {
 
     @Test
     fun `cities have different stars`() {
-        assertNotEquals(StarField(200, 180, seed = 1).map.toList(), StarField(200, 180, seed = 2).map.toList())
-        assertEquals(StarField(200, 180).map.toList(), StarField(200, 180).map.toList())
+        fun card(latitude: Double, longitude: Double) = StarField(SkyPlace.of(latitude, longitude, 1_798_610_400L), StarView.window(200, 146, 66)).map.toList()
+        assertNotEquals(card(34.05, -118.24), card(-33.87, 151.21))
+        assertEquals(card(34.05, -118.24), card(34.05, -118.24))
     }
 
     @Test

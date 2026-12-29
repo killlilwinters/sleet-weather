@@ -1,5 +1,6 @@
 package com.sleetweather.core.shaders
 
+import com.sleetweather.core.model.SkyPlace
 import com.sleetweather.core.model.WeatherCondition
 import com.sleetweather.core.model.WeatherSceneState
 import org.junit.Assert.assertArrayEquals
@@ -7,7 +8,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.zip.CRC32
 import kotlin.math.abs
 
 /** The stars over the sea of a widget, which fade out and in during a film of eight seconds. */
@@ -91,9 +91,12 @@ class LivingStarsTest {
 
     @Test
     fun theUsualStarsStayWhereTheyAre() {
-        val usual = StarField(COLUMNS, 146, seed = 5).map
-        val rich = StarField(COLUMNS, 146, seed = 5, more = LivingStars.MORE).map
-        usual.indices.filter { usual[it] != usual.min() }.forEach { assertEquals(usual[it], rich[it]) }
+        val view = StarView.window(COLUMNS, 146, ROWS)
+        val usual = StarField(SkyPlace.NOWHERE, view)
+        val rich = StarField(SkyPlace.NOWHERE, view, more = LivingStars.MORE)
+        val bright = usual.spots.cells.toList().chunked(2)
+        assertTrue(bright.size > 5)
+        for ((x, y) in bright) assertTrue("$x, $y", rich.map[y * COLUMNS + x] ushr 16 and 0xFF > 150)
         // Clouds only cover them, but for those few that the glow of a clear moon reaches
         val clear = sky(night(0f)).stars.let { s -> (0 until s.size).map(s::cell) }
         val clouded = sky(night(0.45f)).stars.let { s -> (0 until s.size).map(s::cell) }
@@ -118,14 +121,18 @@ class LivingStarsTest {
         assertEquals(before.toSet(), left.toSet() + gone)
     }
 
-    /** The app's other widgets paint their nights with the same code and keep them as they were. */
+    /** The app's other widgets paint their nights with the same code: only what twinkles is richer. */
     @Test
-    fun whoeverAsksForNoLivingStarsGetsTheSkyAsItWas() {
-        val sum = CRC32()
+    fun whoeverAsksForNoLivingStarsGetsTheUsualSky() {
         for (cover in listOf(0f, 0.3f, 0.5f, 1f)) for (seed in listOf(0, 9)) {
-            StillSky.paint(night(cover), StillSkyView(COLUMNS, ROWS, 146, seed = seed)).forEach { argb -> repeat(4) { sum.update(argb ushr 8 * it) } }
+            val view = StillSkyView(COLUMNS, ROWS, 146, seed = seed)
+            val calm = IntArray(COLUMNS * ROWS)
+            val field = StarField(SkyPlace.NOWHERE, view.stars)
+            val picture = StillSky.paint(night(cover), view, calm)
+            val stars = picture.indices.filter { picture[it] != calm[it] }
+            assertTrue(stars.all { field.map[it] ushr 16 and 0xFF > 0 })
+            if (cover == 0f) assertTrue("${stars.size}", stars.size > 40)
         }
-        assertEquals("7a5abdb4", sum.value.toString(16))
     }
 
     private companion object {

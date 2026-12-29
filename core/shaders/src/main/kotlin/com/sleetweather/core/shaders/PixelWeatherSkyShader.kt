@@ -40,7 +40,7 @@ float3 emit(float3 c, float gain) {
  *    and drifting snowflakes. Lightning is in [withStrikes].
  *  - Every value of the weather is a number, so [SkyTransition] can give it one between two scenes:
  *    clouds thin out and gather by their density, never by fading.
- *  - A dark, dense [StarField] on clear nights, with [NightSkyEvents]: flares and falling stars.
+ *  - A dark sky full of real stars on clear nights ([StarField]), with [NightSkyEvents]: flares and falling stars.
  */
 internal const val WEATHER_SKY_AGSL = """
 uniform float2 uResolution;
@@ -57,6 +57,7 @@ uniform float3 uRamp[6];      // SkyRamp: the six tones of this sky, dark to lig
 uniform float3 uPlainRamp[6]; // The same before a clear night darkens it
 uniform float4 uDisc;         // SkyDisc: x, y, light, 1 = sun or 0 = moon
 uniform shader uStars;        // StarField.map: r brightness, g star id, b clarity it appears at
+uniform float uStarLight;     // How much of the stars' light is there: 0 while others take their places
 uniform float uClarity;       // nightClarity(): 1 = dark, clear night
 uniform float3 uFlareA;       // cell x, cell y, light
 uniform float3 uFlareB;
@@ -379,7 +380,7 @@ half4 main(float2 fragCoord) {
     float starHigh = smoothstep(mix(0.62, 0.86, clear), mix(0.05, 0.42, clear), uv.y);
     if (starVis > 0.04) {
         half4 star = uStars.eval(cell + 0.5);
-        float starAlpha = float(star.r);
+        float starAlpha = float(star.r) * uStarLight;
         if (starAlpha > 0.01) {
             float id = float(star.g);
             float appears = float(star.b);
@@ -458,6 +459,11 @@ half4 main(float2 fragCoord) {
  * colour as it is, but the GPU still pays for asking: about 4 ms a frame on an Adreno 630.
  */
 internal val SDR_SKY_AGSL = WEATHER_SKY_AGSL.replace(EMIT_AGSL, "float3 emit(float3 c, float gain) { return c; }\n")
+
+/** For a sky that has not needed any yet: the shader wants something to be bound. */
+private val NoStars by lazy(LazyThreadSafetyMode.NONE) {
+    BitmapShader(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF000000.toInt()) }, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+}
 
 /**
  * The size in screen pixels of the unit that far rain and snow are measured in: a cell at
@@ -623,8 +629,9 @@ internal class SkyView {
     var gridW = 1f
     var gridH = 1f
 
-    /** The sky of the page, whose stars it has in the end. */
-    var pageStars: SkyHandover? = null
+    /** All of the page's sky, whose stars it has in the end. */
+    var pageColumns = 1
+    var pageRows = 1
 }
 
 /**
@@ -667,11 +674,9 @@ class SkyHandover {
 class WeatherSkyShaderHolder internal constructor(
     hasLightning: Boolean,
     private val programs: SkyPrograms,
-    /** Another sky, other stars. */
-    private val starSeed: Int = StarField.SEED,
     hasBolts: Boolean = true,
-    /** How its stars go on past the last row and column, where more of the sky is shown than it was made for. */
-    private val starTiles: Shader.TileMode = Shader.TileMode.CLAMP
+    /** A card shows only the top of its sky, and its stars are fitted into that. */
+    private val isCard: Boolean = false
 ) {
     constructor(
         /** False for a sky that only ever shows one moment, such as a preview: nothing is made ready for lightning. */
@@ -683,9 +688,13 @@ class WeatherSkyShaderHolder internal constructor(
 
     /** The brightest things in the sky, for the glass in front of it. */
     val lights = SkyLights()
-    private var stars: StarField? = null
-    internal var starMap: BitmapShader? = null
-        private set
+
+    /** The stars of this sky, and those of the page that a card is on its way to. */
+    private val stars = StarSlot()
+    private val starsOfPage = StarSlot()
+    private var starLight = 1f
+    private var pageStarLight = 0f
+    private var starsAfterJump = -1
     private val lightning = if (hasLightning) SkyLightning(hasBolts) else null
 
     /** What the screen has to say about lightning, see [LightningControl]. */
@@ -705,22 +714,18 @@ class WeatherSkyShaderHolder internal constructor(
     }
     private val ofScene = SkyFrame()
 
-    /** Scattered once per grid size. */
-    private fun starField(width: Int, height: Int): StarField =
-        stars?.takeIf { it.width == width && it.height == height } ?: StarField(width, height, starSeed).also {
-            stars = it
-            val bitmap = Bitmap.createBitmap(it.map, width, height, Bitmap.Config.ARGB_8888).let { map ->
-                // The renderer lets go of the pictures it uploaded when it runs short of room, and a
-                // whole screen of stars uploaded again is a late frame. This one stays with the GPU
-                if (width * height < KEPT_WITH_GPU_FROM) map else map.copy(Bitmap.Config.HARDWARE, false) ?: map
-            }
-            // A buffer, not a picture: raw values, one per cell
-            starMap = BitmapShader(bitmap, starTiles, starTiles)
-        }
-
-    private companion object {
-        /** Cells of a star map from which on it is worth a buffer of its own. A card in the city list is not. */
-        const val KEPT_WITH_GPU_FROM = 100_000
+    /**
+     * Finds the stars of [frame]. After a [jump] all of it has to be there in the first picture; otherwise a
+     * picture never waits for them, and they come up when they are ready.
+     */
+    private fun turnStars(frame: SkyFrame, columns: Int, rows: Int, visible: Int, t: Float, jump: Int, isStill: Boolean, view: SkyView?) {
+        // Nobody sees any from a day's sky, so none are made for it
+        if (frame.solarElevationDeg > STARLESS_FROM_DEG) return
+        val waits = isStill || jump != starsAfterJump
+        starsAfterJump = jump
+        starLight = frame.starLight * stars.turnTo(frame.stars, columns, rows, visible, t, waits)
+        stars.foresee(frame.nextStars)
+        if (view != null) pageStarLight = frame.starLight * starsOfPage.turnTo(frame.stars, view.pageColumns, view.pageRows, 0, t, waits = false)
     }
 
     private var prepared: SkyProgram? = null
@@ -747,7 +752,8 @@ class WeatherSkyShaderHolder internal constructor(
         headroom: Float = 1f
     ) {
         ofScene.set(scene)
-        prepare(gridW, gridH, ofScene, timeSeconds, pixelSizePx, isStill, headroom)
+        // Drawn once, so nothing may come later. In a low strip the stars are fitted into what there is of it
+        prepare(gridW, gridH, ofScene, timeSeconds, pixelSizePx, isStill, headroom, jump = starsAfterJump + 1, isStrip = gridH < gridW * 0.6f)
         drawPrepared(drawScope)
         showPreparedLights()
     }
@@ -791,11 +797,15 @@ class WeatherSkyShaderHolder internal constructor(
         /** False where the rain and snow are those around the viewer, see [FallAround], and not the sky's own. */
         falls: Boolean = true,
         /** Another part of this sky than all of its [gridW] by [gridH] cells. Only for the sky of a card. */
-        view: SkyView? = null
+        view: SkyView? = null,
+        /** Another number than the last time says that this sky has nothing to do with the one before, see [SkyDirector.jumps]. */
+        jump: Int = 0,
+        isStrip: Boolean = false
     ) {
         this.view = view
-        val field = starField(gridW.toInt(), gridH.toInt())
-        events.advance(timeSeconds, field, isStill)
+        val visible = if (isCard) (gridH * CardSky.SHOWN).toInt() else if (isStrip) gridH.toInt() else 0
+        turnStars(frame, gridW.toInt(), gridH.toInt(), visible, timeSeconds, jump, isStill, view)
+        events.advance(timeSeconds, stars.spots, isStill)
         flow.advance(
             timeSeconds, frame.wind, frame.precip,
             lean?.rainX ?: 0f, lean?.rainY ?: 1f, lean?.snowX ?: 0f, lean?.snowY ?: 1f, towards
@@ -842,13 +852,13 @@ class WeatherSkyShaderHolder internal constructor(
         val fall = events.fallingStar
         val shader = sky.shader
         val view = view
-        val otherStars = view?.takeIf { it.share > 0.5f }?.pageStars?.stars
-        (otherStars?.starMap ?: starMap)?.let(sky::setStars)
+        val hasPageStars = view != null && view.share > 0.5f
+        ((if (hasPageStars) starsOfPage else stars).shader ?: stars.shader ?: NoStars).let(sky::setStars)
+        // The stars of the card are gone before those of the page come out
+        shader.setFloatUniform("uStarLight", if (view == null) starLight else abs(1f - 2f * view.share) * if (hasPageStars) pageStarLight else starLight)
         if (sky.isCard) {
             val share = view?.share ?: 0f
             shader.setFloatUniform("uLit", maxOf(frame.discShown, share))
-            // The stars of the card are gone before those of the page come out
-            shader.setFloatUniform("uStarLight", if (view != null && share > 0.5f && otherStars == null) 0f else abs(1f - 2f * share))
             // What falls on the page falls by itself, and is not a part of this picture. So it stays
             // here until the page is about to show through, or a dark sky would be bare for a moment
             shader.setFloatUniform("uFallLight", 1f - share * share * share * share)

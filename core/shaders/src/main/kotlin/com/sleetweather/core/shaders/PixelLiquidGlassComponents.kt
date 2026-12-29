@@ -472,7 +472,7 @@ fun HoistedBackdropHost(
                         parts = 1
                     } else if (parts > 1) {
                         skyHolder.intensity = hdr.intensity
-                        skyHolder.prepare(grid.width.toFloat(), grid.height.toFloat(), director.frame, now, currentState.pixelSizePx, headroom = hdr.headroom, lean = lean, towards = currentDrops?.towards ?: 0f, falls = currentAround == null)
+                        skyHolder.prepare(grid.width.toFloat(), grid.height.toFloat(), director.frame, now, currentState.pixelSizePx, headroom = hdr.headroom, lean = lean, towards = currentDrops?.towards ?: 0f, falls = currentAround == null, jump = director.jumps)
                         bands.begin(grid.width, grid.height, parts, tick)
                         paintBand()
                     } else {
@@ -589,7 +589,8 @@ fun HoistedBackdropHost(
                                         headroom = hdr.headroom,
                                         lean = lean.takeUnless { isStill },
                                         towards = drops?.towards ?: 0f,
-                                        falls = around == null
+                                        falls = around == null,
+                                        jump = director.jumps
                                     )
                                 }
                                 grid.width = gridW

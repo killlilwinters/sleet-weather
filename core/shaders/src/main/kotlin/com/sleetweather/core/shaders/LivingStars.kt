@@ -58,8 +58,8 @@ class LivingStars(private val loopS: Float) {
     }
 
     companion object {
-        /** So many more points on a clear night, as a share of those that [StarField] has anyway. */
-        internal const val MORE = 1.7f
+        /** So many more stars on a clear night, as a share of those that [StarField] has anyway. */
+        internal const val MORE = 2.6f
 
         /**
          * The tones between the sky and the brightest star. Few enough to be seen as steps, and for the colors

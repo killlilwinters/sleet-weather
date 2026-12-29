@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.sleetweather.app.widget.BackgroundLocationWatch
 import com.sleetweather.app.widget.WidgetWork
+import com.sleetweather.core.shaders.prepareStars
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -39,7 +40,11 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             RequestHold.restore(applicationContext)
-            start = StartState.load(applicationContext, locationPermission(this@MainActivity))
+            val stored = StartState.load(applicationContext, locationPermission(this@MainActivity))
+            val first = stored.locations.getOrNull(stored.pageOf(launchCityId))?.let { stored.snapshots[it.id] }
+            val screen = windowManager.currentWindowMetrics.bounds
+            if (first != null) prepareStars(first.toSceneState(), screen.width(), screen.height(), stored.prefs.pixelSizePx)
+            start = stored
             BackgroundLocationWatch.sync(applicationContext)
             WidgetWork.syncSchedule(applicationContext)
         }

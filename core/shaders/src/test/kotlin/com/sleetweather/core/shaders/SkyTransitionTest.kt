@@ -1,5 +1,6 @@
 package com.sleetweather.core.shaders
 
+import com.sleetweather.core.model.SkyPlace
 import com.sleetweather.core.model.WeatherCondition
 import com.sleetweather.core.model.WeatherSceneState
 import org.junit.Assert.assertEquals
@@ -55,6 +56,37 @@ class SkyTransitionTest {
             assertTrue(frame.ramp.contentEquals(SkyRamp.of(scene.condition, frame.clarity)))
             assertTrue(frame.plainRamp.contentEquals(SkyRamp.of(scene.condition, 0f)))
         }
+    }
+
+    /** Over another city are other stars, and the hour turns them. Neither is ever seen to jump. */
+    @Test
+    fun starsTradePlacesOnlyWhileNoneAreLit() {
+        val north = SkyPlace.of(34.0522, -118.2437, 1_798_610_400L)
+        val nights = listOf(north, north.at(north.epochSec + SkyPlace.STEP_SEC), SkyPlace.of(-33.8688, 151.2093, 1_798_610_400L), null)
+            .flatMap { place -> listOf(WeatherCondition.CLEAR_NIGHT, WeatherCondition.PARTLY_CLOUDY_NIGHT).map { it.toSceneState().copy(seenFrom = place) } }
+        for (a in nights) for (b in nights) {
+            var before = at(a, b, 0f)
+            assertEquals(a.seenFrom ?: SkyPlace.NOWHERE, before.stars)
+            assertEquals(1f, before.starLight, 0f)
+            for (p in steps().drop(1)) {
+                val now = at(a, b, p)
+                if (now.stars != before.stars) assertTrue("${before.starLight} ${now.starLight}", before.starLight < 0.03f && now.starLight < 0.03f)
+                assertTrue(abs(now.starLight - before.starLight) < 0.05f)
+                if (now.starLight < 1f) assertEquals("the others are being made", setOf(a.seenFrom ?: SkyPlace.NOWHERE, b.seenFrom ?: SkyPlace.NOWHERE), setOf(now.stars, now.nextStars))
+                before = now
+            }
+            assertEquals(b.seenFrom ?: SkyPlace.NOWHERE, before.stars)
+            assertEquals(1f, before.starLight, 0f)
+        }
+    }
+
+    @Test
+    fun aQuarterOfAnHourLaterTheStarsTakeTheirTime() {
+        val night = WeatherCondition.CLEAR_NIGHT.toSceneState().copy(seenFrom = SkyPlace.NOWHERE)
+        val later = night.copy(seenFrom = SkyPlace.NOWHERE.at(SkyPlace.NOWHERE.epochSec + SkyPlace.STEP_SEC))
+        assertTrue("${SkyTransition.durationMs(night, later)}", SkyTransition.durationMs(night, later) > 1000)
+        val day = WeatherCondition.CLEAR_DAY.toSceneState()
+        assertEquals("by day nothing happens", SkyTransition.durationMs(day, day), SkyTransition.durationMs(day, day.copy(seenFrom = later.seenFrom)))
     }
 
     @Test
