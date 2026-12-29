@@ -84,9 +84,13 @@ object SamePlace {
     private val CitySuffixes = listOf("특별시", "광역시", "시", "市")
 }
 
-fun distanceKm(lat: Double, lon: Double, otherLat: Double, otherLon: Double): Double {
+/** Spherical distance between two coordinates on Earth, in meters (mean radius 6,371 km). */
+fun distanceMeters(lat: Double, lon: Double, otherLat: Double, otherLon: Double): Double {
     val dy = sin(Math.toRadians(otherLat - lat) / 2)
     val dx = sin(Math.toRadians(otherLon - lon) / 2)
     val h = dy * dy + cos(Math.toRadians(lat)) * cos(Math.toRadians(otherLat)) * dx * dx
-    return 12742.0 * atan2(sqrt(h), sqrt((1 - h).coerceAtLeast(0.0)))
+    return 12_742_000.0 * atan2(sqrt(h), sqrt((1.0 - h).coerceAtLeast(0.0)))
 }
+
+fun distanceKm(lat: Double, lon: Double, otherLat: Double, otherLon: Double): Double =
+    distanceMeters(lat, lon, otherLat, otherLon) / 1_000.0

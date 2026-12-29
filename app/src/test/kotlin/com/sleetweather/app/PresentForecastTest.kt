@@ -110,6 +110,16 @@ class PresentForecastTest {
     }
 
     @Test
+    fun renamingTheSamePlaceKeepsItsWeatherAndTimeZone() {
+        val unnamed = snapshot.location.copy(name = DefaultLocations.UNNAMED)
+        val renamedHolder = PresentSnapshots(mapOf(id to snapshot.copy(location = unnamed))) { now }
+        renamedHolder.rename(unnamed.copy(name = "Los Angeles", timezoneId = "UTC"))
+        assertEquals("Los Angeles", renamedHolder.shown.getValue(id).location.name)
+        assertEquals("America/Los_Angeles", renamedHolder.shown.getValue(id).location.timezoneId)
+        assertEquals(snapshot.current.tempC, renamedHolder.shown.getValue(id).current.tempC)
+    }
+
+    @Test
     fun aRemovedCityStaysRemoved() {
         now += 3 * 3_600_000L
         moveOn { holder.remove(id) }

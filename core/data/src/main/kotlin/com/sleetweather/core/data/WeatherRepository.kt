@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Log
 import com.sleetweather.core.model.DefaultLocations
 import com.sleetweather.core.model.GeocodingResult
-import com.sleetweather.core.model.LocationList
 import com.sleetweather.core.model.SavedLocation
 import com.sleetweather.core.model.WaveForecast
 import com.sleetweather.core.model.WeatherCondition
@@ -60,13 +59,17 @@ class WeatherRepository(
 
     /** As fetched, apart from the sun and moon: read it for the present with [readAt] before showing it. */
     suspend fun loadCachedOrClearSky(location: SavedLocation): WeatherSnapshot =
-        location.takeIf { it.isLocated }?.let { cache.getSnapshot(it.id) }?.let(::withSkyOfNow)?.withWavesOf(location)
+        location.takeIf { it.isLocated }?.let { cache.getSnapshot(it.id) }
+            ?.takeIf { it.isForPlace(location) }
+            ?.let(::withSkyOfNow)?.withWavesOf(location)
             ?: clearSky(location)
 
     /** The stored forecast if it is newer than one fetched at [thanMs]: the widgets fetch too. */
     suspend fun loadNewer(location: SavedLocation, thanMs: Long): WeatherSnapshot? {
         if ((cache.getFetchedAt(location.id) ?: return null) <= thanMs) return null
-        return cache.getSnapshot(location.id)?.let(::withSkyOfNow)?.withWavesOf(location)
+        return cache.getSnapshot(location.id)
+            ?.takeIf { it.isForPlace(location) }
+            ?.let(::withSkyOfNow)?.withWavesOf(location)
     }
 
     /** [snapshot] with the sun and moon of this moment, worked out on the phone. */
@@ -147,24 +150,33 @@ class WeatherRepository(
         Log.w(TAG, "Refresh failed for ${location.name}: ${err.message}", err)
     }
 
-    /** Stores [snapshot] as the weather of its city, with the newest waves there are. */
-    suspend fun keep(snapshot: WeatherSnapshot): WeatherSnapshot {
-        val saved = cache.saveSnapshot(snapshot)
-        // The list may have been reordered, or this place removed, while the request ran
-        cache.updateLocation(snapshot.location)
-        return saved
-    }
+    /** Stores [snapshot] as the weather of its city together with its updated place and newest waves. */
+    suspend fun keep(snapshot: WeatherSnapshot): WeatherSnapshot = cache.saveSnapshot(snapshot)
 
-    /** Where the phone is; [known] is where it was, and [cities] the stored list. */
-    suspend fun refreshCurrentGpsLocation(known: SavedLocation, cities: List<SavedLocation>): SavedLocation? {
-        val found = locationProvider.fetchCurrentLocation(nothingYet = !known.isLocated) ?: return null
-        val gps = LocationList.named(found.orNamedAs(known), cities)
-        // An older version has kept the weather of Los Angeles for a phone it had not located
-        if (!known.isLocated) cache.deleteSnapshot(known.id)
-        // Only while it is in the list: the location may have been turned off meanwhile
-        cache.updateLocation(gps)
-        return gps
-    }
+    /** Asks Android where the phone is now without touching the stored list or cached weather yet. */
+    suspend fun locateCurrentPlace(
+        nothingYet: Boolean,
+        allowRecentCache: Boolean = true,
+        lastFixNanos: Long = 0L,
+        timeoutMs: Long = locateTimeoutMs(isLocated = !nothingYet, isRetry = false)
+    ): LocatedPlace? = locationProvider.fetchCurrentLocation(
+        nothingYet = nothingYet,
+        allowRecentCache = allowRecentCache,
+        lastFixNanos = lastFixNanos,
+        timeoutMs = timeoutMs
+    )
+
+    fun hasGeocoder(): Boolean = locationProvider.hasGeocoder()
+
+    /** Re-geocodes [place]'s known coordinates without requesting a fresh position. */
+    suspend fun reverseGeocodePlace(place: SavedLocation): SavedLocation? =
+        locationProvider.reverseGeocodePlace(place)
+
+    /** Stores a moved place whose weather failed to load, dropping the old city's cached forecast. */
+    suspend fun saveUnfetchedMove(place: SavedLocation) = cache.saveUnfetchedMove(place)
+
+    /** Stores a newly resolved name for the same place without dropping its cached forecast. */
+    suspend fun renamePlace(place: SavedLocation) = cache.renamePlace(place)
 
     /**
      * Airports straight from the bundled list, then the same merged with Open-Meteo's cities. Where

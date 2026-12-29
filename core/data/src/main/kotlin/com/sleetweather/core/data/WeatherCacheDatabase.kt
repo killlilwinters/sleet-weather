@@ -144,17 +144,43 @@ class WeatherCacheDatabase(context: Context) :
         ).use { if (it.moveToFirst()) it.getLong(0) else null }
     }
 
-    /** Stores new weather and returns it as stored: with the waves of the same place that were there. */
+    /** Stores new weather and refreshes its saved place together, keeping the newest waves. Nothing if gone. */
     suspend fun saveSnapshot(snapshot: WeatherSnapshot): WeatherSnapshot = withContext(Dispatchers.IO) {
         inTransaction { db ->
+            val sortOrder = sortOrderOf(db, snapshot.location.id)
             // The location was turned off while the request ran: nothing of that place is kept
-            if (snapshot.location.isCurrentLocation && !isSaved(db, snapshot.location.id)) return@inTransaction snapshot
-            snapshot.withNewestWaves(readSnapshot(db, snapshot.location.id)?.waves).also(::writeSnapshot)
+            if (snapshot.location.isCurrentLocation && sortOrder == null) return@inTransaction snapshot
+            val saved = snapshot.withNewestWaves(readSnapshot(db, snapshot.location.id)?.waves)
+            writeSnapshot(saved)
+            if (sortOrder != null) upsertLocationLocked(saved.location.copy(sortOrder = sortOrder))
+            saved
         }
     }
 
-    private fun isSaved(db: SQLiteDatabase, id: String): Boolean =
-        db.rawQuery("SELECT 1 FROM saved_locations WHERE id = ?", arrayOf(id)).use { it.moveToFirst() }
+    /** Records a moved place whose weather could not be fetched yet, dropping the old city's snapshot. */
+    suspend fun saveUnfetchedMove(place: SavedLocation) = withContext(Dispatchers.IO) {
+        inTransaction { db ->
+            val sortOrder = sortOrderOf(db, place.id) ?: return@inTransaction
+            db.delete("weather_snapshots", "location_id = ?", arrayOf(place.id))
+            upsertLocationLocked(place.copy(sortOrder = sortOrder))
+        }
+    }
+
+    /** Updates a place's name without dropping its forecast while the coordinates stay the same place. */
+    suspend fun renamePlace(place: SavedLocation) = withContext(Dispatchers.IO) {
+        inTransaction { db ->
+            val sortOrder = sortOrderOf(db, place.id) ?: return@inTransaction
+            upsertLocationLocked(place.copy(sortOrder = sortOrder))
+            val stored = readSnapshot(db, place.id) ?: return@inTransaction
+            if (stored.isForPlace(place)) {
+                writeSnapshot(stored.copy(location = place.copy(timezoneId = stored.location.timezoneId)))
+            }
+        }
+    }
+
+    private fun sortOrderOf(db: SQLiteDatabase, id: String): Int? =
+        db.rawQuery("SELECT sort_order FROM saved_locations WHERE id = ?", arrayOf(id))
+            .use { if (it.moveToFirst()) it.getInt(0) else null }
 
     suspend fun deleteSnapshot(locationId: String) = withContext(Dispatchers.IO) {
         writableDatabase.delete("weather_snapshots", "location_id = ?", arrayOf(locationId))

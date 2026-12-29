@@ -62,6 +62,29 @@ class RefreshPolicyTest {
     }
 
     @Test
+    fun aNeighboringTownBeyondThreeKmIsDueWhileBlurWithinThreeKmIsNot() {
+        val young = fetchedAgo(MINUTE)
+        // ~4 km north of Los Angeles with another city's name: within 5 km, yet a different town
+        val neighborTown = place.copy(name = "Glendale", latitude = place.latitude + 0.036)
+        assertFalse(neighborTown.isAwayFrom(place))
+        assertTrue(neighborTown.isOtherPlaceFrom(place))
+        assertFalse(young.isForPlace(neighborTown))
+        assertEquals(0L, millisUntilRefresh(neighborTown, young, 0L, now))
+
+        // ~2.5 km north with another name stays within LocationFudger's coarse blur band
+        val blur = place.copy(name = "Glendale", latitude = place.latitude + 0.022)
+        assertFalse(blur.isOtherPlaceFrom(place))
+        assertTrue(young.isForPlace(blur))
+        assertEquals(14 * MINUTE, millisUntilRefresh(blur, young, 0L, now))
+
+        // ~4 km north with the same city name still uses the same forecast
+        val sameCity = place.copy(latitude = place.latitude + 0.036)
+        assertFalse(sameCity.isOtherPlaceFrom(place))
+        assertTrue(young.isForPlace(sameCity))
+        assertEquals(14 * MINUTE, millisUntilRefresh(sameCity, young, 0L, now))
+    }
+
+    @Test
     fun aForecastWithoutTheNewHourlyFiguresCountsAsOld() {
         assertEquals(0L, dueIn(fetchedAgo(MINUTE, wmoCode = null)))
         assertEquals(0L, dueIn(fetchedAgo(MINUTE, feltC = null)))

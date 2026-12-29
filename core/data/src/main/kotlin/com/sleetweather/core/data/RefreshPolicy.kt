@@ -1,11 +1,12 @@
 package com.sleetweather.core.data
 
+import com.sleetweather.core.model.SamePlace
 import com.sleetweather.core.model.SavedLocation
 import com.sleetweather.core.model.WeatherSnapshot
+import com.sleetweather.core.model.distanceMeters
 import java.io.IOException
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import kotlin.math.abs
 import kotlin.math.max
 
 /** Open-Meteo's current values change every 15 minutes: asking sooner brings nothing new. */
@@ -22,12 +23,35 @@ private const val DAY_MS = 24 * HOUR_MS
 /** Open-Meteo starts counting anew up to a minute after the full hour or day, each client at its own second. */
 private const val RESET_MARGIN_MS = 61_000L
 
-/** About 5 km: nearer than that it is the same forecast. */
-private const val SAME_PLACE_DEG = 0.05
+/** 5 km: nearer than that it is the same forecast, and well above Android's ~2 km approximate blur. */
+internal const val SAME_PLACE_METERS = 5_000.0
+
+/**
+ * 3 km: above one diagonal step of AOSP's LocationFudger (DEFAULT_COARSE_LOCATION_ACCURACY_M =
+ * 2,000 m snap-to-grid -> 2,828 m diagonal, with Gaussian sigma = 500 m drifting 3% per hour).
+ * A different real city name beyond this is a neighboring town, not approximate-location blur.
+ */
+internal const val NEIGHBOR_PLACE_METERS = 3_000.0
 
 /** Whether these two are far enough apart for the weather of one not to be the other's. */
 fun SavedLocation.isAwayFrom(other: SavedLocation): Boolean =
-    abs(latitude - other.latitude) > SAME_PLACE_DEG || abs(longitude - other.longitude) > SAME_PLACE_DEG
+    distanceMeters(latitude, longitude, other.latitude, other.longitude) > SAME_PLACE_METERS
+
+/**
+ * Whether [other] is a different place from this one: either more than 5 km away, or more than
+ * [NEIGHBOR_PLACE_METERS] away with a different real city name.
+ */
+fun SavedLocation.isOtherPlaceFrom(other: SavedLocation): Boolean {
+    val meters = distanceMeters(latitude, longitude, other.latitude, other.longitude)
+    if (meters > SAME_PLACE_METERS) return true
+    if (meters <= NEIGHBOR_PLACE_METERS) return false
+    val myName = SamePlace.nameKey(this) ?: return false
+    val otherName = SamePlace.nameKey(other) ?: return false
+    return myName != otherName
+}
+
+/** Whether a cached snapshot still belongs to [place] (not another city > 3 km away or > 5 km away). */
+internal fun WeatherSnapshot.isForPlace(place: SavedLocation): Boolean = !location.isOtherPlaceFrom(place)
 
 /**
  * How long until [place]'s forecast should be asked for although nobody asked; 0 is now.
@@ -36,7 +60,7 @@ fun SavedLocation.isAwayFrom(other: SavedLocation): Boolean =
 internal fun millisUntilRefresh(place: SavedLocation, stored: WeatherSnapshot?, heldUntilMs: Long, nowMs: Long): Long {
     val dueIn = when {
         stored == null || stored.fetchedAtEpochMs <= 0L -> 0L
-        stored.location.isAwayFrom(place) -> 0L
+        stored.location.isOtherPlaceFrom(place) -> 0L
         // Saved by a version that kept a single day of hours, without the figures of each
         stored.hourly.firstOrNull()?.wmoCode == null -> 0L
         // Saved before the hours had a felt temperature. Only if the server gives one at all, or this would never end
