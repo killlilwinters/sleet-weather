@@ -9,6 +9,7 @@ import android.util.Log
 import android.util.SizeF
 import androidx.annotation.RequiresApi
 import com.sleetweather.app.ContextStrings
+import com.sleetweather.app.R
 import com.sleetweather.app.detail.unitFormat
 import com.sleetweather.core.data.PreferencesRepository
 import com.sleetweather.core.data.WeatherCacheDatabase
@@ -46,7 +47,8 @@ internal object WidgetPickerPreviews {
             val size = sizes.getValue(provider)
             val place = Widgets.cityFor(context, kind, cities, strings) ?: return@forEach
             runCatching {
-                val views = WidgetPreviewer(AppWidgetManager.INVALID_APPWIDGET_ID, context, prefs, kind, listOf(size)).still(place, WidgetSettings()).first
+                val views = WidgetPreviewer(AppWidgetManager.INVALID_APPWIDGET_ID, context, prefs, kind, listOf(size), R.layout.widget_in_picker)
+                    .still(place, WidgetSettings()).first
                 if (!manager.setWidgetPreview(ComponentName(context, provider), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, views)) return
             }.onFailure { Log.w("PixelWidgets", "No preview for ${provider.simpleName}", it) }
         }

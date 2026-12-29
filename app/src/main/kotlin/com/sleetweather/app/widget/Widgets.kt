@@ -13,6 +13,7 @@ import android.text.format.DateFormat
 import android.util.Log
 import android.util.SizeF
 import android.widget.RemoteViews
+import androidx.annotation.LayoutRes
 import androidx.core.net.toUri
 import com.sleetweather.app.AppStrings
 import com.sleetweather.app.ContextStrings
@@ -261,14 +262,21 @@ internal object Widgets {
     }
 
     /** The drawing of version 1.2 for the preview of the setup screen, where nothing is to be tapped. */
-    suspend fun classicPreview(context: Context, renderer: WidgetRenderer, location: SavedLocation, size: SizeF, units: UnitFormat): RemoteViews {
+    suspend fun classicPreview(
+        context: Context,
+        renderer: WidgetRenderer,
+        location: SavedLocation,
+        size: SizeF,
+        units: UnitFormat,
+        @LayoutRes frame: Int
+    ): RemoteViews {
         val density = context.resources.displayMetrics.density
         val content = content(context, location.id, location, units.strings)
         val image = renderer.encode(
             content, (size.width * density).roundToInt(), (size.height * density).roundToInt(),
             density.roundToInt().coerceAtLeast(2), units.useFahrenheit
         )
-        return RemoteViews(context.packageName, R.layout.widget_frame).apply {
+        return RemoteViews(context.packageName, frame).apply {
             setImageViewIcon(R.id.widget_image, Icon.createWithData(image, 0, image.size))
         }
     }

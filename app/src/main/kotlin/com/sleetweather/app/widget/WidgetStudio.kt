@@ -13,6 +13,7 @@ import android.util.Log
 import android.util.SizeF
 import android.util.TypedValue
 import android.widget.RemoteViews
+import androidx.annotation.LayoutRes
 import com.sleetweather.app.R
 import com.sleetweather.app.detail.UnitFormat
 import com.sleetweather.app.displayLocationName
@@ -133,7 +134,10 @@ internal class WidgetStudio(private val context: Context, private val prefs: App
         )
     }
 
-    /** @param sign says "Processing…" in the corner. */
+    /**
+     * @param sign says "Processing…" in the corner.
+     * @param frame the layout of a picture in one piece, which fills the widget by default.
+     */
     fun views(
         kind: WidgetKind,
         subject: WidgetSubject,
@@ -142,14 +146,15 @@ internal class WidgetStudio(private val context: Context, private val prefs: App
         size: SizeF,
         click: PendingIntent?,
         together: List<SizeF> = listOf(size),
-        sign: Boolean = false
+        sign: Boolean = false,
+        @LayoutRes frame: Int = R.layout.widget_frame
     ): RemoteViews {
         val picture = picture(kind, subject, look, items, size, together, isMoving = false)
         val content = picture.content
         // The colors of a tinted widget are in its layout, so they follow the wallpaper without waking the app
         val layout = when {
             sign -> if (content == null) R.layout.widget_awaited else R.layout.widget_awaited_tinted
-            else -> if (content == null) R.layout.widget_frame else R.layout.widget_tinted
+            else -> if (content == null) frame else R.layout.widget_tinted
         }
         return RemoteViews(context.packageName, layout).apply {
             setImageViewIcon(R.id.widget_image, encoded(content ?: picture.ground, picture).icon())
