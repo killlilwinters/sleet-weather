@@ -44,13 +44,14 @@ object StillSky {
     /**
      * One opaque ARGB color for each cell. With [calm], a list of as many cells, that one gets the same
      * sky without stars, rain and snow: the ground for text, which they would make hard to read.
+     * [living] makes the night richer, and is filled with its stars.
      */
-    fun paint(scene: WeatherSceneState, view: StillSkyView, calm: IntArray? = null): IntArray {
+    fun paint(scene: WeatherSceneState, view: StillSkyView, calm: IntArray? = null, living: LivingStars? = null): IntArray {
         val frame = SkyFrame().apply { set(scene) }
         view.discX?.let { frame.discX = it }
         view.discY?.let { frame.discY = it }
         if (view.ceiling < 1f && scene.condition == WeatherCondition.CLEAR_DAY) frame.greyUnderClouds()
-        return Painter(frame, view, calm).paint()
+        return Painter(frame, view, calm, living).paint()
     }
 
     /**
@@ -66,7 +67,7 @@ object StillSky {
 
     private const val MOST_GREY = 0.8f
 
-    private class Painter(private val f: SkyFrame, private val view: StillSkyView, private val calm: IntArray?) {
+    private class Painter(private val f: SkyFrame, private val view: StillSkyView, private val calm: IntArray?, private val living: LivingStars?) {
         private val columns = view.columns
         private val skyRows = view.skyRows.coerceAtLeast(1)
         private val aspect = columns / skyRows.toFloat()
@@ -79,7 +80,8 @@ object StillSky {
         private val time = CloudField.hash21((view.seed and 0xFFF).toFloat(), (view.seed ushr 12 and 0xFFF).toFloat()) * 900f
         private val flow = time * (0.025f + 0.048f * f.wind)
         private val clouds = CloudField(aspect, flow, f.cloudCover, f.discX, f.discY, f.discLight, f.storm)
-        private val stars = if (isDay < 1f) StarField(columns, skyRows, StarField.SEED + view.seed).map else null
+        private val field = if (isDay < 1f) StarField(columns, skyRows, StarField.SEED + view.seed, if (living != null) LivingStars.MORE else 0f) else null
+        private val stars = field?.map
 
         // One place's figures, kept here so that nothing is allocated for a cell
         private var density = 0f
@@ -222,7 +224,11 @@ object StillSky {
                 tint < 0.93f -> 0xFFFFF5DB.toInt()
                 else -> 0xFFFFDBB8.toInt()
             }
-            return blend(below, color, (level * out * seen * high * 0.94f).coerceIn(0f, 0.96f))
+            val light = (level * out * seen * high * 0.94f).coerceIn(0f, 0.96f)
+            val owners = field?.owners
+            if (living == null || owners == null) return blend(below, color, light)
+            val number = owners[y.coerceAtMost(skyRows - 1) * columns + x]
+            return living.add(y * columns + x, x, y, number, view.seed, isBright = number < field.crosses, light, color, below)
         }
 
         private fun fall(below: Int, x: Int, y: Int): Int {
@@ -290,7 +296,7 @@ private fun opaque(r: Float, g: Float, b: Float): Int {
     return (0xFF shl 24) or (channel(r) shl 16) or (channel(g) shl 8) or channel(b)
 }
 
-private fun blend(below: Int, over: Int, amount: Float): Int {
+internal fun blend(below: Int, over: Int, amount: Float): Int {
     if (amount <= 0f) return below
     fun channel(shift: Int): Int {
         val from = below ushr shift and 0xFF

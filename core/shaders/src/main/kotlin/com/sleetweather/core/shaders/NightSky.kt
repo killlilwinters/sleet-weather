@@ -43,9 +43,18 @@ internal fun nightClarity(canBeClear: Float, elevation: Float, cover: Float): Fl
  *  - red: brightness
  *  - green: a number the star's cells share, for its tint and twinkle
  *  - blue: the [nightClarity] at which the star starts to appear; 0 is always out
+ *
+ * @param more points on top of the usual ones, as a share of them, for [LivingStars]. The usual ones stay where they are.
  */
-class StarField(val width: Int, val height: Int, seed: Int = SEED) {
+class StarField(val width: Int, val height: Int, seed: Int = SEED, more: Float = 0f) {
     val map = IntArray(width * height) { OPAQUE }
+
+    /** Which star each cell belongs to, only for a field with [more]. */
+    internal val owners: IntArray? = if (more > 0f) IntArray(width * height) else null
+    private var star = 0
+
+    /** The stars before this one are the few that also shine through gaps between clouds. */
+    internal val crosses: Int
 
     /** Cells of the stars bright enough to flare, as x, y pairs. */
     val brightStars: IntArray
@@ -56,7 +65,8 @@ class StarField(val width: Int, val height: Int, seed: Int = SEED) {
         val bright = ArrayList<Int>()
 
         // The few crosses that also shine through gaps on cloudy nights
-        repeat((area / 6900f).toInt()) {
+        crosses = (area / 6900f).toInt()
+        repeat(crosses) {
             val kind = random.nextFloat()
             val shape = if (kind > 0.72f) HERO else if (kind > 0.35f) PLUS else POINT
             val level = if (shape === POINT) 0.52f else if (shape === PLUS) 0.92f else 1f
@@ -67,7 +77,7 @@ class StarField(val width: Int, val height: Int, seed: Int = SEED) {
 
         // The dense field of small points on a clear night. Coarser cells get relatively more.
         val points = (650f * sqrt(area / (540f * 1080f))).toInt()
-        repeat(points) {
+        repeat(points + (points * more).toInt()) {
             // More faint ones than bright ones
             val r = random.nextFloat()
             val level = 0.24f + 0.72f * r * sqrt(r)
@@ -87,6 +97,8 @@ class StarField(val width: Int, val height: Int, seed: Int = SEED) {
 
     /** Returns the centre, or null if every try landed too close to another star. */
     private fun plant(random: Random, shape: FloatArray, level: Float, clarity: Float): Pair<Int, Int>? {
+        // Counted even if there is no room for it
+        val number = star++
         val reach = if (shape === HERO) 4 else 2
         if (width <= 2 * reach || height <= 2 * reach) return null
         repeat(6) {
@@ -99,6 +111,7 @@ class StarField(val width: Int, val height: Int, seed: Int = SEED) {
                     val cell = (y + shape[i + 1].toInt()) * width + x + shape[i].toInt()
                     val value = (level * shape[i + 2] * 255f).toInt().coerceIn(0, 255)
                     map[cell] = OPAQUE or (value shl 16) or (id shl 8) or threshold
+                    owners?.set(cell, number)
                 }
                 return x to y
             }
