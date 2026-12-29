@@ -296,6 +296,8 @@
     <string name="cards_spoken_place">%1$s: %2$d no %3$d</string>
     <string name="dock_pages_no_location_cd">%1$d. pilsēta no %2$d, %3$s. Pirmā pilsēta un atjaunināšana</string>
     <string name="dock_your_cities_cd">Jūsu pilsētas</string>
+    <string name="sidebar_show_cd">Rādīt pilsētas</string>
+    <string name="sidebar_hide_cd">Paslēpt pilsētas</string>
 
     <string name="footer_report_issue_title">Ziņot par problēmu</string>
     <string name="footer_report_issue_body">Vai lietotnē kaut kas nedarbojas? Uzrakstiet mums e-pastu un palīdziet uzlabot Sleet.</string>

@@ -19,6 +19,7 @@ Read this before changing anything the user can see. The README describes featur
 - Icons of unselected segments are grey.
 - A city opened from the list has no "<" button: the list button in the dock leads back.
 - The cards of a city's page can be moved, and most of them resized, by the user (see Arranging the cards).
+- On an unfolded phone the hours and the days keep a phone's width beside the sidebar as well; Apple's hours reach over all columns there.
 - Extra entries exist in the "..." menu: Settings and, in debug builds, Display Lab.
 - The Moon sheet glides back to now; the iPhone jumps.
 - A city opens and closes faster than on the iPhone. In return it swells a little at the end, once and softly; the iPhone only glides home for longer.
@@ -212,7 +213,7 @@ The stretch, highlight, haptics, cancelling and Reduce Motion then come for free
 
 ## Screens and their parts
 
-- **Portrait only**: both activities are locked to it in the manifest. Android ignores the lock on tablets and unfolded phones, so layouts must still not break when they are wide.
+- **Every size of window** has a layout, see Foldables and wide windows below. Phones are held upright (`ScreenOrientation.kt`); a screen whose shorter side is 600 dp or more turns freely. The manifest says "nosensor", so that neither starts the wrong way round, and the activities handle every change of the window themselves: they are never made anew for one.
 - **Main screen** (`Phase1ShowcaseScreen.kt`; the name is historical): pager of cities, collapsing header, hourly card with the selector, 10-day card, map card, metric cards, footer, dock.
 - **City Landmarks** (`CityLandmark.kt`, `SkylinePainter.kt`, `LandmarkArt.kt`): optional under Immersive Effects, off by default. Every city has a pixel skyline in the gap above its first card.
   - **Which one.** The nearest city centre in `Landmark` (within 4 km for a saved city, its own radius for GPS), never an airport, and nothing until "My Location" is located. All other cities get a town made up by `CitySkyline.kt` from the city's name. One city has one skyline: "My Location" takes that of the saved city it stands for (`LocationList.standsFor`), else the one its name gives. Small corrections of a fix change nothing (`skylineAnchor`). A test asks every centre in the table for its own landmark.
@@ -303,11 +304,32 @@ The stretch, highlight, haptics, cancelling and Reduce Motion then come for free
   - **Look at a change offline first**: with `WIDGET_PREVIEW_OUT` set, `WidgetPreview` draws every widget at every size on several wallpapers, and the night over several cities (`skies`). `SEA_FILM` adds films of the sea picture by picture, and `STAR_COST` writes down what films weigh.
 - **Display Lab** is for development. Release builds hide it, unless built with `-PdisplayLab=true` to measure speed (`HAS_DISPLAY_LAB`).
 
+## Foldables and wide windows
+
+The model is Apple's Weather on the iPhone Duo. **Only the size of the window decides**, in dp, and never the device, its hinge or its posture: half of a split screen and a small tablet get what fits them.
+
+- **One function** (`WindowLayout.of`, `LocalWindowLayout`) says all of it: the form, the number of columns, margins, where the first card begins, how wide a sheet and the sidebar are. Never compare a width with a number elsewhere. There are three forms:
+  - **Phone**: one column of cards and the dock, as everywhere in this file. No ordinary phone, from 360 to 430 dp wide, ever gets anything else, and nothing for wide windows may cost it a pixel or a frame (`WindowLayoutTest`). Between 513 and 673 dp it has three columns with the dock.
+  - **Passport**, narrow but low, as a phone folded across: the cards keep a strip free on their right, in which the round buttons stand (`CityButtons`), and the first card begins higher up.
+  - **Wide**, from 674 dp: three or four columns, no dock, and the cities in a sidebar. The map opens from its card, and a tap on the city that is open asks for new weather.
+- **A card is never wider than on a phone.** Whatever is fitted to phones goes by `phoneWidth`, not by the window.
+- **Lanes** (`CardLanes.kt`). The stored order of cards stays the only one, and its rows are the same everywhere; with more than two columns each row goes to one of two lanes. The long cards (hours, days, map) have the right one, which is always two squares wide, the others the left one. Both keep the user's order. If the left one would end far below, its last rows go over, which is found from the usual heights and not from the real ones, or a tab of the forecast could throw a card across the page. If the height of a long card changes, change it there too.
+  - With three columns the left lane is a single one, where a pair of small cards stands one above the other. Apple lets the hours reach over all three; here a card keeps its lane and its width as the sidebar comes and goes.
+  - While cards are arranged, many orders look the same in lanes. Only the one nearest to the old order is offered.
+- **The same card stays in view** (`PageAnchor.kt`): as the columns change, the page is scrolled within the same layout pass to where the card at the header was. Folded and unfolded again it is back at the same pixel.
+- **What is open stays open**: a sheet, the map, a search and the city on screen. The list goes beside the page and comes back over it only if a search or edit mode is under way (`listPlaceAfter`). All of this is settled in the composition of the first frame with the new size, so that no frame shows anything else, and none of it sends a request.
+- **The sidebar** (`Sidebar.kt`) is the city list itself, in the same place of the composition, so that its search outlives folding. As it slides in, the header glides to its new middle and the cards fade out as they were and in as they will be; nothing flies. The page is laid out for its new width once, while its cards are out.
+  - A tap on a city changes the page in place (`changeCity`), and its weather goes through the usual stages.
+  - The list lies on the page's own blurred sky (`rememberSidebarGround`), and draws it itself, so that its glass has something to bend.
+  - The page's sky leaves out what the open sidebar covers (`skyHidden`): with those of the cards it stays below what the whole window's sky costs.
+- **Sheets** are 640 dp wide in the middle of a wide window, with the darkened page beside them. A `CityPreview` needs the pager for its own page, so behind it lies a picture of the page as it was (`pagePicture`).
+- **The sky is always the whole window's**; only the sun, the moon and lightning go by the page's place in it (`SkyRoom`), and so keep their distance from the header.
+
 ## Arranging the cards
 
 Holding a card picks it up, and from then on all cards can be moved, and resized by the grip at their corner, until the check mark in the dock, a tap beside the cards or Back. "Arrange Cards" at the foot of the page starts the same without a card in hand. One order for all cities is kept in `AppPreferences.cardLayout`.
 
-- **Two columns of squares.** Sizes are 1x1, 2x1 and 2x2 (`CardSize`). The hourly card, the 10-day card and the map keep their one full-width form and height, and are only moved. So is the empty place of the Wave Height card, whose size is kept for when the card is back (`PageContent.asShown`, `toStore`). Air Quality keeps its own height when it is wide. Header, report, link to the map app and credits never move.
+- **Two columns of squares**, or two lanes of them in a wide window (see Foldables and wide windows). Sizes are 1x1, 2x1 and 2x2 (`CardSize`). The hourly card, the 10-day card and the map keep their one full-width form and height, and are only moved. So is the empty place of the Wave Height card, whose size is kept for when the card is back (`PageContent.asShown`, `toStore`). Air Quality keeps its own height when it is wide. Header, report, link to the map app and credits never move.
 - **The stored order is the truth, and rows follow from it** (`CardGrid.kt`): each card takes the next free place, and a small one whose neighbor would be a wide card is joined by the next small one, so a hole is left only by an odd number of small cards. Cards this version does not know are kept but not shown, new ones come in at their standard place, and a card without data keeps its place in the order.
 - **What moves where** (`CardProposals.kt`) is a pure function of the rows as they were when the finger came down, never of the last proposal, so a card carried around and brought back leaves everything as it was. Of all ways to fill the rows, it takes the one with the least sum of the squared ways of the others. A proposal stays until another one is nearer by 0.12 of a square, a size until another one is nearer by 0.14, and the size at the start counts as 0.34 further away, so a card that grows takes its neighbor's place after some 40% of the way.
 - **How they move** (`CardMotion.kt` has every number): each card has springs for its left, top, width and height, and a new goal never costs it its speed. Neighbors start 18 ms later for every square between them and the hand, and a little slower. Beside the hand a card first gives way at the side that is pressed, and gets a little wider in the other direction. A card in hand throws a stepped shadow, follows the finger exactly and stretches elastically past its largest size.

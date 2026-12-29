@@ -18,7 +18,9 @@ internal class PagerSky(
     private val sceneOf: (page: Int) -> WeatherSceneState,
     private val cityOf: (page: Int) -> Any?,
     /** Where the pages are going. */
-    private val target: () -> Int = { pager.targetPage }
+    private val target: () -> Int = { pager.targetPage },
+    /** True while a page takes another's place where it is, and the weather is to be seen changing. */
+    private val changesInPlace: () -> Boolean = { false }
 ) : (SkyAim) -> Unit {
     override fun invoke(aim: SkyAim) {
         val position = PagerSkyPosition.of(
@@ -34,7 +36,7 @@ internal class PagerSky(
             aim.between(sceneOf(left), sceneOf(left + 1), PagerSkyPosition.fraction(position))
         } else {
             val page = PagerSkyPosition.left(position)
-            aim.rest(sceneOf(page), cityOf(page), arrivesByMoving = PagerSkyPosition.arrivesByMoving(position))
+            aim.rest(sceneOf(page), cityOf(page), arrivesByMoving = PagerSkyPosition.arrivesByMoving(position) || changesInPlace())
         }
     }
 }

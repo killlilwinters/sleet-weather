@@ -1,5 +1,11 @@
 package com.sleetweather.app.detail
 
+import com.sleetweather.app.WindowLayout
+import com.sleetweather.app.LocalWindowLayout
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -199,8 +205,9 @@ internal fun DetailSheetShell(
     val rim = if (LocalAccessibilityStyle.current.increaseContrast) ContrastRim else Rim
     val dragState = rememberDraggableState { state.dragBy(it) }
     val surfaceLayer = rememberLightSurface()
+    val window = LocalWindowLayout.current
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         // Never solid: the sky still shows, darker, above the open sheet
         if (isSheet) Box(
             modifier = Modifier
@@ -210,8 +217,9 @@ internal fun DetailSheetShell(
         )
         Box(
             modifier = if (!isSheet) Modifier.fillMaxSize() else Modifier
-                .fillMaxSize()
-                .padding(top = sheetTop(statusBar))
+                .padding(top = window.sheetTop(statusBar))
+                .then(window.sheetWidth?.let { Modifier.width(it.dp) } ?: Modifier.fillMaxWidth())
+                .fillMaxHeight()
                 .onSizeChanged { state.heightPx = it.height.toFloat().coerceAtLeast(1f) }
                 // Its own surface, so the corners can be erased from it
                 .then(
@@ -322,8 +330,15 @@ private fun Modifier.drawMoved(surface: GraphicsLayer, pose: GraphicsLayer.() ->
     .graphicsLayer { }
     .drawWithContent { surface.record { this@drawWithContent.drawContent() } }
 
-/** Where a sheet begins below the top of the window. */
-internal fun sheetTop(statusBar: Dp): Dp = statusBar + SheetTopGap
+/** Where a sheet begins below the top of the window: right under the status bar, or lower where the page is seen beside it. */
+internal fun WindowLayout.sheetTop(statusBar: Dp): Dp {
+    val top = statusBar + SheetTopGap
+    return if (sheetWidth == null) top else maxOf(top, minOf(CenteredSheetTop, (height * CENTERED_SHEET_SHARE).dp))
+}
+
+/** The iPhone Duo's sheets begin 80 to 86 below the screen's upper edge, of 669. */
+private val CenteredSheetTop = 80.dp
+private const val CENTERED_SHEET_SHARE = 0.12f
 
 /** How far the app behind an open sheet is darkened, as on the iPhone. */
 private const val SCRIM = 0.45f
@@ -332,11 +347,12 @@ private val SheetCorner = 34.dp
 
 /**
  * Behind an open sheet only the strip above it can be seen, so only that much of the app is drawn
- * while [isCovered], from [statusBar] down to the end of the sheet's rounded corners.
+ * while [isCovered], from [statusBar] down to the end of the sheet's rounded corners. Beside a sheet that
+ * is narrower than the [window] all of it is seen.
  */
-internal fun Modifier.drawnAboveSheet(statusBar: Dp, isCovered: () -> Boolean): Modifier = drawWithContent {
-    if (isCovered()) {
-        clipRect(bottom = (sheetTop(statusBar) + SheetCorner).toPx()) { this@drawWithContent.drawContent() }
+internal fun Modifier.drawnAboveSheet(window: WindowLayout, statusBar: Dp, isCovered: () -> Boolean): Modifier = drawWithContent {
+    if (window.sheetWidth == null && isCovered()) {
+        clipRect(bottom = (window.sheetTop(statusBar) + SheetCorner).toPx()) { this@drawWithContent.drawContent() }
     } else {
         drawContent()
     }

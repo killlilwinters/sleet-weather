@@ -300,6 +300,9 @@
     <!-- The same button with the location off: it only goes to the first city -->
     <string name="dock_pages_no_location_cd">City %1$d of %2$d, %3$s. First city and refresh</string>
     <string name="dock_your_cities_cd">Your cities</string>
+    <!-- The button for the list of cities beside the page, on an unfolded phone or a tablet -->
+    <string name="sidebar_show_cd">Show cities</string>
+    <string name="sidebar_hide_cd">Hide cities</string>
 
     <string name="footer_report_issue_title">Report an Issue</string>
     <string name="footer_report_issue_body">Something not right? Email us and help make Sleet better.</string>

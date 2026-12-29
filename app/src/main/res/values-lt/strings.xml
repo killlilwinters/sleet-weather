@@ -297,6 +297,8 @@
     <string name="cards_spoken_place">%1$s: %2$d iš %3$d</string>
     <string name="dock_pages_no_location_cd">Miestas %1$d iš %2$d, %3$s. Pirmas miestas ir atnaujinimas</string>
     <string name="dock_your_cities_cd">Jūsų miestai</string>
+    <string name="sidebar_show_cd">Rodyti miestus</string>
+    <string name="sidebar_hide_cd">Slėpti miestus</string>
 
     <string name="footer_report_issue_title">Pranešti apie problemą</string>
     <string name="footer_report_issue_body">Programa veikia ne taip, kaip turėtų? Parašykite mums el. laišką ir padėkite tobulinti „Sleet“.</string>

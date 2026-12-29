@@ -295,6 +295,8 @@
     <string name="cards_spoken_place">%1$s: %2$d von %3$d</string>
     <string name="dock_pages_no_location_cd">Stadt %1$d von %2$d, %3$s. Erste Stadt und Aktualisieren</string>
     <string name="dock_your_cities_cd">Deine Städte</string>
+    <string name="sidebar_show_cd">Städte einblenden</string>
+    <string name="sidebar_hide_cd">Städte ausblenden</string>
 
     <string name="footer_report_issue_title">Problem melden</string>
     <string name="footer_report_issue_body">Klappt etwas in der App nicht? Schreib uns eine E-Mail und hilf mit, Sleet besser zu machen.</string>

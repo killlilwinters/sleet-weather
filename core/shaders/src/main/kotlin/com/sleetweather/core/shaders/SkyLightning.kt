@@ -86,7 +86,7 @@ internal class SkyLightning(hasBolts: Boolean = true) {
      * cells. [clouds] is [SkyFlow.clouds], from which the clouds at the moment of the next strike
      * are known ahead.
      */
-    fun advance(time: Float, frame: SkyFrame, gridW: Int, gridH: Int, clouds: Float, isStill: Boolean) {
+    fun advance(time: Float, frame: SkyFrame, gridW: Int, gridH: Int, clouds: Float, isStill: Boolean, header: KeepClear = KeepClear.HEADER) {
         val nowMs = SystemClock.uptimeMillis()
         // The first picture, the clock went back, or the sky stood still behind a sheet: whatever
         // was going on is over, and the next strike waits its time anew
@@ -120,13 +120,13 @@ internal class SkyLightning(hasBolts: Boolean = true) {
             if (asked != null && current == null) {
                 control?.asked = null
                 pending?.made?.cancel(false)
-                pending = make(schedule.plan(asked, time), time, frame, gridW, gridH, clouds)
+                pending = make(schedule.plan(asked, time), time, frame, gridW, gridH, clouds, header)
             }
             var next = pending
             if (next == null || next.gridW != gridW || next.gridH != gridH) {
                 next?.made?.cancel(false)
                 val plan = next?.plan ?: schedule.next(current?.let { startedAt + it.art.plan.timeline.length } ?: time)
-                next = make(plan, time, frame, gridW, gridH, clouds)
+                next = make(plan, time, frame, gridW, gridH, clouds, header)
                 pending = next
             }
             if (current == null && time >= next.plan.startsAt && next.made.isDone) {
@@ -214,7 +214,7 @@ internal class SkyLightning(hasBolts: Boolean = true) {
         glint.path = null
     }
 
-    private fun make(plan: StrikePlan, time: Float, frame: SkyFrame, gridW: Int, gridH: Int, clouds: Float): Pending {
+    private fun make(plan: StrikePlan, time: Float, frame: SkyFrame, gridW: Int, gridH: Int, clouds: Float, header: KeepClear): Pending {
         // The clouds as they will be when it is at its brightest
         val ahead = (plan.startsAt - time).coerceAtLeast(0f) + plan.timeline.strokeAt
         val field = CloudField(
@@ -228,7 +228,7 @@ internal class SkyLightning(hasBolts: Boolean = true) {
         )
         val haze = (HAZE_DRY + (1f - HAZE_DRY) * frame.precip).coerceIn(0f, 1f)
         return Pending(plan, gridW, gridH, worker.submit<Made> {
-            val art = StrikeArt.make(plan, gridW, gridH, field, haze)
+            val art = StrikeArt.make(plan, gridW, gridH, field, haze, header)
             val bolt = art.bolt?.let { buffer(it, gridW, gridH, isSmooth = false) }
             val stroke = if (bolt == null) null else LightningStroke(plan.energy, plan.seed)
             Made(art, bolt, Array(art.lights.size) { buffer(art.lights[it], art.columns, art.rows, isSmooth = true) }, stroke)

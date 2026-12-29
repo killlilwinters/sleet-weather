@@ -52,7 +52,7 @@ import kotlin.math.sin
 internal val LocalBoardCard = staticCompositionLocalOf<BoardCard?> { null }
 
 /**
- * Lays out the cards of [board], of which [isBuilt] says whether they are there yet (see
+ * Lays out the cards of [board] in [columns], of which [isBuilt] says whether they are there yet (see
  * [com.sleetweather.app.PageAssembly]). [page] is what scrolls. [content] is one element for each card.
  */
 @Composable
@@ -61,6 +61,7 @@ internal fun CardBoardLayout(
     isBuilt: (PageCard) -> Boolean,
     page: () -> LayoutCoordinates?,
     modifier: Modifier = Modifier,
+    columns: Int = 2,
     content: @Composable (PageCard) -> Unit
 ) {
     val isCalm = LocalAccessibilityStyle.current.reduceMotion
@@ -83,10 +84,11 @@ internal fun CardBoardLayout(
             board.placed(coordinates.positionInRoot(), top.localPositionOf(coordinates, Offset.Zero))
         }
     ) { measurables, constraints ->
-        val width = constraints.maxWidth
         val gap = CardGap.roundToPx()
-        val cell = (width - gap) / 2
-        board.measured(width, cell, gap, density)
+        val cell = (constraints.maxWidth - gap * (columns - 1)) / columns
+        // Of a wide card. An odd pixel is given to it on a phone, where it ends at the page's margin
+        val width = if (columns == 2) constraints.maxWidth else cell * 2 + gap
+        board.measured(columns, cell, gap, density)
         val room = width + (CardMotion.STRETCH.dp * 2).roundToPx()
         val placeables = measurables.mapIndexed { index, measurable ->
             val card = shown[index]
@@ -102,7 +104,7 @@ internal fun CardBoardLayout(
             }
         }
         if (board.isLive) {
-            layout(width, board.heightPx) {
+            layout(constraints.maxWidth, board.heightPx) {
                 placeables.forEachIndexed { index, placeable ->
                     val item = board[shown[index]]
                     placeable.placeWithLayer(0, 0, zIndex = if (item.isOnTop) 1f else 0f) {
@@ -115,7 +117,7 @@ internal fun CardBoardLayout(
         } else {
             val places = board.rows.places(board.sizes!!)
             val height = shown.maxOfOrNull { places[it]?.bottom ?: 0f } ?: 0f
-            layout(width, height.roundToInt()) {
+            layout(constraints.maxWidth, height.roundToInt()) {
                 placeables.forEachIndexed { index, placeable ->
                     val place = places[shown[index]] ?: return@forEachIndexed
                     placeable.place(place.left.roundToInt(), place.top.roundToInt())

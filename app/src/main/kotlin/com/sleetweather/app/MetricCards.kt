@@ -76,7 +76,7 @@ internal object MetricCardStyle {
     /** A [space] between lines of a square card, less on a phone too narrow for all of its lines. */
     @Composable
     fun gap(space: Dp): Dp {
-        val phone = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+        val phone = LocalWindowLayout.current.phoneWidth
         return space * ((phone.value - 352f) / 32f).coerceIn(0.25f, 1f)
     }
 }

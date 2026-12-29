@@ -1,5 +1,7 @@
 package com.sleetweather.app.widget
 
+import com.sleetweather.app.followScreenOrientation
+import android.content.res.Configuration
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
@@ -49,6 +51,11 @@ import java.time.ZoneId
  * with every placed widget and must stay.
  */
 class WidgetConfigActivity : ComponentActivity() {
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        followScreenOrientation()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val none = android.graphics.Color.TRANSPARENT
         enableEdgeToEdge(
@@ -57,6 +64,7 @@ class WidgetConfigActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(none)
         )
         super.onCreate(savedInstanceState)
+        followScreenOrientation()
         tellShownLanguage()
         val widgetId = intent.getIntExtra(
             AppWidgetManager.EXTRA_APPWIDGET_ID,

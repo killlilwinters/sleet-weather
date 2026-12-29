@@ -28,12 +28,6 @@ internal class Proposal(
     val index: Int = 0
 )
 
-/**
- * The kinds of the rows without the small cards: a wide card, or null for a row of small ones. The
- * places of small cards are counted from the top, two in each such row.
- */
-private typealias Shape = List<SizedCard?>
-
 /** The proposals for [card] while it is dragged, all of them made once. */
 internal class CardMove(rows: List<CardRow>, private val card: PageCard, private val sizes: GridSizes) {
     /** [gapX] is the middle of the gap beside the card in hand, if there is one: a finger there means the card too. */
@@ -71,9 +65,23 @@ internal class CardMove(rows: List<CardRow>, private val card: PageCard, private
     private fun wholeRows(): List<Option> {
         val at = start.rows.indexOfFirst { it.left.card == card }
         val others = start.rows.filterIndexed { index, _ -> index != at }
-        val moved = (0..others.size).filter { it != at }
-            .mapIndexed { i, index -> option(emptyList(), 0, others.toMutableList().apply { add(index, CardRow(held)) }, i + 1) }
+        val between = (0..others.size).filter { it != at }.map { index -> others.toMutableList().apply { add(index, CardRow(held)) } }
+        if (sizes.hasLanes) return seenOnce(Option(emptyList(), 0, start, null), between.sortedBy { rows -> abs(rows.indexOfFirst { it.left.card == card } - at) })
+        val moved = between.mapIndexed { i, rows -> option(emptyList(), 0, rows, i + 1) }
         return listOf(Option(emptyList(), 0, start, null)) + moved
+    }
+
+    /**
+     * In lanes many orders put the cards in the same places. Of those only the first counts, which is the
+     * one nearest to the order as it was, so that a card carried along its own lane changes nothing else.
+     */
+    private fun seenOnce(first: Option, all: List<List<CardRow>>): List<Option> {
+        val options = mutableListOf(first)
+        for (rows in all) {
+            val new = option(emptyList(), 0, rows, options.size)
+            if (options.none { it.proposal.places == new.proposal.places }) options += new
+        }
+        return options
     }
 
     /**
@@ -90,7 +98,9 @@ internal class CardMove(rows: List<CardRow>, private val card: PageCard, private
         val options = mutableListOf(Option(shape, 0, start, gapBeside(rows = start.rows, from)))
         for (new in shapes) for (place in 0..small.size) {
             val rows = fill(new, small, held, place, from, null, sizes)
-            if (options.none { it.proposal.rows == rows }) options += option(new, place, rows, options.size)
+            if (options.any { it.proposal.rows == rows }) continue
+            val option = option(new, place, rows, options.size)
+            if (!sizes.hasLanes || options.none { it.proposal.places == option.proposal.places }) options += option
         }
         return options
     }
@@ -101,7 +111,9 @@ internal class CardMove(rows: List<CardRow>, private val card: PageCard, private
     }
 
     private fun gapBeside(rows: List<CardRow>, places: Map<PageCard, CardPlace>): Float? =
-        places.getValue(card).takeIf { rows.any { !it.isFull && it.left.card == card && it.right == null } }?.let { it.centerX + sizes.pitch }
+        places.getValue(card)
+            .takeIf { place -> !sizes.isSingleColumn(place.left) && rows.any { !it.isFull && it.left.card == card && it.right == null } }
+            ?.let { it.centerX + sizes.pitch }
 
     companion object {
         /** In squares: about an eighth of a small card, more than a finger trembles. */
@@ -139,8 +151,6 @@ internal fun List<CardRow>.resized(card: PageCard, size: CardSize, sizes: GridSi
     }.minBy { it.effort }
 }
 
-private fun List<CardRow>.shape(): Shape = map { row -> row.left.takeIf { row.isFull } }
-
 private fun Shape.without(index: Int): Shape = filterIndexed { i, _ -> i != index }
 
 /** How far all cards but [held] go between two layouts, see [Proposal.effort]. */
@@ -170,20 +180,17 @@ private fun fill(
     toward: Map<PageCard, CardPlace>?,
     sizes: GridSizes
 ): List<CardRow> {
-    val tops = mutableListOf<Float>()
-    var top = 0f
-    for (row in shape) {
-        if (row == null) tops += top
-        top += (row?.let { sizes.heightOf(it) } ?: sizes.cell) + sizes.gap
-    }
-    val free = (0 until small.size + (if (held != null) 1 else 0)).filter { held == null || it != heldPlace }
+    val count = small.size + (if (held != null) 1 else 0)
+    val spots = shape.spots(sizes, isLastAlone = count % 2 == 1).filterIndexed { index, _ -> shape[index] == null }
+    val free = (0 until count).filter { held == null || it != heldPlace }
     val chosen = nearest(small.size) { card, i ->
-        val left = if (free[i] % 2 == 0) 0f else sizes.pitch
-        val topOf = tops[free[i] / 2]
+        val spot = spots[free[i] / 2]
+        val left = spot.leftOf(free[i] % 2, sizes)
+        val topOf = spot.topOf(free[i] % 2, sizes)
         val now = small[card].card
         squared(from.getValue(now), left, topOf, sizes) + (toward?.let { squared(it.getValue(now), left, topOf, sizes) * TIE } ?: 0f)
     }
-    val filled = arrayOfNulls<SizedCard>(tops.size * 2)
+    val filled = arrayOfNulls<SizedCard>(spots.size * 2)
     if (held != null) filled[heldPlace] = held
     small.forEachIndexed { card, it -> filled[free[chosen[card]]] = it }
     var next = 0

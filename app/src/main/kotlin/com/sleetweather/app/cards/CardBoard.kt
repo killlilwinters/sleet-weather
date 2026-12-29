@@ -190,6 +190,12 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
 
     var coordinates: LayoutCoordinates? = null
 
+    /** The end of the pinned header as the cards were last placed, and what [stay] has to do. */
+    private var line = 0f
+    private var anchor: PageAnchor? = null
+    private var anchoredAt = -1
+    private var isElsewhere = false
+
     /** What is left of the window between the pinned header and the dock, in px. */
     var viewTop: () -> Float = { 0f }
     var viewBottom: () -> Float = { Float.MAX_VALUE }
@@ -227,12 +233,32 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
 
     // --- Layout -------------------------------------------------------------------------------
 
-    fun measured(width: Int, cell: Int, gap: Int, density: Float) {
+    fun measured(columns: Int, cell: Int, gap: Int, density: Float) {
         this.density = density
         val now = sizes
-        if (now != null && now.cell == cell.toFloat() && now.gap == gap.toFloat()) return
-        sizes = GridSizes(cell.toFloat(), gap.toFloat()) { card -> ownHeights[card] }
+        if (now != null && now.cell == cell.toFloat() && now.gap == gap.toFloat() && now.columns == columns) return
+        if (now != null) Snapshot.withoutReadObservation {
+            // Folded and unfolded again without a scroll between, the page is back where it was
+            if (anchor == null || scroll.value != anchoredAt) anchor = PageView(inPage.y, line, now.density, rows.places(now)).anchorAt(scroll.value.toFloat())
+            isElsewhere = true
+        }
+        sizes = GridSizes(cell.toFloat(), gap.toFloat(), columns, density) { card -> ownHeights[card] }
         remeasured()
+    }
+
+    /**
+     * The page has been measured, with its header, and is about to be placed. If its columns are others than
+     * before it is scrolled to where the same card is in view, so that no frame shows anything else.
+     */
+    fun stay(cardsTop: Float) {
+        if (!isElsewhere) return
+        val grid = sizes ?: return
+        val at = anchor ?: return
+        isElsewhere = false
+        Snapshot.withoutReadObservation {
+            scroll.dispatchRawDelta(PageView(cardsTop, viewTop(), grid.density, rows.places(grid)).scrollFor(at) - scroll.value)
+            anchoredAt = scroll.value
+        }
     }
 
     /** The height a card has by itself, for those that are as high as what is on them. */
@@ -249,6 +275,7 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
     }
 
     fun placed(inRoot: Offset, inPage: Offset) {
+        line = Snapshot.withoutReadObservation { viewTop() }
         if (origin == inRoot && this.inPage == inPage) return
         origin = inRoot
         this.inPage = inPage
@@ -283,6 +310,8 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
      */
     private fun keepInView(new: List<CardRow>) {
         val grid = sizes ?: return
+        // With lanes only one of them changes, and the other would be carried off
+        if (grid.hasLanes) return
         val line = viewTop() + scroll.value - inPage.y
         val first = present.map { this[it] }.filter { it.goal.bottom > line }.minByOrNull { it.goal.top } ?: return
         // Whatever changes in the window itself is to be seen
@@ -376,8 +405,12 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
         wake.trySend(Unit)
     }
 
-    /** True for the one or two cards at the top, which rain and snow come down on. */
-    fun isInFirstRow(card: PageCard): Boolean = rows.firstOrNull()?.cards.orEmpty().any { it.card == card }
+    /** True for the cards at the top, which rain and snow come down on. */
+    fun isInFirstRow(card: PageCard): Boolean {
+        val grid = sizes
+        if (grid == null || !grid.hasLanes) return rows.firstOrNull()?.cards.orEmpty().any { it.card == card }
+        return rows.places(grid)[card]?.top == 0f
+    }
 
     /** What is under a finger at [at], in px of the board. */
     fun cardAt(at: Offset): BoardCard? {
@@ -409,7 +442,7 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
      */
     private fun hasHandleOnLeft(card: BoardCard): Boolean {
         val grid = sizes ?: return false
-        return (hand?.takeIf { it.card === card }?.isFromLeft) ?: (card.goal.width < grid.width && card.goal.left > 0f)
+        return (hand?.takeIf { it.card === card }?.isFromLeft) ?: (card.goal.width < grid.width && grid.isInRightColumn(card.goal.left))
     }
 
     /** Picks up [card] with a finger at [at] in the board and [seen] in the window of the page. */
@@ -417,7 +450,7 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
         val grid = sizes ?: return
         startEditing()
         val move = CardMove(rows, card.card, grid)
-        take(Hand(card, rows, at - Offset(card.x.value, card.y.value), seen, move, proposal = move.start))
+        take(Hand(card, rows, grid, at - Offset(card.x.value, card.y.value), seen, move, proposal = move.start))
         onLift()
     }
 
@@ -425,7 +458,8 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
     fun grab(card: BoardCard, at: Offset, seen: Offset) {
         val isFromLeft = card.isHandleOnLeft
         val corner = Offset(if (isFromLeft) card.x.value else card.x.value + card.width.value, card.y.value + card.height.value)
-        take(Hand(card, rows, at - corner, seen, null, isFromLeft, card.goal.right, Proposal(rows, rows.places(sizes ?: return), 0f)))
+        val grid = sizes ?: return
+        take(Hand(card, rows, grid, at - corner, seen, null, isFromLeft, card.goal.right, Proposal(rows, rows.places(grid), 0f)))
         card.hasRoom = true
     }
 
@@ -485,7 +519,7 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
     }
 
     fun step(card: PageCard, by: Int): Pair<Int, Int>? {
-        val order = rows.inOrder().stepped(card, by) ?: return null
+        val order = rows.inOrder().stepped(card, by, sizes) ?: return null
         goTo(order.inRows(), this[card])
         onStep()
         onArranged(order, card)
@@ -571,6 +605,8 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
         val grid = sizes ?: return
         if (isOutdated) {
             isOutdated = false
+            // The window has another size: what was in hand belonged to other places
+            if (hand?.let { it.grid !== grid } == true) letGo(keeps = false)
             if (hand == null) keepInView(rows)
             send(rows.places(grid), hand?.card)
         }
@@ -632,7 +668,7 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
         val most = CardMotion.STRETCH * density
 
         if (hand.move != null) {
-            card.x.follow(CardMotion.elastic(at.x, 0f, grid.width - card.width.value, most), seconds)
+            card.x.follow(CardMotion.elastic(at.x, 0f, grid.boardWidth - card.width.value, most), seconds)
             card.y.follow(CardMotion.elastic(at.y, 0f, goalHeight - card.height.value, most * 2f), seconds)
             card.width.advance(card.goal.width, CardMotion.Landing, seconds)
             card.height.advance(card.goal.height, CardMotion.Landing, seconds)
@@ -656,7 +692,8 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
         card.width.follow(width - overHeight * CardMotion.SQUEEZE, seconds)
         card.height.follow(height - overWidth * CardMotion.SQUEEZE, seconds)
         if (hand.isFromLeft) card.x.follow(hand.right - card.width.value, seconds)
-        val place = hand.proposal.places.getValue(card.card)
+        // One that has to go over to the other lane for its new size does so once it is let go
+        val place = hand.proposal.places.getValue(card.card).takeIf { !grid.hasLanes || hand.isFromLeft || it.left == hand.start.left } ?: hand.start
         card.y.advance(place.top, CardMotion.Landing, seconds)
         if (!hand.isFromLeft) card.x.advance(place.left, CardMotion.Landing, seconds)
 
@@ -744,6 +781,7 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
     private class Hand(
         val card: BoardCard,
         val base: List<CardRow>,
+        val grid: GridSizes,
         /** From the card's corner to the finger. */
         val grip: Offset,
         seen: Offset,
@@ -753,6 +791,8 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
         val right: Float = 0f,
         var proposal: Proposal
     ) {
+        /** Where the card lay when it was taken. */
+        val start: CardPlace = proposal.places.getValue(card.card)
         var hasMoved = false
             private set
         var seen = seen

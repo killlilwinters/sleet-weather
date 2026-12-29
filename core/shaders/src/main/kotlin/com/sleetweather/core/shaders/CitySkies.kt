@@ -69,6 +69,9 @@ class CitySkies internal constructor(private val graphics: GraphicsContext, priv
 
     internal fun of(id: String): CitySky = skies.getOrPut(id) { CitySky(id, programs, graphics) }
 
+    /** Where the page stands in its sky, for a card on its way there. */
+    var pageRoom: SkyRoom = SkyRoom.Whole
+
     /** The page of [id] is about to be opened, and has the clouds of its card. */
     fun giveToPage(id: String) {
         val sky = skies[id] ?: return
@@ -92,6 +95,7 @@ class CitySkies internal constructor(private val graphics: GraphicsContext, priv
         hasPage: Boolean
     ): GraphicsLayer {
         val sky = of(id)
+        sky.pageRoom = pageRoom
         return with(sky) {
             drawFlight(scene, time, share, card, page, container, pixelSizePx.coerceAtLeast(2f), CardSky.Height.toPx(), isStill, hdr, upscale, handover, hasPage)
         }
@@ -185,6 +189,9 @@ internal class CitySky(val id: String, programs: SkyPrograms, private val graphi
         holder.takeClouds(clouds)
         revision++
     }
+
+    /** See [CitySkies.pageRoom]. */
+    var pageRoom = SkyRoom.Whole
 
     // When the weather was last looked at, and how often the sky has changed since
     private var isDirected = false
@@ -297,8 +304,8 @@ internal class CitySky(val id: String, programs: SkyPrograms, private val graphi
     ) {
         val layer = picture.layer ?: graphics.createGraphicsLayer().also { picture.layer = it }
         frame.copyFrom(director.frame)
-        val pageX = frame.discX
-        val pageY = frame.discY
+        val pageX = pageRoom.x(frame.discX)
+        val pageY = pageRoom.y(frame.discY)
         CardSky.fit(frame, chance)
         if (view != null) {
             frame.discX = SkyMath.mix(frame.discX, pageX, view.share)

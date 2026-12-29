@@ -1,5 +1,7 @@
 package com.sleetweather.app
 
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.SideEffect
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
@@ -215,6 +217,10 @@ internal fun WeatherLocationsScreen(
     onReportIssue: () -> Unit,
     onOpenLab: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Null where the list is a screen of its own. */
+    beside: ListBesidePage? = null,
+    /** Told whether something is under way that must not be lost: a search, or edit mode. */
+    onBusy: (Boolean) -> Unit = {},
     /** How much of it to compose, see [CityListPart]. Read by each part itself. */
     parts: () -> Int = { Int.MAX_VALUE }
 ) {
@@ -235,6 +241,9 @@ internal fun WeatherLocationsScreen(
             }
         }
     }
+    var hasSearchText by remember { mutableStateOf(false) }
+    SideEffect { onBusy(isEditing || hasSearchText) }
+    val window = LocalWindowLayout.current
     BackHandler(enabled = isEditing) { isEditing = false }
     BackHandler(enabled = binOf != null) { binOf = null }
 
@@ -279,6 +288,7 @@ internal fun WeatherLocationsScreen(
             pixelSizePx = pixelSizePx,
             tintAmount = tintAmount,
             parts = parts,
+            beside = beside,
             modifier = Modifier
                 .fillMaxSize()
                 .onGloballyPositioned { coords ->
@@ -326,8 +336,9 @@ internal fun WeatherLocationsScreen(
             )
         }
         val moreButtonCd = stringResource(if (isEditing) R.string.action_done else R.string.locations_more_cd)
+        val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         PixelLiquidGlassCircleButton(
-            size = 48.dp,
+            size = if (beside == null) 48.dp else SidebarStyle.Button,
             onClick = {
                 when {
                     // The press has opened the menu itself, and may have chosen "Edit List" since
@@ -345,13 +356,40 @@ internal fun WeatherLocationsScreen(
             opensMenu = !isEditing,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .statusBarsPadding()
-                .padding(top = 10.dp, end = 16.dp)
+                .then(
+                    if (beside != null) {
+                        Modifier.padding(
+                            top = SidebarStyle.buttonTop(statusBar),
+                            end = SidebarStyle.ButtonEnd + SidebarStyle.Button + SidebarStyle.ButtonGap
+                        )
+                    } else {
+                        Modifier.statusBarsPadding().padding(top = 10.dp, end = window.stripButtonEnd ?: 16.dp)
+                    }
+                )
                 .semantics { contentDescription = moreButtonCd }
                 .turnsIntoMenu(more)
                 .opensMenu(more, enabled = !isEditing),
             content = moreGlyph
         )
+        if (beside != null) {
+            val hideCd = stringResource(R.string.sidebar_hide_cd)
+            PixelLiquidGlassCircleButton(
+                size = SidebarStyle.Button,
+                onClick = beside.onHide,
+                customBackdropLayer = sceneLayer,
+                customBackdropRootOrigin = sceneOriginInRoot,
+                backdropRevision = backdropRevision(),
+                pixelSizePxOverride = pixelSizePx,
+                tintAmountOverride = tintAmount,
+                customTint = moreTint,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = SidebarStyle.buttonTop(statusBar), end = SidebarStyle.ButtonEnd)
+                    .semantics { contentDescription = hideCd }
+            ) {
+                PixelTinyIcon(type = "sidebar", tint = PixelWeatherPalette.TextPrimary, modifier = Modifier.size(SidebarStyle.ButtonIcon))
+            }
+        }
 
         if (hasSearch) {
             LocationsSearchLayer(
@@ -367,7 +405,9 @@ internal fun WeatherLocationsScreen(
                 locations = locations,
                 onSearch = onSearch,
                 onLookAt = onLookAt,
-                onAddCity = onAddCity
+                onAddCity = onAddCity,
+                isBeside = beside != null,
+                onText = { hasSearchText = it }
             )
         }
 
@@ -396,9 +436,12 @@ private fun LocationsScene(
     pixelSizePx: Float,
     tintAmount: Float,
     parts: () -> Int,
+    beside: ListBesidePage?,
     modifier: Modifier = Modifier
 ) {
     val typo = PixelTheme.typography
+    val window = LocalWindowLayout.current
+    val (sideStart, sideEnd) = window.citySides
     val statusBarPad = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val sheen = remember { PixelBitmaps.sheen() }
@@ -419,20 +462,23 @@ private fun LocationsScene(
         state = listState,
         modifier = modifier.drawBehind {
             sheenLayer.record { drawPixelBitmap(sheen) }
-            drawLayer(sheenLayer)
+            if (beside == null) drawLayer(sheenLayer) else beside.ground(this)
         },
         contentPadding = PaddingValues(
-            start = CityCardSidePadding,
-            end = CityCardSidePadding,
-            top = statusBarPad,
+            start = sideStart,
+            end = sideEnd,
+            top = if (beside == null) statusBarPad else SidebarStyle.buttonTop(statusBarPad),
             bottom = Dock.cover(navBarPad)
         ),
         verticalArrangement = Arrangement.spacedBy(CardSpacing)
     ) {
         item(key = "header", contentType = "header") {
             // End padding keeps the title clear of the floating "..." button
-            PixelQuantizedBox(
-                modifier = Modifier.padding(start = 2.dp, end = 58.dp, top = 14.dp, bottom = 4.dp),
+            if (beside != null) {
+                // Only the room of the two buttons
+                Spacer(Modifier.height(SidebarStyle.Button + SidebarStyle.CardsBelow - CardSpacing))
+            } else PixelQuantizedBox(
+                modifier = Modifier.padding(start = 2.dp, end = if (window.kind == WindowKind.PASSPORT) 0.dp else 58.dp, top = 14.dp, bottom = 4.dp),
                 cell = pixelSizePx
             ) {
                 Text(
@@ -534,6 +580,7 @@ private fun LocationsScene(
                                 isCutShort = true,
                                 skies = skies
                             )
+                            if (beside != null && beside.openId() == location.id) OpenCityLine()
                         }
                     }
                     if (hasControls && !isMine) {
@@ -582,8 +629,12 @@ private fun LocationsSearchLayer(
     locations: List<SavedLocation>,
     onSearch: (String) -> Flow<SearchResults>,
     onLookAt: (GeocodingResult) -> Unit,
-    onAddCity: (GeocodingResult) -> Unit
+    onAddCity: (GeocodingResult) -> Unit,
+    isBeside: Boolean,
+    /** Whether anything is typed. */
+    onText: (Boolean) -> Unit
 ) {
+    val window = LocalWindowLayout.current
     val typo = PixelTheme.typography
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
@@ -591,6 +642,7 @@ private fun LocationsSearchLayer(
     val searchFieldState = rememberTextFieldState()
     val searchQuery = searchFieldState.text.toString()
     val isSearchActive = searchQuery.trim().length >= 2
+    SideEffect { onText(searchQuery.isNotEmpty()) }
     var results by remember { mutableStateOf<SearchResults?>(null) }
     val voiceSearchLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -696,6 +748,38 @@ private fun LocationsSearchLayer(
             }
         }
 
+        // Beside a narrow column of cards the search is a round button until it is needed
+        val isStrip = window.kind == WindowKind.PASSPORT
+        var isAsked by remember { mutableStateOf(false) }
+        if (isStrip && !isAsked && searchQuery.isEmpty()) {
+            val searchCd = stringResource(R.string.locations_search_hint)
+            PixelLiquidGlassCircleButton(
+                size = Dock.Height,
+                onClick = { isAsked = true },
+                customBackdropLayer = sceneLayer,
+                customBackdropRootOrigin = sceneOriginInRoot,
+                backdropRevision = backdropRevision(),
+                pixelSizePxOverride = pixelSizePx,
+                tintAmountOverride = tintAmount,
+                customTint = Color(0x1C263442),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = window.stripButtonEnd ?: 0.dp, bottom = Dock.bottom(navBarPad))
+                    .graphicsLayer { alpha = smoothStep(0.02f, 0.25f, morphProvider()) }
+                    .semantics { contentDescription = searchCd }
+            ) {
+                PixelTinyIcon(type = "search", tint = PixelWeatherPalette.TextPrimary, modifier = Modifier.size(20.dp))
+            }
+            return@Box
+        }
+        if (isStrip) {
+            LaunchedEffect(Unit) {
+                if (isAsked) focusRequester.requestFocus()
+                // Closed again once the keyboard goes and nothing has been typed
+                snapshotFlow { isSearchFocused }.drop(1).collect { if (!it) isAsked = false }
+            }
+        }
+
         // Bottom Liquid Glass search bar with full refraction & finger-tracked light-up.
         // Its layout size is constant: resizing the glass would rebuild its RenderEffect every frame.
         // The expansion is a draw-time scale rather than graphicsLayer.scaleX, which would make
@@ -715,7 +799,7 @@ private fun LocationsSearchLayer(
                     WindowInsets(bottom = Dock.bottom(navBarPad))
                         .union(keyboard.add(WindowInsets(bottom = 10.dp)))
                 )
-                .padding(horizontal = Dock.Side)
+                .padding(horizontal = if (isBeside) SidebarStyle.ButtonEnd else Dock.Side)
                 .fillMaxWidth()
                 .height(Dock.Height)
                 .graphicsLayer { alpha = smoothStep(0.02f, 0.25f, morphProvider()) }
@@ -952,6 +1036,20 @@ private fun SearchResultRows(
     if (results.citiesUnavailable) Note(stringResource(R.string.locations_search_airports_only))
 }
 
+/** What the list needs to know where it is a sidebar. */
+@Stable
+internal class ListBesidePage(
+    /** The city whose page stands beside it. */
+    val openId: () -> String,
+    /** What it lies on, see [rememberSidebarGround]. */
+    val ground: DrawScope.() -> Unit,
+    val onHide: () -> Unit
+)
+
+/** Around the card of the city that is open, a brighter line than every card has. */
+@Composable
+private fun OpenCityLine() = Spacer(Modifier.fillMaxSize().border(2.dp, Color(0xA6F6FAFF), CityCardShape))
+
 /** The moving skies of the cards, and the weather each city's is made of. */
 @Immutable
 internal class ListSkies(
@@ -977,8 +1075,11 @@ private fun searchBarScale(morphT: Float): Float = 0.52f + 0.48f * morphT.coerce
 @Composable
 private fun Modifier.asWideAsAFullCard(): Modifier {
     val window = LocalWindowInfo.current.containerSize.width
+    val layout = LocalWindowLayout.current
+    val (start, end) = layout.citySides
     return layout { measurable, constraints ->
-        val width = maxOf(window - 2 * CityCardSidePadding.roundToPx(), constraints.maxWidth)
+        val list = if (layout.isWide) layout.sidebar.dp.roundToPx() else window
+        val width = maxOf(list - start.roundToPx() - end.roundToPx(), constraints.maxWidth)
         val sky = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
         layout(constraints.maxWidth, sky.height) { sky.place((constraints.maxWidth - width) / 2, 0) }
     }

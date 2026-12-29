@@ -294,6 +294,8 @@
     <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
     <string name="dock_pages_no_location_cd">도시 %2$d곳 중 %1$d번째, %3$s. 첫 번째 도시 및 새로고침</string>
     <string name="dock_your_cities_cd">내 도시</string>
+    <string name="sidebar_show_cd">도시 표시</string>
+    <string name="sidebar_hide_cd">도시 숨기기</string>
 
     <string name="footer_report_issue_title">문제 신고</string>
     <string name="footer_report_issue_body">앱에 문제가 있나요? 이메일로 알려 주시면 Sleet를 개선하는 데 도움이 됩니다.</string>

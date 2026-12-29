@@ -1,5 +1,9 @@
 package com.sleetweather.app
 
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.Box
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.layout.Column
@@ -8,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -54,9 +59,11 @@ import com.sleetweather.core.model.WeatherSnapshot
 import com.sleetweather.core.shaders.CardPinLine
 import com.sleetweather.core.shaders.LocalCardPinLine
 
-/** The iPhone's margin beside the cards, and the gap between them. */
-private val CardSide = 20.dp
-internal val CardGap = 10.dp
+/** Between the cards. The margins beside them are the window's, see [PageRoom]. */
+internal val CardGap = WindowLayout.GAP.dp
+
+/** Under the last line of a page that has no dock. */
+private val PageFoot = 28.dp
 
 /**
  * One city in the pager: the header and all its cards. Everything it is given stays the same while
@@ -95,7 +102,9 @@ internal fun CityPage(
     /** How much of the page's foot is off the screen, on a [CityPreviewSheet]. */
     cutOff: Dp = 0.dp,
     /** The real status bar, which on a sheet is not the page's [statusBar]. */
-    windowStatusBar: Dp = statusBar
+    windowStatusBar: Dp = statusBar,
+    /** What moves the page of a wide window, else null. */
+    sidebar: Sidebar? = null
 ) {
     val hours = remember(demoOverride, snapshot) { demoOverride?.let { SampleWeatherData.hourlyFor(it) } ?: snapshot.hourly }
     val days = remember(demoOverride, snapshot) { demoOverride?.let { SampleWeatherData.dailyFor(it) } ?: snapshot.daily }
@@ -112,9 +121,12 @@ internal fun CityPage(
     val parts = assembly.parts(isScrolled = { scroll.value > 0 })
         .coerceAtMost(if (hasWeather) PageAssembly.COMPLETE else PagePlan.HEADER)
 
+    val window = LocalWindowLayout.current
+    val room = content.page
+    val foot = if (window.isWide) navigationBar + PageFoot else Dock.cover(navigationBar)
     val board = remember(scroll) { CardBoard(content.rows, scroll).also { it.isFixed = visit > 0 } }
     val view = LocalView.current
-    val dockTop = with(LocalDensity.current) { windowHeight - Dock.cover(navigationBar).toPx() }
+    val dockTop = with(LocalDensity.current) { windowHeight - foot.toPx() }
     val arranged by rememberUpdatedState { cards: List<SizedCard>, moved: PageCard -> onArrange(content.toStore(cards), moved) }
     SideEffect {
         board.viewTop = { pinLine.linePx }
@@ -131,7 +143,7 @@ internal fun CityPage(
     }
 
     // A page that was left scrolled down must not lose its place while it is still too short for it
-    val room = if (parts >= plan.size) {
+    val leftRoom = if (parts >= plan.size) {
         Modifier
     } else {
         val restored = remember(scroll) { Snapshot.withoutReadObservation { scroll.value } }
@@ -142,52 +154,61 @@ internal fun CityPage(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .layout { measurable, constraints ->
+                    val content = measurable.measure(constraints)
+                    board.stay(pinLine.cardsTopPx)
+                    layout(content.width, content.height) { content.place(0, 0) }
+                }
                 .verticalScroll(state = scroll, overscrollEffect = overscroll)
-                .then(room)
+                .then(leftRoom)
                 .onPlaced { pinLine.content = it }
                 .then(if (hasWeather) Modifier.arrangesCards(board, editing) else Modifier)
-                .padding(top = statusBar + 18.dp, bottom = Dock.cover(navigationBar) + cutOff, start = CardSide, end = CardSide),
+                .padding(top = statusBar + 18.dp, bottom = foot + cutOff, start = room.start.dp, end = room.end.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (parts >= PagePlan.HEADER) {
-                CollapsingWeatherHeader(
-                    snapshot = snapshot,
-                    demoOverride = demoOverride,
-                    missing = note.takeIf { !hasWeather },
-                    skyline = skylines?.takeIf { hasWeather }?.let { shared ->
-                        HeaderSkyline(content.skylineOf, content.scene, shared, isSeen = { assembly.isSeen }, pageAlpha = { mapMorph.page.value })
-                    },
-                    useFahrenheit = prefs.useFahrenheit,
-                    scrollState = scroll,
-                    pinLine = pinLine,
-                    placement = remember(windowHeight, statusBar, windowStatusBar, navigationBar, visit, cutOff) {
-                        fun below(statusBar: Dp, height: Int, sideRoom: Dp = 0.dp, onPage: HeaderPlacement? = null) = HeaderPlacement(
-                            windowHeightPx = height,
-                            columnTop = statusBar + 18.dp,
-                            pinnedTop = statusBar + 6.dp,
-                            bottomCover = Dock.cover(navigationBar),
-                            skyTop = statusBar,
-                            sideRoom = sideRoom,
-                            onPage = onPage
-                        )
-                        if (visit == 0) {
-                            below(statusBar, windowHeight)
-                        } else {
-                            below(
-                                statusBar,
-                                windowHeight - cutOffPx,
-                                sideRoom = PreviewButtons.Room - CardSide,
-                                onPage = below(windowStatusBar, windowHeight)
+                Box(if (sidebar == null) Modifier else Modifier.glidesWith(sidebar, window)) {
+                    CollapsingWeatherHeader(
+                        snapshot = snapshot,
+                        demoOverride = demoOverride,
+                        missing = note.takeIf { !hasWeather },
+                        skyline = skylines?.takeIf { hasWeather }?.let { shared ->
+                            HeaderSkyline(content.skylineOf, content.scene, shared, isSeen = { assembly.isSeen }, pageAlpha = { mapMorph.page.value })
+                        },
+                        useFahrenheit = prefs.useFahrenheit,
+                        scrollState = scroll,
+                        pinLine = pinLine,
+                        placement = remember(windowHeight, statusBar, windowStatusBar, foot, visit, cutOff, room, window) {
+                            fun below(statusBar: Dp, height: Int, sideRoom: Dp = 0.dp, onPage: HeaderPlacement? = null) = HeaderPlacement(
+                                windowHeightPx = height,
+                                columnTop = statusBar + 18.dp,
+                                pinnedTop = statusBar + 6.dp,
+                                bottomCover = foot,
+                                skyTop = statusBar,
+                                start = if (window.kind == WindowKind.PHONE) null else window.pageStartOf(visit) + room.start.dp,
+                                sideRoom = sideRoom,
+                                cardTop = room.cardTop,
+                                onPage = onPage
                             )
+                            if (visit == 0) {
+                                below(statusBar, windowHeight, sideRoom = window.titleSideRoom)
+                            } else {
+                                below(
+                                    statusBar,
+                                    windowHeight - cutOffPx,
+                                    sideRoom = PreviewButtons.Room - room.start.dp,
+                                    onPage = below(windowStatusBar, windowHeight)
+                                )
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
 
             // All but the header makes way for the map
-            Column(modifier = Modifier.fadesBehindMap(mapMorph), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(modifier = if (sidebar == null) Modifier.fadesBehindMap(mapMorph) else Modifier.fadesBehindMap(mapMorph) { sidebar.cards * sidebar.page }, horizontalAlignment = Alignment.CenterHorizontally) {
                 if (hasWeather) {
-                    CardBoardLayout(board, isBuilt = { plan.has(it, parts) }, page = { pinLine.content }) { card ->
+                    CardBoardLayout(board, isBuilt = { plan.has(it, parts) }, page = { pinLine.content }, columns = room.columns) { card ->
                         when (card) {
                             PageCard.HOURS -> HourlyForecastCard(
                                 selectedTab = forecastTab,
@@ -248,21 +269,36 @@ internal fun CityPage(
                     }
                 }
                 if (plan.hasFooter(parts)) {
+                    // Under both lanes and in their middle, no wider than a card
+                    val footer = if (room.columns == 2) Modifier else Modifier.widthIn(max = room.cardWidth.dp)
                     Spacer(modifier = Modifier.height(12.dp))
-                    ReportIssueCard(onReportIssue)
+                    ReportIssueCard(onReportIssue, footer)
                     Spacer(modifier = Modifier.height(20.dp))
-                    FooterRows {
+                    FooterRows(footer) {
                         // The cards are arranged with the dock's buttons, which a city that is only looked at lacks
                         if (visit == 0) ArrangeCardsRow { if (editing.mayStart()) editing.start(board) }
                         OpenInMapsRow(location)
                     }
                     Spacer(modifier = Modifier.height(20.dp))
-                    DataCredits(note = note, showsMap = true)
+                    DataCredits(note = note, modifier = footer, showsMap = true)
                 }
             }
         }
     }
 }
+
+/** The header stays in the middle of what the sidebar leaves it, and goes with the page as the city changes. */
+private fun Modifier.glidesWith(sidebar: Sidebar, window: WindowLayout): Modifier = graphicsLayer {
+    translationX = sidebar.headerShift(window.sidebar.dp.toPx())
+    alpha = sidebar.page
+}
+
+/** On a sheet the sky begins with the sheet. */
+private fun WindowLayout.pageStartOf(visit: Int): Dp = (if (visit > 0) 0f else pageStart).dp
+
+/** Beside the title, for the button that opens the sidebar. */
+private val WindowLayout.titleSideRoom: Dp
+    get() = if (isWide && !isSidebarOpen) (SidebarStyle.ButtonStart + SidebarStyle.Button + 8.dp - page.start.dp).coerceAtLeast(0.dp) else 0.dp
 
 private val ForecastTab.detailMetric: DetailMetric
     get() = when (this) {

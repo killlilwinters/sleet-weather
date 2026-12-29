@@ -296,6 +296,8 @@
     <string name="cards_spoken_place">%1$s : %2$d sur %3$d</string>
     <string name="dock_pages_no_location_cd">Ville %1$d sur %2$d, %3$s. Première ville et actualisation</string>
     <string name="dock_your_cities_cd">Vos villes</string>
+    <string name="sidebar_show_cd">Afficher les villes</string>
+    <string name="sidebar_hide_cd">Masquer les villes</string>
 
     <string name="footer_report_issue_title">Signaler un problème</string>
     <string name="footer_report_issue_body">Un souci avec l’appli\u00A0? Écrivez-nous un e-mail pour nous aider à améliorer Sleet.</string>

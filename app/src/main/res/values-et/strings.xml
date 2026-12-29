@@ -295,6 +295,8 @@
     <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
     <string name="dock_pages_no_location_cd">Linn %1$d, kokku %2$d, %3$s. Esimene linn ja uuendamine</string>
     <string name="dock_your_cities_cd">Sinu linnad</string>
+    <string name="sidebar_show_cd">Kuva linnad</string>
+    <string name="sidebar_hide_cd">Peida linnad</string>
 
     <string name="footer_report_issue_title">Teata probleemist</string>
     <string name="footer_report_issue_body">Kas rakendusega on probleeme? Kirjuta meile e-kiri ja aita Sleeti paremaks teha.</string>

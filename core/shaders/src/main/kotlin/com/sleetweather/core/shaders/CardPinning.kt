@@ -62,6 +62,9 @@ object CardPinMath {
 class CardPinLine(private val scrollPx: () -> Int) {
     var linePx by mutableFloatStateOf(0f)
 
+    /** Where the first card begins in the content, set as the header is measured. */
+    var cardsTopPx = 0f
+
     /** The scrolled content, set as it is placed. Cards measure themselves against it. */
     var content: LayoutCoordinates? = null
 

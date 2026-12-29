@@ -155,7 +155,8 @@ internal fun SwipeToDelete(
         if (swipe.isHeld) return@LaunchedEffect
         if (isOpen) swipe.settle(SwipeBin.OPEN, isCalm) else if (swipe.isAside) swipe.settle(0f, isCalm)
     }
-    fun delete() = swipe.settle(swipe.rowWidth + CityCardSidePadding.value, isCalm) {
+    val beside = LocalWindowLayout.current.citySides.first
+    fun delete() = swipe.settle(swipe.rowWidth + beside.value, isCalm) {
         onOpen(null)
         onDelete()
     }

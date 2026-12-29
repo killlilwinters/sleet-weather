@@ -17,7 +17,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import com.sleetweather.app.cards.CardRow
+import com.sleetweather.app.cards.GridSizes
 import com.sleetweather.app.cards.inRows
+import com.sleetweather.app.cards.isLastAlone
+import com.sleetweather.app.cards.shape
+import com.sleetweather.app.cards.spots
 import com.sleetweather.core.model.CardLayout
 import com.sleetweather.core.model.CardSize
 import com.sleetweather.core.model.ForecastTab
@@ -37,8 +41,10 @@ import kotlin.math.abs
  * First comes what a page needs to fill the screen while it is not scrolled, then what such a page
  * does not show, from top to bottom. The hours and the days are two parts: the first has only what
  * shows before the strip or the page is scrolled (see [FirstPicture]), in a card of its full size.
+ *
+ * With lanes "from top to bottom" goes across both of them.
  */
-internal class PagePlan(private val rows: List<CardRow>, windowHeightDp: Float) {
+internal class PagePlan(private val rows: List<CardRow>, windowHeightDp: Float, page: PageRoom = PHONE_PAGE) {
     private sealed interface Part {
         data object Header : Part
         data class Row(val index: Int) : Part
@@ -52,16 +58,24 @@ internal class PagePlan(private val rows: List<CardRow>, windowHeightDp: Float) 
     val fillsScreen: Int
     val size: Int get() = parts.size
 
+    /** Dp from the first card's upper edge to that of each row, rather too low than too high. */
+    private val tops: List<Float> = if (page.columns == 2) {
+        rows.runningFold(0f) { top, row -> top + CardHeights.of(row.left) }
+    } else {
+        val sizes = GridSizes(page.cell, WindowLayout.GAP, page.columns) { CardHeights.own(it) }
+        rows.shape().spots(sizes, rows.isLastAlone).map { it.top }
+    }
+
     init {
-        val room = windowHeightDp * (1f - HeroGeometry.CardTop)
-        var height = 0f
-        val first = rows.takeWhile { row -> (height < room).also { height += CardHeights.of(row.left) } }.size
+        val room = windowHeightDp * (1f - page.cardTop)
+        val order = rows.indices.sortedBy { tops[it] }
+        val first = order.takeWhile { tops[it] < room }.size
         fun rest(row: CardRow) = listOfNotNull(row.left.card.takeIf { it == PageCard.HOURS || it == PageCard.DAYS }?.let { Part.Rest(it) })
         parts = buildList {
             add(Part.Header)
-            for (index in 0 until first) add(Part.Row(index))
-            for (index in 0 until first) addAll(rest(rows[index]))
-            for (index in first until rows.size) {
+            for (index in order.take(first)) add(Part.Row(index))
+            for (index in order.take(first)) addAll(rest(rows[index]))
+            for (index in order.drop(first)) {
                 add(Part.Row(index))
                 addAll(rest(rows[index]))
             }
@@ -81,8 +95,7 @@ internal class PagePlan(private val rows: List<CardRow>, windowHeightDp: Float) 
     fun hasFooter(built: Int): Boolean = built >= size
 
     /** Dp of cards that lie above [card]. */
-    fun above(card: PageCard): Float =
-        rows.takeWhile { row -> row.cards.none { it.card == card } }.sumOf { CardHeights.of(it.left).toDouble() }.toFloat()
+    fun above(card: PageCard): Float = tops[rows.indexOfFirst { row -> row.cards.any { it.card == card } }.let { if (it < 0) rows.size else it }]
 
     companion object {
         /** Only the header: a city whose weather is not known yet. */
@@ -90,16 +103,21 @@ internal class PagePlan(private val rows: List<CardRow>, windowHeightDp: Float) 
     }
 }
 
+/** A phone's page, for whoever does not say. */
+internal val PHONE_PAGE = WindowLayout.of(width = 393f, height = 852f).page
+
 /** About how high the cards are with the gap below them, in dp. Rather too low, or the first picture has a hole. */
 private object CardHeights {
     private const val SQUARE = 150f
 
-    fun of(card: SizedCard): Float = when {
-        card.card == PageCard.HOURS -> 190f
-        card.card == PageCard.DAYS -> 500f
-        card.card == PageCard.MAP -> 330f
-        card.size == CardSize.LARGE -> SQUARE * 2
-        else -> SQUARE
+    fun of(card: SizedCard): Float = own(card.card) ?: if (card.size == CardSize.LARGE) SQUARE * 2 else SQUARE
+
+    /** Of the cards that always have the same height. */
+    fun own(card: PageCard): Float? = when (card) {
+        PageCard.HOURS -> 190f
+        PageCard.DAYS -> 500f
+        PageCard.MAP -> 330f
+        else -> null
     }
 }
 
@@ -112,6 +130,7 @@ internal data class PageContent(
     val note: String?,
     val cards: CardLayout = CardLayout(),
     val windowHeightDp: Float = 0f,
+    val page: PageRoom = PHONE_PAGE,
     /** The sky over it. */
     val scene: WeatherSceneState = snapshot.toSceneState(),
     /** See [HeaderSkyline.place]. */
@@ -139,7 +158,7 @@ internal data class PageContent(
         if (hasWaveCard) shown else shown.map { if (it.card == PageCard.WAVES) it.copy(size = cards.sizeOf(it.card)) else it }
 
     val waveCard: WaveCardState get() = WaveCardState.of(snapshot.waves.takeIf { demoOverride == null }, hasWaves)
-    val plan: PagePlan by lazy(LazyThreadSafetyMode.NONE) { PagePlan(rows, windowHeightDp) }
+    val plan: PagePlan by lazy(LazyThreadSafetyMode.NONE) { PagePlan(rows, windowHeightDp, page) }
 
     /**
      * Asked of the first hour there is and not of the clock: a card comes and goes with the data only,

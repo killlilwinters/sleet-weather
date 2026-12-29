@@ -2,6 +2,7 @@ package com.sleetweather.app
 
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import android.view.View
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         )
         super.onCreate(savedInstanceState)
+        followScreenOrientation()
         tellShownLanguage()
         // A restored activity or a relaunch from Recents must not jump back to the widget's city.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
@@ -63,6 +65,12 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    /** Folding, unfolding, turning and splitting the screen all arrive here: nothing is made anew for them. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        followScreenOrientation()
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -702,6 +702,9 @@ class WeatherSkyShaderHolder internal constructor(
         get() = lightning?.control
         set(value) { lightning?.control = value }
     internal val isLit: Boolean get() = lightning?.isLit == true
+
+    /** Where the page's header stands, which bolts keep away from. */
+    internal var header: KeepClear = KeepClear.HEADER
     private val flow = SkyFlow()
 
     /** How far the clouds have come, see [SkyFlow]. */
@@ -811,7 +814,7 @@ class WeatherSkyShaderHolder internal constructor(
             lean?.rainX ?: 0f, lean?.rainY ?: 1f, lean?.snowX ?: 0f, lean?.snowY ?: 1f, towards
         )
 
-        lightning?.advance(timeSeconds, frame, gridW.toInt(), gridH.toInt(), flow.clouds, isStill)
+        lightning?.advance(timeSeconds, frame, gridW.toInt(), gridH.toInt(), flow.clouds, isStill, header)
         val isHdr = headroom > 1f
         val sky = programs.of(isHdr, withStrikes = lightning?.isLit == true)
         preparedFrame.copyFrom(frame)

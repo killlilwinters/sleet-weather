@@ -294,6 +294,8 @@
     <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
     <string name="dock_pages_no_location_cd">%2$d都市中%1$d番目、%3$s。最初の都市と更新</string>
     <string name="dock_your_cities_cd">登録した都市</string>
+    <string name="sidebar_show_cd">都市を表示</string>
+    <string name="sidebar_hide_cd">都市を隠す</string>
 
     <string name="footer_report_issue_title">問題を報告</string>
     <string name="footer_report_issue_body">アプリに問題がありますか？メールで知らせて、Sleetの改善にご協力ください。</string>

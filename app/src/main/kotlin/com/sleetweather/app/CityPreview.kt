@@ -121,6 +121,7 @@ internal fun CityPreviewSheet(transition: WeatherTransitionState, pixelSizePx: F
     val isSheet = transition.isSheet
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val cell = LocalPixelCell.current
+    val window = LocalWindowLayout.current
     DetailSheetShell(
         state = transition.sheet,
         interactive = isSheet && !transition.isShowingLocations,
@@ -133,7 +134,7 @@ internal fun CityPreviewSheet(transition: WeatherTransitionState, pixelSizePx: F
         CompositionLocalProvider(LocalPixelCell provides cell) {
             Box(
                 Modifier
-                    .then(if (isSheet) Modifier.endingBelowWindow(sheetTop(statusBar)).pulledByHeader(transition.sheet) else Modifier)
+                    .then(if (isSheet) Modifier.endingBelowWindow(window.sheetTop(statusBar)).pulledByHeader(transition.sheet) else Modifier)
                     .fillMaxSize()
             ) { content() }
         }

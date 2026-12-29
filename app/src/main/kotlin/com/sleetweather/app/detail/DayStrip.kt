@@ -1,5 +1,6 @@
 package com.sleetweather.app.detail
 
+import com.sleetweather.app.LocalWindowLayout
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -55,7 +56,8 @@ internal fun DayStrip(days: List<DetailDay>, selected: Int, centered: Boolean = 
                 scroll.animateScrollTo((left + itemPx + insetPx - viewport).roundToInt())
             }
         }
-        val inset = if (centered) maxOf(StripInset, (maxWidth - DayPitch * days.size) / 2) else StripInset
+        // A sheet in the middle of a wide window has room for all of them
+        val inset = if (centered || LocalWindowLayout.current.sheetWidth != null) maxOf(StripInset, (maxWidth - DayPitch * days.size) / 2) else StripInset
         Row(modifier = Modifier.horizontalScroll(scroll).padding(horizontal = inset)) {
             days.forEachIndexed { index, day ->
                 DayCell(day, index == selected, Modifier.width(DayPitch)) { onSelect(index) }

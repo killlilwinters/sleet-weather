@@ -290,6 +290,8 @@
     <string name="cards_spoken_place">%1$s: %2$d з %3$d</string>
     <string name="dock_pages_no_location_cd">Місто %1$d із %2$d, %3$s. Перше місто та оновлення</string>
     <string name="dock_your_cities_cd">Ваші міста</string>
+    <string name="sidebar_show_cd">Показати міста</string>
+    <string name="sidebar_hide_cd">Приховати міста</string>
 
     <string name="footer_report_issue_title">Повідомити про проблему</string>
     <string name="footer_report_issue_body">Щось не працює? Напишіть нам на пошту й допоможіть покращити Sleet.</string>

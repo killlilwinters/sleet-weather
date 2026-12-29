@@ -295,6 +295,8 @@
     <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
     <string name="dock_pages_no_location_cd">Şehir %1$d / %2$d, %3$s. İlk şehir ve yenileme</string>
     <string name="dock_your_cities_cd">Şehirleriniz</string>
+    <string name="sidebar_show_cd">Şehirleri göster</string>
+    <string name="sidebar_hide_cd">Şehirleri gizle</string>
 
     <string name="footer_report_issue_title">Sorun bildir</string>
     <string name="footer_report_issue_body">Uygulamada bir sorun mu var? Bize e-posta göndererek Sleet’i geliştirmemize yardımcı olabilirsiniz.</string>

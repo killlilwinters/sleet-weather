@@ -107,7 +107,7 @@ class CardMotionTest {
     private fun withBoard(scrolled: Int = 0, act: suspend (CardBoard, Seen, suspend (Int) -> Unit) -> Unit) = runBlocking {
         val clock = Frames()
         val board = CardBoard(CardLayout().cards.filter { it.card != PageCard.WAVES }.inRows(), ScrollState(scrolled))
-        board.measured(360, 175, 10, 1f)
+        board.measured(columns = 2, cell = 175, gap = 10, density = 1f)
         board.ownHeight(PageCard.AIR_QUALITY, 150f)
         board.ownHeight(PageCard.HOURS, 200f)
         board.ownHeight(PageCard.DAYS, 520f)

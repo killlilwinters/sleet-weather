@@ -101,7 +101,7 @@ private val HeroPadding = 4.dp
  * and the hero sits in the middle of it. All lengths are in the same unit, from the window's top.
  */
 internal object HeroGeometry {
-    const val CardTop = 0.55f
+    const val CardTop = WindowLayout.CARD_TOP
 
     class Place(val heroTop: Float, val cardTop: Float) {
         /** The free height between a hero of [heroHeight] and the first card. */
@@ -110,10 +110,10 @@ internal object HeroGeometry {
 
     /**
      * Centres the hero between [skyTop], the foot of the status bar, and the first card. [minTop]
-     * is as high as the hero may go and [minGap] the least room above the card.
+     * is as high as the hero may go and [minGap] the least room above the card, which begins at [share] of the window.
      */
-    fun place(window: Float, heroHeight: Float, skyTop: Float, minTop: Float, minGap: Float): Place {
-        val cardTop = window * CardTop
+    fun place(window: Float, heroHeight: Float, skyTop: Float, minTop: Float, minGap: Float, share: Float = CardTop): Place {
+        val cardTop = window * share
         val centred = skyTop + (cardTop - skyTop - heroHeight) / 2
         // In a short window, or with large text, the hero moves up before the card moves down
         val heroTop = maxOf(minTop, centred)
@@ -146,11 +146,15 @@ internal class HeaderPlacement(
     val skyTop: Dp,
     /** What the pinned lines leave free at each side for buttons. */
     val sideRoom: Dp = 0.dp,
+    /** The first card begins at this share of the window's height. */
+    val cardTop: Float = HeroGeometry.CardTop,
+    /** From the left edge of the sky to the header, null where it is in the middle of it. */
+    val start: Dp? = null,
     /** On a sheet, where the same header will be once the city has a page of its own. */
     val onPage: HeaderPlacement? = null
 ) {
-    /** On a [CityPreviewSheet], which has buttons beside the title. */
-    val isOnSheet: Boolean get() = sideRoom > 0.dp
+    /** On a [CityPreviewSheet]. */
+    val isOnSheet: Boolean get() = onPage != null
 }
 
 /** The skyline that stands over the first card, see [CityLandmark]. */
@@ -324,11 +328,13 @@ internal fun CollapsingWeatherHeader(
             heroHeight = hero.height.toFloat(),
             skyTop = on.skyTop.toPx(),
             minTop = on.columnTop.roundToPx() + HeroPadding.toPx(),
-            minGap = minGapPx
+            minGap = minGapPx,
+            share = on.cardTop
         )
         val place = placeOf(placement)
         heights.restTop = place.heroTop.roundToInt()
         heights.cardTop = place.cardTop.roundToInt()
+        pinLine.cardsTopPx = heights.cardTop.toFloat()
         heights.roomBelow = place.room(hero.height)
         heights.roomOnPage = placement.onPage?.let { placeOf(it).room(hero.height) } ?: heights.roomBelow
         layout(hero.width, heights.cardTop - columnTopPx) { hero.place(0, heights.restTop - columnTopPx) }
@@ -344,6 +350,7 @@ internal fun CollapsingWeatherHeader(
                 skylines = skyline.skylines,
                 isSeen = skyline.isSeen,
                 pageAlpha = skyline.pageAlpha,
+                start = placement.start,
                 heroTop = { heights.restTop },
                 cardTop = { heights.cardTop },
                 room = { heights.roomBelow },
@@ -374,7 +381,7 @@ internal fun CollapsingWeatherHeader(
                         val country = @Composable {
                             Text(text = label, style = typo.kicker.copy(shadow = shadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        val name = @Composable { CityName(cityName, typo.cityTitle.copy(shadow = shadow), isNarrow = placement.isOnSheet) }
+                        val name = @Composable { CityName(cityName, typo.cityTitle.copy(shadow = shadow), isNarrow = placement.sideRoom > 0.dp) }
                         if (splitsTitle) {
                             QuantizedLine(FinePixels.SmallText, country)
                             Spacer(modifier = Modifier.height(2.dp))

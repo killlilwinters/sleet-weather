@@ -297,6 +297,8 @@
     <string name="cards_spoken_place">%1$s: %2$d з %3$d</string>
     <string name="dock_pages_no_location_cd">Горад %1$d з %2$d, %3$s. Першы горад і абнаўленне</string>
     <string name="dock_your_cities_cd">Вашы гарады</string>
+    <string name="sidebar_show_cd">Паказаць гарады</string>
+    <string name="sidebar_hide_cd">Схаваць гарады</string>
 
     <string name="footer_report_issue_title">Паведаміць пра праблему</string>
     <string name="footer_report_issue_body">Нешта не працуе? Напішыце нам на пошту і дапамажыце палепшыць Sleet.</string>

@@ -1,5 +1,7 @@
 package com.sleetweather.app
 
+import androidx.compose.foundation.layout.widthIn
+import com.sleetweather.core.shaders.SkyRoom
 import android.appwidget.AppWidgetManager
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
@@ -307,6 +309,19 @@ internal fun Phase1ShowcaseScreen(
     }
 
     val transitionState = rememberWeatherTransitionState(DefaultLocations.MY_LOCATION_ID)
+    val sidebar = remember { Sidebar(scope) }
+    val listBusy = remember { booleanArrayOf(false) }
+    val isWide = rememberWindowLayout(isSidebarOpen = false).isWide
+    // Before anything asks where the list is, so that the first frame after unfolding is right already
+    remember(isWide) {
+        val wasBeside = transitionState.isBeside
+        val isList = if (wasBeside) sidebar.isOpen else transitionState.isShowingLocations || transitionState.isSheet
+        val place = listPlaceAfter(isWide, isList, listBusy[0])
+        sidebar.jumpTo(place == ListPlace.SIDEBAR)
+        sidebar.letSkyGo()
+        transitionState.changeForm(isBeside = isWide, isList = place == ListPlace.SCREEN)
+    }
+    val window = rememberWindowLayout(sidebar.isPageNarrow)
     val pagerState = rememberPagerState(
         initialPage = start.pageOf(launchCityId),
         pageCount = { pages.size.coerceAtLeast(1) }
@@ -571,6 +586,18 @@ internal fun Phase1ShowcaseScreen(
         )
     }
 
+    /** A tap on the city that is open already, which on a phone is one on the dock's pages. */
+    fun askAnew() {
+        demoOverride = null
+        labFall = null
+        val isLost = savedLocations.any { !it.isLocated }
+        when {
+            locationControl.access == LocationAccess.UNASKED -> locationControl.ask()
+            isLost && locationControl.isPhoneOff -> locationControl.openPhoneSettings()
+            else -> scope.launch { refreshAllLocations(checkGps = true) }
+        }
+    }
+
     /** Asks only for what has aged, see [RefreshGate] and [LocationSchedule]. Returns ms until next due check. */
     suspend fun refreshAged(trigger: LocateTrigger): Long {
         pagerState.awaitRest()
@@ -616,9 +643,14 @@ internal fun Phase1ShowcaseScreen(
         val existing = preview.lookAt(allLocations, place, open = pages.getOrNull(pagerState.currentPage)?.id)
         val city = preview.city
         if (existing != null || city == null) {
-            scope.launch {
-                pagerState.scrollToPage(LocationList.pageOf(allLocations, existing?.id).coerceAtLeast(0))
-                if (existing != null) transitionState.openFromCard(existing.id)
+            val page = LocationList.pageOf(allLocations, existing?.id).coerceAtLeast(0)
+            if (transitionState.isBeside) {
+                sidebar.changeCity { pagerState.scrollToPage(page) }
+            } else {
+                scope.launch {
+                    pagerState.scrollToPage(page)
+                    if (existing != null) transitionState.openFromCard(existing.id)
+                }
             }
             return
         }
@@ -631,8 +663,15 @@ internal fun Phase1ShowcaseScreen(
                 statusNotes.remove(id)
             }
         if (city.id !in snapshotsById) forecasts[city.id] = repository.clearSky(city)
-        transitionState.readySheet(city.id)
+        // Beside the list the page stays to be seen behind the sheet
+        if (!transitionState.isBeside) transitionState.readySheet(city.id)
         scope.launch {
+            if (transitionState.isBeside) {
+                transitionState.freezePage()
+                sidebar.holdSky()
+                if (preview.city?.id != city.id) return@launch
+                transitionState.readySheet(city.id)
+            }
             val page = pages.indexOfFirst { it.id == city.id }.coerceAtLeast(0)
             pagerState.scrollToPage(page)
             if (!forecasts.fetched(city.id).isRecent(nowMs) && !gate.isAsking(city.id)) {
@@ -647,8 +686,14 @@ internal fun Phase1ShowcaseScreen(
     /** Back to the search, or to the list if the city was added. */
     fun closePreview() {
         transitionState.closeSheet {
-            preview.close()?.let {
-                scope.launch { pagerState.scrollToPage(LocationList.pageOf(allLocations, it).coerceAtLeast(0)) }
+            val back = preview.close()?.let { LocationList.pageOf(allLocations, it).coerceAtLeast(0) }
+            scope.launch {
+                if (back != null) pagerState.scrollToPage(back)
+                if (transitionState.pagePicture == null) return@launch
+                assemblies.awaitFirstPicture(pagerState.currentPage)
+                repeat(2) { withFrameNanos { } }
+                sidebar.letSkyGo()
+                transitionState.thawPage()
             }
         }
     }
@@ -759,6 +804,7 @@ internal fun Phase1ShowcaseScreen(
         if (index >= 0) {
             preview.close()
             transitionState.dropSheet()
+            sidebar.letSkyGo()
             openDetail = null
             showMap = false
             showTuningDrawer = false
@@ -784,6 +830,7 @@ internal fun Phase1ShowcaseScreen(
                     if (existingPage >= 0) {
                         preview.close()
                         transitionState.dropSheet()
+                        sidebar.letSkyGo()
                         pagerState.scrollToPage(existingPage)
                         if (transitionState.isShowingLocations) transitionState.openFromCard(existing.id)
                     }
@@ -831,7 +878,8 @@ internal fun Phase1ShowcaseScreen(
                     ?: pageScenes.put(page, forecast ?: city, override, sceneOf(forecast ?: repository.clearSky(city)))
             },
             cityOf = { page -> pages.getOrNull(page)?.id },
-            target = { scrub.target }
+            target = { scrub.target },
+            changesInPlace = { sidebar.isCityChanging }
         )
     }
 
@@ -840,6 +888,7 @@ internal fun Phase1ShowcaseScreen(
         isDrawerOpen = { showTuningDrawer },
         onCloseDrawer = { showTuningDrawer = false },
         onClosePreview = ::closePreview,
+        sidebar = sidebar,
         onOpenDetail = {
             scope.launch { transitionState.openFromCard(activeLocation.id) }
         }
@@ -855,7 +904,10 @@ internal fun Phase1ShowcaseScreen(
     val statusBarPad = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    SideEffect { transitionState.reduceMotion = accessibility.reduceMotion }
+    SideEffect {
+        transitionState.reduceMotion = accessibility.reduceMotion
+        sidebar.reduceMotion = accessibility.reduceMotion
+    }
     LaunchedEffect(savedLocations) { gravity.declinationDeg = declinationDeg(savedLocations, System.currentTimeMillis()) }
     val frost = rememberCityFrost(
         isEnabled = prefs.frozenGlass,
@@ -881,6 +933,7 @@ internal fun Phase1ShowcaseScreen(
                 !detailCovering && !mapCovering && openDetail == null && !showMap && !showUnits && !showSettings &&
                     !showIssueMail && !showBackgroundLocationSheet &&
                     !transitionState.isShowingLocations && !transitionState.isUnsettled && !mapMorph.isOnItsWay &&
+                    !sidebar.isMoving &&
                     !pagerState.isScrollInProgress
             }
         }
@@ -929,7 +982,8 @@ internal fun Phase1ShowcaseScreen(
             LocalAccessibilityStyle provides accessibility,
             LocalHdrLight provides hdrLight,
             LocalOverscrollFactory provides overscroll,
-            LocalWaterStage provides waterStage
+            LocalWaterStage provides waterStage,
+            LocalWindowLayout provides window
         ) {
         Box(modifier = Modifier.fillMaxSize()) {
             WeatherMorphHost(
@@ -938,7 +992,7 @@ internal fun Phase1ShowcaseScreen(
                 modifier = Modifier
                     // Not taken away: the layers of a whole page made anew are a late frame as the map closes
                     .graphicsLayer { alpha = if (mapCovering) 0f else 1f }
-                    .drawnAboveSheet(statusBarPad) { detailCovering }
+                    .drawnAboveSheet(window, statusBarPad) { detailCovering }
                     // A screen reader stays in the sheet
                     .then(if (detailCovering) Modifier.clearAndSetSemantics {} else Modifier)
                     // Both screens at once, so the drawer's glass stays right while one turns into the other
@@ -952,8 +1006,13 @@ internal fun Phase1ShowcaseScreen(
                 tintAmount = prefs.tintAmount,
                 sceneOf = listScene,
                 isListCovered = { detailCovering || mapCovering },
+                sidebar = sidebar,
+                onListBusy = { listBusy[0] = it },
                 onSelectLocation = { idx, locId ->
-                    scope.launch {
+                    if (isWide) {
+                        val page = idx.coerceIn(0, savedLocations.lastIndex.coerceAtLeast(0))
+                        if (locId == activeLocation.id) askAnew() else sidebar.changeCity { pagerState.scrollToPage(page) }
+                    } else scope.launch {
                         pagerState.scrollToPage(idx.coerceIn(0, savedLocations.lastIndex.coerceAtLeast(0)))
                         transitionState.openFromCard(locId)
                     }
@@ -990,7 +1049,7 @@ internal fun Phase1ShowcaseScreen(
                     isDark = true,
                     modifier = Modifier.fillMaxSize(),
                     isPaused = detailCovering || mapCovering || !transitionState.showDetailLayer,
-                    isMoving = { pagerState.isScrollInProgress || mapMorph.isOnItsWay || transitionState.isUnsettled },
+                    isMoving = { pagerState.isScrollInProgress || mapMorph.isOnItsWay || transitionState.isUnsettled || sidebar.isMoving },
                     isFading = { mapMorph.isPageFaded },
                     isFlying = { transitionState.isFlying },
                     isCovered = { transitionState.paintsSky },
@@ -1003,6 +1062,9 @@ internal fun Phase1ShowcaseScreen(
                     stretch = stretch,
                     lightning = lightning,
                     handover = skyHandover,
+                    // A sheet has a sky of its own
+                    skyRoom = { if (transitionState.isSheet) SkyRoom.Whole else sidebar.skyRoom(window) },
+                    skyHidden = { if (transitionState.isSheet || !isWide) 0f else sidebar.hiddenSky(window) },
                     scrollableContent = {
                         // White text over a bright daytime sky needs the sky turned down
                         if (accessibility.increaseContrast) {
@@ -1018,7 +1080,10 @@ internal fun Phase1ShowcaseScreen(
                             // The neighbours stand ready beside the page, see [PageAssemblies]
                             beyondViewportPageCount = PageAssemblies.READY_BESIDE,
                             overscrollEffect = stretch?.ofPager,
-                            modifier = Modifier.fillMaxSize().stretchesPages(stretch)
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (isWide && !transitionState.isSheet) Modifier.padding(start = window.pageStart.dp) else Modifier)
+                                .stretchesPages(stretch)
                         ) { pageIdx ->
                             // Reads nothing of the current page: a swipe past the middle must not
                             // recompose the cards that are moving
@@ -1057,6 +1122,7 @@ internal fun Phase1ShowcaseScreen(
                                 },
                                 cards = cardLayout,
                                 windowHeightDp = windowHeightDp,
+                                page = if (isPreview) window.sheetPage else window.page,
                                 scene = remember(snap, demoOverride, labFall) { sceneOf(snap) },
                                 skylineOf = remember(loc, allLocations) { LocationList.standsFor(loc, allLocations) ?: loc }
                             )
@@ -1091,8 +1157,9 @@ internal fun Phase1ShowcaseScreen(
                                 },
                                 onReportIssue = reportIssue,
                                 visit = if (isPreview) preview.visit else 0,
-                                cutOff = if (isPreview) sheetTop(statusBarPad) else 0.dp,
-                                windowStatusBar = statusBarPad
+                                cutOff = if (isPreview) window.sheetTop(statusBarPad) else 0.dp,
+                                windowStatusBar = statusBarPad,
+                                sidebar = sidebar.takeIf { isWide && !isPreview }
                             )
                         }
                     },
@@ -1129,109 +1196,44 @@ internal fun Phase1ShowcaseScreen(
                             }
                         }
 
-                        // Three pieces of glass in a row; the middle one shows the pages, as on the iPhone
-                        if (!transitionState.isSheet) Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .padding(start = Dock.Side, end = Dock.Side, bottom = Dock.bottom(navBarPad))
-                                .graphicsLayer {
-                                    alpha = (1f - pinchProgress() * 2.5f).coerceIn(0f, 1f)
-                                }
-                        ) {
-                            val weatherMapCd = stringResource(R.string.dock_weather_map_cd)
-                            val pagesCd = stringResource(
-                                if (locationControl.access.hasPlace) R.string.dock_pages_cd else R.string.dock_pages_no_location_cd,
-                                safePage + 1,
-                                savedLocations.size,
-                                strings.displayLocationName(activeLocation)
-                            )
-                            val yourCitiesCd = stringResource(R.string.dock_your_cities_cd)
+                        if (!transitionState.isSheet) {
                             val isArranging = editing.isActive
-                            val restoreCd = stringResource(R.string.cards_restore_cd)
-                            val doneCd = stringResource(R.string.action_done)
                             // While cards are arranged the outer buttons are for that, and the pages stand still
-                            val arranging by animateFloatAsState(if (isArranging) 1f else 0f, tween(DockTurnMs), label = "dock")
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(Dock.Height)
-                            ) {
-                                FreezableGlassCircleButton(
-                                    ice = frost?.of(FreezingButton.MAP),
-                                    size = Dock.Height,
-                                    onClick = click@{
-                                        if (isArranging) return@click arrange(CardLayout())
-                                        // Nowhere to open it on
-                                        if (mapLocations.isEmpty()) return@click
-                                        mapMorph.from(dockMapOrigin)
-                                        mapLayer = null
-                                        showMap = true
-                                    },
-                                    modifier = dockMapOrigin.follow(Modifier)
-                                        .align(Alignment.CenterStart)
-                                        .semantics {
-                                            contentDescription = if (isArranging) restoreCd else weatherMapCd
-                                            if (if (isArranging) cardLayout.isStandard else mapLocations.isEmpty()) disabled()
-                                        }
-                                ) {
-                                    DockIcons(
-                                        usual = "map",
-                                        arranging = "restore",
-                                        isFaint = cardLayout.isStandard,
-                                        usualAlpha = if (mapLocations.isEmpty()) 0.4f else 1f
-                                    ) { arranging }
-                                }
-
-                                FreezableGlassCircleButton(
-                                    ice = frost?.of(FreezingButton.PAGES),
-                                    size = Dock.Height,
-                                    width = Dock.pagesWidth(savedLocations, safePage),
-                                    onClick = click@{
-                                        if (scrub.hasMoved || isArranging) return@click
-                                        demoOverride = null
-                                        labFall = null
-                                        scope.launch {
-                                            if (accessibility.reduceMotion) {
-                                                pagerState.scrollToPage(0)
-                                            } else {
-                                                pagerState.animateScrollToPage(0)
-                                            }
-                                        }
-                                        val isLost = savedLocations.any { !it.isLocated }
-                                        when {
-                                            locationControl.access == LocationAccess.UNASKED -> locationControl.ask()
-                                            isLost && locationControl.isPhoneOff -> locationControl.openPhoneSettings()
-                                            else -> scope.launch { refreshAllLocations(checkGps = true) }
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .align(Alignment.Center)
-                                        .graphicsLayer { alpha = 1f - arranging }
-                                        .then(if (isArranging) Modifier.clearAndSetSemantics { } else Modifier.scrubsPages(scrub).semantics { contentDescription = pagesCd })
-                                ) {
-                                    // Under the finger the dots are ahead of the pages
-                                    Dock.Pages(savedLocations, (scrub.goal ?: safePage).coerceIn(0, savedLocations.lastIndex.coerceAtLeast(0)))
-                                }
-
-                                FreezableGlassCircleButton(
-                                    ice = frost?.of(FreezingButton.LIST),
-                                    size = Dock.Height,
-                                    onClick = {
-                                        if (isArranging) {
-                                            editing.stop()
-                                        } else {
-                                            scope.launch { transitionState.closeToLocations(activeLocation.id) }
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .align(Alignment.CenterEnd)
-                                        .semantics { contentDescription = if (isArranging) doneCd else yourCitiesCd }
-                                ) {
-                                    DockIcons("list", "check") { arranging }
-                                }
+                            val arranging = animateFloatAsState(if (isArranging) 1f else 0f, tween(DockTurnMs), label = "dock")
+                            CityButtons(
+                                window = window,
+                                sidebar = sidebar,
+                                navigationBar = navBarPad,
+                                statusBar = statusBarPad,
+                                locations = savedLocations,
+                                page = safePage,
+                                hasMap = mapLocations.isNotEmpty(),
+                                hasArrow = locationControl.access.hasPlace,
+                                cityName = strings.displayLocationName(activeLocation),
+                                frost = frost,
+                                scrub = scrub,
+                                mapOrigin = dockMapOrigin,
+                                isArranging = isArranging,
+                                isStandard = cardLayout.isStandard,
+                                arranging = { arranging.value },
+                                pinchProgress = pinchProgress,
+                                onRestore = { arrange(CardLayout()) },
+                                onDone = editing::stop,
+                                onMap = {
+                                    mapMorph.from(dockMapOrigin)
+                                    mapLayer = null
+                                    showMap = true
+                                },
+                                onPages = {
+                                    scope.launch {
+                                        if (accessibility.reduceMotion) pagerState.scrollToPage(0) else pagerState.animateScrollToPage(0)
+                                    }
+                                    askAnew()
+                                },
+                                onList = { scope.launch { transitionState.closeToLocations(activeLocation.id) } }
+                            )
                             }
-                        }
+                        if (isWide) LendSkyTo(sidebar)
                     }
                 )
             }
@@ -1323,6 +1325,7 @@ internal fun Phase1ShowcaseScreen(
                 },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .widthIn(max = 480.dp)
                     .padding(start = 14.dp, end = 14.dp, bottom = Dock.bottom(navBarPad) + Dock.Height + 12.dp)
             ) {
                 RecordedBackdropProvider(appLayer, prefs.pixelSizePx, prefs.tintAmount) {
@@ -1400,12 +1403,14 @@ private fun WeatherBackHandler(
     isDrawerOpen: () -> Boolean,
     onCloseDrawer: () -> Unit,
     onClosePreview: () -> Unit,
+    sidebar: Sidebar,
     onOpenDetail: () -> Unit
 ) {
-    BackHandler(enabled = isDrawerOpen() || transitionState.isShowingLocations || transitionState.isSheet) {
+    BackHandler(enabled = isDrawerOpen() || transitionState.isShowingLocations || transitionState.isSheet || sidebar.isOpen) {
         when {
             isDrawerOpen() -> onCloseDrawer()
             transitionState.isSheet -> onClosePreview()
+            sidebar.isOpen -> sidebar.goTo(open = false)
             else -> onOpenDetail()
         }
     }

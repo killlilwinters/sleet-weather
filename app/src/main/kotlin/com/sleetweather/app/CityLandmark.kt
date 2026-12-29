@@ -1,5 +1,6 @@
 package com.sleetweather.app
 
+import androidx.compose.ui.unit.Dp
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -185,6 +186,8 @@ internal fun CityLandmark(
     skylines: CitySkylines,
     isSeen: () -> Boolean,
     pageAlpha: () -> Float,
+    /** See [HeaderPlacement.start]. */
+    start: Dp?,
     heroTop: () -> Int,
     cardTop: () -> Int,
     room: () -> Int,
@@ -259,7 +262,7 @@ internal fun CityLandmark(
             .layout { measurable, constraints ->
                 val gap = room()
                 val sizing = roomOnPage()
-                val x = (window.width - constraints.maxWidth) / 2
+                val x = start?.roundToPx() ?: ((window.width - constraints.maxWidth) / 2)
                 // Inside the rounded corners of the card. A larger skyline may use all of the room: the last
                 // line of text ends well above it
                 val grid = SkylineGrid.fit(

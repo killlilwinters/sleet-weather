@@ -297,6 +297,8 @@
     <string name="cards_spoken_place">%1$s: %2$d из %3$d</string>
     <string name="dock_pages_no_location_cd">Город %1$d из %2$d, %3$s. Первый город и обновление</string>
     <string name="dock_your_cities_cd">Ваши города</string>
+    <string name="sidebar_show_cd">Показать города</string>
+    <string name="sidebar_hide_cd">Скрыть города</string>
 
     <string name="footer_report_issue_title">Сообщить о проблеме</string>
     <string name="footer_report_issue_body">Что-то не работает? Напишите нам на почту и помогите сделать Sleet лучше.</string>

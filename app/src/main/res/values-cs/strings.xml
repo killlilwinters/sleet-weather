@@ -297,6 +297,8 @@
     <string name="cards_spoken_place">%1$s: %2$d z %3$d</string>
     <string name="dock_pages_no_location_cd">Město %1$d z %2$d, %3$s. První město a aktualizace</string>
     <string name="dock_your_cities_cd">Vaše města</string>
+    <string name="sidebar_show_cd">Zobrazit města</string>
+    <string name="sidebar_hide_cd">Skrýt města</string>
 
     <string name="footer_report_issue_title">Nahlásit problém</string>
     <string name="footer_report_issue_body">Něco v aplikaci nefunguje? Napište nám e-mail a pomozte Sleet vylepšit.</string>

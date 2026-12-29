@@ -289,16 +289,17 @@ internal fun Modifier.mapShift(morph: MapMorph): Modifier = graphicsLayer {
  * The page is many screens long, and a layer with an alpha gets a picture of all of it: far too much for
  * one frame. This one has a picture of what the screen shows of it, taken when the fade begins and
  * then only drawn paler or stronger, on the way back as well. A page beside the screen needs none.
+ * [other] is an opacity for another reason.
  */
 @Composable
-internal fun Modifier.fadesBehindMap(morph: MapMorph): Modifier {
+internal fun Modifier.fadesBehindMap(morph: MapMorph, other: () -> Float = { 1f }): Modifier {
     val epoch = LocalHdrLight.current.layerEpoch
     val picture = key(epoch) { rememberGraphicsLayer() }
     val fade = remember(picture) { PageFade(picture) }
     // The layers around it keep the fade from recording anything but itself
     return onPlaced { fade.page = it }
         .graphicsLayer {}
-        .drawWithContent { fade.run { draw(morph.page.value, isWanted = morph.isClosing) } }
+        .drawWithContent { fade.run { draw(morph.page.value * other(), isWanted = morph.isClosing || other() < 1f) } }
         .graphicsLayer {}
 }
 

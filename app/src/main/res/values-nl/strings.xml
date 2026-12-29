@@ -295,6 +295,8 @@
     <string name="cards_spoken_place">%1$s: %2$d van %3$d</string>
     <string name="dock_pages_no_location_cd">Stad %1$d van %2$d, %3$s. Eerste stad en vernieuwen</string>
     <string name="dock_your_cities_cd">Je steden</string>
+    <string name="sidebar_show_cd">Steden tonen</string>
+    <string name="sidebar_hide_cd">Steden verbergen</string>
 
     <string name="footer_report_issue_title">Meld een probleem</string>
     <string name="footer_report_issue_body">Werkt er iets niet goed in de app? Stuur ons een e-mail en help ons Sleet te verbeteren.</string>

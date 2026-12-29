@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -365,6 +366,7 @@ private fun WeatherMapScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = panelsFade
                 .align(Alignment.BottomCenter)
+                .widthIn(max = MapPanelWidth)
                 .fillMaxWidth()
                 .padding(start = 20.dp, end = 20.dp, bottom = navigationBar + 4.dp)
         ) {
@@ -436,6 +438,7 @@ private fun WeatherMapScreen(
         val below = with(LocalDensity.current) { (navigationBar + 8.dp).roundToPx() }
         val bottomPanel = Modifier
             .align(Alignment.BottomCenter)
+            .widthIn(max = MapPanelWidth)
             .padding(start = 10.dp, end = 10.dp, bottom = navigationBar + 8.dp)
         AnimatedVisibility(
             visible = panel == MapPanel.LOCATIONS,
@@ -516,6 +519,8 @@ private fun GlassButton(
 }
 
 private const val CREDIT_MS = 6_000L
+/** On an unfolded phone a panel is no wider than a sheet, and stays within reach of both hands. */
+private val MapPanelWidth = 640.dp
 private val CREDIT_HEIGHT = 22.dp
 
 /** From the status bar to a little below the lowest icon button. */

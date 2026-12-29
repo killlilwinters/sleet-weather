@@ -93,6 +93,10 @@ In the city list, swipe a card to the left to delete that city, or choose **Edit
 
 <p align="center"><sub>Day, sunset, and clear night skies rendered on the same shader (weather states previewed via Display Lab).</sub></p>
 
+### Foldables & Tablets
+
+Sleet lays itself out for the window it is in. Unfolded, the cards stand in two lanes under a wide sky, details open in a sheet in the middle, and your cities slide in as a sidebar with their living skies. On a phone that is folded across, the buttons move beside the cards to leave the short screen to the weather. Fold or unfold while you read, and the same card, sheet, map, or search is still in front of you. One arrangement of the cards serves both screens.
+
 ### Storms & Cloud-Scattered Lightning
 
 Thunderstorms mostly flash inside the clouds, with roughly one in five strikes breaking out as a bolt. Each bolt grows downward as a branching stepped leader before the bright return stroke races back up the channel, lighting surrounding cloud layers and nearby glass along with a brief thunder haptic.

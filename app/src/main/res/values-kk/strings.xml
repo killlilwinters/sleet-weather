@@ -295,6 +295,8 @@
     <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
     <string name="dock_pages_no_location_cd">Қала: %1$d, барлығы %2$d, %3$s. Бірінші қала және жаңарту</string>
     <string name="dock_your_cities_cd">Қалаларыңыз</string>
+    <string name="sidebar_show_cd">Қалаларды көрсету</string>
+    <string name="sidebar_hide_cd">Қалаларды жасыру</string>
 
     <string name="footer_report_issue_title">Ақау туралы хабарлау</string>
     <string name="footer_report_issue_body">Қолданбада ақау шықты ма? Бізге электрондық хат жазыңыз, сол арқылы Sleet қолданбасын жақсартуға көмектесесіз.</string>

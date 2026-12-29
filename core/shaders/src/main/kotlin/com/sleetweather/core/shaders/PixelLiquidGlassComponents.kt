@@ -149,6 +149,10 @@ class LiquidGlassBackdropState(
     }
 }
 
+/** The blurred sky that all cards share, from the window's upper left corner on: for a ground that is no card. */
+fun DrawScope.drawBlurredSky(backdrop: LiquidGlassBackdropState) =
+    scale(backdrop.blurScaleX, backdrop.blurScaleY, pivot = Offset.Zero) { drawLayer(backdrop.skyBlurLayer) }
+
 /** What the sky was last drawn with. Plain, for the same reason as the key it goes with. */
 private class SkyGrid {
     var width = 0
@@ -319,6 +323,14 @@ fun HoistedBackdropHost(
     lightning: LightningControl? = null,
     /** Gives this sky the clouds of the card it is opened from, see [SkyHandover]. */
     handover: SkyHandover? = null,
+    /** Where in this sky the page stands. Asked on every tick, so that it can move. */
+    skyRoom: () -> SkyRoom = { SkyRoom.Whole },
+    /**
+     * This share of the window's width, from the left, lies under something opaque with skies of its own:
+     * that much of the sky is not painted, so that all of them together cost no more than this one alone.
+     * The frost's copy of the sky stays whole.
+     */
+    skyHidden: () -> Float = { 0f },
     scrollableContent: @Composable BoxScope.() -> Unit,
     overlayChrome: @Composable BoxScope.() -> Unit
 ) {
@@ -385,6 +397,15 @@ fun HoistedBackdropHost(
         handover?.picture = skyLowResLayer
         handover?.isAt = { director.isAt(it) && !director.isChanging }
     }
+    val currentRoom by rememberUpdatedState(skyRoom)
+    val currentHidden by rememberUpdatedState(skyHidden)
+    fun hiddenColumns(columns: Int): Float = floor(currentHidden() * columns)
+    val roomed = remember { SkyFrame() }
+    fun frameInRoom(): SkyFrame {
+        val room = Snapshot.withoutReadObservation { currentRoom() }
+        skyHolder.header = room.header
+        return if (room.isWhole) director.frame else roomed.also { it.copyFrom(director.frame); room.place(it) }
+    }
     val aim = remember { SkyAim() }
     val lean = remember { FallLean() }
     // Switched off or under Reduce Motion there is no such thing: nothing comes towards the glass
@@ -441,7 +462,10 @@ fun HoistedBackdropHost(
                     skyRevisionState.longValue = tick
                     currentState.skyTick = tick
                 }
-                fun paintBand() = bands.paintNext { topLeft, size -> skyHolder.drawPrepared(this, topLeft, size) }
+                fun paintBand() = bands.paintNext { topLeft, size ->
+                    val hidden = Snapshot.withoutReadObservation { hiddenColumns(grid.width) }
+                    skyHolder.drawPrepared(this, topLeft.copy(x = topLeft.x + hidden), size.copy(width = size.width - hidden))
+                }
                 withFrameNanos { frameNanos ->
                     // Carries on from the time it was paused at, so the clouds do not jump
                     if (startNanos < 0L) startNanos = frameNanos - (timeSecondsState.value * 1e9).toLong()
@@ -472,7 +496,7 @@ fun HoistedBackdropHost(
                         parts = 1
                     } else if (parts > 1) {
                         skyHolder.intensity = hdr.intensity
-                        skyHolder.prepare(grid.width.toFloat(), grid.height.toFloat(), director.frame, now, currentState.pixelSizePx, headroom = hdr.headroom, lean = lean, towards = currentDrops?.towards ?: 0f, falls = currentAround == null, jump = director.jumps)
+                        skyHolder.prepare(grid.width.toFloat(), grid.height.toFloat(), frameInRoom(), now, currentState.pixelSizePx, headroom = hdr.headroom, lean = lean, towards = currentDrops?.towards ?: 0f, falls = currentAround == null, jump = director.jumps)
                         bands.begin(grid.width, grid.height, parts, tick)
                         paintBand()
                     } else {
@@ -561,7 +585,9 @@ fun HoistedBackdropHost(
                             val isJump = isOther || isHanded
                             if (isJump) grid.snaps++
                             val turn = frostTurn.intValue
-                            val key = "$skyRev|${grid.snaps}|$safePx|${size.width}|${size.height}|$isStill|$layerEpoch|${hdr.headroom}|${hdr.intensity}"
+                            // Otherwise the sky's ticks find it by themselves
+                            val isRoomSeen = (isStill || !grid.isTicking) && !currentRoom().isWhole
+                            val key = "$skyRev|${grid.snaps}|$safePx|${size.width}|${size.height}|$isStill|$layerEpoch|${hdr.headroom}|${hdr.intensity}|${if (isRoomSeen) currentRoom() else ""}|${currentHidden()}"
                             var paintsFrost = false
                             if (key != lastRecordedKey[0]) {
                                 lastRecordedKey[0] = key
@@ -582,7 +608,7 @@ fun HoistedBackdropHost(
                                     skyHolder.prepare(
                                         gridW = gridW.toFloat(),
                                         gridH = gridH.toFloat(),
-                                        frame = director.frame,
+                                        frame = frameInRoom(),
                                         timeSeconds = t,
                                         pixelSizePx = safePx,
                                         isStill = isStill,
@@ -606,7 +632,10 @@ fun HoistedBackdropHost(
                                     layoutDirection = layoutDirection,
                                     size = IntSize(gridW, gridH)
                                 ) {
-                                    if (isInBands) bands.draw(this) else skyHolder.drawPrepared(this)
+                                    val hidden = hiddenColumns(gridW)
+                                    if (isInBands) bands.draw(this)
+                                    else if (hidden == 0f) skyHolder.drawPrepared(this)
+                                    else skyHolder.drawPrepared(this, Offset(hidden, 0f), Size(gridW - hidden, gridH.toFloat()))
                                 }
 
                                 val isStormy = skyHolder.lights.lightning.level > 0f

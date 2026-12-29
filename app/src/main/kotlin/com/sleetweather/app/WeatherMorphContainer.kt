@@ -1,5 +1,7 @@
 package com.sleetweather.app
 
+import com.sleetweather.core.shaders.SkyRoom
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -172,6 +174,45 @@ internal class WeatherTransitionState(
     /** The page is that of a [CityPreview]: it has no card, and comes up over the list like a sheet. */
     var isSheet by mutableStateOf(false)
         private set
+
+    /** The list lies beside the page and not over it: nothing flies, and a sheet comes up over both. */
+    var isBeside = false
+        private set
+
+    /** Then the page as it was, for behind a sheet: the sheet needs the pager for its own city. */
+    var pagePicture by mutableStateOf<ImageBitmap?>(null)
+        private set
+    var pictureAlpha by mutableFloatStateOf(1f)
+        private set
+    var takePicture: (suspend () -> ImageBitmap)? = null
+
+    suspend fun freezePage() {
+        if (!isBeside || pagePicture != null) return
+        pagePicture = takePicture?.invoke()
+        pictureAlpha = 1f
+    }
+
+    /** The page is back, or another one is there. */
+    suspend fun thawPage() {
+        if (pagePicture == null) return
+        try {
+            animate(1f, 0f, animationSpec = tween(FADE_MS)) { value, _ -> pictureAlpha = value }
+        } finally {
+            pagePicture = null
+        }
+    }
+
+    /**
+     * The window has another form. Without a flight the list, or the page, is what it shows from this very
+     * frame on. An open sheet stays, with the list under it where that is not beside the page.
+     */
+    fun changeForm(isBeside: Boolean, isList: Boolean) {
+        this.isBeside = isBeside
+        pagePicture = null
+        if (isSheet) return
+        isShowingLocations = isList
+        land()
+    }
 
     // Plain layout data: written during layout, read while drawing, never observed.
     private val cardBounds = HashMap<String, Rect>()
@@ -366,7 +407,8 @@ internal class WeatherTransitionState(
         isShowingLocations = true
         sheet.animateTo(1f) {
             isSheet = false
-            morphT = 1f
+            if (isBeside) isShowingLocations = false
+            morphT = if (isShowingLocations) 1f else 0f
             onGone()
         }
     }
@@ -375,6 +417,8 @@ internal class WeatherTransitionState(
     fun dropSheet() {
         if (!isSheet) return
         isSheet = false
+        if (isBeside) isShowingLocations = false
+        pagePicture = null
         sheet.drop()
         land()
     }
@@ -403,7 +447,7 @@ internal class WeatherTransitionState(
     /** True while cards are arranged: two fingers then do nothing. */
     var isHeld = false
 
-    fun canBeginPinch(): Boolean = !isShowingLocations && morphT < 0.35f && !isHeld && !isSheet
+    fun canBeginPinch(): Boolean = !isShowingLocations && morphT < 0.35f && !isHeld && !isSheet && !isBeside
 
     fun beginPinch(cityId: String, uptimeMillis: Long) {
         settleToken++
@@ -668,12 +712,20 @@ internal fun WeatherMorphHost(
     isListCovered: () -> Boolean,
     /** Shared with the sky of the page. */
     skyHandover: SkyHandover,
+    sidebar: Sidebar,
+    /** See [WeatherLocationsScreen]. */
+    onListBusy: (Boolean) -> Unit,
     detailContent: @Composable (pinchProgress: () -> Float) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val listState = rememberLazyListState()
     val epochMinute = rememberEpochMinute()
+    val window = LocalWindowLayout.current
+    val isBeside = window.isWide
+    val isListSeen = remember(transitionState, sidebar, isBeside) {
+        { if (isBeside) sidebar.isSeen else transitionState.showLocationsLayer }
+    }
     // Carries the sky's light while it flies
     val detailLayer = key(LocalHdrLight.current.layerEpoch) { rememberGraphicsLayer() }
     val oneCard = rememberFlyingCard()
@@ -683,11 +735,15 @@ internal fun WeatherMorphHost(
     val rehearsal = rememberFlightRehearsal()
     val citySkies = rememberCitySkies(
         // Still behind a sheet that slides over them, so that the list is one picture meanwhile
-        isRunning = { transitionState.isShowingLocations && !transitionState.isSheet && !isListCovered() && !transitionState.paintsSky },
-        isMoving = { transitionState.isUnsettled || listState.isScrollInProgress },
+        isRunning = { (if (isBeside) sidebar.isSeen else transitionState.isShowingLocations) && !transitionState.isSheet && !isListCovered() && !transitionState.paintsSky },
+        isMoving = { transitionState.isUnsettled || listState.isScrollInProgress || sidebar.isMoving },
         handover = skyHandover
     )
-    SideEffect { transitionState.skies = citySkies }
+    SideEffect {
+        transitionState.skies = citySkies
+        citySkies.pageRoom = if (isBeside) SkyRoom.Whole else window.skyRoom()
+        transitionState.takePicture = { detailLayer.toImageBitmap() }
+    }
     val hdr = LocalHdrLight.current
     val isStill = LocalAccessibilityStyle.current.reduceMotion
     val skyBrush = remember(citySkies, hdr, isStill, pixelSizePx) { FlightSky(citySkies, hdr, isStill, pixelSizePx) }
@@ -703,17 +759,21 @@ internal fun WeatherMorphHost(
     // One part per frame, and after the pages of the detail view, which are wanted first.
     var warmParts by remember { mutableIntStateOf(0) }
     var isWarmingUp by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
+    val currentlySeen by rememberUpdatedState(isListSeen)
+    LaunchedEffect(isBeside) {
+        if (!isWarmingUp) return@LaunchedEffect
         delay(WarmUpDelayMs)
         while (warmParts < CityListPart.CARDS + locations.size) {
             // Opened early, it has everything already and keeps it
-            if (!transitionState.showLocationsLayer) awaitDetailBuilt()
+            if (!currentlySeen()) awaitDetailBuilt()
             withFrameNanos { }
-            if (transitionState.showLocationsLayer) break
+            if (currentlySeen()) break
             warmParts++
         }
         warmParts = Int.MAX_VALUE
         repeat(WarmUpFrames) { withFrameNanos { } }
+        // Beside a page nothing flies. Once it is folded, this goes on from here
+        if (isBeside) return@LaunchedEffect
         for (scene in FlightRehearsal.Scenes.indices) {
             // Between two swipes only, and never left standing behind one
             awaitDetailBuilt()
@@ -722,17 +782,17 @@ internal fun WeatherMorphHost(
         }
         isWarmingUp = false
     }
-    val mountLocations by remember(transitionState) {
-        derivedStateOf { warmParts > 0 || transitionState.isListUncovered }
+    val mountLocations by remember(transitionState, isListSeen) {
+        derivedStateOf { warmParts > 0 || transitionState.isListUncovered || isListSeen() }
     }
     // Opened before its time, it is all there at once
-    val listParts = remember(transitionState) {
-        { if (transitionState.showLocationsLayer) Int.MAX_VALUE else warmParts }
+    val listParts = remember(isListSeen) {
+        { if (isListSeen()) Int.MAX_VALUE else warmParts }
     }
 
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     transitionState.sheet.KeepUp(onDismiss = onClosePreview)
-    KeepActiveCardOnScreen(transitionState, listState, activeLocation.id, locations)
+    KeepActiveCardOnScreen(transitionState, isListSeen, listState, activeLocation.id, locations)
 
     Box(
         modifier = modifier
@@ -741,10 +801,10 @@ internal fun WeatherMorphHost(
                 val width = px.width.toFloat()
                 transitionState.viewport = Size(width, px.height.toFloat())
                 // Where the first card sits; used until the real card has been laid out
-                val side = with(density) { CityCardSidePadding.toPx() }
+                val (start, end) = window.citySides
                 val top = with(density) { 118.dp.toPx() }
                 transitionState.fallbackRect =
-                    Rect(side, top, width - side, top + with(density) { CityCardHeight.toPx() })
+                    Rect(with(density) { start.toPx() }, top, width - with(density) { end.toPx() }, top + with(density) { CityCardHeight.toPx() })
             }
             // On the untransformed parent, so pinch coordinates never move with the view
             .twoFingerPinchToClose(transitionState, scope) { currentActiveId.value }
@@ -775,15 +835,26 @@ internal fun WeatherMorphHost(
             }
         }
 
+        transitionState.pagePicture?.let { picture ->
+            // Under a sheet, and over the page until that is there again
+            Spacer(
+                Modifier.fillMaxSize().placementZIndex { if (transitionState.isSheet) -0.5f else 3.5f }.graphicsLayer { }
+                    .drawBehind { drawImage(picture, alpha = transitionState.pictureAlpha) }
+            )
+        }
+        val ground = rememberSidebarGround(sidebar)
+        val besidePage = remember(sidebar, ground) { ListBesidePage(openId = { currentActiveId.value }, ground = ground, onHide = sidebar::toggle) }
         if (mountLocations) {
             SemanticsGate(
-                isHidden = { !transitionState.showLocationsLayer },
+                isHidden = { !isListSeen() },
                 modifier = Modifier
-                    .placementZIndex { 0f }
-                    .drawnAboveSheet(statusBar) { transitionState.isListUnderSheet }
+                    // Beside the page it takes the touches on it, but not above a sheet
+                    .placementZIndex { if (isBeside && !transitionState.isSheet) 4f else 0f }
+                    .then(if (isBeside) Modifier.slidesWith(sidebar, window.sidebar.dp) else Modifier)
+                    .drawnAboveSheet(window, statusBar) { transitionState.isListUnderSheet }
                     // Alpha only: the layer keeps its display lists and glass textures while hidden
                     .graphicsLayer {
-                        alpha = if (transitionState.isListUncovered || isWarmingUp) 1f else 0f
+                        alpha = if (isBeside || transitionState.isListUncovered || isWarmingUp) 1f else 0f
                         // The search's glass is costly, and nothing in it changes while a sheet lies over it
                         compositingStrategy = if (transitionState.isSheet) {
                             LayerStrategy.Offscreen
@@ -800,12 +871,17 @@ internal fun WeatherMorphHost(
                     listState = listState,
                     pixelSizePx = pixelSizePx,
                     tintAmount = tintAmount,
-                    isActive = { transitionState.isShowingLocations },
+                    isActive = {
+                        if (isBeside) sidebar.isOpen && !sidebar.isCityChanging && (!transitionState.isSheet || transitionState.isShowingLocations)
+                        else transitionState.isShowingLocations
+                    },
                     isSheetComing = { transitionState.isSheetComing },
                     isAway = { id -> transitionState.isAway(id) || rehearsal.isOn && id == transitionState.activeCityId },
-                    keepsSearch = { transitionState.isShowingLocations || isLookingAt() },
+                    keepsSearch = {
+                        isLookingAt() || if (isBeside) sidebar.isOpen && !sidebar.isCityChanging else transitionState.isShowingLocations
+                    },
                     searchBarMorphProvider = {
-                        if (transitionState.isFading || transitionState.isSheet) 1f else rehearsal.current?.t ?: transitionState.listT()
+                        if (isBeside || transitionState.isFading || transitionState.isSheet) 1f else rehearsal.current?.t ?: transitionState.listT()
                     },
                     skies = listSkies,
                     onCardBoundsChanged = onCardBoundsChanged,
@@ -819,6 +895,8 @@ internal fun WeatherMorphHost(
                     onOpenSettings = onOpenSettings,
                     onReportIssue = onReportIssue,
                     onOpenLab = onOpenLab,
+                    beside = if (isBeside) besidePage else null,
+                    onBusy = onListBusy,
                     parts = listParts
                 )
             }
@@ -876,11 +954,12 @@ private fun rememberFlyingCard(): FlyingCard {
 
 @Composable
 private fun FlyingCardSource(target: GraphicsLayer, content: @Composable () -> Unit) {
+    val (start, end) = LocalWindowLayout.current.citySides
     Box(
         modifier = Modifier
             .placementZIndex { -2f }
             .clearAndSetSemantics { }
-            .padding(horizontal = CityCardSidePadding)
+            .padding(start = start, end = end)
             .fillMaxWidth()
             .height(CityCardHeight)
             .recordInto(target)
@@ -1184,15 +1263,16 @@ private fun SemanticsGate(
 @Composable
 private fun KeepActiveCardOnScreen(
     transitionState: WeatherTransitionState,
+    isListSeen: () -> Boolean,
     listState: LazyListState,
     activeId: String,
     locations: List<SavedLocation>
 ) {
-    LaunchedEffect(transitionState, listState, activeId, locations) {
+    LaunchedEffect(transitionState, isListSeen, listState, activeId, locations) {
         val index = locations.indexOfFirst { it.id == activeId }
         if (index < 0) return@LaunchedEffect
         snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
-        snapshotFlow { transitionState.showLocationsLayer || transitionState.isSwelling }.collect { isVisible ->
+        snapshotFlow { isListSeen() || transitionState.isSwelling }.collect { isVisible ->
             if (isVisible) return@collect
             val info = listState.layoutInfo
             val item = info.visibleItemsInfo.firstOrNull { it.key == activeId }

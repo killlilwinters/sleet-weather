@@ -294,6 +294,8 @@
     <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
     <string name="dock_pages_no_location_cd">第 %1$d 个城市，共 %2$d 个，%3$s。第一个城市和刷新</string>
     <string name="dock_your_cities_cd">你的城市</string>
+    <string name="sidebar_show_cd">显示城市</string>
+    <string name="sidebar_hide_cd">隐藏城市</string>
 
     <string name="footer_report_issue_title">报告问题</string>
     <string name="footer_report_issue_body">使用中遇到问题？欢迎给我们发邮件，帮助改进 Sleet。</string>

@@ -437,6 +437,29 @@ fun pixelTinyIconGrid(type: String): List<String> {
             "....................",
             "...................."
         )
+        // A window with a pane on its left, for the cities beside the page
+        "sidebar" -> listOf(
+            "....................",
+            "....................",
+            "....................",
+            "..WWWWWWWWWWWWWWWW..",
+            ".WWWWWWWWWWWWWWWWWW.",
+            ".WW....WW........WW.",
+            ".WW....WW........WW.",
+            ".WW.WW.WW........WW.",
+            ".WW....WW........WW.",
+            ".WW.WW.WW........WW.",
+            ".WW....WW........WW.",
+            ".WW.WW.WW........WW.",
+            ".WW....WW........WW.",
+            ".WW....WW........WW.",
+            ".WW....WW........WW.",
+            ".WWWWWWWWWWWWWWWWWW.",
+            "..WWWWWWWWWWWWWWWW..",
+            "....................",
+            "....................",
+            "...................."
+        )
         // The sun stands clear of the cloud, so the pair still reads in one colour
         "cloud", "cloud_sun" -> listOf(
             "....................",
