@@ -236,6 +236,52 @@ class WidgetPreview {
         sheet("sea-glass", glass)
     }
 
+    private fun nightWith(cover: Float) = InventedWeather.sea(
+        InventedWeather.night.let { it.copy(current = it.current.copy(condition = com.sleetweather.core.model.WeatherCondition.CLEAR_NIGHT, cloudCoverFraction = cover)) }, 0.8f
+    )
+
+    private fun starry(cover: Float, moonLit: Float) = nightWith(cover).let {
+        content(it, light = com.sleetweather.core.shaders.SeaLight.of(it.toSceneState(), moonElevationDeg = 24f, moonLit = moonLit))
+    }
+
+    /** The stars over the sea: how many there are under how many clouds, in every layout, look and pixel size. */
+    @Test
+    fun stars() {
+        val covers = listOf(0f, 0.3f, 0.45f, 0.6f, 1f)
+        for (size in listOf(2f, 5f, 8f)) {
+            sheet("stars-${size.toInt()}", covers.map { cover ->
+                listOf("1x1", "2x1", "2x2", "4x1", "4x2").map { name ->
+                    val (w, h) = seaSizes.first { it.first == name }.second
+                    Shown("clouds $cover, moon", WidgetKind.WAVES, starry(cover, 1f), w, h, WidgetLook(pixelSizePx = size))
+                }
+            })
+        }
+        sheet("stars-no-moon", covers.map { cover -> listOf(166f to 176f, 350f to 176f, 166f to 280f).map { (w, h) -> Shown("clouds $cover, no moon", WidgetKind.WAVES, starry(cover, 0f), w, h) } })
+        sheet("stars-glass", listOf(TestWallpaper.DUSK, TestWallpaper.HILLS, TestWallpaper.BRIGHT).map { paper ->
+            listOf(WidgetMaterial.GLASS, WidgetMaterial.TINTED).map { Shown("$paper $it", WidgetKind.WAVES, starry(0f, 0f), 350f, 176f, WidgetLook(it, 0.2f), paper) }
+        })
+    }
+
+    /** What a film costs: STAR_COST is a file to write to. The time is that of one core of this computer, for the largest size. */
+    @Test
+    fun starCost() {
+        val file = System.getenv("STAR_COST")?.let(::File) ?: return
+        val weathers = listOf(
+            "day" to content(InventedWeather.sea(InventedWeather.clear, 0.8f)), "clear night" to starry(0f, 0f),
+            "half clouded night" to starry(0.45f, 0f), "closed night" to starry(1f, 0f), "rain" to content(InventedWeather.sea(InventedWeather.rain, 0.8f))
+        )
+        class Case(val weather: String, val size: String, val pixels: Float, val shown: Shown)
+        val cases = weathers.flatMap { (name, weather) ->
+            seaSizes.flatMap { (size, dp) -> listOf(2f, 5f, 8f).map { Case(name, size, it, Shown("", WidgetKind.WAVES, weather, dp.first, dp.second, WidgetLook(pixelSizePx = it))) } }
+        }
+        val sizes = cases.parallelStream().map { WidgetSheets.cost(it.shown).dropLast(1) }.toList()
+        // One after another, or they would slow each other down
+        val timed = cases.filter { it.size == "4x2" && it.weather != "rain" }
+        repeat(2) { WidgetSheets.cost(timed.first().shown) }
+        val lines = cases.zip(sizes) { case, cost -> "${case.weather};${case.size};${case.pixels};" + cost.joinToString(";") + ";" + if (case in timed) List(2) { WidgetSheets.cost(case.shown).last() }.min() else "" }
+        file.writeText("weather;size;pixels;film w;film h;film KB;largest KB;sent KB;kept KB;ms\n" + lines.joinToString("\n") + "\n")
+    }
+
     /** The moving widget as the launcher puts it together, picture by picture. SEA_FILM is like "sunset 4 4x2 5 SKY;day 1 2x2 2 GLASS". */
     @Test
     fun seaFilm() {
@@ -243,7 +289,7 @@ class WidgetPreview {
         wishes.split(";").parallelStream().forEach { wish ->
             val (hour, metres, size, pixels, material) = wish.split(" ")
             val (w, h) = seaSizes.first { it.first == size }.second
-            val weather = if (hour == "rain") InventedWeather.rain else seaHours.first { it.first == hour }.second
+            val weather = if (hour == "rain") InventedWeather.rain else if (hour == "stars") nightWith(0f) else seaHours.first { it.first == hour }.second
             val shown = Shown("", WidgetKind.WAVES, content(InventedWeather.sea(weather, metres.toFloat())), w, h, WidgetLook(WidgetMaterial.valueOf(material), 0.2f, pixels.toFloat()))
             val sizes = WidgetSheets.film(shown, File(out, "film/$hour-$metres-$size-$pixels-$material"))
             println("FILM $wish: ${sizes.size} pictures, ${sizes.sum() / 1024} KB, largest ${sizes.max() / 1024} KB")

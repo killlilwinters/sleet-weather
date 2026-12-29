@@ -121,6 +121,21 @@ internal object WidgetSheets {
         }.toList()
     }
 
+    /** Width and height of a film in pixels; its pictures, the largest of them, what is sent and what is stored in KB; milliseconds to make it. */
+    fun cost(shown: Shown, density: Float = 2.75f): List<Int> {
+        val painter = WidgetPainter(glyphs, UnitFormat(TestAppStrings.english()), WidgetSurroundings(density, 5f))
+        val (w, h) = (shown.widthDp * density).toInt() to (shown.heightDp * density).toInt()
+        val started = System.nanoTime()
+        val picture = painter.draw(shown.kind, shown.content, shown.look, shown.items, w, h, isMoving = true)
+        val film = picture.film!!
+        val sizes = film.frames().map { it.size }.toList()
+        val ms = (System.nanoTime() - started) / 1_000_000
+        val still = listOf(picture.ground, picture.content!!).sumOf { PalettePng.encode(it, w, 1, RowSpans(w, h)).size }
+        // As FilmViews pads them
+        val least = if (sizes.sum() > 150 * 1024) 16 * 1024 + 64 else 0
+        return listOf(film.width, film.height, sizes.sum() / 1024, sizes.max() / 1024, (sizes.sumOf { maxOf(it, least) } + still) / 1024, (sizes.sum() + still) / 1024, ms.toInt())
+    }
+
     private fun tint(argb: Int, color: Int): Int = (argb and (0xFF shl 24)) or (color and 0xFFFFFF)
 
     /** Rows of widgets, each on its own piece of wallpaper. */
