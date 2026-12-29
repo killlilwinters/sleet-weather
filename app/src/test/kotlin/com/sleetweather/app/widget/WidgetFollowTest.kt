@@ -331,11 +331,4 @@ class WidgetFollowTest {
         assertFalse("a place that is not known yet takes any fix", BackgroundLocationWatch.shouldSkipPassiveMove(unknown, 34.06, -118.25))
         assertFalse(BackgroundLocationWatch.shouldSkipPassiveMove(null, 34.06, -118.25))
     }
-
-    @Test
-    fun theWatchNeverListensToGps() {
-        assertEquals("fused", BackgroundLocationWatch.providerFor(listOf("passive", "gps", "network", "fused")))
-        assertEquals("network", BackgroundLocationWatch.providerFor(listOf("passive", "gps", "network")))
-        assertNull(BackgroundLocationWatch.providerFor(listOf("passive", "gps")))
-    }
 }

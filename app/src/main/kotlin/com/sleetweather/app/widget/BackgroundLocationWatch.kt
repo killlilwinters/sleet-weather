@@ -24,7 +24,8 @@ import kotlinx.coroutines.launch
 /**
  * Passive low-power location watch for placed "My Location" widgets.
  *
- * Uses [LocationRequest.PASSIVE_INTERVAL] on [LocationManager.FUSED_PROVIDER] so Sleet never wakes
+ * Listens to [LocationManager.PASSIVE_PROVIDER], which hands on what any provider finds for anybody.
+ * The fused provider would only tell of fixes that were asked of itself. So Sleet never wakes
  * location radios on its own beyond the half-hourly [WidgetRefreshWorker], while still noticing a
  * >= 3 km move between two runs whenever another app or system service computes a fix.
  */
@@ -37,13 +38,6 @@ internal object BackgroundLocationWatch {
 
     /** Matches NEIGHBOR_PLACE_METERS: suppresses coarse blur inside system_server while catching neighboring towns. */
     const val MIN_UPDATE_DISTANCE_M = 3_000f
-
-    /** Prefers FUSED_PROVIDER (which disables GPS on AOSP when NLP exists), falling back only to NETWORK_PROVIDER. */
-    fun providerFor(allProviders: List<String>): String? = when {
-        LocationManager.FUSED_PROVIDER in allProviders -> LocationManager.FUSED_PROVIDER
-        LocationManager.NETWORK_PROVIDER in allProviders -> LocationManager.NETWORK_PROVIDER
-        else -> null
-    }
 
     /**
      * Ignores passive deliveries within the 3 km coarse-blur band of an already-located "My Location"
@@ -75,7 +69,6 @@ internal object BackgroundLocationWatch {
             unregister(app, manager)
             return
         }
-        val provider = providerFor(manager.allProviders) ?: return
         val request = LocationRequest.Builder(LocationRequest.PASSIVE_INTERVAL)
             .setMinUpdateIntervalMillis(MIN_UPDATE_INTERVAL_MS)
             .setMinUpdateDistanceMeters(MIN_UPDATE_DISTANCE_M)
@@ -83,7 +76,7 @@ internal object BackgroundLocationWatch {
             .build()
         val pi = pendingIntent(app, create = true) ?: return
         runCatching {
-            manager.requestLocationUpdates(provider, request, pi)
+            manager.requestLocationUpdates(LocationManager.PASSIVE_PROVIDER, request, pi)
         }.onFailure {
             Log.w(TAG, "Could not register background widget location watch", it)
         }
