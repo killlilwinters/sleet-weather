@@ -81,6 +81,8 @@ City center coordinates adapted from [GeoNames](https://www.geonames.org/) under
 
 The city list is just as alive: every card shows that city's own sky, with drifting clouds, twinkling stars, falling rain and snow, and flashes of lightning.
 
+The stars are real. At night you see the constellations that stand over the city at that moment, in the app and in the widgets: Orion on a winter evening in Los Angeles, the same Orion upside down in Sydney, and the Southern Cross from Singapore in May. They turn through the night and change with the seasons. Look for them yourself: Sleet draws no lines and no names.
+
 In the city list, swipe a card to the left to delete that city, or choose **Edit List** from the `•••` menu to reorder your cities. The cards and their controls move as one.
 
 <p align="center">
@@ -148,7 +150,7 @@ Eight pixel-art widgets, drawn from the forecasts Sleet has already stored:
 - **Weather · Your Details:** a city with the measurements you pick, in your order.
 - **Weather · Single Card:** any card of the app as a widget of its own, from a round gauge on a single cell to a wide card with the coming hours.
 - **Moon:** its phase as it hangs in your sky, with the next moonrise or moonset.
-- **Waves:** a window onto a moving sea, with waves as high as the forecast says and lit by the real sun or moon. On a clear night the stars above it fade out and in.
+- **Waves:** a window onto a moving sea, with waves as high as the forecast says and lit by the real sun or moon. On a clear night the real stars above it fade out and in.
 
 Touch and hold a widget to edit it: its city, its look (**Sky**, **Glass** or **Tinted** in the colors of your wallpaper), how clear the glass is, and its pixel size. A widget that moves, such as **Waves**, also has a switch **Animated**: turn it off for a still picture that saves battery. When **My Location** is active, setup lets you choose either **My Location (follows you)**—which can follow you to other cities in the background once you grant Android's background location permission—or the city you are currently in as a fixed place that stays put when you travel. Android gives widgets no way to blur or bend the wallpaper, so their glass is a simpler one than the app's. On Android 15 and later the widget picker shows your own city.
 
@@ -218,13 +220,14 @@ Sleet Weather has **no accounts, no analytics, no ads, and no API keys**. The fu
 - **Open-Meteo:** Requests send only the coordinates of your saved cities (and map lattice points when you open the map) to `api.open-meteo.com`, `air-quality-api.open-meteo.com`, `marine-api.open-meteo.com` (to check for nearby wave forecasts), and `archive-api.open-meteo.com` (when viewing climate Averages), plus search text to `geocoding-api.open-meteo.com` when searching for a city. Forecasts, detail data, climate history, and map grids are cached locally to keep traffic low. Wave forecasts are asked for again after three hours at the earliest, and after a day where there is no sea nearby.
 - **Voice search:** The microphone in the city search opens your phone's own speech recognition service, often Google's. Sleet receives only the recognized text, which goes to the city search.
 - **OpenFreeMap:** Viewing the map fetches vector tiles by tile coordinates from `tiles.openfreemap.org`, cached locally on disk.
-- **On-device:** Sun and moon astronomy is calculated locally; airport search uses a bundled offline table. **Open in Maps** hands coordinates to your maps app only when you tap it.
+- **On-device:** Sun and moon astronomy and the places of the stars are calculated locally, the stars from a bundled catalog; airport search uses a bundled offline table. **Open in Maps** hands coordinates to your maps app only when you tap it.
 
 ### Credits
 
 - **[Open-Meteo](https://open-meteo.com/)** — Weather and marine forecasts, air quality (CAMS), ERA5 historical archive, and geocoding (data licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); free API for non-commercial use).
 - **[OpenFreeMap](https://openfreemap.org/)** — Vector map tiles ([MIT](https://github.com/hyperknot/openfreemap/blob/main/LICENSE.md)), using the **[OpenMapTiles](https://www.openmaptiles.org/)** schema (© OpenMapTiles, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and **[OpenStreetMap](https://www.openstreetmap.org/copyright)** data (© OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/)).
 - **[commons-suncalc](https://github.com/shred/commons-suncalc)** — On-device sun and moon astronomy ([Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)).
+- **[d3-celestial](https://github.com/ofrohn/d3-celestial)** — Bundled star catalog: places, brightness and colors ([BSD 3-Clause License](app/src/main/res/raw/license_bsd_d3_celestial.txt)).
 - **[OurAirports](https://ourairports.com/data/)** — Bundled airport search dataset (Public Domain).
 - **Fonts** (all licensed under the [SIL Open Font License 1.1](https://openfontlicense.org/)): **[DotGothic16](https://github.com/fontworks-fonts/DotGothic16)** (extended for Sleet: Cyrillic at Latin width, Latin letters with marks, and Korean and simplified Chinese characters from [GNU Unifont](https://unifoundry.com/unifont/)), **[Inter](https://rsms.me/inter/)** and **[Silkscreen](https://github.com/googlefonts/silkscreen)**. Their copyright lines and the license are in [OFL.txt](core/designsystem/src/main/OFL.txt).
 
