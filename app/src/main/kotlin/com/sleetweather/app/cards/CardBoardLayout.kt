@@ -104,6 +104,7 @@ internal fun CardBoardLayout(
             }
         }
         if (board.isLive) {
+            board.takeUpColumns()
             layout(constraints.maxWidth, board.heightPx) {
                 placeables.forEachIndexed { index, placeable ->
                     val item = board[shown[index]]

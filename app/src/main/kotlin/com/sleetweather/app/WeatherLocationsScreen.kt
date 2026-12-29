@@ -23,6 +23,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -837,14 +838,7 @@ private fun LocationsSearchLayer(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Box(modifier = Modifier.weight(1f)) {
-                    if (searchQuery.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.locations_search_hint),
-                            style = typo.body.copy(color = Color(0xD9D0DFEE)),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    if (searchQuery.isEmpty()) SearchHint(isNarrow = isBeside)
                     BasicTextField(
                         state = searchFieldState,
                         lineLimits = TextFieldLineLimits.SingleLine,
@@ -920,6 +914,18 @@ private fun AddGlass(
         modifier = Modifier.size(AddSize)
     ) {
         PixelTinyIcon(type = "plus", tint = Color.White, modifier = Modifier.size(14.5.dp))
+    }
+}
+
+/** What to type here. The sidebar is narrower than any phone, so there it is set smaller where it does not fit. */
+@Composable
+private fun SearchHint(isNarrow: Boolean) {
+    val hint = stringResource(R.string.locations_search_hint)
+    val style = PixelTheme.typography.body.copy(color = Color(0xD9D0DFEE))
+    if (isNarrow) {
+        BoxWithConstraints { Text(text = hint, style = style.fittedTo(hint, maxWidth), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    } else {
+        Text(text = hint, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

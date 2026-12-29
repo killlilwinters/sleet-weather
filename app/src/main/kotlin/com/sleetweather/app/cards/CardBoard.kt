@@ -247,6 +247,25 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
     }
 
     /**
+     * Cards that are being moved are at once where the new columns have them, or the page would be as long as
+     * before for one more frame and could not scroll to where it belongs. The one in hand is let go of in the next.
+     */
+    fun takeUpColumns() {
+        if (!isElsewhere) return
+        val grid = sizes ?: return
+        Snapshot.withoutReadObservation {
+            for ((key, place) in rows.places(grid)) {
+                val card = this[key]
+                if (card === hand?.card || card.isLeaving) continue
+                card.jumpTo(place)
+                publish(card)
+            }
+            height.jumpTo(goalHeight)
+            heightPx = height.value.roundToInt()
+        }
+    }
+
+    /**
      * The page has been measured, with its header, and is about to be placed. If its columns are others than
      * before it is scrolled to where the same card is in view, so that no frame shows anything else.
      */
