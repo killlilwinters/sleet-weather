@@ -54,12 +54,13 @@ internal class StarView private constructor(
          * same height all year. The lower the window, the smaller the sky, so that a constellation still fits in.
          *
          * @param skyRows how high 266 dp are, as [CardSky.Height]: larger windows show more and not larger constellations.
+         * @param rows how high the whole picture is, which may go on below what is seen of the sky.
          */
-        fun window(columns: Int, skyRows: Int, visible: Int): StarView {
+        fun window(columns: Int, skyRows: Int, visible: Int, rows: Int = skyRows): StarView {
             val focal = max(LEAST_FOCAL, min(visible / (4f * tan(STRIP_DEG * RAD / 4f)), skyRows * WINDOW_SHARE))
             // Half of what is seen from top to bottom
             val half = 2f * atan(visible / 4f / focal) / RAD
-            return StarView(columns, skyRows, focal, visible / 2f) { latitude ->
+            return StarView(columns, rows, focal, visible / 2f) { latitude ->
                 (90f - latitude).coerceIn(max(LOWEST_AIM_DEG, min(half + ABOVE_HORIZON_DEG, HIGHEST_AIM_DEG)), HIGHEST_AIM_DEG)
             }
         }

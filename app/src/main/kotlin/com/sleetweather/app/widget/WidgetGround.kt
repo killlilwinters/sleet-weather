@@ -62,7 +62,8 @@ internal class WidgetGround(
     ): WidgetFilm? {
         val columns = (width + cell - 1) / cell
         val rows = (height + cell - 1) / cell
-        val skyRows = max(rows, (SKY_DP * density / cell).roundToInt())
+        val cardSkyRows = (SKY_DP * density / cell).roundToInt()
+        val skyRows = max(rows, cardSkyRows)
         val calm = IntArray(columns * rows) { PLAIN }
         // Rain and snow would hang still in the air over moving water, and with them there are no stars
         val isWet = scene != null && scene.precipIntensity > 0f
@@ -83,7 +84,9 @@ internal class WidgetGround(
                     seed = seed,
                     ceiling = ceiling,
                     // Down to the water, however high the waves are: other waves must not move the stars
-                    starRows = sea?.openRows ?: rows
+                    starRows = sea?.openRows ?: rows,
+                    // A large widget shows more constellations and not larger ones
+                    starSkyRows = cardSkyRows
                 ),
                 calm,
                 stars

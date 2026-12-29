@@ -95,6 +95,16 @@ class StarSkyTest {
     }
 
     @Test
+    fun aLargerWindowShowsMoreSkyAndNotLargerFigures() {
+        val card = StarView.window(200, 146, 146)
+        for (visible in listOf(200, 400, 900)) {
+            val large = StillSkyView(200, visible, starSkyRows = 146).stars
+            assertEquals("$visible rows", card.focal, large.focal, 0.001f)
+            assertEquals("there is room for the stars of all rows", visible, large.rows)
+        }
+    }
+
+    @Test
     fun aCityNeverTurnsRound() {
         // Everything between the poles looks either way, and a found position's last digits change nothing
         assertTrue(listOf(0f, 1.35f, -1.3f, -6.2f, 34f, 69.6f, 90f).all(StarView::looksSouth))

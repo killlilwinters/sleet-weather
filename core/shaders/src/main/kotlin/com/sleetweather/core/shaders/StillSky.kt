@@ -21,6 +21,7 @@ import kotlin.math.sqrt
  * @param discY the same down the sky, as a share of [skyRows].
  * @param hasDisc false leaves the sun or moon out and only its light behind the edge.
  * @param starRows how many rows of open sky there are, at the top, for the stars to be fitted into, see [StarView.window].
+ * @param starSkyRows how high 266 dp are, which the size of the constellations goes by: a window higher than that shows more of them.
  * @param seed other clouds for another place. Its stars are those of [WeatherSceneState.seenFrom].
  * @param ceiling the brightest the sky gets behind text, 0 to 1; only the sun and moon go above it.
  */
@@ -35,9 +36,10 @@ class StillSkyView(
     val hasDisc: Boolean = true,
     val seed: Int = 0,
     val ceiling: Float = 1f,
-    starRows: Int = rows
+    starRows: Int = rows,
+    starSkyRows: Int = skyRows
 ) {
-    internal var stars: StarView = StarView.window(columns, skyRows.coerceAtLeast(1), starRows)
+    internal var stars: StarView = StarView.window(columns, starSkyRows.coerceAtLeast(1), starRows, skyRows)
 }
 
 /**
