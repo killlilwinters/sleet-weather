@@ -111,32 +111,72 @@ class CitySkies internal constructor(private val graphics: GraphicsContext, priv
         }
     }
 
+    /** Time of the frame in which [time] was 0. */
+    private var startNanos = -1L
+    private var isRunning = false
+    private var asksMoving: () -> Boolean = { false }
+
+    /** When a sky beside these ones was last painted, and whether in bands. */
+    private var alongAtMs = Long.MIN_VALUE / 2
+    private var isBesideBands = false
+
+    /**
+     * Beside the page of a city, whose sky ticks as well: at rest all are painted in its frames, or there
+     * would be twice as many frames. While that one is painted in bands, these take turns.
+     */
+    fun tickAlong(frameNanos: Long, isInBands: Boolean) {
+        alongAtMs = SystemClock.uptimeMillis()
+        isBesideBands = isInBands
+        if (!isRunning || isInBands || asksMoving() || isAfterTouch()) return
+        begin(frameNanos)
+        show(frameNanos, group = 0, groups = 1)
+    }
+
+    private fun isBeside(): Boolean = SystemClock.uptimeMillis() - alongAtMs < ALONG_LASTS_MS
+
+    private fun begin(frameNanos: Long) {
+        // Carries on from the time it was paused at
+        if (startNanos < 0L) startNanos = frameNanos - (time * 1e9).toLong()
+        turns.clear()
+        skies.values.forEach { if (it.places > 0) turns.add(it) }
+    }
+
+    private fun show(frameNanos: Long, group: Int, groups: Int) {
+        time = (frameNanos - startNanos) / 1_000_000_000f
+        var i = group
+        while (i < turns.size) {
+            turns[i].tick.longValue = frameNanos
+            i += groups
+        }
+    }
+
     /** Ticks until cancelled. [isMoving] is asked on every tick, [refreshRate] is the display's. */
     internal suspend fun run(isMoving: () -> Boolean, refreshRate: () -> Float) {
-        var startNanos = -1L
-        while (true) {
-            var began = 0L
-            var groups = 1
-            fun show(frameNanos: Long, group: Int) {
-                time = (frameNanos - startNanos) / 1_000_000_000f
-                var i = group
-                while (i < turns.size) {
-                    turns[i].tick.longValue = frameNanos
-                    i += groups
+        startNanos = -1L
+        asksMoving = isMoving
+        isRunning = true
+        try {
+            while (true) {
+                if (isBeside() && !isBesideBands && !isMoving() && !isAfterTouch()) {
+                    delay(SKY_TICK_MS)
+                    continue
                 }
+                var began = 0L
+                var groups = 1
+                withFrameNanos { frameNanos ->
+                    began = frameNanos
+                    begin(frameNanos)
+                    if (isMoving() || isAfterTouch() || isBeside() && isBesideBands) {
+                        groups = min(SkyBands.countFor(refreshRate()), turns.size).coerceAtLeast(1)
+                    }
+                    show(frameNanos, group = 0, groups)
+                }
+                for (group in 1 until groups) withFrameNanos { show(it, group, groups) }
+                val spent = if (groups > 1) (System.nanoTime() - began) / 1_000_000L else 0L
+                delay((SKY_TICK_MS - spent).coerceAtLeast(0L))
             }
-            withFrameNanos { frameNanos ->
-                // Carries on from the time it was paused at
-                if (startNanos < 0L) startNanos = frameNanos - (time * 1e9).toLong()
-                began = frameNanos
-                turns.clear()
-                skies.values.forEach { if (it.places > 0) turns.add(it) }
-                if (isMoving() || isAfterTouch()) groups = min(SkyBands.countFor(refreshRate()), turns.size).coerceAtLeast(1)
-                show(frameNanos, group = 0)
-            }
-            for (group in 1 until groups) withFrameNanos { show(it, group) }
-            val spent = if (groups > 1) (System.nanoTime() - began) / 1_000_000L else 0L
-            delay((SKY_TICK_MS - spent).coerceAtLeast(0L))
+        } finally {
+            isRunning = false
         }
     }
 
@@ -150,6 +190,9 @@ class CitySkies internal constructor(private val graphics: GraphicsContext, priv
 
         /** Cards that change size, slide back or close up are at rest again by then. */
         const val TOUCH_LASTS_MS = 700L
+
+        /** A sky beside these that has not ticked for so long stands still, and they go on by themselves. */
+        const val ALONG_LASTS_MS = 3 * SKY_TICK_MS
     }
 }
 

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -739,6 +740,11 @@ internal fun WeatherMorphHost(
         isMoving = { transitionState.isUnsettled || listState.isScrollInProgress || sidebar.isMoving },
         handover = skyHandover
     )
+    val besideSky = sidebar.backdrop.takeIf { isBeside }
+    DisposableEffect(besideSky, citySkies) {
+        besideSky?.onTick = citySkies::tickAlong
+        onDispose { besideSky?.onTick = null }
+    }
     SideEffect {
         transitionState.skies = citySkies
         citySkies.pageRoom = if (isBeside) SkyRoom.Whole else window.skyRoom()

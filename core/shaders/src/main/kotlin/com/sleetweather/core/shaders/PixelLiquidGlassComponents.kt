@@ -132,6 +132,12 @@ class LiquidGlassBackdropState(
     var rootOrigin by mutableStateOf(Offset.Zero)
 
     /**
+     * Told in the very frame in which this sky is painted anew, for skies beside it that want to be in the
+     * same one, see [CitySkies.tickAlong]. The second value is whether it is only begun, band by band.
+     */
+    var onTick: ((frameNanos: Long, isInBands: Boolean) -> Unit)? = null
+
+    /**
      * Time of the latest sky tick, frame clock nanoseconds; stands still while the sky does. What
      * moves on the page in step with it costs the page no extra frames.
      */
@@ -503,6 +509,7 @@ fun HoistedBackdropHost(
                         bands.giveUp()
                         show()
                     }
+                    if (!currentlyCovered()) currentState.onTick?.invoke(frameNanos, parts > 1)
                 }
                 for (part in 1 until parts) {
                     val goesOn = withFrameNanos { paintBand().also { if (bands.isReady) show() } }
