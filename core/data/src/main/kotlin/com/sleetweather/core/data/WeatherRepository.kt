@@ -60,7 +60,7 @@ class WeatherRepository(
     /** As fetched, apart from the sun and moon: read it for the present with [readAt] before showing it. */
     suspend fun loadCachedOrClearSky(location: SavedLocation): WeatherSnapshot =
         location.takeIf { it.isLocated }?.let { cache.getSnapshot(it.id) }
-            ?.takeUnless { it.location.isAwayFrom(location) }
+            ?.takeIf { it.isForPlace(location) }
             ?.let(::withSkyOfNow)?.withWavesOf(location)
             ?: clearSky(location)
 
@@ -68,7 +68,7 @@ class WeatherRepository(
     suspend fun loadNewer(location: SavedLocation, thanMs: Long): WeatherSnapshot? {
         if ((cache.getFetchedAt(location.id) ?: return null) <= thanMs) return null
         return cache.getSnapshot(location.id)
-            ?.takeUnless { it.location.isAwayFrom(location) }
+            ?.takeIf { it.isForPlace(location) }
             ?.let(::withSkyOfNow)?.withWavesOf(location)
     }
 
@@ -157,12 +157,20 @@ class WeatherRepository(
     suspend fun locateCurrentPlace(
         nothingYet: Boolean,
         allowRecentCache: Boolean = true,
-        lastFixNanos: Long = 0L
+        lastFixNanos: Long = 0L,
+        timeoutMs: Long = locateTimeoutMs(isLocated = !nothingYet, isRetry = false)
     ): LocatedPlace? = locationProvider.fetchCurrentLocation(
         nothingYet = nothingYet,
         allowRecentCache = allowRecentCache,
-        lastFixNanos = lastFixNanos
+        lastFixNanos = lastFixNanos,
+        timeoutMs = timeoutMs
     )
+
+    fun hasGeocoder(): Boolean = locationProvider.hasGeocoder()
+
+    /** Re-geocodes [place]'s known coordinates without requesting a fresh position. */
+    suspend fun reverseGeocodePlace(place: SavedLocation): SavedLocation? =
+        locationProvider.reverseGeocodePlace(place)
 
     /** Stores a moved place whose weather failed to load, dropping the old city's cached forecast. */
     suspend fun saveUnfetchedMove(place: SavedLocation) = cache.saveUnfetchedMove(place)

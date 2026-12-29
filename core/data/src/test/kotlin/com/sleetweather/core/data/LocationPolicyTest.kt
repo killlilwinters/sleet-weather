@@ -1,7 +1,10 @@
 package com.sleetweather.core.data
 
 import com.sleetweather.core.model.DefaultLocations
+import com.sleetweather.core.model.MarineSite
 import com.sleetweather.core.model.SavedLocation
+import com.sleetweather.core.model.WaveForecast
+import com.sleetweather.core.model.WeatherCondition
 import com.sleetweather.core.model.distanceMeters
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
@@ -316,5 +319,104 @@ class LocationPolicyTest {
             PlaceChange.Moved(movedParis, wasLocated = false),
             resolvePlaceChange(DefaultLocations.losAngeles, movedParis, listOf(DefaultLocations.losAngeles))
         )
+    }
+
+    @Test
+    fun neighboringTownBeyondThreeKmIsAMoveWhileBlurWithinThreeKmIsNot() {
+        val knownLondon = SavedLocation(
+            DefaultLocations.MY_LOCATION_ID, "London", latitude = 51.5072, longitude = -0.1276, isCurrentLocation = true
+        )
+        // ~4 km north with another real city name (beyond LocationFudger's 2,828 m diagonal cell)
+        val neighbor = knownLondon.copy(name = "Westminster", latitude = 51.5432, longitude = -0.1276)
+        assertEquals(
+            PlaceChange.Moved(neighbor, wasLocated = true),
+            resolvePlaceChange(knownLondon, neighbor, listOf(knownLondon))
+        )
+        // Same city name 4 km away stays unchanged (within 5 km forecast radius)
+        val sameCity = knownLondon.copy(latitude = 51.5432, longitude = -0.1276)
+        assertEquals(PlaceChange.Unchanged(knownLondon), resolvePlaceChange(knownLondon, sameCity, listOf(knownLondon)))
+
+        // ~2.5 km away with another name stays within LocationFudger's coarse blur band
+        val blur = knownLondon.copy(name = "Westminster", latitude = 51.529, longitude = -0.1276)
+        assertEquals(PlaceChange.Unchanged(knownLondon), resolvePlaceChange(knownLondon, blur, listOf(knownLondon)))
+    }
+
+    @Test
+    fun unnamedFreshPlaceReGeocodesOnNetworkReturnUnlessPhoneHasNoGeocoder() {
+        val schedule = LocationSchedule()
+        val t0 = 50_000L
+        schedule.onAttemptStarted(LocateTrigger.ARRIVAL)
+        schedule.recordSuccess(isFresh = true, fixElapsedNanos = nowNanos, nowMs = t0)
+
+        val withinPause = t0 + 30 * SECOND_MS
+        // Unnamed fresh place asks the geocoder alone on NETWORK_CHANGED without re-locating
+        assertEquals(
+            LocateAction.NAME_ONLY,
+            schedule.decideAction(LocateTrigger.NETWORK_CHANGED, isLocated = true, isUnnamed = true, hasGeocoder = true, isForecastDue = true, nowMs = withinPause)
+        )
+        // Phone without a geocoder is never asked again and again
+        assertEquals(
+            LocateAction.SKIP,
+            schedule.decideAction(LocateTrigger.NETWORK_CHANGED, isLocated = true, isUnnamed = true, hasGeocoder = false, isForecastDue = true, nowMs = withinPause)
+        )
+        // Named fresh place still skips on NETWORK_CHANGED inside 2 minutes
+        assertEquals(
+            LocateAction.SKIP,
+            schedule.decideAction(LocateTrigger.NETWORK_CHANGED, isLocated = true, isUnnamed = false, hasGeocoder = true, isForecastDue = false, nowMs = withinPause)
+        )
+    }
+
+    @Test
+    fun retryAndUnlocatedLooksGetThirtySecondsForColdGps() {
+        assertEquals(9_000L, locateTimeoutMs(isLocated = true, isRetry = false))
+        assertFalse(isLongLocate(isLocated = true, isRetry = false))
+
+        assertEquals(30_000L, locateTimeoutMs(isLocated = true, isRetry = true))
+        assertTrue(isLongLocate(isLocated = true, isRetry = true))
+
+        assertEquals(30_000L, locateTimeoutMs(isLocated = false, isRetry = false))
+        assertTrue(isLongLocate(isLocated = false, isRetry = false))
+    }
+
+    @Test
+    fun reusableSavedForecastChecksStandForDistanceAndValidity() {
+        val nowMs = 1_800_000_000_000L
+        val savedLA = SavedLocation(
+            id = "geo_5368361", name = "Los Angeles", latitude = 34.0522, longitude = -118.2437,
+            timezoneId = "America/Los_Angeles", population = 3_820_914
+        )
+        val hereLA = SavedLocation(
+            id = DefaultLocations.MY_LOCATION_ID, name = "Los Angeles", latitude = 34.06, longitude = -118.25,
+            timezoneId = "UTC", isCurrentLocation = true
+        )
+        val fiveMinAgo = nowMs - 5 * MINUTE_MS
+        val laWaves = WaveForecast(fiveMinAgo, fiveMinAgo / 1000, List(96) { 0.9f }, MarineSite(34.0522, -118.2437, 34.05, -118.25))
+        val validSnap = DefaultLocations.fallbackSnapshot(savedLA, WeatherCondition.CLEAR_DAY).let {
+            it.copy(fetchedAtEpochMs = fiveMinAgo, isLive = true, current = it.current.copy(tempC = 21), waves = laWaves)
+        }
+
+        // Near enough (< 5 km) and valid: reused with MY_LOCATION_ID and its real fetch timestamp
+        val reused = reusableSavedForecast(hereLA, listOf(hereLA, savedLA), { validSnap }, nowMs)
+        assertNotNull(reused)
+        assertEquals(DefaultLocations.MY_LOCATION_ID, reused?.location?.id)
+        assertEquals("America/Los_Angeles", reused?.location?.timezoneId)
+        assertEquals(fiveMinAgo, reused?.fetchedAtEpochMs)
+        assertEquals(21, reused?.current?.tempC)
+        assertEquals(laWaves, reused?.waves)
+
+        // Too far from the saved city's forecast (> 5 km across Los Angeles): refused
+        val farLA = hereLA.copy(latitude = 34.25, longitude = -118.55)
+        assertNull(reusableSavedForecast(farLA, listOf(farLA, savedLA), { validSnap }, nowMs))
+
+        // Expired stored forecast (all stored days over -> readAt marks isLive = false): refused
+        val expired = validSnap.copy(fetchedAtEpochMs = nowMs - 20L * 24 * 60 * MINUTE_MS)
+        assertNull(reusableSavedForecast(hereLA, listOf(hereLA, savedLA), { expired }, nowMs))
+
+        // Unfetched stand-in (clearSky): refused
+        assertNull(reusableSavedForecast(hereLA, listOf(hereLA, savedLA), { DefaultLocations.fallbackSnapshot(savedLA) }, nowMs))
+
+        // Different city (not standing for savedLA): refused
+        val hereLondon = hereLA.copy(name = "London", latitude = 51.5072, longitude = -0.1276)
+        assertNull(reusableSavedForecast(hereLondon, listOf(hereLondon, savedLA), { validSnap }, nowMs))
     }
 }

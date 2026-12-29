@@ -55,6 +55,9 @@ class DeviceLocationProvider(context: Context) {
     fun isPhoneLocating(): Boolean =
         appContext.getSystemService(LocationManager::class.java)?.isLocationEnabled == true
 
+    /** False on devices without a platform geocoder backend. */
+    fun hasGeocoder(): Boolean = Geocoder.isPresent()
+
     /**
      * Asks Android's providers concurrently (see [resolveFix]): FUSED and NETWORK first, with GPS
      * joining if neither answers soon. On Android 13+ all providers accept ACCESS_COARSE_LOCATION
@@ -65,7 +68,8 @@ class DeviceLocationProvider(context: Context) {
     suspend fun fetchCurrentLocation(
         nothingYet: Boolean,
         allowRecentCache: Boolean = true,
-        lastFixNanos: Long = 0L
+        lastFixNanos: Long = 0L,
+        timeoutMs: Long = if (nothingYet) LONG_LOCATE_TIMEOUT_MS else RELOCATE_TIMEOUT_MS
     ): LocatedPlace? {
         if (!hasLocationPermission()) return null
         val manager = appContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
@@ -76,7 +80,8 @@ class DeviceLocationProvider(context: Context) {
             source = AndroidLocationSource(appContext, manager),
             nothingYet = nothingYet,
             allowRecentCache = allowRecentCache,
-            lastFixNanos = lastFixNanos
+            lastFixNanos = lastFixNanos,
+            timeoutMs = timeoutMs
         ) ?: return null
 
         val loc = resolved.fix
@@ -100,6 +105,22 @@ class DeviceLocationProvider(context: Context) {
             ),
             isFresh = resolved.isFresh,
             elapsedRealtimeNanos = loc.elapsedRealtimeNanos
+        )
+    }
+
+    /** Asks Android's geocoder for [place]'s city name without requesting a new GPS/network fix. */
+    suspend fun reverseGeocodePlace(place: SavedLocation): SavedLocation? {
+        if (!place.isLocated || !hasGeocoder()) return null
+        val address = withTimeoutOrNull(GEOCODE_TIMEOUT_MS) { reverseGeocode(place.latitude, place.longitude) }
+            ?: return null
+        val city = address.locality
+            ?: address.subAdminArea
+            ?: address.adminArea
+            ?: return null
+        return place.copy(
+            name = city,
+            admin1 = address.adminArea.orEmpty(),
+            country = address.countryName.orEmpty()
         )
     }
 

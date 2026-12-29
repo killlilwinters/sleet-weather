@@ -172,7 +172,7 @@ class WeatherCacheDatabase(context: Context) :
             val sortOrder = sortOrderOf(db, place.id) ?: return@inTransaction
             upsertLocationLocked(place.copy(sortOrder = sortOrder))
             val stored = readSnapshot(db, place.id) ?: return@inTransaction
-            if (!stored.location.isAwayFrom(place)) {
+            if (stored.isForPlace(place)) {
                 writeSnapshot(stored.copy(location = place.copy(timezoneId = stored.location.timezoneId)))
             }
         }

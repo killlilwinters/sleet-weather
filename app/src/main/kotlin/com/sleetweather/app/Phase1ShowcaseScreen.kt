@@ -1,5 +1,6 @@
 package com.sleetweather.app
 
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -111,6 +112,8 @@ import com.sleetweather.core.data.REFRESH_AGE_MS
 import com.sleetweather.core.data.RefreshGate
 import com.sleetweather.core.data.WeatherRepository
 import com.sleetweather.core.data.isFor
+import com.sleetweather.core.data.resolvePlaceChange
+import com.sleetweather.core.data.reusableSavedForecast
 import com.sleetweather.core.data.withWavesOf
 import com.sleetweather.core.designsystem.PixelTheme
 import com.sleetweather.core.designsystem.PixelTinyIcon
@@ -275,7 +278,7 @@ internal fun Phase1ShowcaseScreen(
     var refreshing by remember { mutableIntStateOf(0) }
     val isRefreshing = refreshing > 0
     val gate = RefreshGate.ofThisRun
-    val locationRunner = rememberForegroundLocationRunner(repository)
+    val locationRunner = rememberForegroundLocationRunner()
     val refreshWakes = remember { Channel<LocateTrigger>(Channel.CONFLATED) }
     val statusNotes = remember {
         mutableStateMapOf<String, String>().apply {
@@ -401,52 +404,93 @@ internal fun Phase1ShowcaseScreen(
         }
     }
 
-    suspend fun refreshHere(city: SavedLocation, trigger: LocateTrigger) {
-        locationRunner.refresh(
-            cityId = city.id,
-            trigger = trigger,
-            allLocations = { allLocations },
-            canLocate = { locationControl.access == LocationAccess.ON && !locationControl.isPhoneOff },
-            canCommit = { locationControl.access == LocationAccess.ON },
-            isForecastDue = { millisUntilRefresh(it) <= 0L },
-            loadNewer = ::loadNewerFromCache,
-            onMoved = { moved ->
-                gate.moved(moved.id)
-                repository.wavesMoved(moved.id)
-            },
-            fetchWeather = { place, _ -> fetchSnapshot(place, isStored = false) },
-            awaitRest = ::awaitRest,
-            onCommitLive = { resolved, liveSnap, isAsked ->
-                replaceLocations(allLocations.map { if (it.id == resolved.id) resolved else it })
-                forecasts[resolved.id] = liveSnap.withWavesOf(resolved)
-                statusNotes[resolved.id] = context.getString(
-                    R.string.status_live_at,
-                    formatEpochTime(liveSnap.fetchedAtEpochMs)
-                )
-                scope.launch { repository.keep(liveSnap) }
-                scope.launch { fetchWaves(resolved, isAsked) }
-            },
-            onCommitMovedEmpty = { place, emptySky ->
-                replaceLocations(allLocations.map { if (it.id == place.id) place else it })
-                forecasts[place.id] = emptySky
-                statusNotes[place.id] = context.getString(R.string.no_weather_data)
-                scope.launch { repository.saveUnfetchedMove(place) }
-            },
-            onCommitRenamed = { place ->
-                replaceLocations(allLocations.map { if (it.id == place.id) place else it })
-                forecasts.rename(place)
-                scope.launch { repository.renamePlace(place) }
-            },
-            onRefreshUnchanged = { place, isAsked -> fetch(place, isAsked) },
-            onHeldWithoutData = ::noteIfHeldWithoutData,
-            runUninterrupted = { block -> scope.async { block() }.await() }
-        )
-    }
-
     suspend fun refreshOtherIfAged(city: SavedLocation) {
         if (city.isLocated) loadNewerFromCache(city)
         if (!city.isLocated) return
         if (millisUntilRefresh(city) <= 0L) fetch(city, isAsked = false) else noteIfHeldWithoutData(city)
+    }
+
+    /** Updates "My Location" in [allLocations] and refreshes any hidden saved city that just reappeared. */
+    fun commitCurrentPlace(place: SavedLocation) {
+        val hiddenBefore = allLocations - savedLocations.toSet()
+        replaceLocations(allLocations.map { if (it.id == place.id) place else it })
+        val revealed = hiddenBefore.filter { it in savedLocations }
+        if (revealed.isNotEmpty()) scope.launch { revealed.forEach { refreshOtherIfAged(it) } }
+    }
+
+    suspend fun refreshHere(city: SavedLocation, trigger: LocateTrigger) {
+        val current = allLocations.firstOrNull { it.id == city.id } ?: return
+        locationRunner.run(
+            known = current,
+            trigger = trigger,
+            canLocate = { locationControl.access == LocationAccess.ON && !locationControl.isPhoneOff },
+            isForecastDue = { millisUntilRefresh(it) <= 0L },
+            hasGeocoder = repository::hasGeocoder,
+            onRetryScheduled = { refreshWakes.trySend(LocateTrigger.SCHEDULED) }
+        ) { timeoutMs ->
+            if (current.isLocated) loadNewerFromCache(current)
+            val latest = allLocations.firstOrNull { it.id == city.id } ?: return@run
+            refreshCurrentLocation(
+                known = latest,
+                trigger = trigger,
+                schedule = locationRunner.schedule,
+                canLocate = { locationControl.access == LocationAccess.ON && !locationControl.isPhoneOff },
+                canCommit = { locationControl.access == LocationAccess.ON && allLocations.any { it.id == latest.id } },
+                isForecastDue = { millisUntilRefresh(it) <= 0L },
+                nowMs = SystemClock::elapsedRealtime,
+                timeoutMs = timeoutMs,
+                hasGeocoder = repository::hasGeocoder,
+                locate = { nothingYet, allowRecentCache, lastFixNanos, budgetMs ->
+                    locationRunner.checkForeground()
+                    repository.locateCurrentPlace(nothingYet, allowRecentCache, lastFixNanos, budgetMs)
+                },
+                geocode = { place ->
+                    locationRunner.checkForeground()
+                    repository.reverseGeocodePlace(place)
+                },
+                resolve = { known, found -> resolvePlaceChange(known, found, allLocations) },
+                onMoved = { moved ->
+                    gate.moved(moved.id)
+                    repository.wavesMoved(moved.id)
+                },
+                fetchWeather = { place, _ -> fetchSnapshot(place, isStored = false) },
+                reusableSaved = { place ->
+                    reusableSavedForecast(place, allLocations, forecasts::fetched, System.currentTimeMillis())
+                },
+                clearSky = repository::clearSky,
+                awaitRest = ::awaitRest,
+                onCommitLive = { resolved, liveSnap, isAsked ->
+                    commitCurrentPlace(resolved)
+                    forecasts[resolved.id] = liveSnap.withWavesOf(resolved)
+                    statusNotes[resolved.id] = context.getString(
+                        R.string.status_live_at,
+                        formatEpochTime(liveSnap.fetchedAtEpochMs)
+                    )
+                    scope.launch { repository.keep(liveSnap) }
+                    scope.launch { fetchWaves(resolved, isAsked) }
+                },
+                onCommitReused = { resolved, reused ->
+                    commitCurrentPlace(resolved)
+                    forecasts[resolved.id] = reused
+                    statusNotes[resolved.id] = context.getString(R.string.status_cached_offline)
+                    scope.launch { repository.keep(reused) }
+                },
+                onCommitMovedEmpty = { place, emptySky ->
+                    commitCurrentPlace(place)
+                    forecasts[place.id] = emptySky
+                    statusNotes[place.id] = context.getString(R.string.no_weather_data)
+                    scope.launch { repository.saveUnfetchedMove(place) }
+                },
+                onCommitRenamed = { place ->
+                    commitCurrentPlace(place)
+                    forecasts.rename(place)
+                    scope.launch { repository.renamePlace(place) }
+                },
+                onRefreshUnchanged = { place, isAsked -> fetch(place, isAsked) },
+                runUninterrupted = { block -> scope.async { block() }.await() }
+            )
+            allLocations.firstOrNull { it.id == city.id }?.let(::noteIfHeldWithoutData)
+        }
     }
 
     /** What the user asks for always goes out, however young the forecasts and whatever failed. */
@@ -456,12 +500,7 @@ internal fun Phase1ShowcaseScreen(
             allLocations = { allLocations },
             currentPage = { pagerState.currentPage },
             refreshHere = { city ->
-                if (checkGps) {
-                    refreshHere(city, LocateTrigger.USER_ASKED)
-                    if (locationRunner.millisUntilRetry() != null) refreshWakes.trySend(LocateTrigger.SCHEDULED)
-                } else {
-                    fetch(city, isAsked = true)
-                }
+                if (checkGps) refreshHere(city, LocateTrigger.USER_ASKED) else fetch(city, isAsked = true)
             },
             refreshOther = { city -> fetch(city, isAsked = true) }
         )
@@ -583,10 +622,16 @@ internal fun Phase1ShowcaseScreen(
     LaunchedEffect(locationControl) {
         snapshotFlow { locationControl.access to locationControl.isPhoneOff }.drop(1).collect { (access, isPhoneOff) ->
             followLocation(access.hasPlace)
-            if (access != LocationAccess.ON || isPhoneOff) locationRunner.reset()
-            refreshWakes.trySend(
-                if (access == LocationAccess.ON && !isPhoneOff) LocateTrigger.LOCATION_TURNED_ON
-                else LocateTrigger.SCHEDULED
+            handleLocationToggle(
+                isUsable = access == LocationAccess.ON && !isPhoneOff,
+                scope = scope,
+                onReset = locationRunner::reset,
+                onWakeLoop = { refreshWakes.trySend(LocateTrigger.SCHEDULED) },
+                startImmediateLocate = {
+                    allLocations.firstOrNull { it.isCurrentLocation }?.let {
+                        refreshHere(it, LocateTrigger.LOCATION_TURNED_ON)
+                    }
+                }
             )
         }
     }

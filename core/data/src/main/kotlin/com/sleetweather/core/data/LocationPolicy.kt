@@ -3,6 +3,7 @@ package com.sleetweather.core.data
 import com.sleetweather.core.model.DefaultLocations
 import com.sleetweather.core.model.LocationList
 import com.sleetweather.core.model.SavedLocation
+import com.sleetweather.core.model.WeatherSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -11,11 +12,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Time allowed to recheck a place that is already known; the old weather stays on screen meanwhile. */
+/** Time allowed on a first recheck of a known place; the old weather stays on screen meanwhile. */
 internal const val RELOCATE_TIMEOUT_MS = 9_000L
 
-/** Time allowed when no place has been found yet. */
-internal const val LOCATE_TIMEOUT_MS = 15_000L
+/**
+ * Time allowed on retries and when no place is found yet: matches AOSP's 30 s getCurrentLocation
+ * cap so cold GPS on phones without Google services gets one continuous acquisition window.
+ */
+internal const val LONG_LOCATE_TIMEOUT_MS = 30_000L
 
 /** Head start for low-power providers before waking GNSS, unless both have already failed. */
 internal const val GPS_FALLBACK_DELAY_MS = 2_500L
@@ -36,6 +40,13 @@ private const val NS_PER_MS = 1_000_000L
 
 /** Limited foreground retries after a failed look: 30 s, 45 s, 60 s, then stop until arrival or network change. */
 internal val LOCATE_RETRY_DELAYS_MS = longArrayOf(30_000L, 45_000L, 60_000L)
+
+/** Whether this look uses the 30 s window and runs detached from other cities' refreshes. */
+fun isLongLocate(isLocated: Boolean, isRetry: Boolean): Boolean = !isLocated || isRetry
+
+/** Live provider timeout: 9 s on a first recheck of a known place, 30 s on retries and unlocated looks. */
+fun locateTimeoutMs(isLocated: Boolean, isRetry: Boolean): Long =
+    if (isLongLocate(isLocated, isRetry)) LONG_LOCATE_TIMEOUT_MS else RELOCATE_TIMEOUT_MS
 
 /** One fix from a location provider, stamped on the device's monotonic clock. */
 internal data class LocationFix(
@@ -186,7 +197,7 @@ internal suspend fun resolveFix(
     nothingYet: Boolean,
     allowRecentCache: Boolean = true,
     lastFixNanos: Long = 0L,
-    timeoutMs: Long = if (nothingYet) LOCATE_TIMEOUT_MS else RELOCATE_TIMEOUT_MS,
+    timeoutMs: Long = if (nothingYet) LONG_LOCATE_TIMEOUT_MS else RELOCATE_TIMEOUT_MS,
     fallbackDelayMs: Long = GPS_FALLBACK_DELAY_MS
 ): ResolvedFix? {
     if (nothingYet && allowRecentCache) {
@@ -216,6 +227,16 @@ enum class LocateTrigger {
     LOCATION_TURNED_ON
 }
 
+/** What to do for "My Location" on a refresh pass. */
+enum class LocateAction {
+    /** Skip asking Android; coordinates and name are fresh enough. */
+    SKIP,
+    /** Coordinates are fresh, only the city name is missing (located offline): ask the geocoder alone. */
+    NAME_ONLY,
+    /** Ask Android for a fresh position (and geocode it). */
+    LOCATE
+}
+
 /**
  * Decides when to ask Android for the phone's location, enforces the 2-minute pause after a fresh fix,
  * and caps foreground retries after a failed look. Takes [nowMs] on a monotonic clock so unit tests
@@ -239,6 +260,31 @@ class LocationSchedule {
         LocateTrigger.NETWORK_CHANGED -> !isLocated || failedAttempts > 0 || !isFreshAt(nowMs)
         LocateTrigger.SCHEDULED -> isRetryDue(nowMs) || (isForecastDue && (!isLocated || !isFreshAt(nowMs)))
     }
+
+    /**
+     * Decides whether to re-locate, re-geocode an unnamed fresh place when the network returns,
+     * or skip. Never asks the geocoder on a phone where [hasGeocoder] is false.
+     */
+    fun decideAction(
+        trigger: LocateTrigger,
+        isLocated: Boolean,
+        isUnnamed: Boolean,
+        hasGeocoder: Boolean,
+        isForecastDue: Boolean,
+        nowMs: Long
+    ): LocateAction {
+        if (shouldLocate(trigger, isLocated, isForecastDue, nowMs)) return LocateAction.LOCATE
+        if (isLocated && isUnnamed && hasGeocoder &&
+            (trigger == LocateTrigger.NETWORK_CHANGED || trigger == LocateTrigger.ARRIVAL)
+        ) {
+            return LocateAction.NAME_ONLY
+        }
+        return LocateAction.SKIP
+    }
+
+    /** True when a retry scheduled after a prior failure is now due. */
+    fun isRetryDue(nowMs: Long): Boolean =
+        nextRetryAtMs != NONE && nowMs >= nextRetryAtMs
 
     /** Call right before starting a locate attempt. A fresh arrival or explicit ask starts a new retry budget. */
     fun onAttemptStarted(trigger: LocateTrigger) {
@@ -282,9 +328,6 @@ class LocationSchedule {
     private fun isFreshAt(nowMs: Long): Boolean =
         lastFreshAtMs != NONE && (nowMs - lastFreshAtMs) in 0L until LOCATE_PAUSE_MS
 
-    private fun isRetryDue(nowMs: Long): Boolean =
-        nextRetryAtMs != NONE && nowMs >= nextRetryAtMs
-
     companion object {
         private const val NONE = Long.MIN_VALUE
 
@@ -295,13 +338,13 @@ class LocationSchedule {
 
 /** How a newly found position compares with the place currently known for "My Location". */
 sealed interface PlaceChange {
-    /** Same place within 5 km (absorbs Android's ~2 km approximate blur): keep [place] as is. */
+    /** Same place (within 5 km with same name, or within 3 km coarse-blur band): keep [place] as is. */
     data class Unchanged(val place: SavedLocation) : PlaceChange
 
-    /** Same place within 5 km, previously unnamed offline, now named online. */
+    /** Same place, previously unnamed offline, now named online. */
     data class Named(val place: SavedLocation) : PlaceChange
 
-    /** First fix or moved more than 5 km: fetch weather before showing [place]. */
+    /** First fix, moved more than 5 km, or moved more than 3 km into another named town. */
     data class Moved(val place: SavedLocation, val wasLocated: Boolean) : PlaceChange
 }
 
@@ -312,11 +355,36 @@ fun resolvePlaceChange(
 ): PlaceChange {
     val resolved = LocationList.named(found.orNamedAs(known), cities)
     if (!known.isLocated) return PlaceChange.Moved(resolved, wasLocated = false)
-    if (resolved.isAwayFrom(known)) return PlaceChange.Moved(resolved, wasLocated = true)
+    if (resolved.isOtherPlaceFrom(known)) return PlaceChange.Moved(resolved, wasLocated = true)
     if (known.name == DefaultLocations.UNNAMED && resolved.name != DefaultLocations.UNNAMED) {
         return PlaceChange.Named(
             known.copy(name = resolved.name, admin1 = resolved.admin1, country = resolved.country)
         )
     }
     return PlaceChange.Unchanged(known)
+}
+
+/**
+ * When a moved "My Location" cannot fetch its own weather (offline or held by RefreshGate), reuse
+ * the stored forecast of the saved city it stands for — only if that forecast is within 5 km
+ * ([isAwayFrom] false) and still valid at [nowMs] by [readAt]. Keeps its real [WeatherSnapshot.fetchedAtEpochMs].
+ */
+fun reusableSavedForecast(
+    place: SavedLocation,
+    allLocations: List<SavedLocation>,
+    storedForecast: (id: String) -> WeatherSnapshot?,
+    nowMs: Long
+): WeatherSnapshot? {
+    val saved = LocationList.standsFor(place, allLocations) ?: return null
+    val candidate = storedForecast(saved.id) ?: return null
+    if (!candidate.isLive || candidate.fetchedAtEpochMs <= 0L) return null
+    if (candidate.fetchedAtEpochMs > nowMs) return null
+    if (candidate.location.isAwayFrom(place)) return null
+    val reading = candidate.readAt(nowMs)
+    if (!reading.isLive || reading.current.tempC == null) return null
+    val resolvedPlace = place.copy(timezoneId = candidate.location.timezoneId)
+    return candidate.copy(
+        location = resolvedPlace,
+        waves = candidate.waves?.takeIf { it.isFor(resolvedPlace) }
+    )
 }
