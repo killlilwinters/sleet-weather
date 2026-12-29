@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.os.Bundle
+import com.sleetweather.core.data.WeatherCacheDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +19,8 @@ abstract class PixelWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         if (Widgets.idsWithForecast(context).isNotEmpty()) WidgetWork.ensurePeriodic(context)
         inBackground {
+            BackgroundLocationWatch.sync(context)
+            WidgetWork.syncSchedule(context)
             Widgets.update(context, appWidgetIds)
             if (Widgets.needsFetch(context)) WidgetWork.refreshNow(context)
         }
@@ -35,14 +38,25 @@ abstract class PixelWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
-        WidgetStore(context).remove(appWidgetIds)
+        val store = WidgetStore(context)
+        store.remove(appWidgetIds)
         Widgets.forget(context, appWidgetIds)
-        if (Widgets.idsWithForecast(context).isEmpty()) WidgetWork.cancel(context)
+        inBackground {
+            BackgroundLocationWatch.sync(context)
+            WidgetWork.syncSchedule(context)
+            WeatherCacheDatabase.get(context).pruneWidgetSnapshots(store.activePinnedIds(Widgets.placedIds(context)))
+        }
     }
 
     override fun onRestored(context: Context, oldWidgetIds: IntArray, newWidgetIds: IntArray) {
-        WidgetStore(context).move(oldWidgetIds, newWidgetIds)
+        val store = WidgetStore(context)
+        store.move(oldWidgetIds, newWidgetIds)
         Widgets.forget(context, oldWidgetIds)
+        inBackground {
+            BackgroundLocationWatch.sync(context)
+            WidgetWork.syncSchedule(context)
+            WeatherCacheDatabase.get(context).pruneWidgetSnapshots(store.activePinnedIds(Widgets.placedIds(context)))
+        }
     }
 
     private fun inBackground(block: suspend () -> Unit) {

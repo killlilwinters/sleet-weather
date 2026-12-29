@@ -467,6 +467,8 @@
     <string name="settings_location_blocked">Locatie staat uit voor Sleet in de instellingen van Android. Zet deze aan via Instellingen &gt; Apps &gt; Sleet &gt; Rechten &gt; Locatie.</string>
     <string name="settings_location_phone_off">Locatie staat uit voor de hele telefoon. Zet deze aan via Instellingen &gt; Locatie.</string>
     <string name="settings_location_open">Instellingen openen</string>
+    <string name="settings_location_widget_background_note">Je widget Mijn locatie werkt de plaats bij als je Sleet opent. Sta locatie op de achtergrond toe zodat hij je volgt.</string>
+    <string name="settings_location_widget_background_action">Op achtergrond toestaan</string>
     <string name="settings_easier_text_title">Beter leesbare tekst</string>
     <string name="settings_easier_text_summary">Kleine tekst krijgt een gewoon lettertype. Koppen blijven in pixels.</string>
     <string name="settings_landmarks_title">Bezienswaardigheden</string>
@@ -1057,6 +1059,16 @@
     <string name="widget_choose_another">Tik om een andere te kiezen</string>
     <string name="widget_location_off">Locatie uit</string>
     <string name="widget_location_off_detail">Sta locatie toe in de app of kies een stad</string>
+    <string name="widget_city_my_location_follows">Mijn locatie (volgt je)</string>
+    <string name="widget_city_fixed_note">Blijft op deze stad</string>
+    <string name="widget_location_on_open_note">Werkt je plaats bij als je Sleet opent.</string>
+    <string name="widget_bg_location_active_note">Volgt je op de achtergrond.</string>
+    <string name="widget_bg_location_title">Mijn locatie volgen</string>
+    <string name="widget_bg_location_body">Sleet leest je globale locatie op de achtergrond, ook als de app gesloten of niet in gebruik is, zodat je widget Mijn locatie laat zien waar je bent.</string>
+    <string name="widget_bg_location_option_hint">Kies op het locatiescherm van Android “%1$s”.</string>
+    <string name="widget_bg_location_continue">Doorgaan</string>
+    <string name="widget_bg_location_decline">Niet nu</string>
+    <string name="widget_bg_location_decline_note">Zonder dit werkt de widget Mijn locatie je plaats nog steeds bij telkens als je Sleet opent.</string>
     <string name="widget_no_data_detail">Nog geen gegevens. Ze laden zodra je online bent.</string>
     <string name="widget_no_hourly">Geen gegevens per uur</string>
     <string name="widget_high_low">H:%1$s L:%2$s</string>

@@ -469,6 +469,8 @@
     <string name="settings_location_blocked">Геалакацыя для Sleet выключана ў наладах Android. Каб уключыць яе, адкрыйце Налады &gt; Праграмы &gt; Sleet &gt; Дазволы &gt; Месцазнаходжанне.</string>
     <string name="settings_location_phone_off">Геалакацыя выключана на ўсім тэлефоне. Каб уключыць яе, адкрыйце Налады &gt; Месцазнаходжанне.</string>
     <string name="settings_location_open">Адкрыць налады</string>
+    <string name="settings_location_widget_background_note">Віджэт «Маё месца» абнаўляе горад, калі вы адкрываеце Sleet. Дазвольце геалакацыю ў фоне, каб ён ішоў за вамі.</string>
+    <string name="settings_location_widget_background_action">Дазволіць у фоне</string>
     <string name="settings_easier_text_title">Больш чытэльны тэкст</string>
     <string name="settings_easier_text_summary">Дробны тэкст пішацца звычайным шрыфтам. Загалоўкі застаюцца піксельнымі.</string>
     <string name="settings_landmarks_title">Славутасці горада</string>
@@ -1071,6 +1073,16 @@
     <string name="widget_choose_another">Націсніце, каб выбраць іншы</string>
     <string name="widget_location_off">Геалакацыя выключана</string>
     <string name="widget_location_off_detail">Дазвольце геалакацыю ў праграме або выберыце горад</string>
+    <string name="widget_city_my_location_follows">Маё месца (ідзе за вамі)</string>
+    <string name="widget_city_fixed_note">Застаецца на гэтым горадзе</string>
+    <string name="widget_location_on_open_note">Абнаўляе горад, калі вы адкрываеце Sleet.</string>
+    <string name="widget_bg_location_active_note">Ідзе за вамі ў фоне.</string>
+    <string name="widget_bg_location_title">Ісці за вамі</string>
+    <string name="widget_bg_location_body">Sleet чытае вашу прыблізную геалакацыю ў фоне, нават калі праграма закрыта або не выкарыстоўваецца, каб віджэт «Маё месца» паказваў горад, дзе вы цяпер.</string>
+    <string name="widget_bg_location_option_hint">У наладах геалакацыі Android выберыце «%1$s».</string>
+    <string name="widget_bg_location_continue">Працягнуць</string>
+    <string name="widget_bg_location_decline">Не цяпер</string>
+    <string name="widget_bg_location_decline_note">Без гэтага віджэт «Маё месца» будзе абнаўляць горад кожны раз, калі вы адкрываеце Sleet.</string>
     <string name="widget_no_data_detail">Даных яшчэ няма. Загрузяцца, калі будзе сетка.</string>
     <string name="widget_no_hourly">Няма пагадзінных даных</string>
     <string name="widget_high_low">Макс:%1$s Мін:%2$s</string>

@@ -467,6 +467,8 @@
     <string name="settings_location_blocked">Konum, Android ayarlarında Sleet için kapalı. Açmak için şuraya gidin: Ayarlar &gt; Uygulamalar &gt; Sleet &gt; İzinler &gt; Konum.</string>
     <string name="settings_location_phone_off">Konum tüm telefonda kapalı. Açmak için şuraya gidin: Ayarlar &gt; Konum.</string>
     <string name="settings_location_open">Ayarları aç</string>
+    <string name="settings_location_widget_background_note">Konumum widget’ı Sleet’i açtığınızda yerinizi günceller. Sizi izlemesi için arka plan konumuna izin verin.</string>
+    <string name="settings_location_widget_background_action">Arka planda izin ver</string>
     <string name="settings_easier_text_title">Daha okunaklı metin</string>
     <string name="settings_easier_text_summary">Küçük metinlerde normal yazı tipi kullanılır. Başlıklar pikselli kalır.</string>
     <string name="settings_landmarks_title">Şehrin simgeleri</string>
@@ -1057,6 +1059,16 @@
     <string name="widget_choose_another">Başkası için dokunun</string>
     <string name="widget_location_off">Konum kapalı</string>
     <string name="widget_location_off_detail">Uygulamada konuma izin verin veya bir şehir seçin</string>
+    <string name="widget_city_my_location_follows">Konumum (sizi izler)</string>
+    <string name="widget_city_fixed_note">Bu şehirde kalır</string>
+    <string name="widget_location_on_open_note">Sleet’i açtığınızda yerinizi günceller.</string>
+    <string name="widget_bg_location_active_note">Arka planda sizi izler.</string>
+    <string name="widget_bg_location_title">Konumu izle</string>
+    <string name="widget_bg_location_body">Sleet, uygulama kapalıyken veya kullanılmıyorken bile arka planda yaklaşık konumunuzu okur; böylece Konumum widget’ı bulunduğunuz yeri gösterir.</string>
+    <string name="widget_bg_location_option_hint">Android konum ekranında “%1$s” seçeneğini seçin.</string>
+    <string name="widget_bg_location_continue">Devam</string>
+    <string name="widget_bg_location_decline">Şimdi değil</string>
+    <string name="widget_bg_location_decline_note">Buna izin vermezseniz Konumum widget’ı yine de Sleet’i her açtığınızda yerinizi günceller.</string>
     <string name="widget_no_data_detail">Henüz veri yok. Çevrimiçi olunca yüklenir.</string>
     <string name="widget_no_hourly">Saatlik veri yok</string>
     <string name="widget_high_low">Y:%1$s D:%2$s</string>

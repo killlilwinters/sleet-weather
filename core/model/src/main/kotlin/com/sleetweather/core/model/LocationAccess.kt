@@ -71,3 +71,67 @@ fun locationAccess(permission: LocationPermission, answers: LocationAnswers): Lo
     answers.wasAsked -> LocationAccess.OFF
     else -> LocationAccess.UNASKED
 }
+
+/**
+ * Whether to show the one-time background location explanation when the app opens, for users who
+ * already placed a "My Location" widget before background location was granted. Never fires on a
+ * first start alongside Android's initial location prompt, and never in a build without the permission.
+ */
+fun shouldPromptBackgroundLocationOnOpen(
+    isDeclaredInBuild: Boolean,
+    hasMyLocationWidget: Boolean,
+    locationAccess: LocationAccess,
+    hasBackgroundPermission: Boolean,
+    wasAlreadyPrompted: Boolean,
+    askedForegroundThisStart: Boolean
+): Boolean =
+    isDeclaredInBuild &&
+        hasMyLocationWidget &&
+        locationAccess == LocationAccess.ON &&
+        !hasBackgroundPermission &&
+        !wasAlreadyPrompted &&
+        !askedForegroundThisStart
+
+/**
+ * Whether Settings > Location shows the line and button for background widget location. Shown only
+ * while a My Location widget is placed, location is on in Sleet, the build declares the permission,
+ * and it has not been granted yet.
+ */
+fun shouldShowBackgroundLocationInSettings(
+    isDeclaredInBuild: Boolean,
+    hasMyLocationWidget: Boolean,
+    locationAccess: LocationAccess,
+    hasBackgroundPermission: Boolean
+): Boolean =
+    isDeclaredInBuild &&
+        hasMyLocationWidget &&
+        locationAccess == LocationAccess.ON &&
+        !hasBackgroundPermission
+
+/**
+ * Whether the passive background location watch should be registered with Android's LocationManager.
+ * Active only while a My Location widget is placed, location is on in Sleet and on the phone, and
+ * both foreground and background permissions are declared and granted.
+ */
+fun shouldWatchBackgroundLocation(
+    isDeclaredInBuild: Boolean,
+    hasMyLocationWidget: Boolean,
+    isLocationOnInSleet: Boolean,
+    hasForegroundPermission: Boolean,
+    hasBackgroundPermission: Boolean,
+    isPhoneLocating: Boolean
+): Boolean =
+    isDeclaredInBuild &&
+        hasMyLocationWidget &&
+        isLocationOnInSleet &&
+        hasForegroundPermission &&
+        hasBackgroundPermission &&
+        isPhoneLocating
+
+/** Whether WidgetSetupScreen should ask for background location when [isMyLocationSelected]. */
+fun shouldAskBackgroundInWidgetSetup(
+    isDeclaredInBuild: Boolean,
+    isMyLocationSelected: Boolean,
+    hasBackgroundPermission: Boolean
+): Boolean =
+    isDeclaredInBuild && isMyLocationSelected && !hasBackgroundPermission

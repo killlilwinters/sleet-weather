@@ -25,7 +25,7 @@ import com.sleetweather.core.data.DeviceLocationProvider
 import com.sleetweather.core.data.PreferencesRepository
 import com.sleetweather.core.data.SunCalcService
 import com.sleetweather.core.data.WeatherCacheDatabase
-import com.sleetweather.core.data.isAwayFrom
+import com.sleetweather.core.data.isOtherPlaceFrom
 import com.sleetweather.core.data.withWavesOf
 import com.sleetweather.core.model.DefaultLocations
 import com.sleetweather.core.model.SavedLocation
@@ -214,12 +214,17 @@ internal object Widgets {
 
     /** True when a placed widget's city has nothing cached, or the cache is for a place it has left. */
     suspend fun needsFetch(context: Context): Boolean {
-        val locations = WeatherCacheDatabase.get(context).getSavedLocations()
+        val cache = WeatherCacheDatabase.get(context)
+        val locations = cache.getSavedLocations()
         val store = WidgetStore(context)
+        val provider = DeviceLocationProvider(context)
+        val isLocationOn = provider.hasLocationPermission() &&
+            PreferencesRepository(context).locationAnswers()?.isTurnedOff != true
         return idsWithForecast(context).any { id ->
-            val location = locations.firstOrNull { it.id == store.locationId(id) && it.isLocated } ?: return@any false
-            val snapshot = WeatherCacheDatabase.get(context).getSnapshot(location.id)
-            snapshot == null || snapshot.location.isAwayFrom(location)
+            val location = store.resolveLocation(id, locations)?.takeIf { it.isLocated } ?: return@any false
+            if (location.isCurrentLocation && !isLocationOn) return@any false
+            val snapshot = cache.getSnapshot(location.id)
+            snapshot == null || snapshot.location.isOtherPlaceFrom(location)
         }
     }
 
@@ -232,8 +237,9 @@ internal object Widgets {
         units: UnitFormat
     ) {
         val strings = units.strings
-        val cityId = WidgetStore(context).locationId(id)
-        val location = locations.firstOrNull { it.id == cityId }
+        val store = WidgetStore(context)
+        val cityId = store.locationId(id)
+        val location = store.resolveLocation(id, locations)
         val content = content(context, cityId, location, strings)
         val click = if (cityId == null || isGone(cityId, location)) configureIntent(context, id) else openAppIntent(context, id, cityId)
         val description = describeWidget(content, units)
@@ -291,8 +297,9 @@ internal object Widgets {
         locations: List<SavedLocation>
     ): Film? {
         val items = settings.items(kind)
-        val cityId = WidgetStore(context).locationId(id)
-        val location = locations.firstOrNull { it.id == cityId }
+        val store = WidgetStore(context)
+        val cityId = store.locationId(id)
+        val location = store.resolveLocation(id, locations)
         val strings = studio.units.strings
         val problem = problem(context, cityId, location, strings)
         val subject = problem?.let { WidgetSubject.Message(it.title, it.detail) } ?: studio.subject(kind, items, checkNotNull(location))
@@ -302,7 +309,6 @@ internal object Widgets {
         val click = if (isMisplaced) configureIntent(context, id) else openAppIntent(context, id, checkNotNull(cityId))
         val sizes = sizes(manager.getAppWidgetOptions(id), MOST_SIZES)
         val filmed = if (studio.isMoving(kind, subject, settings)) moving(context, sizes) else emptyList()
-        val store = WidgetStore(context)
         val archive = FilmArchive(context)
         /** Without a film. While it is being made, the sizes that never move can wait: a phone shows them only when it is turned. */
         fun views(hasSign: Boolean = false): RemoteViews {
@@ -439,7 +445,7 @@ internal object Widgets {
         problem(context, cityId, location, strings)?.let { return it }
         checkNotNull(location)
         val permitted = DeviceLocationProvider(context).hasLocationPermission()
-        val snapshot = WeatherCacheDatabase.get(context).getSnapshot(location.id)?.withWavesOf(location)
+        val snapshot = snapshotForWidget(context, location)
             ?: return WidgetContent.Message(strings.displayLocationName(location), strings.get(R.string.widget_no_data_detail))
 
         val now = System.currentTimeMillis()
@@ -463,11 +469,24 @@ internal object Widgets {
         )
     }
 
+    /**
+     * Reads [location]'s stored forecast, falling back to My Location's valid snapshot while previewing
+     * a brand-new fixed widget city before it has been saved.
+     */
+    suspend fun snapshotForWidget(context: Context, location: SavedLocation): WeatherSnapshot? {
+        val cache = WeatherCacheDatabase.get(context)
+        cache.getSnapshot(location.id)?.withWavesOf(location)?.let { return it }
+        if (!location.isWidgetPlace) return null
+        return cache.getSnapshot(DefaultLocations.MY_LOCATION_ID)
+            ?.takeIf { it.isLive && !it.location.isOtherPlaceFrom(location) }
+            ?.copy(location = location.copy(timezoneId = location.timezoneId))
+            ?.withWavesOf(location)
+    }
+
     /** The first city that a widget of this [kind] has something to show for: one that is known, and for the waves one with a sea. */
     suspend fun cityFor(context: Context, kind: WidgetKind, locations: List<SavedLocation>, strings: AppStrings): SavedLocation? {
-        val cache = WeatherCacheDatabase.get(context)
         return locations.filter { problem(context, it.id, it, strings) == null }
-            .firstOrNull { kind != WidgetKind.WAVES || cache.getSnapshot(it.id)?.withWavesOf(it)?.waves?.isCoastal == true }
+            .firstOrNull { kind != WidgetKind.WAVES || snapshotForWidget(context, it)?.waves?.isCoastal == true }
     }
 
     /** Why there is no weather to show at all, or null. */
@@ -503,6 +522,7 @@ internal object Widgets {
         val intent = Intent(context, MainActivity::class.java)
             .setData("sleetweather://widget/$widgetId".toUri())
             .putExtra(MainActivity.EXTRA_LOCATION_ID, locationId)
+            .putExtra(MainActivity.EXTRA_WIDGET_ID, widgetId)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         return PendingIntent.getActivity(context, widgetId, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }

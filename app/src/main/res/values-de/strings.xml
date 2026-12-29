@@ -467,6 +467,8 @@
     <string name="settings_location_blocked">Der Standort ist für Sleet in den Android-Einstellungen ausgeschaltet. Einschalten kannst du ihn unter Einstellungen &gt; Apps &gt; Sleet &gt; Berechtigungen &gt; Standort.</string>
     <string name="settings_location_phone_off">Der Standort ist für das ganze Handy ausgeschaltet. Einschalten kannst du ihn unter Einstellungen &gt; Standort.</string>
     <string name="settings_location_open">Einstellungen öffnen</string>
+    <string name="settings_location_widget_background_note">Dein Widget „Mein Standort“ aktualisiert den Ort, wenn du Sleet öffnest. Erlaube den Standort im Hintergrund, damit es dir folgt.</string>
+    <string name="settings_location_widget_background_action">Im Hintergrund erlauben</string>
     <string name="settings_easier_text_title">Besser lesbarer Text</string>
     <string name="settings_easier_text_summary">Normale Schrift für kleinen Text. Überschriften bleiben verpixelt.</string>
     <string name="settings_landmarks_title">Wahrzeichen</string>
@@ -1057,6 +1059,16 @@
     <string name="widget_choose_another">Tippen, um eine andere zu wählen</string>
     <string name="widget_location_off">Standort aus</string>
     <string name="widget_location_off_detail">Erlaube den Standort in der App oder wähle eine Stadt</string>
+    <string name="widget_city_my_location_follows">Mein Standort (folgt dir)</string>
+    <string name="widget_city_fixed_note">Bleibt bei dieser Stadt</string>
+    <string name="widget_location_on_open_note">Aktualisiert deinen Ort, wenn du Sleet öffnest.</string>
+    <string name="widget_bg_location_active_note">Folgt dir im Hintergrund.</string>
+    <string name="widget_bg_location_title">Standort folgen</string>
+    <string name="widget_bg_location_body">Sleet liest deinen ungefähren Standort im Hintergrund, auch wenn die App geschlossen ist oder nicht genutzt wird, damit das Widget „Mein Standort“ deinen aktuellen Ort zeigt.</string>
+    <string name="widget_bg_location_option_hint">Wähle in den Android-Standortrechten „%1$s“.</string>
+    <string name="widget_bg_location_continue">Weiter</string>
+    <string name="widget_bg_location_decline">Nicht jetzt</string>
+    <string name="widget_bg_location_decline_note">Ohne diese Freigabe aktualisiert das Widget deinen Ort immer, wenn du Sleet öffnest.</string>
     <string name="widget_no_data_detail">Noch keine Daten. Sie laden, sobald du online bist.</string>
     <string name="widget_no_hourly">Keine Stundendaten</string>
     <string name="widget_high_low">H:%1$s T:%2$s</string>

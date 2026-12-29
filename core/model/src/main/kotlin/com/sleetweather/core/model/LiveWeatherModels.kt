@@ -1,6 +1,7 @@
 package com.sleetweather.core.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 
 @Serializable
@@ -47,6 +48,22 @@ data class SavedLocation(
     val isLocated: Boolean
         get() = !isCurrentLocation ||
             latitude != DefaultLocations.losAngeles.latitude || longitude != DefaultLocations.losAngeles.longitude
+
+    /** True for a fixed city kept by a widget on its own, outside the app's saved list. */
+    val isWidgetPlace: Boolean
+        get() = id.startsWith(DefaultLocations.WIDGET_PLACE_ID_PREFIX)
+
+    fun encodeJson(): String = SavedLocationJson.encodeToString(serializer(), this)
+
+    companion object {
+        private val SavedLocationJson = Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        }
+
+        fun decodeJson(raw: String?): SavedLocation? =
+            raw?.let { runCatching { SavedLocationJson.decodeFromString(serializer(), it) }.getOrNull() }
+    }
 }
 
 @Serializable
@@ -254,6 +271,9 @@ data class AppPreferences(
 
 object DefaultLocations {
     const val MY_LOCATION_ID = "my_location"
+
+    /** Prefix for fixed places kept by widgets alone, outside the app's own saved list. */
+    const val WIDGET_PLACE_ID_PREFIX = "widget_place_"
 
     /** The name of the phone's place when Android has none for it. Shown translated. */
     const val UNNAMED = "My Location"

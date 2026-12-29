@@ -469,6 +469,8 @@
     <string name="settings_location_blocked">Vietovė programai „Sleet“ išjungta „Android“ nustatymuose. Ją įjungsite čia: Nustatymai &gt; Programos &gt; Sleet &gt; Leidimai &gt; Vietovė.</string>
     <string name="settings_location_phone_off">Vietovė išjungta visame telefone. Ją įjungsite čia: Nustatymai &gt; Vietovė.</string>
     <string name="settings_location_open">Atidaryti nustatymus</string>
+    <string name="settings_location_widget_background_note">Valdiklis „Mano vieta“ atnaujina vietą atidarius „Sleet“. Leiskite vietovę fone, kad jis sektų paskui jus.</string>
+    <string name="settings_location_widget_background_action">Leisti vietovę fone</string>
     <string name="settings_easier_text_title">Aiškesnis tekstas</string>
     <string name="settings_easier_text_summary">Smulkus tekstas rašomas įprastu šriftu. Antraštės lieka pikselinės.</string>
     <string name="settings_landmarks_title">Miesto įžymybės</string>
@@ -1071,6 +1073,16 @@
     <string name="widget_choose_another">Palieskite ir pasirinkite kitą</string>
     <string name="widget_location_off">Vietovė išjungta</string>
     <string name="widget_location_off_detail">Leiskite nustatyti vietovę programoje arba pasirinkite miestą</string>
+    <string name="widget_city_my_location_follows">Mano vieta (seka jus)</string>
+    <string name="widget_city_fixed_note">Lieka šis miestas</string>
+    <string name="widget_location_on_open_note">Atnaujina vietą atidarius „Sleet“.</string>
+    <string name="widget_bg_location_active_note">Seka jus fone.</string>
+    <string name="widget_bg_location_title">Sekti mano vietą</string>
+    <string name="widget_bg_location_body">„Sleet“ skaito apytikslę jūsų vietovę fone, net kai programa uždaryta ar nenaudojama, kad valdiklis „Mano vieta“ rodytų vietą, kurioje esate.</string>
+    <string name="widget_bg_location_option_hint">„Android“ vietovės ekrane pasirinkite „%1$s“.</string>
+    <string name="widget_bg_location_continue">Tęsti</string>
+    <string name="widget_bg_location_decline">Ne dabar</string>
+    <string name="widget_bg_location_decline_note">Be to valdiklis „Mano vieta“ vis tiek atnaujins jūsų vietą kaskart atidarius „Sleet“.</string>
     <string name="widget_no_data_detail">Duomenų dar nėra. Jie bus įkelti prisijungus.</string>
     <string name="widget_no_hourly">Nėra valandinių duomenų</string>
     <string name="widget_high_low">Maks. %1$s Min. %2$s</string>

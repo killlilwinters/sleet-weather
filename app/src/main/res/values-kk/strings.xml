@@ -467,6 +467,8 @@
     <string name="settings_location_blocked">Android параметрлерінде Sleet үшін геолокация өшірілген. Қосу үшін мына жерді ашыңыз: Параметрлер &gt; Қолданбалар &gt; Sleet &gt; Рұқсаттар &gt; Локация.</string>
     <string name="settings_location_phone_off">Геолокация бүкіл телефонда өшірілген. Қосу үшін мына жерді ашыңыз: Параметрлер &gt; Локация.</string>
     <string name="settings_location_open">Параметрлерді ашу</string>
+    <string name="settings_location_widget_background_note">«Менің орным» виджеті Sleet ашылғанда орынды жаңартады. Артыңыздан еруі үшін фондық геолокацияға рұқсат беріңіз.</string>
+    <string name="settings_location_widget_background_action">Фонда рұқсат беру</string>
     <string name="settings_easier_text_title">Оқуға жеңіл мәтін</string>
     <string name="settings_easier_text_summary">Ұсақ мәтін кәдімгі қаріппен жазылады. Тақырыптар пиксельді күйінде қалады.</string>
     <string name="settings_landmarks_title">Қаланың көрікті жерлері</string>
@@ -1057,6 +1059,16 @@
     <string name="widget_choose_another">Басқасын таңдау: түртіңіз</string>
     <string name="widget_location_off">Геолокация өшірулі</string>
     <string name="widget_location_off_detail">Қолданбада геолокацияға рұқсат беріңіз не қала таңдаңыз</string>
+    <string name="widget_city_my_location_follows">Менің орным (ілеседі)</string>
+    <string name="widget_city_fixed_note">Осы қалада қалады</string>
+    <string name="widget_location_on_open_note">Sleet ашылғанда орныңызды жаңартады.</string>
+    <string name="widget_bg_location_active_note">Фонда артыңыздан ереді.</string>
+    <string name="widget_bg_location_title">Орынға ілесу</string>
+    <string name="widget_bg_location_body">Sleet қолданба жабық немесе пайдаланылмаған кезде де фонда шамамен геолокацияңызды оқиды, сонда «Менің орным» виджеті сіз тұрған жерді көрсетеді.</string>
+    <string name="widget_bg_location_option_hint">Android геолокация экранында «%1$s» таңдаңыз.</string>
+    <string name="widget_bg_location_continue">Жалғастыру</string>
+    <string name="widget_bg_location_decline">Қазір емес</string>
+    <string name="widget_bg_location_decline_note">Онсыз да «Менің орным» виджеті Sleet қолданбасын ашқан сайын орныңызды жаңартады.</string>
     <string name="widget_no_data_detail">Әзірге дерек жоқ. Желіге қосылғанда жүктеледі.</string>
     <string name="widget_no_hourly">Сағаттық дерек жоқ</string>
     <string name="widget_high_low">Макс:%1$s Мин:%2$s</string>

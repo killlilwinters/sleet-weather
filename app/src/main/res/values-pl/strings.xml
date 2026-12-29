@@ -469,6 +469,8 @@
     <string name="settings_location_blocked">Lokalizacja dla Sleet jest wyłączona w ustawieniach Androida. Aby ją włączyć, otwórz Ustawienia &gt; Aplikacje &gt; Sleet &gt; Uprawnienia &gt; Lokalizacja.</string>
     <string name="settings_location_phone_off">Lokalizacja jest wyłączona w całym telefonie. Aby ją włączyć, otwórz Ustawienia &gt; Lokalizacja.</string>
     <string name="settings_location_open">Otwórz ustawienia</string>
+    <string name="settings_location_widget_background_note">Widżet Moja lokalizacja aktualizuje miejsce, gdy otwierasz Sleet. Zezwól na lokalizację w tle, by za tobą podążał.</string>
+    <string name="settings_location_widget_background_action">Zezwól na lokalizację w tle</string>
     <string name="settings_easier_text_title">Czytelniejszy tekst</string>
     <string name="settings_easier_text_summary">Zwykła czcionka w drobnym tekście. Nagłówki pozostają pikselowe.</string>
     <string name="settings_landmarks_title">Symbole miast</string>
@@ -1071,6 +1073,16 @@
     <string name="widget_choose_another">Dotknij, aby wybrać inne</string>
     <string name="widget_location_off">Lokalizacja wyłączona</string>
     <string name="widget_location_off_detail">Zezwól aplikacji na lokalizację lub wybierz miasto</string>
+    <string name="widget_city_my_location_follows">Moja lokalizacja (podąża)</string>
+    <string name="widget_city_fixed_note">Zostaje przy tym mieście</string>
+    <string name="widget_location_on_open_note">Aktualizuje miejsce, gdy otwierasz Sleet.</string>
+    <string name="widget_bg_location_active_note">Podąża za tobą w tle.</string>
+    <string name="widget_bg_location_title">Śledź moją lokalizację</string>
+    <string name="widget_bg_location_body">Sleet odczytuje przybliżoną lokalizację w tle, nawet gdy aplikacja jest zamknięta lub nieużywana, aby widżet Moja lokalizacja pokazywał miejsce, w którym jesteś.</string>
+    <string name="widget_bg_location_option_hint">Na ekranie lokalizacji Androida wybierz „%1$s”.</string>
+    <string name="widget_bg_location_continue">Dalej</string>
+    <string name="widget_bg_location_decline">Nie teraz</string>
+    <string name="widget_bg_location_decline_note">Bez tego widżet Moja lokalizacja nadal aktualizuje miejsce przy każdym otwarciu Sleet.</string>
     <string name="widget_no_data_detail">Jeszcze brak danych. Pojawią się po połączeniu z siecią.</string>
     <string name="widget_no_hourly">Brak danych godzinowych</string>
     <string name="widget_high_low">Maks. %1$s Min. %2$s</string>

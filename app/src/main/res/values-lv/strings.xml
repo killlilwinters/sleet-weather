@@ -468,6 +468,8 @@
     <string name="settings_location_blocked">Atrašanās vieta lietotnei Sleet ir izslēgta Android iestatījumos. To var ieslēgt šeit: Iestatījumi &gt; Lietotnes &gt; Sleet &gt; Atļaujas &gt; Atrašanās vieta.</string>
     <string name="settings_location_phone_off">Atrašanās vieta ir izslēgta visā tālrunī. To var ieslēgt šeit: Iestatījumi &gt; Atrašanās vieta.</string>
     <string name="settings_location_open">Atvērt iestatījumus</string>
+    <string name="settings_location_widget_background_note">Logrīks “Mana vieta” atjaunina vietu, kad atverat Sleet. Atļaujiet atrašanās vietu fonā, lai tas jums sekotu.</string>
+    <string name="settings_location_widget_background_action">Atļaut atrašanās vietu fonā</string>
     <string name="settings_easier_text_title">Vieglāk lasāms teksts</string>
     <string name="settings_easier_text_summary">Sīkajam tekstam izmanto parastu fontu. Virsraksti paliek pikseļoti.</string>
     <string name="settings_landmarks_title">Pilsētas apskates vietas</string>
@@ -1064,6 +1066,16 @@
     <string name="widget_choose_another">Izvēlieties citu</string>
     <string name="widget_location_off">Vieta izslēgta</string>
     <string name="widget_location_off_detail">Atļaujiet lietotnē atrašanās vietu vai izvēlieties pilsētu</string>
+    <string name="widget_city_my_location_follows">Mana vieta (seko jums)</string>
+    <string name="widget_city_fixed_note">Paliek šajā pilsētā</string>
+    <string name="widget_location_on_open_note">Atjaunina vietu, kad atverat Sleet.</string>
+    <string name="widget_bg_location_active_note">Seko jums fonā.</string>
+    <string name="widget_bg_location_title">Sekot manai vietai</string>
+    <string name="widget_bg_location_body">Sleet nolasa jūsu aptuveno atrašanās vietu fonā arī tad, kad lietotne ir aizvērta vai netiek lietota, lai logrīks “Mana vieta” rādītu vietu, kur atrodaties.</string>
+    <string name="widget_bg_location_option_hint">Android atrašanās vietas ekrānā izvēlieties “%1$s”.</string>
+    <string name="widget_bg_location_continue">Turpināt</string>
+    <string name="widget_bg_location_decline">Ne tagad</string>
+    <string name="widget_bg_location_decline_note">Bez tā logrīks “Mana vieta” joprojām atjauninās jūsu vietu katru reizi, kad atvērsiet Sleet.</string>
     <string name="widget_no_data_detail">Vēl nav datu. Tie ielādēsies tiešsaistē.</string>
     <string name="widget_no_hourly">Nav stundu datu</string>
     <string name="widget_high_low">Maks:%1$s Min:%2$s</string>

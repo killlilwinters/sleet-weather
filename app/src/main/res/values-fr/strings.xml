@@ -468,6 +468,8 @@
     <string name="settings_location_blocked">La position est désactivée pour Sleet dans les paramètres d’Android. Pour l’activer, ouvrez Paramètres &gt; Applications &gt; Sleet &gt; Autorisations &gt; Position.</string>
     <string name="settings_location_phone_off">La position est désactivée sur tout le téléphone. Pour l’activer, ouvrez Paramètres &gt; Localisation.</string>
     <string name="settings_location_open">Ouvrir les paramètres</string>
+    <string name="settings_location_widget_background_note">Votre widget Ma position met à jour votre lieu à l’ouverture de Sleet. Autorisez la position en arrière-plan pour qu’il vous suive.</string>
+    <string name="settings_location_widget_background_action">Autoriser en arrière-plan</string>
     <string name="settings_easier_text_title">Texte plus lisible</string>
     <string name="settings_easier_text_summary">Police classique pour les petits textes. Les titres restent pixelisés.</string>
     <string name="settings_landmarks_title">Monuments emblématiques</string>
@@ -1064,6 +1066,16 @@
     <string name="widget_choose_another">Touchez pour en choisir une autre</string>
     <string name="widget_location_off">Position désactivée</string>
     <string name="widget_location_off_detail">Autorisez la position dans l’appli ou choisissez une ville</string>
+    <string name="widget_city_my_location_follows">Ma position (vous suit)</string>
+    <string name="widget_city_fixed_note">Reste sur cette ville</string>
+    <string name="widget_location_on_open_note">Met à jour votre lieu à l’ouverture de Sleet.</string>
+    <string name="widget_bg_location_active_note">Vous suit en arrière-plan.</string>
+    <string name="widget_bg_location_title">Suivre ma position</string>
+    <string name="widget_bg_location_body">Sleet lit votre position approximative en arrière-plan, même lorsque l’appli est fermée ou inutilisée, afin que le widget Ma position affiche l’endroit où vous êtes.</string>
+    <string name="widget_bg_location_option_hint">Sur l’écran de position Android, choisissez « %1$s ».</string>
+    <string name="widget_bg_location_continue">Continuer</string>
+    <string name="widget_bg_location_decline">Pas maintenant</string>
+    <string name="widget_bg_location_decline_note">Sans cela, le widget Ma position mettra tout de même à jour votre lieu à chaque ouverture de Sleet.</string>
     <string name="widget_no_data_detail">Pas encore de données. Chargement une fois en ligne.</string>
     <string name="widget_no_hourly">Pas de données horaires</string>
     <string name="widget_high_low">Max %1$s Min %2$s</string>

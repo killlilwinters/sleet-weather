@@ -71,6 +71,16 @@ android {
     }
 }
 
+// GitHub builds include background location for My Location widgets; the first Play build can leave it out
+val hasBackgroundLocation = providers.gradleProperty("backgroundLocation").map { it.toBoolean() }.getOrElse(true)
+if (hasBackgroundLocation) {
+    androidComponents {
+        onVariants { variant ->
+            variant.sources.manifests.addStaticManifestFile("src/backgroundLocation/AndroidManifest.xml")
+        }
+    }
+}
+
 /** Hands the tests the libraries of a release, which the Licenses & Credits page is held against. */
 class ShippedLibraries(@get:Input val names: Provider<String>) : CommandLineArgumentProvider {
     override fun asArguments() = listOf("-Dsleet.shipped=${names.get()}")

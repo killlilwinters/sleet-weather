@@ -481,6 +481,8 @@
     <string name="settings_location_blocked">Location is turned off for Sleet in Android’s settings. To turn it on, go to Settings &gt; Apps &gt; Sleet &gt; Permissions &gt; Location.</string>
     <string name="settings_location_phone_off">Location is turned off for the whole phone. To turn it on, go to Settings &gt; Location.</string>
     <string name="settings_location_open">Open Settings</string>
+    <string name="settings_location_widget_background_note">Your My Location widget updates its place when you open Sleet. Allow background location so it follows you.</string>
+    <string name="settings_location_widget_background_action">Allow Background Location</string>
     <string name="settings_easier_text_title">Easier-to-Read Text</string>
     <string name="settings_easier_text_summary">Uses a regular font for small text. Headings stay pixelated.</string>
     <string name="settings_landmarks_title">City Landmarks</string>
@@ -1074,6 +1076,16 @@
     <string name="widget_choose_another">Tap to choose another</string>
     <string name="widget_location_off">Location off</string>
     <string name="widget_location_off_detail">Allow location in the app, or pick a city</string>
+    <string name="widget_city_my_location_follows">My Location (follows you)</string>
+    <string name="widget_city_fixed_note">Stays on this city</string>
+    <string name="widget_location_on_open_note">Updates your place when you open Sleet.</string>
+    <string name="widget_bg_location_active_note">Follows you in the background.</string>
+    <string name="widget_bg_location_title">Follow My Location</string>
+    <string name="widget_bg_location_body">Sleet reads your approximate location in the background, even when the app is closed or not in use, so your My Location widget shows the place where you are.</string>
+    <string name="widget_bg_location_option_hint">On Android’s location screen, choose “%1$s”.</string>
+    <string name="widget_bg_location_continue">Continue</string>
+    <string name="widget_bg_location_decline">Not Now</string>
+    <string name="widget_bg_location_decline_note">Without this, the My Location widget still updates your place whenever you open Sleet.</string>
     <string name="widget_no_data_detail">No data yet. It loads when online.</string>
     <string name="widget_no_hourly">No hourly data</string>
     <string name="widget_high_low">H:%1$s L:%2$s</string>

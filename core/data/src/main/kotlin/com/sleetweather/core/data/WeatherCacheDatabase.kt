@@ -9,8 +9,74 @@ import com.sleetweather.core.model.SavedLocation
 import com.sleetweather.core.model.WaveForecast
 import com.sleetweather.core.model.WeatherSnapshot
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+
+/** Stored state of "My Location" read atomically so the open app and background worker stay in step. */
+data class StoredCurrentPlace(
+    val location: SavedLocation,
+    val snapshot: WeatherSnapshot?,
+    val fixNanos: Long,
+    val version: Long
+)
+
+/**
+ * Pure conflict-resolution rules for concurrent writes to "My Location" from the open app and
+ * background widget worker: whoever holds the newer fix (or newer forecast for the same place) wins.
+ */
+internal object CurrentPlaceStoreRules {
+    fun shouldSaveSnapshot(
+        storedLocation: SavedLocation?,
+        storedSnapshot: WeatherSnapshot?,
+        incoming: WeatherSnapshot,
+        incomingFixNanos: Long,
+        latestFixNanos: Long,
+        isMove: Boolean
+    ): Boolean {
+        if (!incoming.location.isCurrentLocation) {
+            return storedSnapshot == null ||
+                !storedSnapshot.isForPlace(incoming.location) ||
+                incoming.fetchedAtEpochMs >= storedSnapshot.fetchedAtEpochMs
+        }
+        if (storedLocation == null) return false
+        if (incomingFixNanos > 0L && latestFixNanos > 0L && incomingFixNanos < latestFixNanos) return false
+        if (!isMove && storedLocation.isLocated && !incoming.isForPlace(storedLocation)) return false
+        if (storedSnapshot != null &&
+            storedSnapshot.isForPlace(incoming.location) &&
+            incoming.fetchedAtEpochMs < storedSnapshot.fetchedAtEpochMs
+        ) {
+            return false
+        }
+        return true
+    }
+
+    fun shouldSaveUnfetchedMove(
+        storedLocation: SavedLocation?,
+        storedSnapshot: WeatherSnapshot?,
+        incomingPlace: SavedLocation,
+        incomingFixNanos: Long,
+        latestFixNanos: Long
+    ): Boolean {
+        if (storedLocation == null) return false
+        if (incomingFixNanos > 0L && latestFixNanos > 0L && incomingFixNanos < latestFixNanos) return false
+        if (storedSnapshot != null && storedSnapshot.isForPlace(incomingPlace) && storedSnapshot.isLive) return false
+        return true
+    }
+
+    fun shouldRename(
+        storedLocation: SavedLocation?,
+        incomingPlace: SavedLocation,
+        incomingFixNanos: Long,
+        latestFixNanos: Long
+    ): Boolean {
+        if (storedLocation == null) return false
+        if (incomingFixNanos > 0L && latestFixNanos > 0L && incomingFixNanos < latestFixNanos) return false
+        if (storedLocation.isLocated && storedLocation.isOtherPlaceFrom(incomingPlace)) return false
+        return true
+    }
+}
 
 class WeatherCacheDatabase(context: Context) :
     SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION), DetailCacheStore {
@@ -19,6 +85,13 @@ class WeatherCacheDatabase(context: Context) :
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
+
+    @Volatile
+    private var currentPlaceFixNanos: Long = 0L
+    private val _currentPlaceVersion = MutableStateFlow(0L)
+
+    /** Increments whenever "My Location" or its stored forecast changes in SQLite. */
+    val currentPlaceVersion: StateFlow<Long> get() = _currentPlaceVersion
 
     init {
         setWriteAheadLoggingEnabled(true)
@@ -108,22 +181,89 @@ class WeatherCacheDatabase(context: Context) :
         }
     }
 
-    /** Replaces the saved list, dropping the cached weather of places no longer in it. */
+    /** Replaces the saved list, dropping cached weather of removed cities while keeping widget-pinned places. */
     suspend fun replaceLocations(locations: List<SavedLocation>) = withContext(Dispatchers.IO) {
         val db = writableDatabase
         db.beginTransaction()
         try {
             db.delete("saved_locations", null, null)
             locations.forEachIndexed { index, location -> upsertLocationLocked(location.copy(sortOrder = index)) }
-            db.execSQL("DELETE FROM weather_snapshots WHERE location_id NOT IN (SELECT id FROM saved_locations)")
+            db.execSQL(
+                "DELETE FROM weather_snapshots WHERE location_id NOT IN (SELECT id FROM saved_locations) " +
+                    "AND location_id NOT LIKE '${DefaultLocations.WIDGET_PLACE_ID_PREFIX}%'"
+            )
+            if (locations.none { it.isCurrentLocation }) currentPlaceFixNanos = 0L
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
     }
 
+    /** Removes cached snapshots of widget-pinned places no longer used by any widget or saved city. */
+    suspend fun pruneWidgetSnapshots(activeWidgetPlaceIds: Set<String>) = withContext(Dispatchers.IO) {
+        inTransaction { db ->
+            val prefix = "${DefaultLocations.WIDGET_PLACE_ID_PREFIX}%"
+            if (activeWidgetPlaceIds.isEmpty()) {
+                db.execSQL(
+                    "DELETE FROM weather_snapshots WHERE location_id LIKE ? " +
+                        "AND location_id NOT IN (SELECT id FROM saved_locations)",
+                    arrayOf(prefix)
+                )
+            } else {
+                val placeholders = activeWidgetPlaceIds.joinToString(",") { "?" }
+                val args = arrayOf(prefix) + activeWidgetPlaceIds.toTypedArray()
+                db.execSQL(
+                    "DELETE FROM weather_snapshots WHERE location_id LIKE ? " +
+                        "AND location_id NOT IN (SELECT id FROM saved_locations) " +
+                        "AND location_id NOT IN ($placeholders)",
+                    args
+                )
+            }
+        }
+    }
+
+    /** Copies a valid live snapshot from [fromLocationId] to [targetPlace] if [targetPlace] has none yet. */
+    suspend fun seedWidgetPlaceSnapshot(fromLocationId: String, targetPlace: SavedLocation) =
+        withContext(Dispatchers.IO) {
+            inTransaction { db ->
+                if (readSnapshot(db, targetPlace.id) != null) return@inTransaction
+                val source = readSnapshot(db, fromLocationId) ?: return@inTransaction
+                if (!source.isLive || !source.isForPlace(targetPlace)) return@inTransaction
+                val resolved = targetPlace.copy(timezoneId = source.location.timezoneId)
+                writeSnapshot(
+                    source.copy(
+                        location = resolved,
+                        waves = source.waves?.takeIf { it.isFor(resolved) }
+                    )
+                )
+            }
+        }
+
     suspend fun getSnapshot(locationId: String): WeatherSnapshot? = withContext(Dispatchers.IO) {
         readSnapshot(readableDatabase, locationId)
+    }
+
+    private fun readLocation(db: SQLiteDatabase, locationId: String): SavedLocation? = db.rawQuery(
+        "SELECT payload_json FROM saved_locations WHERE id = ? LIMIT 1",
+        arrayOf(locationId)
+    ).use { cursor ->
+        if (!cursor.moveToFirst()) return null
+        runCatching {
+            json.decodeFromString(SavedLocation.serializer(), cursor.getString(0))
+        }.getOrNull()
+    }
+
+    /** Reads "My Location" and its cached forecast together for open-app synchronization. */
+    suspend fun readCurrentPlace(): StoredCurrentPlace? = withContext(Dispatchers.IO) {
+        val db = readableDatabase
+        val location = readLocation(db, DefaultLocations.MY_LOCATION_ID) ?: return@withContext null
+        val snapshot = readSnapshot(db, DefaultLocations.MY_LOCATION_ID)
+        StoredCurrentPlace(
+            location = location,
+            snapshot = snapshot,
+            fixNanos = currentPlaceFixNanos,
+            version = _currentPlaceVersion.value
+        )
     }
 
     private fun readSnapshot(db: SQLiteDatabase, locationId: String): WeatherSnapshot? = db.rawQuery(
@@ -144,38 +284,101 @@ class WeatherCacheDatabase(context: Context) :
         ).use { if (it.moveToFirst()) it.getLong(0) else null }
     }
 
-    /** Stores new weather and refreshes its saved place together, keeping the newest waves. Nothing if gone. */
-    suspend fun saveSnapshot(snapshot: WeatherSnapshot): WeatherSnapshot = withContext(Dispatchers.IO) {
-        inTransaction { db ->
+    /**
+     * Stores new weather and refreshes its saved place together, keeping the newest waves.
+     * Rejects stale writes so an open app and background widget worker never overwrite newer data.
+     */
+    suspend fun saveSnapshot(
+        snapshot: WeatherSnapshot,
+        fixNanos: Long = 0L,
+        isMove: Boolean = false
+    ): WeatherSnapshot = withContext(Dispatchers.IO) {
+        var notifyCurrent = false
+        val result = inTransaction { db ->
             val sortOrder = sortOrderOf(db, snapshot.location.id)
-            // The location was turned off while the request ran: nothing of that place is kept
-            if (snapshot.location.isCurrentLocation && sortOrder == null) return@inTransaction snapshot
-            val saved = snapshot.withNewestWaves(readSnapshot(db, snapshot.location.id)?.waves)
+            val storedLocation = if (snapshot.location.isCurrentLocation) {
+                readLocation(db, snapshot.location.id)
+            } else {
+                null
+            }
+            val existing = readSnapshot(db, snapshot.location.id)
+            if (!CurrentPlaceStoreRules.shouldSaveSnapshot(
+                    storedLocation = storedLocation,
+                    storedSnapshot = existing,
+                    incoming = snapshot,
+                    incomingFixNanos = fixNanos,
+                    latestFixNanos = currentPlaceFixNanos,
+                    isMove = isMove
+                )
+            ) {
+                return@inTransaction existing ?: snapshot
+            }
+            val saved = snapshot.withNewestWaves(existing?.waves)
             writeSnapshot(saved)
             if (sortOrder != null) upsertLocationLocked(saved.location.copy(sortOrder = sortOrder))
+            if (snapshot.location.isCurrentLocation) {
+                if (fixNanos > currentPlaceFixNanos) currentPlaceFixNanos = fixNanos
+                notifyCurrent = true
+            }
             saved
         }
+        if (notifyCurrent) _currentPlaceVersion.value++
+        result
     }
 
     /** Records a moved place whose weather could not be fetched yet, dropping the old city's snapshot. */
-    suspend fun saveUnfetchedMove(place: SavedLocation) = withContext(Dispatchers.IO) {
+    suspend fun saveUnfetchedMove(place: SavedLocation, fixNanos: Long = 0L) = withContext(Dispatchers.IO) {
+        var notifyCurrent = false
         inTransaction { db ->
             val sortOrder = sortOrderOf(db, place.id) ?: return@inTransaction
+            val storedLocation = readLocation(db, place.id)
+            val existing = readSnapshot(db, place.id)
+            if (!CurrentPlaceStoreRules.shouldSaveUnfetchedMove(
+                    storedLocation = storedLocation,
+                    storedSnapshot = existing,
+                    incomingPlace = place,
+                    incomingFixNanos = fixNanos,
+                    latestFixNanos = currentPlaceFixNanos
+                )
+            ) {
+                return@inTransaction
+            }
             db.delete("weather_snapshots", "location_id = ?", arrayOf(place.id))
             upsertLocationLocked(place.copy(sortOrder = sortOrder))
+            if (place.isCurrentLocation) {
+                if (fixNanos > currentPlaceFixNanos) currentPlaceFixNanos = fixNanos
+                notifyCurrent = true
+            }
         }
+        if (notifyCurrent) _currentPlaceVersion.value++
     }
 
     /** Updates a place's name without dropping its forecast while the coordinates stay the same place. */
-    suspend fun renamePlace(place: SavedLocation) = withContext(Dispatchers.IO) {
+    suspend fun renamePlace(place: SavedLocation, fixNanos: Long = 0L) = withContext(Dispatchers.IO) {
+        var notifyCurrent = false
         inTransaction { db ->
             val sortOrder = sortOrderOf(db, place.id) ?: return@inTransaction
+            val storedLocation = readLocation(db, place.id)
+            if (!CurrentPlaceStoreRules.shouldRename(
+                    storedLocation = storedLocation,
+                    incomingPlace = place,
+                    incomingFixNanos = fixNanos,
+                    latestFixNanos = currentPlaceFixNanos
+                )
+            ) {
+                return@inTransaction
+            }
             upsertLocationLocked(place.copy(sortOrder = sortOrder))
-            val stored = readSnapshot(db, place.id) ?: return@inTransaction
-            if (stored.isForPlace(place)) {
+            val stored = readSnapshot(db, place.id)
+            if (stored != null && stored.isForPlace(place)) {
                 writeSnapshot(stored.copy(location = place.copy(timezoneId = stored.location.timezoneId)))
             }
+            if (place.isCurrentLocation) {
+                if (fixNanos > currentPlaceFixNanos) currentPlaceFixNanos = fixNanos
+                notifyCurrent = true
+            }
         }
+        if (notifyCurrent) _currentPlaceVersion.value++
     }
 
     private fun sortOrderOf(db: SQLiteDatabase, id: String): Int? =

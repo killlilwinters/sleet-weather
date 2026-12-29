@@ -56,6 +56,7 @@ class PreferencesRepository(private val context: Context) {
     private val keyLocationAsked = longPreferencesKey("location_asked")
     private val keyLocationTurnedOff = booleanPreferencesKey("location_turned_off")
     private val keyLocationBlocked = booleanPreferencesKey("location_blocked")
+    private val keyBackgroundLocationPrompted = longPreferencesKey("background_location_prompted")
 
     val preferences: Flow<AppPreferences> = context.applicationContext.weatherPrefsStore.data.map { p ->
         val typo = p[keyTypography]
@@ -216,6 +217,18 @@ class PreferencesRepository(private val context: Context) {
             if (answers.wasAsked) it[keyLocationAsked] = installedAtMs() else it.remove(keyLocationAsked)
             it[keyLocationTurnedOff] = answers.isTurnedOff
             it[keyLocationBlocked] = answers.isBlocked
+        }
+    }
+
+    /** True once the background widget location explanation has been shown on this installation. */
+    suspend fun wasBackgroundLocationPrompted(): Boolean {
+        val p = context.applicationContext.weatherPrefsStore.data.first()
+        return p[keyBackgroundLocationPrompted] == installedAtMs()
+    }
+
+    suspend fun markBackgroundLocationPrompted() {
+        context.applicationContext.weatherPrefsStore.edit {
+            it[keyBackgroundLocationPrompted] = installedAtMs()
         }
     }
 

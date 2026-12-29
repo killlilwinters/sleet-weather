@@ -468,6 +468,8 @@
     <string name="settings_location_blocked">La posizione è disattivata per Sleet nelle impostazioni di Android. Per attivarla, vai a Impostazioni &gt; App &gt; Sleet &gt; Autorizzazioni &gt; Posizione.</string>
     <string name="settings_location_phone_off">La posizione è disattivata per tutto il telefono. Per attivarla, vai a Impostazioni &gt; Posizione.</string>
     <string name="settings_location_open">Apri impostazioni</string>
+    <string name="settings_location_widget_background_note">Il widget La mia posizione aggiorna il luogo quando apri Sleet. Consenti la posizione in background per farti seguire.</string>
+    <string name="settings_location_widget_background_action">Consenti in background</string>
     <string name="settings_easier_text_title">Testo più leggibile</string>
     <string name="settings_easier_text_summary">Usa un carattere normale per i testi piccoli. I titoli restano in pixel.</string>
     <string name="settings_landmarks_title">Luoghi simbolo</string>
@@ -1064,6 +1066,16 @@
     <string name="widget_choose_another">Tocca per sceglierne un\'altra</string>
     <string name="widget_location_off">Posizione disattivata</string>
     <string name="widget_location_off_detail">Consenti la posizione nell\'app o scegli una città</string>
+    <string name="widget_city_my_location_follows">La mia posizione (ti segue)</string>
+    <string name="widget_city_fixed_note">Resta su questa città</string>
+    <string name="widget_location_on_open_note">Aggiorna il luogo quando apri Sleet.</string>
+    <string name="widget_bg_location_active_note">Ti segue in background.</string>
+    <string name="widget_bg_location_title">Segui la posizione</string>
+    <string name="widget_bg_location_body">Sleet legge la tua posizione approssimativa in background, anche quando l’app è chiusa o non in uso, così il widget La mia posizione mostra il luogo in cui ti trovi.</string>
+    <string name="widget_bg_location_option_hint">Nella schermata posizione di Android scegli “%1$s”.</string>
+    <string name="widget_bg_location_continue">Continua</string>
+    <string name="widget_bg_location_decline">Non ora</string>
+    <string name="widget_bg_location_decline_note">Senza questo consenso, il widget La mia posizione aggiorna comunque il luogo ogni volta che apri Sleet.</string>
     <string name="widget_no_data_detail">Ancora nessun dato. Arriverà online.</string>
     <string name="widget_no_hourly">Nessun dato orario</string>
     <string name="widget_high_low">Max:%1$s Min:%2$s</string>

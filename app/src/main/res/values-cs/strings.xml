@@ -469,6 +469,8 @@
     <string name="settings_location_blocked">Poloha je pro Sleet vypnutá v nastavení Androidu. Zapnete ji v Nastavení &gt; Aplikace &gt; Sleet &gt; Oprávnění &gt; Poloha.</string>
     <string name="settings_location_phone_off">Poloha je vypnutá pro celý telefon. Zapnete ji v Nastavení &gt; Poloha.</string>
     <string name="settings_location_open">Otevřít nastavení</string>
+    <string name="settings_location_widget_background_note">Widget Moje poloha aktualizuje místo po otevření Sleetu. Povolte polohu na pozadí, aby vás sledoval.</string>
+    <string name="settings_location_widget_background_action">Povolit polohu na pozadí</string>
     <string name="settings_easier_text_title">Čitelnější text</string>
     <string name="settings_easier_text_summary">Malý text používá běžné písmo. Nadpisy zůstanou pixelové.</string>
     <string name="settings_landmarks_title">Dominanty měst</string>
@@ -1071,6 +1073,16 @@
     <string name="widget_choose_another">Klepnutím vyberte jiné</string>
     <string name="widget_location_off">Poloha vypnutá</string>
     <string name="widget_location_off_detail">Povolte v aplikaci polohu, nebo vyberte město</string>
+    <string name="widget_city_my_location_follows">Moje poloha (sleduje vás)</string>
+    <string name="widget_city_fixed_note">Zůstává na tomto městě</string>
+    <string name="widget_location_on_open_note">Aktualizuje místo po otevření Sleetu.</string>
+    <string name="widget_bg_location_active_note">Sleduje vás na pozadí.</string>
+    <string name="widget_bg_location_title">Sledovat polohu</string>
+    <string name="widget_bg_location_body">Sleet čte vaši přibližnou polohu na pozadí, i když je aplikace zavřená nebo se nepoužívá, aby widget Moje poloha ukazoval místo, kde právě jste.</string>
+    <string name="widget_bg_location_option_hint">Na obrazovce polohy Androidu vyberte „%1$s“.</string>
+    <string name="widget_bg_location_continue">Pokračovat</string>
+    <string name="widget_bg_location_decline">Nyní ne</string>
+    <string name="widget_bg_location_decline_note">Bez toho bude widget Moje poloha aktualizovat vaše místo vždy, když Sleet otevřete.</string>
     <string name="widget_no_data_detail">Zatím žádná data. Načtou se po připojení.</string>
     <string name="widget_no_hourly">Žádná hodinová data</string>
     <string name="widget_high_low">Max:%1$s Min:%2$s</string>

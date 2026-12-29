@@ -6,6 +6,7 @@ import android.util.SizeF
 import android.widget.RemoteViews
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,7 +71,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.sleetweather.app.LocationControl
 import com.sleetweather.app.R
+import com.sleetweather.app.detail.BackgroundLocationDisclosureCard
+import com.sleetweather.app.detail.BackgroundLocationSheet
 import com.sleetweather.app.detail.DetailCard
 import com.sleetweather.app.detail.DetailColors
 import com.sleetweather.app.detail.DetailHeaderHeight
@@ -90,6 +94,7 @@ import com.sleetweather.core.designsystem.PixelTinyIcon
 import com.sleetweather.core.model.AppPreferences
 import com.sleetweather.core.model.PixelScale
 import com.sleetweather.core.model.SavedLocation
+import com.sleetweather.core.model.shouldAskBackgroundInWidgetSetup
 import com.sleetweather.core.shaders.PixelLiquidGlassCircleButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -140,15 +145,98 @@ internal class WidgetDraft(val kind: WidgetKind, location: SavedLocation, settin
 internal fun WidgetSetupScreen(
     widgetId: Int,
     draft: WidgetDraft,
-    locations: List<SavedLocation>,
+    choices: List<WidgetCityChoice>,
     prefs: AppPreferences,
     sizes: List<SizeF>,
+    locationControl: LocationControl,
+    wasBackgroundPrompted: Boolean,
+    onMarkBackgroundPrompted: () -> Unit,
     onClose: () -> Unit,
     onDone: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        WidgetPreviewBox(widgetId, draft, prefs, sizes)
-        SetupPanel(draft, locations, prefs, onClose, onDone, Modifier.weight(1f))
+    var prompted by remember { mutableStateOf(wasBackgroundPrompted) }
+    var interactedWithInline by remember { mutableStateOf(false) }
+    var showInlineDisclosure by remember {
+        mutableStateOf(
+            shouldAskBackgroundInWidgetSetup(
+                isDeclaredInBuild = locationControl.isBackgroundDeclared,
+                isMyLocationSelected = draft.location.isCurrentLocation,
+                hasBackgroundPermission = locationControl.hasBackgroundPermission
+            ) && !wasBackgroundPrompted
+        )
+    }
+    var showDisclosureSheet by remember { mutableStateOf(false) }
+
+    val needsBackground = shouldAskBackgroundInWidgetSetup(
+        isDeclaredInBuild = locationControl.isBackgroundDeclared,
+        isMyLocationSelected = draft.location.isCurrentLocation,
+        hasBackgroundPermission = locationControl.hasBackgroundPermission
+    )
+    val inlineDisclosureVisible = showInlineDisclosure && needsBackground && !draft.isKept
+    val showTopStatus = interactedWithInline && draft.location.isCurrentLocation &&
+        locationControl.isBackgroundDeclared && !inlineDisclosureVisible && !draft.isKept
+
+    fun onContinueBackground() {
+        if (showInlineDisclosure) interactedWithInline = true
+        showInlineDisclosure = false
+        showDisclosureSheet = false
+        prompted = true
+        onMarkBackgroundPrompted()
+        locationControl.askBackground()
+    }
+
+    fun onDeclineBackground() {
+        if (showInlineDisclosure) interactedWithInline = true
+        showInlineDisclosure = false
+        showDisclosureSheet = false
+        prompted = true
+        onMarkBackgroundPrompted()
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            WidgetPreviewBox(widgetId, draft, prefs, sizes)
+            SetupPanel(
+                draft = draft,
+                choices = choices,
+                prefs = prefs,
+                locationControl = locationControl,
+                showInlineDisclosure = inlineDisclosureVisible,
+                showTopStatus = showTopStatus,
+                showBackgroundAllowAction = needsBackground && !inlineDisclosureVisible,
+                onChooseCity = { choice ->
+                    val wasMyLocation = draft.location.isCurrentLocation
+                    draft.location = choice.location
+                    if (!choice.location.isCurrentLocation) {
+                        showInlineDisclosure = false
+                        showDisclosureSheet = false
+                    } else if (!wasMyLocation && !prompted &&
+                        shouldAskBackgroundInWidgetSetup(
+                            isDeclaredInBuild = locationControl.isBackgroundDeclared,
+                            isMyLocationSelected = true,
+                            hasBackgroundPermission = locationControl.hasBackgroundPermission
+                        )
+                    ) {
+                        showInlineDisclosure = false
+                        showDisclosureSheet = true
+                    }
+                },
+                onContinueBackground = ::onContinueBackground,
+                onDeclineBackground = ::onDeclineBackground,
+                onOpenBackgroundDisclosure = { showDisclosureSheet = true },
+                onClose = onClose,
+                onDone = onDone,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        BackgroundLocationSheet(
+            visible = showDisclosureSheet && needsBackground,
+            optionLabel = locationControl.backgroundPermissionOptionLabel,
+            pixelSizePx = prefs.pixelSizePx,
+            tintAmount = prefs.tintAmount,
+            onContinue = ::onContinueBackground,
+            onDecline = ::onDeclineBackground
+        )
     }
 }
 
@@ -222,8 +310,16 @@ private fun WidgetPreviewBox(widgetId: Int, draft: WidgetDraft, prefs: AppPrefer
 @Composable
 private fun SetupPanel(
     draft: WidgetDraft,
-    locations: List<SavedLocation>,
+    choices: List<WidgetCityChoice>,
     prefs: AppPreferences,
+    locationControl: LocationControl,
+    showInlineDisclosure: Boolean,
+    showTopStatus: Boolean,
+    showBackgroundAllowAction: Boolean,
+    onChooseCity: (WidgetCityChoice) -> Unit,
+    onContinueBackground: () -> Unit,
+    onDeclineBackground: () -> Unit,
+    onOpenBackgroundDisclosure: () -> Unit,
     onClose: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier
@@ -272,9 +368,37 @@ private fun SetupPanel(
                 Box(Modifier.fillMaxWidth().height(DetailHeaderHeight), contentAlignment = Alignment.Center) {
                     Text(text = stringResource(R.string.widget_setup_title), style = SheetText.heading)
                 }
+                if (showInlineDisclosure) {
+                    BackgroundLocationDisclosureCard(
+                        optionLabel = locationControl.backgroundPermissionOptionLabel,
+                        onContinue = onContinueBackground,
+                        onDecline = onDeclineBackground,
+                        modifier = Modifier.padding(bottom = 14.dp)
+                    )
+                } else if (showTopStatus) {
+                    val status = widgetMyLocationStatus(
+                        isBackgroundDeclared = locationControl.isBackgroundDeclared,
+                        locationAccess = locationControl.access,
+                        hasBackgroundPermission = locationControl.hasBackgroundPermission,
+                        isPhoneOff = locationControl.isPhoneOff
+                    )
+                    DetailCard(padding = 14.dp, margin = 12.dp, modifier = Modifier.padding(bottom = 14.dp)) {
+                        Text(
+                            text = stringResource(status.noteRes),
+                            style = SheetText.note
+                        )
+                    }
+                }
                 LookOptions(draft, prefs)
                 ItemOptions(draft)
-                CityOptions(draft, locations)
+                CityOptions(
+                    draft = draft,
+                    choices = choices,
+                    locationControl = locationControl,
+                    showBackgroundAllowAction = showBackgroundAllowAction,
+                    onChooseCity = onChooseCity,
+                    onOpenBackgroundDisclosure = onOpenBackgroundDisclosure
+                )
             }
         }
         Box(Modifier.widthIn(max = MOST_WIDTH).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -413,21 +537,68 @@ private fun ItemOptions(draft: WidgetDraft) {
 }
 
 @Composable
-private fun CityOptions(draft: WidgetDraft, locations: List<SavedLocation>) {
+private fun CityOptions(
+    draft: WidgetDraft,
+    choices: List<WidgetCityChoice>,
+    locationControl: LocationControl,
+    showBackgroundAllowAction: Boolean,
+    onChooseCity: (WidgetCityChoice) -> Unit,
+    onOpenBackgroundDisclosure: () -> Unit
+) {
     val strings = rememberAppStrings()
+    val myLocationStatus = widgetMyLocationStatus(
+        isBackgroundDeclared = locationControl.isBackgroundDeclared,
+        locationAccess = locationControl.access,
+        hasBackgroundPermission = locationControl.hasBackgroundPermission,
+        isPhoneOff = locationControl.isPhoneOff
+    )
     SectionTitle(stringResource(R.string.widget_config_title))
-    val hasIcons = locations.any { it.isCurrentLocation }
+    val hasIcons = choices.any { it.kind == WidgetCityChoiceKind.MY_LOCATION }
     DetailCard(padding = 0.dp, margin = 12.dp, modifier = Modifier.selectableGroup()) {
-        locations.forEachIndexed { i, location ->
+        choices.forEachIndexed { i, choice ->
             if (i > 0) RowRule()
+            val location = choice.location
+            val isMyLocation = choice.kind == WidgetCityChoiceKind.MY_LOCATION
+            val name = when {
+                isMyLocation && locationControl.isBackgroundDeclared ->
+                    stringResource(R.string.widget_city_my_location_follows)
+                isMyLocation ->
+                    stringResource(R.string.my_location)
+                else -> strings.displayLocationName(location)
+            }
+            val note = when (choice.kind) {
+                WidgetCityChoiceKind.MY_LOCATION -> stringResource(myLocationStatus.noteRes)
+                WidgetCityChoiceKind.CURRENT_FIXED -> stringResource(R.string.widget_city_fixed_note)
+                WidgetCityChoiceKind.SAVED -> null
+            }
             ChoiceRow(
                 isChosen = location.id == draft.location.id,
                 isSingle = true,
-                icon = if (location.isCurrentLocation) "nav" else null,
+                icon = if (isMyLocation) "nav" else null,
                 hasIconColumn = hasIcons,
-                name = strings.displayLocationName(location),
-                note = if (location.isCurrentLocation && location.isLocated) stringResource(R.string.my_location) else null
-            ) { draft.location = location }
+                name = name,
+                note = note
+            ) { onChooseCity(choice) }
+            if (isMyLocation && showBackgroundAllowAction) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(
+                            interactionSource = null,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onOpenBackgroundDisclosure
+                        )
+                        .heightIn(min = 48.dp)
+                        .padding(start = if (hasIcons) 48.dp else 16.dp, end = 16.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_location_widget_background_action),
+                        style = SheetText.row.copy(color = DetailColors.Accent)
+                    )
+                }
+            }
         }
     }
 }
@@ -456,13 +627,22 @@ private fun ChoiceRow(
     ) {
         if (icon != null) PixelTinyIcon(type = icon, modifier = Modifier.size(20.dp)) else if (hasIconColumn) Spacer(Modifier.width(20.dp))
         Column(Modifier.weight(1f)) {
-            Text(text = name, style = SheetText.row, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(text = name, style = SheetText.row)
             if (note != null) Text(text = note, style = SheetText.note)
         }
         if (order != null) Text(text = "$order", style = SheetText.row.copy(color = DetailColors.Accent))
         if (isChosen) PixelTinyIcon(type = "check", tint = DetailColors.Accent, modifier = Modifier.size(20.dp)) else Spacer(Modifier.width(20.dp))
     }
 }
+
+private val WidgetMyLocationStatus.noteRes: Int
+    get() = when (this) {
+        WidgetMyLocationStatus.NO_BACKGROUND_IN_BUILD -> R.string.widget_location_on_open_note
+        WidgetMyLocationStatus.LOCATION_OFF -> R.string.widget_location_off_detail
+        WidgetMyLocationStatus.PHONE_LOCATION_OFF -> R.string.location_phone_off
+        WidgetMyLocationStatus.FOLLOWS_IN_BACKGROUND -> R.string.widget_bg_location_active_note
+        WidgetMyLocationStatus.FOLLOWS_ON_OPEN -> R.string.widget_location_on_open_note
+    }
 
 private val WidgetMaterial?.nameRes: Int
     get() = when (this) {

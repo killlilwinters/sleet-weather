@@ -1,5 +1,6 @@
 package com.sleetweather.app
 
+import android.appwidget.AppWidgetManager
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
@@ -45,6 +46,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -61,6 +63,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.structuralEqualityPolicy
+import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,6 +103,7 @@ import com.sleetweather.app.detail.UnitFormat
 import com.sleetweather.app.detail.DetailStore
 import com.sleetweather.app.detail.WeatherDetailHost
 import com.sleetweather.app.detail.AppSettingsSheet
+import com.sleetweather.app.detail.BackgroundLocationSheet
 import com.sleetweather.app.detail.IssueMailSheet
 import com.sleetweather.app.detail.UnitsSheet
 import com.sleetweather.app.detail.drawnAboveSheet
@@ -105,7 +113,11 @@ import com.sleetweather.app.map.MapOrigin
 import com.sleetweather.app.map.WeatherMapHost
 import com.sleetweather.app.map.pinSpaces
 import com.sleetweather.app.map.rememberMapMorph
+import com.sleetweather.app.widget.BackgroundLocationWatch
+import com.sleetweather.app.widget.WidgetStore
 import com.sleetweather.app.widget.WidgetSync
+import com.sleetweather.app.widget.WidgetWork
+import com.sleetweather.app.widget.Widgets
 import com.sleetweather.core.data.LocateTrigger
 import com.sleetweather.core.data.PreferencesRepository
 import com.sleetweather.core.data.REFRESH_AGE_MS
@@ -142,6 +154,7 @@ import com.sleetweather.core.model.PixelScale
 import com.sleetweather.core.model.WaveForm
 import com.sleetweather.core.model.WindUnit
 import com.sleetweather.core.model.formatTemp
+import com.sleetweather.core.model.shouldPromptBackgroundLocationOnOpen
 import com.sleetweather.core.shaders.HoistedBackdropHost
 import com.sleetweather.core.shaders.LightningControl
 import com.sleetweather.core.shaders.GlassTouchState
@@ -171,12 +184,14 @@ import com.sleetweather.core.shaders.PinnedCardColumn
 import com.sleetweather.core.shaders.PixelLiquidGlassCard
 import com.sleetweather.core.shaders.FreezableGlassCircleButton
 import com.sleetweather.core.shaders.PixelLiquidGlassSegmentedPill
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -186,6 +201,7 @@ import kotlin.math.roundToInt
 internal fun Phase1ShowcaseScreen(
     start: StartState,
     launchCityId: String? = null,
+    launchWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID,
     onLaunchCityShown: () -> Unit = {},
     /** The first frame is all there. */
     onReady: () -> Unit = {}
@@ -263,6 +279,8 @@ internal fun Phase1ShowcaseScreen(
     var labPose by remember { mutableStateOf<ScreenGravity.Pose?>(null) }
     var showUnits by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showBackgroundLocationSheet by remember { mutableStateOf(false) }
+    var hasMyLocationWidget by remember { mutableStateOf(false) }
     // Only where the phone has no mail app
     var showIssueMail by remember { mutableStateOf(false) }
     val reportIssue = remember(context) { { if (!context.writeIssueMail()) showIssueMail = true } }
@@ -418,7 +436,48 @@ internal fun Phase1ShowcaseScreen(
         if (revealed.isNotEmpty()) scope.launch { revealed.forEach { refreshOtherIfAged(it) } }
     }
 
+    /** Adopts a newer "My Location" stored by the background widget worker without a jump. */
+    suspend fun syncExternalCurrentPlace() {
+        val stored = repository.readCurrentPlace() ?: return
+        adoptExternalCurrentPlace(
+            stored = stored,
+            currentLocation = { allLocations.firstOrNull { it.isCurrentLocation } },
+            currentSnapshot = { forecasts.fetched(DefaultLocations.MY_LOCATION_ID) },
+            canCommit = { locationControl.access == LocationAccess.ON && allLocations.any { it.isCurrentLocation } },
+            clearSky = repository::clearSky,
+            awaitRest = ::awaitRest,
+            onAdoptedLive = { place, snap ->
+                commitCurrentPlace(place)
+                forecasts[place.id] = snap.withWavesOf(place)
+                statusNotes[place.id] = context.getString(
+                    R.string.status_cached_at,
+                    formatEpochTime(snap.fetchedAtEpochMs)
+                )
+                if (stored.fixNanos > 0L) {
+                    locationRunner.schedule.recordExternalFix(stored.fixNanos, SystemClock.elapsedRealtime())
+                }
+            },
+            onAdoptedEmpty = { place, emptySky ->
+                commitCurrentPlace(place)
+                forecasts[place.id] = emptySky
+                statusNotes[place.id] = context.getString(R.string.no_weather_data)
+                if (stored.fixNanos > 0L) {
+                    locationRunner.schedule.recordExternalFix(stored.fixNanos, SystemClock.elapsedRealtime())
+                }
+            },
+            onAdoptedRenamed = { place ->
+                commitCurrentPlace(place)
+                forecasts.rename(place)
+            }
+        )
+    }
+
+    LaunchedEffect(repository) {
+        repository.currentPlaceVersion.drop(1).collect { syncExternalCurrentPlace() }
+    }
+
     suspend fun refreshHere(city: SavedLocation, trigger: LocateTrigger, fromLoop: Boolean) {
+        syncExternalCurrentPlace()
         val current = allLocations.firstOrNull { it.id == city.id } ?: return
         locationRunner.run(
             known = current,
@@ -429,7 +488,7 @@ internal fun Phase1ShowcaseScreen(
             fromLoop = fromLoop,
             onRetryScheduled = { refreshWakes.trySend(LocateTrigger.SCHEDULED) }
         ) { timeoutMs ->
-            if (current.isLocated) loadNewerFromCache(current)
+            syncExternalCurrentPlace()
             val latest = allLocations.firstOrNull { it.id == city.id } ?: return@run false
             val retryScheduled = refreshCurrentLocation(
                 known = latest,
@@ -461,31 +520,35 @@ internal fun Phase1ShowcaseScreen(
                 clearSky = repository::clearSky,
                 awaitRest = ::awaitRest,
                 onCommitLive = { resolved, liveSnap, isAsked ->
+                    val fixNanos = locationRunner.schedule.lastFixNanos
                     commitCurrentPlace(resolved)
                     forecasts[resolved.id] = liveSnap.withWavesOf(resolved)
                     statusNotes[resolved.id] = context.getString(
                         R.string.status_live_at,
                         formatEpochTime(liveSnap.fetchedAtEpochMs)
                     )
-                    scope.launch { repository.keep(liveSnap) }
+                    scope.launch { repository.keep(liveSnap, fixNanos = fixNanos, isMove = true) }
                     scope.launch { fetchWaves(resolved, isAsked) }
                 },
                 onCommitReused = { resolved, reused ->
+                    val fixNanos = locationRunner.schedule.lastFixNanos
                     commitCurrentPlace(resolved)
                     forecasts[resolved.id] = reused
                     statusNotes[resolved.id] = context.getString(R.string.status_cached_offline)
-                    scope.launch { repository.keep(reused) }
+                    scope.launch { repository.keep(reused, fixNanos = fixNanos, isMove = true) }
                 },
                 onCommitMovedEmpty = { place, emptySky ->
+                    val fixNanos = locationRunner.schedule.lastFixNanos
                     commitCurrentPlace(place)
                     forecasts[place.id] = emptySky
                     statusNotes[place.id] = context.getString(R.string.no_weather_data)
-                    scope.launch { repository.saveUnfetchedMove(place) }
+                    scope.launch { repository.saveUnfetchedMove(place, fixNanos = fixNanos) }
                 },
                 onCommitRenamed = { place ->
+                    val fixNanos = locationRunner.schedule.lastFixNanos
                     commitCurrentPlace(place)
                     forecasts.rename(place)
-                    scope.launch { repository.renamePlace(place) }
+                    scope.launch { repository.renamePlace(place, fixNanos = fixNanos) }
                 },
                 onRefreshUnchanged = { place, isAsked -> fetch(place, isAsked) },
                 runUninterrupted = { block -> scope.async { block() }.await() }
@@ -621,7 +684,9 @@ internal fun Phase1ShowcaseScreen(
         scope.launch { if (here != null && !hasPlace) repository.leaveHere(here, next) else repository.saveLocationList(next) }
     }
     LaunchedEffect(locationControl) {
-        snapshotFlow { locationControl.access to locationControl.isPhoneOff }.drop(1).collect { (access, isPhoneOff) ->
+        snapshotFlow {
+            Triple(locationControl.access, locationControl.isPhoneOff, locationControl.hasBackgroundPermission)
+        }.drop(1).collect { (access, isPhoneOff, _) ->
             followLocation(access.hasPlace)
             handleLocationToggle(
                 isUsable = access == LocationAccess.ON && !isPhoneOff,
@@ -634,12 +699,56 @@ internal fun Phase1ShowcaseScreen(
                     }
                 }
             )
+            scope.launch(Dispatchers.IO) {
+                BackgroundLocationWatch.sync(context)
+                WidgetWork.syncSchedule(context)
+                if (!access.hasPlace || isPhoneOff) Widgets.updateAll(context)
+            }
+        }
+    }
+
+    val screenLifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(screenLifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_RESUME) {
+                scope.launch {
+                    hasMyLocationWidget = withContext(Dispatchers.IO) {
+                        WidgetStore(context).hasMyLocationWidget(Widgets.placedIds(context))
+                    }
+                }
+            }
+        }
+        screenLifecycle.addObserver(observer)
+        onDispose { screenLifecycle.removeObserver(observer) }
+    }
+
+    // One-time explanation when the app opens with an existing My Location widget and missing background permission.
+    // Runs one frame after LocationControl's first-start prompt check so two prompts never stack.
+    LaunchedEffect(locationControl, screenLifecycle) {
+        screenLifecycle.withResumed { }
+        repeat(3) { withFrameNanos { } }
+        val placedMyLocation = withContext(Dispatchers.IO) {
+            WidgetStore(context).hasMyLocationWidget(Widgets.placedIds(context))
+        }
+        hasMyLocationWidget = placedMyLocation
+        val alreadyPrompted = prefsRepo.wasBackgroundLocationPrompted()
+        if (shouldPromptBackgroundLocationOnOpen(
+                isDeclaredInBuild = locationControl.isBackgroundDeclared,
+                hasMyLocationWidget = placedMyLocation,
+                locationAccess = locationControl.access,
+                hasBackgroundPermission = locationControl.hasBackgroundPermission,
+                wasAlreadyPrompted = alreadyPrompted,
+                askedForegroundThisStart = locationControl.askedForegroundOnStart
+            )
+        ) {
+            prefsRepo.markBackgroundLocationPrompted()
+            showBackgroundLocationSheet = true
         }
     }
 
     KeepForecastsFresh(remember(refreshWakes) { refreshWakes.receiveAsFlow() }) { refreshAged(it) }
 
-    LaunchedEffect(launchCityId) {
+    LaunchedEffect(launchCityId, launchWidgetId) {
         val id = launchCityId ?: return@LaunchedEffect
         val index = LocationList.pageOf(allLocations, id)
         if (index >= 0) {
@@ -653,6 +762,34 @@ internal fun Phase1ShowcaseScreen(
             showIssueMail = false
             pagerState.scrollToPage(index)
             if (transitionState.isShowingLocations) transitionState.openFromCard(savedLocations[index].id)
+        } else if (launchWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            val pinned = withContext(Dispatchers.IO) {
+                WidgetStore(context).pinnedPlace(launchWidgetId)?.takeIf { it.id == id }
+            }
+            if (pinned != null) {
+                openDetail = null
+                showMap = false
+                showTuningDrawer = false
+                showUnits = false
+                showSettings = false
+                showIssueMail = false
+                val existing = LocationList.find(savedLocations, pinned)
+                if (existing != null) {
+                    val existingPage = LocationList.pageOf(allLocations, existing.id)
+                    if (existingPage >= 0) {
+                        preview.close()
+                        transitionState.dropSheet()
+                        pagerState.scrollToPage(existingPage)
+                        if (transitionState.isShowingLocations) transitionState.openFromCard(existing.id)
+                    }
+                } else {
+                    if (pinned.id !in snapshotsById) {
+                        val cached = repository.loadCachedOrClearSky(pinned)
+                        if (cached.isLive) forecasts[pinned.id] = cached
+                    }
+                    lookAt(pinned)
+                }
+            }
         }
         onLaunchCityShown()
     }
@@ -734,7 +871,8 @@ internal fun Phase1ShowcaseScreen(
     val waterStage = remember(gravity, pagerState) {
         WaterStage(gravity).apply {
             mayMove = {
-                !detailCovering && !mapCovering && openDetail == null && !showMap && !showUnits && !showSettings && !showIssueMail &&
+                !detailCovering && !mapCovering && openDetail == null && !showMap && !showUnits && !showSettings &&
+                    !showIssueMail && !showBackgroundLocationSheet &&
                     !transitionState.isShowingLocations && !transitionState.isUnsettled && !mapMorph.isOnItsWay &&
                     !pagerState.isScrollInProgress
             }
@@ -744,7 +882,8 @@ internal fun Phase1ShowcaseScreen(
     val lightning = remember(pagerState, thunder) {
         LightningControl().apply {
             mayBeFelt = {
-                isInFront && openDetail == null && !showMap && !showUnits && !showSettings && !showIssueMail &&
+                isInFront && openDetail == null && !showMap && !showUnits && !showSettings &&
+                    !showIssueMail && !showBackgroundLocationSheet &&
                     transitionState.showDetailLayer && !pagerState.isScrollInProgress
             }
             onStroke = thunder::play
@@ -1139,7 +1278,20 @@ internal fun Phase1ShowcaseScreen(
                 prefsRepository = prefsRepo,
                 scene = scene,
                 location = locationControl,
+                hasMyLocationWidget = hasMyLocationWidget,
                 onDismiss = { showSettings = false }
+            )
+
+            BackgroundLocationSheet(
+                visible = showBackgroundLocationSheet,
+                optionLabel = locationControl.backgroundPermissionOptionLabel,
+                pixelSizePx = prefs.pixelSizePx,
+                tintAmount = prefs.tintAmount,
+                onContinue = {
+                    showBackgroundLocationSheet = false
+                    locationControl.askBackground()
+                },
+                onDecline = { showBackgroundLocationSheet = false }
             )
 
             IssueMailSheet(

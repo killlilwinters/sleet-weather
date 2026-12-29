@@ -60,13 +60,13 @@ internal class WidgetStudio(private val context: Context, private val prefs: App
 
     /** Whether there is no sea near [location], which is something else than not knowing yet. */
     suspend fun isInland(location: SavedLocation): Boolean =
-        WeatherCacheDatabase.get(context).getSnapshot(location.id)?.withWavesOf(location)?.waves?.isCoastal == false
+        Widgets.snapshotForWidget(context, location)?.waves?.isCoastal == false
 
     /** What [location] has to show in a widget of this [kind] right now. */
     suspend fun subject(kind: WidgetKind, items: List<TileMetric>, location: SavedLocation, nowMs: Long = System.currentTimeMillis()): WidgetSubject {
         if (kind == WidgetKind.MOON) return WidgetSubject.Moon(location, zoneOf(location.timezoneId), nowMs, is24Hour)
         val city = strings.displayLocationName(location)
-        val snapshot = WeatherCacheDatabase.get(context).getSnapshot(location.id)?.withWavesOf(location)
+        val snapshot = Widgets.snapshotForWidget(context, location)
             ?: return WidgetSubject.Message(city, strings.get(R.string.widget_no_data_detail))
         if (kind == WidgetKind.WAVES && snapshot.waves?.isCoastal == false) {
             return WidgetSubject.Message(strings.get(R.string.widget_no_sea, city), strings.get(R.string.widget_choose_another))

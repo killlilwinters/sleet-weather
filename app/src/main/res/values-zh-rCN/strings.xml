@@ -466,6 +466,8 @@
     <string name="settings_location_blocked">Android 设置中已关闭 Sleet 的位置信息。如需开启，请前往 设置 &gt; 应用 &gt; Sleet &gt; 权限 &gt; 位置信息。</string>
     <string name="settings_location_phone_off">整部手机的位置信息已关闭。如需开启，请前往 设置 &gt; 位置信息。</string>
     <string name="settings_location_open">打开设置</string>
+    <string name="settings_location_widget_background_note">“我的位置”小组件在打开 Sleet 时更新地点。允许后台位置即可自动跟随。</string>
+    <string name="settings_location_widget_background_action">允许后台位置</string>
     <string name="settings_easier_text_title">易读文字</string>
     <string name="settings_easier_text_summary">小号文字使用常规字体，标题仍为像素风格。</string>
     <string name="settings_landmarks_title">城市地标</string>
@@ -1050,6 +1052,16 @@
     <string name="widget_choose_another">轻点以选择其他城市</string>
     <string name="widget_location_off">定位已关闭</string>
     <string name="widget_location_off_detail">请在应用中允许定位，或选择一个城市</string>
+    <string name="widget_city_my_location_follows">我的位置（自动跟随）</string>
+    <string name="widget_city_fixed_note">固定在此城市</string>
+    <string name="widget_location_on_open_note">打开 Sleet 时更新地点。</string>
+    <string name="widget_bg_location_active_note">在后台自动跟随。</string>
+    <string name="widget_bg_location_title">跟随我的位置</string>
+    <string name="widget_bg_location_body">即使应用已关闭或未使用，Sleet 也会在后台读取您的大致位置，让“我的位置”小组件始终显示您所在的地方。</string>
+    <string name="widget_bg_location_option_hint">在 Android 的位置权限页面中选择“%1$s”。</string>
+    <string name="widget_bg_location_continue">继续</string>
+    <string name="widget_bg_location_decline">暂不</string>
+    <string name="widget_bg_location_decline_note">不开启时，每次打开 Sleet 仍会更新“我的位置”小组件。</string>
     <string name="widget_no_data_detail">暂无数据，联网后会加载。</string>
     <string name="widget_no_hourly">没有逐小时数据</string>
     <string name="widget_high_low">最高%1$s 最低%2$s</string>

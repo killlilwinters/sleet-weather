@@ -467,6 +467,8 @@
     <string name="settings_location_blocked">Posisjon er slått av for Sleet i Android-innstillingene. Slå den på under Innstillinger &gt; Apper &gt; Sleet &gt; Tillatelser &gt; Posisjon.</string>
     <string name="settings_location_phone_off">Posisjon er slått av for hele telefonen. Slå den på under Innstillinger &gt; Posisjon.</string>
     <string name="settings_location_open">Åpne innstillinger</string>
+    <string name="settings_location_widget_background_note">Widgeten Min posisjon oppdaterer stedet når du åpner Sleet. Tillat posisjon i bakgrunnen så den følger deg.</string>
+    <string name="settings_location_widget_background_action">Tillat i bakgrunnen</string>
     <string name="settings_easier_text_title">Mer lesbar tekst</string>
     <string name="settings_easier_text_summary">Bruker en vanlig skrift for liten tekst. Overskriftene er fortsatt pikselerte.</string>
     <string name="settings_landmarks_title">Landemerker</string>
@@ -1057,6 +1059,16 @@
     <string name="widget_choose_another">Trykk for å velge et annet</string>
     <string name="widget_location_off">Posisjon er av</string>
     <string name="widget_location_off_detail">Tillat posisjon i appen, eller velg et sted</string>
+    <string name="widget_city_my_location_follows">Min posisjon (følger deg)</string>
+    <string name="widget_city_fixed_note">Blir på denne byen</string>
+    <string name="widget_location_on_open_note">Oppdaterer stedet når du åpner Sleet.</string>
+    <string name="widget_bg_location_active_note">Følger deg i bakgrunnen.</string>
+    <string name="widget_bg_location_title">Følg min posisjon</string>
+    <string name="widget_bg_location_body">Sleet leser den omtrentlige posisjonen din i bakgrunnen, også når appen er lukket eller ikke i bruk, slik at widgeten Min posisjon viser stedet der du er.</string>
+    <string name="widget_bg_location_option_hint">På Androids posisjonsskjerm velger du «%1$s».</string>
+    <string name="widget_bg_location_continue">Fortsett</string>
+    <string name="widget_bg_location_decline">Ikke nå</string>
+    <string name="widget_bg_location_decline_note">Uten dette oppdaterer widgeten Min posisjon likevel stedet hver gang du åpner Sleet.</string>
     <string name="widget_no_data_detail">Ingen data ennå. Lastes inn når du er på nett.</string>
     <string name="widget_no_hourly">Ingen data time for time</string>
     <string name="widget_high_low">Maks %1$s Min %2$s</string>

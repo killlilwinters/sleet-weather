@@ -77,6 +77,7 @@ import com.sleetweather.core.model.PixelScale
 import com.sleetweather.core.model.TypographyMode
 import com.sleetweather.core.model.WaveForm
 import com.sleetweather.core.model.WeatherSceneState
+import com.sleetweather.core.model.shouldShowBackgroundLocationInSettings
 import com.sleetweather.core.shaders.LiquidGlassBackdropState
 import com.sleetweather.core.shaders.LocalAccessibilityStyle
 import com.sleetweather.core.shaders.LocalGlassBackdrop
@@ -102,6 +103,7 @@ internal fun AppSettingsSheet(
     prefsRepository: PreferencesRepository,
     scene: WeatherSceneState,
     location: LocationControl,
+    hasMyLocationWidget: Boolean,
     onDismiss: () -> Unit
 ) {
     BackHandler(enabled = visible, onBack = onDismiss)
@@ -154,9 +156,15 @@ internal fun AppSettingsSheet(
     LaunchedEffect(storedPixels) { pixels.onStored(storedPixels) }
     val storedHdr = HdrIntensity.position(prefs.hdrIntensity, hdrEnd)
     LaunchedEffect(storedHdr) { hdr.onStored(storedHdr) }
-    // The page of licenses lies over this sheet and goes when it goes
+    // The page of licenses and background disclosure lie over this sheet and go when it goes
     var showLicenses by remember { mutableStateOf(false) }
-    LaunchedEffect(visible) { if (!visible) showLicenses = false }
+    var showBackgroundDisclosure by remember { mutableStateOf(false) }
+    LaunchedEffect(visible) {
+        if (!visible) {
+            showLicenses = false
+            showBackgroundDisclosure = false
+        }
+    }
     if (!shown) return
 
     DetailSheetShell(state = sheet, interactive = visible, pixelSizePx = prefs.pixelSizePx) {
@@ -168,6 +176,7 @@ internal fun AppSettingsSheet(
             hdrEnd = hdrEnd,
             scene = scene,
             location = location,
+            hasMyLocationWidget = hasMyLocationWidget,
             onEasierText = { on -> scope.launch { prefsRepository.setTypographyMode(typographyFor(on)) } },
             onStore = { change -> scope.launch { prefsRepository.change() } },
             onTintChange = draft::drag,
@@ -175,6 +184,7 @@ internal fun AppSettingsSheet(
             onHdrIntensityChange = dragHdr,
             onCommit = { commit() },
             onOpenLicenses = { showLicenses = true },
+            onOpenBackgroundLocation = { showBackgroundDisclosure = true },
             onReset = {
                 val defaults = AppPreferences()
                 draft.drag(defaults.tintAmount)
@@ -200,6 +210,18 @@ internal fun AppSettingsSheet(
         pixelSizePx = prefs.pixelSizePx,
         tintAmount = prefs.tintAmount,
         onDismiss = { showLicenses = false }
+    )
+    BackgroundLocationSheet(
+        visible = visible && showBackgroundDisclosure,
+        optionLabel = location.backgroundPermissionOptionLabel,
+        pixelSizePx = prefs.pixelSizePx,
+        tintAmount = prefs.tintAmount,
+        onContinue = {
+            showBackgroundDisclosure = false
+            scope.launch { prefsRepository.markBackgroundLocationPrompted() }
+            location.askBackground()
+        },
+        onDecline = { showBackgroundDisclosure = false }
     )
 }
 
@@ -295,6 +317,7 @@ private fun AppSettingsContent(
     hdrEnd: Float,
     scene: WeatherSceneState,
     location: LocationControl,
+    hasMyLocationWidget: Boolean,
     onEasierText: (Boolean) -> Unit,
     onStore: (suspend PreferencesRepository.() -> Unit) -> Unit,
     onTintChange: (Float) -> Unit,
@@ -303,6 +326,7 @@ private fun AppSettingsContent(
     onCommit: () -> Unit,
     onReset: () -> Unit,
     onOpenLicenses: () -> Unit,
+    onOpenBackgroundLocation: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val typo = PixelTheme.typography
@@ -333,7 +357,7 @@ private fun AppSettingsContent(
             }
 
             DetailCard(padding = 0.dp, margin = 12.dp) {
-                LocationRow(location, prefs.pixelSizePx, tint)
+                LocationRow(location, hasMyLocationWidget, onOpenBackgroundLocation, prefs.pixelSizePx, tint)
                 SwitchRow(
                     title = stringResource(R.string.settings_easier_text_title),
                     caption = stringResource(R.string.settings_easier_text_summary),
@@ -485,7 +509,13 @@ internal const val PRIVACY_URL = "https://killlilwinters.github.io/sleet-weather
 
 /** The switch for the location, and below it what only Android's settings can turn on. */
 @Composable
-private fun LocationRow(location: LocationControl, pixelSizePx: Float, tint: Float) {
+private fun LocationRow(
+    location: LocationControl,
+    hasMyLocationWidget: Boolean,
+    onOpenBackgroundLocation: () -> Unit,
+    pixelSizePx: Float,
+    tint: Float
+) {
     val isBlocked = location.access == LocationAccess.BLOCKED
     SwitchRow(
         title = stringResource(R.string.settings_location_title),
@@ -496,27 +526,53 @@ private fun LocationRow(location: LocationControl, pixelSizePx: Float, tint: Flo
         tint = tint,
         enabled = !isBlocked
     )
-    val isPhoneOff = location.access == LocationAccess.ON && location.isPhoneOff
-    if (!isBlocked && !isPhoneOff) return
     val typo = PixelTheme.typography
-    Text(
-        text = stringResource(if (isBlocked) R.string.settings_location_blocked else R.string.settings_location_phone_off),
-        style = typo.caption,
-        modifier = Modifier.padding(horizontal = 16.dp)
-    )
-    Box(
-        modifier = Modifier
-            .clickable(interactionSource = null, indication = null, role = Role.Button) {
-                if (isBlocked) location.openAppSettings() else location.openPhoneSettings()
-            }
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.CenterStart
+    val isPhoneOff = location.access == LocationAccess.ON && location.isPhoneOff
+    if (isBlocked || isPhoneOff) {
+        Text(
+            text = stringResource(if (isBlocked) R.string.settings_location_blocked else R.string.settings_location_phone_off),
+            style = typo.caption,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        Box(
+            modifier = Modifier
+                .clickable(interactionSource = null, indication = null, role = Role.Button) {
+                    if (isBlocked) location.openAppSettings() else location.openPhoneSettings()
+                }
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text(
+                text = stringResource(R.string.settings_location_open),
+                style = typo.metricValue.copy(color = DetailColors.Accent)
+            )
+        }
+    }
+    if (shouldShowBackgroundLocationInSettings(
+            isDeclaredInBuild = location.isBackgroundDeclared,
+            hasMyLocationWidget = hasMyLocationWidget,
+            locationAccess = location.access,
+            hasBackgroundPermission = location.hasBackgroundPermission
+        )
     ) {
         Text(
-            text = stringResource(R.string.settings_location_open),
-            style = typo.metricValue.copy(color = DetailColors.Accent)
+            text = stringResource(R.string.settings_location_widget_background_note),
+            style = typo.caption,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = if (isPhoneOff) 4.dp else 0.dp)
         )
+        Box(
+            modifier = Modifier
+                .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onOpenBackgroundLocation)
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text(
+                text = stringResource(R.string.settings_location_widget_background_action),
+                style = typo.metricValue.copy(color = DetailColors.Accent)
+            )
+        }
     }
 }
 

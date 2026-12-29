@@ -466,6 +466,8 @@
     <string name="settings_location_blocked">Android 설정에서 Sleet의 위치가 꺼져 있습니다. 켜려면 설정 &gt; 앱 &gt; Sleet &gt; 권한 &gt; 위치(으)로 이동하세요.</string>
     <string name="settings_location_phone_off">휴대전화 전체의 위치가 꺼져 있습니다. 켜려면 설정 &gt; 위치(으)로 이동하세요.</string>
     <string name="settings_location_open">설정 열기</string>
+    <string name="settings_location_widget_background_note">나의 위치 위젯은 Sleet을 열 때 위치를 업데이트합니다. 이동을 따라가려면 백그라운드 위치를 허용하세요.</string>
+    <string name="settings_location_widget_background_action">백그라운드 위치 허용</string>
     <string name="settings_easier_text_title">읽기 쉬운 텍스트</string>
     <string name="settings_easier_text_summary">작은 글씨에 일반 서체를 사용합니다. 제목은 픽셀 서체로 유지됩니다.</string>
     <string name="settings_landmarks_title">도시 명소</string>
@@ -1050,6 +1052,16 @@
     <string name="widget_choose_another">탭하여 다른 도시 선택</string>
     <string name="widget_location_off">위치 꺼짐</string>
     <string name="widget_location_off_detail">앱에서 위치 접근을 허용하거나 도시를 선택하세요</string>
+    <string name="widget_city_my_location_follows">나의 위치 (이동 따라감)</string>
+    <string name="widget_city_fixed_note">이 도시로 고정</string>
+    <string name="widget_location_on_open_note">Sleet을 열 때 위치를 업데이트합니다.</string>
+    <string name="widget_bg_location_active_note">백그라운드에서 위치를 따라갑니다.</string>
+    <string name="widget_bg_location_title">나의 위치 따라가기</string>
+    <string name="widget_bg_location_body">Sleet은 앱이 닫혀 있거나 사용 중이 아닐 때도 백그라운드에서 대략적인 위치를 읽어, 나의 위치 위젯에 지금 있는 곳의 날씨를 표시합니다.</string>
+    <string name="widget_bg_location_option_hint">Android 위치 화면에서 “%1$s”을 선택하세요.</string>
+    <string name="widget_bg_location_continue">계속</string>
+    <string name="widget_bg_location_decline">나중에</string>
+    <string name="widget_bg_location_decline_note">허용하지 않아도 Sleet을 열 때마다 나의 위치 위젯의 위치가 업데이트됩니다.</string>
     <string name="widget_no_data_detail">아직 데이터가 없습니다. 온라인 상태가 되면 불러옵니다.</string>
     <string name="widget_no_hourly">시간별 데이터 없음</string>
     <string name="widget_high_low">최고:%1$s 최저:%2$s</string>

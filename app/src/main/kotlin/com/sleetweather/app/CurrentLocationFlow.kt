@@ -14,7 +14,9 @@ import com.sleetweather.core.data.LocatedPlace
 import com.sleetweather.core.data.LocationSchedule
 import com.sleetweather.core.data.PlaceChange
 import com.sleetweather.core.data.REFRESH_AGE_MS
+import com.sleetweather.core.data.StoredCurrentPlace
 import com.sleetweather.core.data.isLongLocate
+import com.sleetweather.core.data.isOtherPlaceFrom
 import com.sleetweather.core.data.locateTimeoutMs
 import com.sleetweather.core.model.DefaultLocations
 import com.sleetweather.core.model.SavedLocation
@@ -338,4 +340,57 @@ internal fun nextRefreshWaitMs(
     val forecastWait = savedLocations.filter { it.isLocated }.minOfOrNull(millisUntilForecast) ?: REFRESH_AGE_MS
     val locateWait = if (canLocate) millisUntilLocateRetry() else null
     return minOf(forecastWait, locateWait ?: REFRESH_AGE_MS)
+}
+
+/**
+ * Adopts a newer "My Location" state written to SQLite by the background widget worker into the
+ * open app without a jump, waiting for [awaitRest] before mutating on-screen state.
+ */
+internal suspend fun adoptExternalCurrentPlace(
+    stored: StoredCurrentPlace,
+    currentLocation: () -> SavedLocation?,
+    currentSnapshot: () -> WeatherSnapshot?,
+    canCommit: () -> Boolean,
+    clearSky: (SavedLocation) -> WeatherSnapshot,
+    awaitRest: suspend () -> Unit,
+    onAdoptedLive: (place: SavedLocation, snapshot: WeatherSnapshot) -> Unit,
+    onAdoptedEmpty: (place: SavedLocation, emptySky: WeatherSnapshot) -> Unit,
+    onAdoptedRenamed: (place: SavedLocation) -> Unit
+): Boolean {
+    fun needsAdoption(memLocation: SavedLocation, memSnapshot: WeatherSnapshot?): Boolean {
+        val moved = stored.location.isLocated != memLocation.isLocated ||
+            (stored.location.isLocated && stored.location.isOtherPlaceFrom(memLocation))
+        if (moved) return true
+        val renamed = stored.location.name != DefaultLocations.UNNAMED && stored.location.name != memLocation.name
+        if (renamed) return true
+        val dbSnap = stored.snapshot
+        return dbSnap != null && dbSnap.isLive &&
+            (memSnapshot == null || !memSnapshot.isLive || dbSnap.fetchedAtEpochMs > memSnapshot.fetchedAtEpochMs)
+    }
+
+    val beforeLocation = currentLocation() ?: return false
+    if (!needsAdoption(beforeLocation, currentSnapshot())) return false
+
+    awaitRest()
+    if (!canCommit()) return false
+    val latestLocation = currentLocation() ?: return false
+    val latestSnapshot = currentSnapshot()
+    if (!needsAdoption(latestLocation, latestSnapshot)) return false
+
+    val moved = stored.location.isLocated != latestLocation.isLocated ||
+        (stored.location.isLocated && stored.location.isOtherPlaceFrom(latestLocation))
+    val dbSnap = stored.snapshot?.takeIf { it.isLive && !it.location.isOtherPlaceFrom(stored.location) }
+
+    when {
+        moved && dbSnap != null -> onAdoptedLive(stored.location, dbSnap)
+        moved -> onAdoptedEmpty(stored.location, clearSky(stored.location))
+        dbSnap != null && (latestSnapshot == null || !latestSnapshot.isLive || dbSnap.fetchedAtEpochMs > latestSnapshot.fetchedAtEpochMs) -> {
+            onAdoptedLive(stored.location, dbSnap)
+        }
+        stored.location.name != DefaultLocations.UNNAMED && stored.location.name != latestLocation.name -> {
+            onAdoptedRenamed(stored.location)
+        }
+        else -> return false
+    }
+    return true
 }

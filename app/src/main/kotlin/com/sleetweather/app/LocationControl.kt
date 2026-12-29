@@ -81,9 +81,26 @@ internal class LocationControl(
     private var permission by mutableStateOf(locationPermission(activity))
     private var answers by mutableStateOf(answers)
     private var isBackFromSettings = false
+    private var wantsBackgroundAfterForeground = false
+    private var backgroundAskedAtMs = 0L
     internal var launch: () -> Unit = {}
+    internal var launchBackground: () -> Unit = {}
 
     val access: LocationAccess get() = locationAccess(permission, answers)
+
+    /** True when this build's merged manifest declares ACCESS_BACKGROUND_LOCATION. */
+    val isBackgroundDeclared: Boolean = provider.isBackgroundLocationDeclared()
+
+    /** True only when background location is declared and both foreground and background access are granted. */
+    var hasBackgroundPermission by mutableStateOf(provider.hasBackgroundLocationPermission())
+        private set
+
+    /** Android's own localized label for "Allow all the time". */
+    val backgroundPermissionOptionLabel: String = provider.backgroundPermissionOptionLabel()
+
+    /** True if the first-start automatic foreground location question ran during this start. */
+    var askedForegroundOnStart by mutableStateOf(false)
+        internal set
 
     /** The location is off for every app. */
     var isPhoneOff by mutableStateOf(!provider.isPhoneLocating())
@@ -106,6 +123,34 @@ internal class LocationControl(
         launch()
     }
 
+    /**
+     * Asks Android for background approximate location, always requesting foreground location first
+     * when missing (or opening app settings when Android no longer asks). Never asks in a build that
+     * does not declare ACCESS_BACKGROUND_LOCATION.
+     */
+    fun askBackground() {
+        if (!isBackgroundDeclared) return
+        look()
+        if (answers.isTurnedOff && permission.isGranted) keep(answers.copy(isTurnedOff = false))
+        if (hasBackgroundPermission) return
+        if (!permission.isGranted) {
+            if (access == LocationAccess.BLOCKED) {
+                openAppSettings()
+            } else {
+                wantsBackgroundAfterForeground = true
+                ask()
+            }
+            return
+        }
+        requestBackgroundPermission()
+    }
+
+    private fun requestBackgroundPermission() {
+        if (!isBackgroundDeclared) return
+        backgroundAskedAtMs = SystemClock.elapsedRealtime()
+        launchBackground()
+    }
+
     fun onAnswer() {
         val askedAt = question.askedAtMs.takeIf { it != 0L } ?: return look()
         val before = LocationPermission(isGranted = false, showsRationale = question.showedRationale)
@@ -114,13 +159,31 @@ internal class LocationControl(
         question.askedAtMs = 0L
         permission = after
         keep(answers.answered(before, after, tookMs))
+        hasBackgroundPermission = provider.hasBackgroundLocationPermission()
         Log.i(TAG, "Location $access after $tookMs ms")
+        val continueToBackground = wantsBackgroundAfterForeground
+        wantsBackgroundAfterForeground = false
+        if (continueToBackground && after.isGranted && !hasBackgroundPermission) {
+            requestBackgroundPermission()
+        }
+    }
+
+    fun onBackgroundAnswer() {
+        val askedAt = backgroundAskedAtMs
+        backgroundAskedAtMs = 0L
+        val tookMs = if (askedAt != 0L) SystemClock.elapsedRealtime() - askedAt else Long.MAX_VALUE
+        look()
+        // If Android auto-denied without opening its location settings screen, open app settings directly
+        if (!hasBackgroundPermission && askedAt != 0L && tookMs < LocationAnswers.SEEN_MS) {
+            openAppSettings()
+        }
     }
 
     /** Whatever was changed in Android's settings, or has run out, while Sleet was away. */
     fun look() {
         permission = locationPermission(activity)
         isPhoneOff = !provider.isPhoneLocating()
+        hasBackgroundPermission = provider.hasBackgroundLocationPermission()
         keep(answers)
     }
 
@@ -170,7 +233,11 @@ internal class LocationControl(
 
 /** Asks Android's question by itself once, over the first frame, if nobody has been asked on this phone. */
 @Composable
-internal fun rememberLocationControl(start: LocationAnswers, store: suspend (LocationAnswers) -> Unit): LocationControl {
+internal fun rememberLocationControl(
+    start: LocationAnswers,
+    askOnFirstStart: Boolean = true,
+    store: suspend (LocationAnswers) -> Unit
+): LocationControl {
     val activity = checkNotNull(LocalActivity.current)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
@@ -180,7 +247,13 @@ internal fun rememberLocationControl(start: LocationAnswers, store: suspend (Loc
         LocationControl(activity, start, question) { answers -> scope.launch { writes.withLock { store(answers) } } }
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { control.onAnswer() }
+    val backgroundLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        control.onBackgroundAnswer()
+    }
     control.launch = { launcher.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
+    control.launchBackground = {
+        if (control.isBackgroundDeclared) backgroundLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+    }
 
     DisposableEffect(control, lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -198,11 +271,15 @@ internal fun rememberLocationControl(start: LocationAnswers, store: suspend (Loc
             activity.unregisterReceiver(receiver)
         }
     }
-    LaunchedEffect(control, lifecycle) {
+    LaunchedEffect(control, lifecycle, askOnFirstStart) {
+        if (!askOnFirstStart) return@LaunchedEffect
         lifecycle.withResumed { }
         // The picture behind the question has to be there first
         repeat(2) { withFrameNanos { } }
-        if (control.access == LocationAccess.UNASKED) control.ask()
+        if (control.access == LocationAccess.UNASKED) {
+            control.askedForegroundOnStart = true
+            control.ask()
+        }
     }
     LaunchedEffect(control, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {

@@ -36,8 +36,24 @@ data class LocatedPlace(
     val elapsedRealtimeNanos: Long
 )
 
+/** Whether the APK's merged manifest declares background location access. */
+fun declaresBackgroundLocation(requestedPermissions: Array<String>?): Boolean =
+    requestedPermissions?.contains(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == true
+
 class DeviceLocationProvider(context: Context) {
     private val appContext = context.applicationContext
+
+    /** Notice from the APK's own merged manifest whether this build includes background location. */
+    fun isBackgroundLocationDeclared(): Boolean {
+        cachedBackgroundDeclared?.let { return it }
+        val declared = runCatching {
+            val flags = PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong())
+            val info = appContext.packageManager.getPackageInfo(appContext.packageName, flags)
+            declaresBackgroundLocation(info.requestedPermissions)
+        }.getOrDefault(false)
+        cachedBackgroundDeclared = declared
+        return declared
+    }
 
     fun hasLocationPermission(): Boolean {
         val coarse = ContextCompat.checkSelfPermission(
@@ -50,6 +66,19 @@ class DeviceLocationProvider(context: Context) {
         ) == PackageManager.PERMISSION_GRANTED
         return coarse || fine
     }
+
+    /** True only when the build declares background location and both foreground and background access are granted. */
+    fun hasBackgroundLocationPermission(): Boolean =
+        isBackgroundLocationDeclared() &&
+            hasLocationPermission() &&
+            ContextCompat.checkSelfPermission(
+                appContext,
+                Manifest.permission.ACCESS_BACKGROUND_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+
+    /** Android's own localized name for the "Allow all the time" setting choice. */
+    fun backgroundPermissionOptionLabel(): String =
+        appContext.packageManager.backgroundPermissionOptionLabel.toString()
 
     /** False while the location is off for the whole phone. */
     fun isPhoneLocating(): Boolean =
@@ -77,14 +106,59 @@ class DeviceLocationProvider(context: Context) {
         if (!manager.isLocationEnabled) return null
 
         val resolved = resolveFix(
-            source = AndroidLocationSource(appContext, manager),
+            source = AndroidLocationSource(appContext, manager, allowGpsFallback = true),
             nothingYet = nothingYet,
             allowRecentCache = allowRecentCache,
             lastFixNanos = lastFixNanos,
             timeoutMs = timeoutMs
         ) ?: return null
 
-        val loc = resolved.fix
+        return placeFromFix(resolved.fix, resolved.isFresh)
+    }
+
+    /**
+     * Low-power background lookup for placed "My Location" widgets. Never wakes GPS on its own
+     * unless Android has neither FUSED nor NETWORK enabled, and reuses a < 2 min cached fix when
+     * newer than [lastFixNanos] to avoid extra radio work.
+     */
+    @SuppressLint("MissingPermission")
+    suspend fun fetchBackgroundLocation(
+        nothingYet: Boolean,
+        lastFixNanos: Long = 0L,
+        timeoutMs: Long = RELOCATE_TIMEOUT_MS
+    ): LocatedPlace? {
+        if (!hasBackgroundLocationPermission()) return null
+        val manager = appContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            ?: return null
+        if (!manager.isLocationEnabled) return null
+
+        val resolved = resolveFix(
+            source = AndroidLocationSource(appContext, manager, allowGpsFallback = false),
+            nothingYet = nothingYet,
+            allowRecentCache = true,
+            lastFixNanos = lastFixNanos,
+            timeoutMs = timeoutMs,
+            acceptRecentCacheWhenLocated = true
+        ) ?: return null
+
+        return placeFromFix(resolved.fix, resolved.isFresh)
+    }
+
+    /** Turns a background fix already delivered by LocationManager into a geocoded [LocatedPlace]. */
+    suspend fun placeForBackgroundFix(
+        latitude: Double,
+        longitude: Double,
+        elapsedRealtimeNanos: Long,
+        lastFixNanos: Long = 0L
+    ): LocatedPlace? {
+        if (!hasBackgroundLocationPermission() || !isPhoneLocating()) return null
+        if (!isUsableBackgroundFix(latitude, longitude, elapsedRealtimeNanos, SystemClock.elapsedRealtimeNanos(), lastFixNanos)) {
+            return null
+        }
+        return placeFromFix(LocationFix(latitude, longitude, elapsedRealtimeNanos), isFresh = true)
+    }
+
+    private suspend fun placeFromFix(loc: LocationFix, isFresh: Boolean): LocatedPlace {
         val address = withTimeoutOrNull(GEOCODE_TIMEOUT_MS) { reverseGeocode(loc.latitude, loc.longitude) }
         val city = address?.locality
             ?: address?.subAdminArea
@@ -103,7 +177,7 @@ class DeviceLocationProvider(context: Context) {
                 isCurrentLocation = true,
                 sortOrder = 0
             ),
-            isFresh = resolved.isFresh,
+            isFresh = isFresh,
             elapsedRealtimeNanos = loc.elapsedRealtimeNanos
         )
     }
@@ -147,12 +221,16 @@ class DeviceLocationProvider(context: Context) {
 
     private companion object {
         const val GEOCODE_TIMEOUT_MS = 2_500L
+
+        @Volatile
+        var cachedBackgroundDeclared: Boolean? = null
     }
 }
 
 private class AndroidLocationSource(
     private val appContext: Context,
-    private val manager: LocationManager
+    private val manager: LocationManager,
+    allowGpsFallback: Boolean
 ) : LocationSource {
     override val primaryProviders = listOf(
         LocationManager.FUSED_PROVIDER,
@@ -160,7 +238,12 @@ private class AndroidLocationSource(
     )
 
     // Android 13–17 allows ACCESS_COARSE_LOCATION on GPS_PROVIDER and coarsens the fix in system_server.
-    override val fallbackProviders = listOf(LocationManager.GPS_PROVIDER)
+    // In the background, only touch GPS if Android has no enabled FUSED or NETWORK provider.
+    override val fallbackProviders = fallbackProvidersFor(
+        allowGpsFallback = allowGpsFallback,
+        hasEnabledPrimaryProvider = primaryProviders.any { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) },
+        gpsProviderName = LocationManager.GPS_PROVIDER
+    )
 
     override val cachedProviders = listOf(
         LocationManager.FUSED_PROVIDER,

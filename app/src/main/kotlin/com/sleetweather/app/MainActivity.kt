@@ -1,5 +1,6 @@
 package com.sleetweather.app
 
+import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
@@ -10,14 +11,18 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
+import com.sleetweather.app.widget.BackgroundLocationWatch
+import com.sleetweather.app.widget.WidgetWork
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     /** City a home-screen widget asked to show, until the screen has moved there. */
     private var launchCityId by mutableStateOf<String?>(null)
+    private var launchWidgetId by mutableIntStateOf(AppWidgetManager.INVALID_APPWIDGET_ID)
     private var start by mutableStateOf<StartState?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,10 +35,13 @@ class MainActivity : ComponentActivity() {
         // A restored activity or a relaunch from Recents must not jump back to the widget's city.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
             launchCityId = intent.getStringExtra(EXTRA_LOCATION_ID)
+            launchWidgetId = intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         }
         lifecycleScope.launch {
             RequestHold.restore(applicationContext)
             start = StartState.load(applicationContext, locationPermission(this@MainActivity))
+            BackgroundLocationWatch.sync(applicationContext)
+            WidgetWork.syncSchedule(applicationContext)
         }
         val firstFrame = FirstFrame(window.decorView)
         setContent {
@@ -41,7 +49,11 @@ class MainActivity : ComponentActivity() {
                 Phase1ShowcaseScreen(
                     start = it,
                     launchCityId = launchCityId,
-                    onLaunchCityShown = { launchCityId = null },
+                    launchWidgetId = launchWidgetId,
+                    onLaunchCityShown = {
+                        launchCityId = null
+                        launchWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+                    },
                     onReady = { firstFrame.isReady = true }
                 )
             }
@@ -50,11 +62,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.getStringExtra(EXTRA_LOCATION_ID)?.let { launchCityId = it }
+        intent.getStringExtra(EXTRA_LOCATION_ID)?.let {
+            launchCityId = it
+            launchWidgetId = intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        }
     }
 
     companion object {
         const val EXTRA_LOCATION_ID = "com.sleetweather.app.extra.LOCATION_ID"
+        const val EXTRA_WIDGET_ID = "com.sleetweather.app.extra.WIDGET_ID"
     }
 }
 

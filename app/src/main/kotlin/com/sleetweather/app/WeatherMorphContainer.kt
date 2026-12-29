@@ -721,7 +721,7 @@ internal fun WeatherMorphHost(
         isWarmingUp = false
     }
     val mountLocations by remember(transitionState) {
-        derivedStateOf { warmParts > 0 || transitionState.showLocationsLayer }
+        derivedStateOf { warmParts > 0 || transitionState.isListUncovered }
     }
     // Opened before its time, it is all there at once
     val listParts = remember(transitionState) {

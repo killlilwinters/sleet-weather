@@ -14,6 +14,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
@@ -150,8 +151,23 @@ class WeatherRepository(
         Log.w(TAG, "Refresh failed for ${location.name}: ${err.message}", err)
     }
 
+    /** Emits whenever "My Location" or its stored forecast changes in SQLite (including from widgets). */
+    val currentPlaceVersion: StateFlow<Long> get() = cache.currentPlaceVersion
+
+    /** Reads the stored "My Location" and its forecast (with astronomy of now) together. */
+    suspend fun readCurrentPlace(): StoredCurrentPlace? = cache.readCurrentPlace()?.let { stored ->
+        val snap = stored.snapshot
+            ?.takeIf { it.isForPlace(stored.location) }
+            ?.let(::withSkyOfNow)?.withWavesOf(stored.location)
+        stored.copy(snapshot = snap)
+    }
+
     /** Stores [snapshot] as the weather of its city together with its updated place and newest waves. */
-    suspend fun keep(snapshot: WeatherSnapshot): WeatherSnapshot = cache.saveSnapshot(snapshot)
+    suspend fun keep(
+        snapshot: WeatherSnapshot,
+        fixNanos: Long = 0L,
+        isMove: Boolean = false
+    ): WeatherSnapshot = cache.saveSnapshot(snapshot, fixNanos = fixNanos, isMove = isMove)
 
     /** Asks Android where the phone is now without touching the stored list or cached weather yet. */
     suspend fun locateCurrentPlace(
@@ -166,6 +182,30 @@ class WeatherRepository(
         timeoutMs = timeoutMs
     )
 
+    /** Low-power background position lookup for placed "My Location" widgets. */
+    suspend fun locateBackgroundPlace(
+        nothingYet: Boolean,
+        lastFixNanos: Long = 0L,
+        timeoutMs: Long = RELOCATE_TIMEOUT_MS
+    ): LocatedPlace? = locationProvider.fetchBackgroundLocation(
+        nothingYet = nothingYet,
+        lastFixNanos = lastFixNanos,
+        timeoutMs = timeoutMs
+    )
+
+    /** Turns a background fix already delivered by LocationManager into a geocoded place. */
+    suspend fun placeForBackgroundFix(
+        latitude: Double,
+        longitude: Double,
+        elapsedRealtimeNanos: Long,
+        lastFixNanos: Long = 0L
+    ): LocatedPlace? = locationProvider.placeForBackgroundFix(
+        latitude = latitude,
+        longitude = longitude,
+        elapsedRealtimeNanos = elapsedRealtimeNanos,
+        lastFixNanos = lastFixNanos
+    )
+
     fun hasGeocoder(): Boolean = locationProvider.hasGeocoder()
 
     /** Re-geocodes [place]'s known coordinates without requesting a fresh position. */
@@ -173,10 +213,20 @@ class WeatherRepository(
         locationProvider.reverseGeocodePlace(place)
 
     /** Stores a moved place whose weather failed to load, dropping the old city's cached forecast. */
-    suspend fun saveUnfetchedMove(place: SavedLocation) = cache.saveUnfetchedMove(place)
+    suspend fun saveUnfetchedMove(place: SavedLocation, fixNanos: Long = 0L) =
+        cache.saveUnfetchedMove(place, fixNanos = fixNanos)
 
     /** Stores a newly resolved name for the same place without dropping its cached forecast. */
-    suspend fun renamePlace(place: SavedLocation) = cache.renamePlace(place)
+    suspend fun renamePlace(place: SavedLocation, fixNanos: Long = 0L) =
+        cache.renamePlace(place, fixNanos = fixNanos)
+
+    /** Copies a live forecast into a newly pinned widget city so it renders at once without a fetch. */
+    suspend fun seedWidgetPlaceSnapshot(fromLocationId: String, targetPlace: SavedLocation) =
+        cache.seedWidgetPlaceSnapshot(fromLocationId, targetPlace)
+
+    /** Removes cached forecasts of pinned widget places that no widget uses anymore. */
+    suspend fun pruneWidgetSnapshots(activeWidgetPlaceIds: Set<String>) =
+        cache.pruneWidgetSnapshots(activeWidgetPlaceIds)
 
     /**
      * Airports straight from the bundled list, then the same merged with Open-Meteo's cities. Where

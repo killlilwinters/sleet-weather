@@ -457,6 +457,8 @@
     <string name="settings_location_blocked">Геолокацію для Sleet вимкнено в налаштуваннях Android. Щоб увімкнути її, відкрийте Налаштування &gt; Додатки &gt; Sleet &gt; Дозволи &gt; Геодані.</string>
     <string name="settings_location_phone_off">Геолокацію вимкнено на всьому телефоні. Щоб увімкнути її, відкрийте Налаштування &gt; Місцезнаходження.</string>
     <string name="settings_location_open">Відкрити налаштування</string>
+    <string name="settings_location_widget_background_note">Віджет «Моє місце» оновлює місто, коли ви відкриваєте Sleet. Дозвольте геолокацію у фоні, щоб він слідував за вами.</string>
+    <string name="settings_location_widget_background_action">Дозволити у фоні</string>
     <string name="settings_easier_text_title">Читабельніший текст</string>
     <string name="settings_easier_text_summary">Звичайний шрифт для дрібного тексту. Заголовки лишаються піксельними.</string>
     <string name="settings_landmarks_title">Визначні місця</string>
@@ -1055,6 +1057,16 @@
     <string name="widget_choose_another">Торкніться, щоб обрати інше</string>
     <string name="widget_location_off">Геолокацію вимкнено</string>
     <string name="widget_location_off_detail">Дозвольте геолокацію в застосунку або оберіть місто</string>
+    <string name="widget_city_my_location_follows">Моє місце (слідує за вами)</string>
+    <string name="widget_city_fixed_note">Залишається на цьому місті</string>
+    <string name="widget_location_on_open_note">Оновлює місто, коли ви відкриваєте Sleet.</string>
+    <string name="widget_bg_location_active_note">Слідує за вами у фоні.</string>
+    <string name="widget_bg_location_title">Слідувати за місцем</string>
+    <string name="widget_bg_location_body">Sleet читає вашу приблизну геолокацію у фоні, навіть коли застосунок закрито або не використовується, щоб віджет «Моє місце» показував місто, де ви зараз.</string>
+    <string name="widget_bg_location_option_hint">У налаштуваннях геолокації Android виберіть «%1$s».</string>
+    <string name="widget_bg_location_continue">Продовжити</string>
+    <string name="widget_bg_location_decline">Не зараз</string>
+    <string name="widget_bg_location_decline_note">Без цього віджет «Моє місце» оновлюватиме місто щоразу, коли ви відкриваєте Sleet.</string>
     <string name="widget_no_data_detail">Ще немає даних. Завантажаться в мережі.</string>
     <string name="widget_no_hourly">Немає погодинних даних</string>
     <string name="widget_high_low">Макс:%1$s Мін:%2$s</string>

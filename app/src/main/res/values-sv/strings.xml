@@ -467,6 +467,8 @@
     <string name="settings_location_blocked">Plats är avstängd för Sleet i Androids inställningar. Slå på den under Inställningar &gt; Appar &gt; Sleet &gt; Behörigheter &gt; Plats.</string>
     <string name="settings_location_phone_off">Plats är avstängd för hela telefonen. Slå på den under Inställningar &gt; Plats.</string>
     <string name="settings_location_open">Öppna inställningar</string>
+    <string name="settings_location_widget_background_note">Widgeten Min plats uppdaterar platsen när du öppnar Sleet. Tillåt plats i bakgrunden så följer den dig.</string>
+    <string name="settings_location_widget_background_action">Tillåt i bakgrunden</string>
     <string name="settings_easier_text_title">Lättläst text</string>
     <string name="settings_easier_text_summary">Använder ett vanligt typsnitt för liten text. Rubrikerna behåller pixlarna.</string>
     <string name="settings_landmarks_title">Landmärken</string>
@@ -1057,6 +1059,16 @@
     <string name="widget_choose_another">Tryck för att välja en annan</string>
     <string name="widget_location_off">Plats avstängd</string>
     <string name="widget_location_off_detail">Tillåt platsåtkomst i appen eller välj en stad</string>
+    <string name="widget_city_my_location_follows">Min plats (följer dig)</string>
+    <string name="widget_city_fixed_note">Stannar på den här staden</string>
+    <string name="widget_location_on_open_note">Uppdaterar platsen när du öppnar Sleet.</string>
+    <string name="widget_bg_location_active_note">Följer dig i bakgrunden.</string>
+    <string name="widget_bg_location_title">Följ min plats</string>
+    <string name="widget_bg_location_body">Sleet läser din ungefärliga plats i bakgrunden, även när appen är stängd eller inte används, så att widgeten Min plats visar var du är.</string>
+    <string name="widget_bg_location_option_hint">På Androids platsskärm väljer du ”%1$s”.</string>
+    <string name="widget_bg_location_continue">Fortsätt</string>
+    <string name="widget_bg_location_decline">Inte nu</string>
+    <string name="widget_bg_location_decline_note">Utan detta uppdaterar widgeten Min plats ändå platsen varje gång du öppnar Sleet.</string>
     <string name="widget_no_data_detail">Inga data ännu. Laddas när du är online.</string>
     <string name="widget_no_hourly">Inga timdata</string>
     <string name="widget_high_low">H:%1$s L:%2$s</string>

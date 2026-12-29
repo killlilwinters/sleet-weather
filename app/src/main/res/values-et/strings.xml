@@ -467,6 +467,8 @@
     <string name="settings_location_blocked">Asukoht on Sleeti jaoks Androidi seadetes välja lülitatud. Selle saab sisse lülitada siin: Seaded &gt; Rakendused &gt; Sleet &gt; Load &gt; Asukoht.</string>
     <string name="settings_location_phone_off">Asukoht on kogu telefonis välja lülitatud. Selle saab sisse lülitada siin: Seaded &gt; Asukoht.</string>
     <string name="settings_location_open">Ava seaded</string>
+    <string name="settings_location_widget_background_note">Vidin „Minu asukoht“ uuendab kohta, kui avad Sleeti. Luba taustal asukoht, et see sinuga kaasas käiks.</string>
+    <string name="settings_location_widget_background_action">Luba asukoht taustal</string>
     <string name="settings_easier_text_title">Kergemini loetav tekst</string>
     <string name="settings_easier_text_summary">Väike tekst kuvatakse tavalises kirjas. Pealkirjad jäävad piksliliseks.</string>
     <string name="settings_landmarks_title">Linna vaatamisväärsused</string>
@@ -1057,6 +1059,16 @@
     <string name="widget_choose_another">Puuduta ja vali teine</string>
     <string name="widget_location_off">Asukoht on väljas</string>
     <string name="widget_location_off_detail">Luba rakenduses asukoht või vali linn</string>
+    <string name="widget_city_my_location_follows">Minu asukoht (jälgib sind)</string>
+    <string name="widget_city_fixed_note">Jääb sellele linnale</string>
+    <string name="widget_location_on_open_note">Uuendab asukohta, kui avad Sleeti.</string>
+    <string name="widget_bg_location_active_note">Jälgib sind taustal.</string>
+    <string name="widget_bg_location_title">Jälgi asukohta</string>
+    <string name="widget_bg_location_body">Sleet loeb sinu ligikaudset asukohta taustal ka siis, kui rakendus on suletud või pole kasutuses, et vidin „Minu asukoht“ näitaks kohta, kus oled.</string>
+    <string name="widget_bg_location_option_hint">Vali Androidi asukohakuval „%1$s“.</string>
+    <string name="widget_bg_location_continue">Jätka</string>
+    <string name="widget_bg_location_decline">Mitte praegu</string>
+    <string name="widget_bg_location_decline_note">Ilma selleta uuendab vidin „Minu asukoht“ sinu kohta alati, kui avad Sleeti.</string>
     <string name="widget_no_data_detail">Andmeid veel pole. Need laaditakse võrgus olles.</string>
     <string name="widget_no_hourly">Tunniandmeid pole</string>
     <string name="widget_high_low">Max %1$s Min %2$s</string>

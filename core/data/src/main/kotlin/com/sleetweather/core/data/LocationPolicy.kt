@@ -58,6 +58,30 @@ internal data class LocationFix(
         get() = latitude in -90.0..90.0 && longitude in -180.0..180.0
 }
 
+/** Whether a received background fix has valid coordinates, is not stale, and is newer than [newerThanNanos]. */
+fun isUsableBackgroundFix(
+    latitude: Double,
+    longitude: Double,
+    elapsedRealtimeNanos: Long,
+    nowNanos: Long,
+    newerThanNanos: Long = 0L
+): Boolean = isUsableFix(
+    LocationFix(latitude, longitude, elapsedRealtimeNanos),
+    nowNanos = nowNanos,
+    maxAgeMs = MAX_CACHED_AGE_MS,
+    newerThanNanos = newerThanNanos
+)
+
+/**
+ * Fallback providers for a background location check: no GPS unless Android has no enabled
+ * low-power provider (FUSED or NETWORK). Foreground checks keep GPS as a fallback.
+ */
+fun fallbackProvidersFor(
+    allowGpsFallback: Boolean,
+    hasEnabledPrimaryProvider: Boolean,
+    gpsProviderName: String
+): List<String> = if (allowGpsFallback || !hasEnabledPrimaryProvider) listOf(gpsProviderName) else emptyList()
+
 /** A fix ready for reverse geocoding, with whether it counts as fresh for the 2-minute pause. */
 internal data class ResolvedFix(
     val fix: LocationFix,
@@ -198,9 +222,10 @@ internal suspend fun resolveFix(
     allowRecentCache: Boolean = true,
     lastFixNanos: Long = 0L,
     timeoutMs: Long = if (nothingYet) LONG_LOCATE_TIMEOUT_MS else RELOCATE_TIMEOUT_MS,
-    fallbackDelayMs: Long = GPS_FALLBACK_DELAY_MS
+    fallbackDelayMs: Long = GPS_FALLBACK_DELAY_MS,
+    acceptRecentCacheWhenLocated: Boolean = false
 ): ResolvedFix? {
-    if (nothingYet && allowRecentCache) {
+    if ((nothingYet || acceptRecentCacheWhenLocated) && allowRecentCache) {
         newestCachedFix(source, LOCATE_PAUSE_MS, lastFixNanos)?.let {
             return ResolvedFix(it, isFresh = true)
         }
@@ -305,6 +330,19 @@ class LocationSchedule {
         nextRetryAtMs = NONE
         if (isFresh) lastFreshAtMs = nowMs
     }
+
+    /** Records a fresh fix found by the background widget worker so the open app knows too. */
+    fun recordExternalFix(fixElapsedNanos: Long, nowMs: Long) {
+        if (fixElapsedNanos > lastFixNanos) {
+            lastFixNanos = fixElapsedNanos
+            failedAttempts = 0
+            nextRetryAtMs = NONE
+            lastFreshAtMs = nowMs
+        }
+    }
+
+    /** True while a fresh fix is still within the 2-minute pause window. */
+    fun isFresh(nowMs: Long): Boolean = isFreshAt(nowMs)
 
     fun recordFailure(nowMs: Long) {
         lastFreshAtMs = NONE
