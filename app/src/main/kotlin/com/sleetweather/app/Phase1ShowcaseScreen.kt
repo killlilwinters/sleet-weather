@@ -684,9 +684,7 @@ internal fun Phase1ShowcaseScreen(
         scope.launch { if (here != null && !hasPlace) repository.leaveHere(here, next) else repository.saveLocationList(next) }
     }
     LaunchedEffect(locationControl) {
-        snapshotFlow {
-            Triple(locationControl.access, locationControl.isPhoneOff, locationControl.hasBackgroundPermission)
-        }.drop(1).collect { (access, isPhoneOff, _) ->
+        snapshotFlow { locationControl.access to locationControl.isPhoneOff }.drop(1).collect { (access, isPhoneOff) ->
             followLocation(access.hasPlace)
             handleLocationToggle(
                 isUsable = access == LocationAccess.ON && !isPhoneOff,
@@ -699,7 +697,14 @@ internal fun Phase1ShowcaseScreen(
                     }
                 }
             )
-            scope.launch(Dispatchers.IO) {
+        }
+    }
+    // Apart from the above: "Allow all the time" alone is no reason to look for the phone again
+    LaunchedEffect(locationControl) {
+        snapshotFlow {
+            Triple(locationControl.access, locationControl.isPhoneOff, locationControl.hasBackgroundPermission)
+        }.drop(1).collect { (access, isPhoneOff, _) ->
+            withContext(Dispatchers.IO) {
                 BackgroundLocationWatch.sync(context)
                 WidgetWork.syncSchedule(context)
                 if (!access.hasPlace || isPhoneOff) Widgets.updateAll(context)

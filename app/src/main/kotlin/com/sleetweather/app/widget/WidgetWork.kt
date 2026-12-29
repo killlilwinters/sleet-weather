@@ -228,9 +228,12 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
         val cache = WeatherCacheDatabase.get(context)
         val repository = WeatherRepository(context)
         val allSaved = cache.getSavedLocations()
+        // A run that a move set off may be offline, and is about where the phone is: other cities wait their turn
+        val isMoveRun = MoveName in tags
         val forecastCities = forecastIds.asList()
             .mapNotNull { id -> store.resolveLocation(id, allSaved) }
             .distinctBy { it.id }
+            .filter { !isMoveRun || it.isCurrentLocation }
         val isForegroundLocationUsable = provider.hasLocationPermission() && isLocationOnInSleet
         val isAsked = inputData.getBoolean(IsAsked, false) && runAttemptCount == 0
         val hasMoveHint = inputData.keyValueMap.containsKey(MoveLat) &&
@@ -297,7 +300,7 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
 
         repository.pruneWidgetSnapshots(store.activePinnedIds(allIds))
 
-        if (outcome.needsConnectedFollowUp && MoveName in tags) {
+        if (outcome.needsConnectedFollowUp && isMoveRun) {
             WidgetWork.refreshNow(context)
             return Result.success()
         }

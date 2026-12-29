@@ -311,7 +311,8 @@ class WeatherCacheDatabase(context: Context) :
                     isMove = isMove
                 )
             ) {
-                return@inTransaction existing ?: snapshot
+                // Never the stored weather of another place in answer to a request for this one
+                return@inTransaction existing?.takeIf { it.isForPlace(snapshot.location) } ?: snapshot
             }
             val saved = snapshot.withNewestWaves(existing?.waves)
             writeSnapshot(saved)

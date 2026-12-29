@@ -225,7 +225,11 @@ internal fun WidgetSetupScreen(
                 onDeclineBackground = ::onDeclineBackground,
                 onOpenBackgroundDisclosure = { showDisclosureSheet = true },
                 onClose = onClose,
-                onDone = onDone,
+                onDone = {
+                    // Whoever keeps the widget with the explanation before them has seen it: not again by itself
+                    if (inlineDisclosureVisible) onMarkBackgroundPrompted()
+                    onDone()
+                },
                 modifier = Modifier.weight(1f)
             )
         }

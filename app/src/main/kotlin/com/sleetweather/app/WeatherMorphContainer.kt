@@ -345,6 +345,8 @@ internal class WeatherTransitionState(
 
     /** Before its page is made, which looks different for a sheet. [openSheet] then brings it up. */
     fun readySheet(cityId: String) {
+        // Under a sheet lies the list, also where a city's own page was open, as after a tap on a widget
+        isShowingLocations = true
         land()
         isSheet = true
         activeCityId = cityId
