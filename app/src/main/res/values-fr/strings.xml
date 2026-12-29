@@ -520,6 +520,7 @@
     <string name="licenses_data_geonames">Centres-villes des monuments, adaptés · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Aéroports de la recherche de villes · domaine public</string>
     <string name="licenses_data_suncalc">Heures du Soleil et de la Lune · Apache License 2.0</string>
+    <string name="licenses_data_stars">Étoiles du ciel nocturne · BSD 3-Clause License</string>
     <string name="licenses_font_extended">Complétée pour Sleet avec des caractères de GNU Unifont</string>
     <string name="licenses_source">Source de cette liste</string>
     <string name="licenses_open_link">Ouvrir dans le navigateur</string>

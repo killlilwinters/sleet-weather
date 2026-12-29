@@ -17,6 +17,9 @@ internal enum class License(val title: String, @param:RawRes val text: Int? = nu
     APACHE("Apache License 2.0", R.raw.license_apache_2),
     MPL("Mozilla Public License 2.0", R.raw.license_mpl_2),
     BSD("BSD 3-Clause License", R.raw.license_bsd_protobuf),
+
+    /** The same words with another owner, whose line belongs to them. */
+    BSD_STARS("BSD 3-Clause License (d3-celestial)", R.raw.license_bsd_d3_celestial),
     OFL("SIL Open Font License 1.1", R.raw.license_ofl_1_1),
     CC_BY("Creative Commons BY 4.0", url = "https://creativecommons.org/licenses/by/4.0/"),
     ODBL("Open Database License 1.0", url = "https://opendatacommons.org/licenses/odbl/1-0/")
@@ -37,7 +40,9 @@ internal val DataSources = listOf(
     DataSource("OpenStreetMap", R.string.licenses_data_osm, "https://www.openstreetmap.org/copyright"),
     DataSource("GeoNames", R.string.licenses_data_geonames, "https://www.geonames.org/"),
     DataSource("OurAirports", R.string.licenses_data_ourairports, "https://ourairports.com/data/"),
-    DataSource("SunCalc", R.string.licenses_data_suncalc, "https://github.com/shred/commons-suncalc")
+    DataSource("SunCalc", R.string.licenses_data_suncalc, "https://github.com/shred/commons-suncalc"),
+    // Packed into the app by tools/build_stars.py
+    DataSource("d3-celestial", R.string.licenses_data_stars, "https://github.com/ofrohn/d3-celestial")
 )
 
 /** A font in the app, by its resource file. */

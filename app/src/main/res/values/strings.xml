@@ -534,6 +534,7 @@
     <string name="licenses_data_geonames">City centers for City Landmarks, adapted · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Airports in city search · public domain</string>
     <string name="licenses_data_suncalc">Sun and Moon times · Apache License 2.0</string>
+    <string name="licenses_data_stars">Stars of the night sky · BSD 3-Clause License</string>
     <string name="licenses_font_extended">Extended for Sleet with letters from GNU Unifont</string>
     <string name="licenses_source">Source of this list</string>
     <string name="licenses_open_link">Open in browser</string>

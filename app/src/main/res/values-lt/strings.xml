@@ -521,6 +521,7 @@
     <string name="licenses_data_geonames">Įžymybių miestų centrai, pritaikyti · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Oro uostai miestų paieškoje · viešoji nuosavybė</string>
     <string name="licenses_data_suncalc">Saulės ir Mėnulio laikai · Apache License 2.0</string>
+    <string name="licenses_data_stars">Nakties dangaus žvaigždės · BSD 3-Clause License</string>
     <string name="licenses_font_extended">Papildytas „Sleet“ reikmėms GNU Unifont ženklais</string>
     <string name="licenses_source">Šio sąrašo šaltinis</string>
     <string name="licenses_open_link">Atverti naršyklėje</string>

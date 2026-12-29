@@ -63,6 +63,16 @@ class NoticesTest {
         assertEquals(license, File(root, "core/designsystem/src/main/OFL.txt").readText())
     }
 
+    /** The BSD license asks that the copyright line goes along with the stars, which are data and no library. */
+    @Test
+    fun theStarsAreCredited() {
+        assertTrue(File(root, "core/shaders/src/main/resources/sleet/stars.bin").isFile)
+        assertTrue(DataSources.any { it.name == "d3-celestial" })
+        val license = File(raw, "license_bsd_d3_celestial.txt").readText()
+        assertTrue("Copyright (c) 2015, Olaf Frohn" in license)
+        assertEquals("BSD 3-Clause License (d3-celestial)", License.BSD_STARS.title)
+    }
+
     @Test
     fun sleetsOwnLicenseIsTheRepositorys() =
         assertEquals(File(root, "LICENSE").readText(), File(raw, "license_mit.txt").readText())

@@ -518,6 +518,7 @@
     <string name="licenses_data_geonames">城市地标所用的市中心坐标（经改编） · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">城市搜索中的机场 · 公有领域</string>
     <string name="licenses_data_suncalc">日月时刻 · Apache License 2.0</string>
+    <string name="licenses_data_stars">夜空中的星星 · BSD 3-Clause License</string>
     <string name="licenses_font_extended">为 Sleet 增补了 GNU Unifont 的字符</string>
     <string name="licenses_source">此列表的来源</string>
     <string name="licenses_open_link">在浏览器中打开</string>

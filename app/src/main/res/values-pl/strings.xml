@@ -521,6 +521,7 @@
     <string name="licenses_data_geonames">Centra miast dla Symboli miast, zaadaptowane · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Lotniska w wyszukiwaniu miast · domena publiczna</string>
     <string name="licenses_data_suncalc">Pory Słońca i Księżyca · Apache License 2.0</string>
+    <string name="licenses_data_stars">Gwiazdy nocnego nieba · BSD 3-Clause License</string>
     <string name="licenses_font_extended">Rozszerzona dla Sleet o znaki z GNU Unifont</string>
     <string name="licenses_source">Źródło tej listy</string>
     <string name="licenses_open_link">Otwórz w przeglądarce</string>

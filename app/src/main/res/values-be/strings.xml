@@ -521,6 +521,7 @@
     <string name="licenses_data_geonames">Цэнтры гарадоў для славутасцей, адаптаваныя · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Аэрапорты ў пошуку гарадоў · грамадскі набытак</string>
     <string name="licenses_data_suncalc">Час Сонца і Месяца · Apache License 2.0</string>
+    <string name="licenses_data_stars">Зоркі начнога неба · BSD 3-Clause License</string>
     <string name="licenses_font_extended">Дапоўнены для Sleet літарамі з GNU Unifont</string>
     <string name="licenses_source">Крыніца гэтага спіса</string>
     <string name="licenses_open_link">Адкрыць у браўзеры</string>

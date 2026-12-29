@@ -519,6 +519,7 @@
     <string name="licenses_data_geonames">Vaatamisväärsuste linnakeskused, kohandatud · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Lennujaamad linnaotsingus · avalik omand</string>
     <string name="licenses_data_suncalc">Päikese ja Kuu ajad · Apache License 2.0</string>
+    <string name="licenses_data_stars">Öise taeva tähed · BSD 3-Clause License</string>
     <string name="licenses_font_extended">Sleeti jaoks täiendatud GNU Unifonti märkidega</string>
     <string name="licenses_source">Selle loendi allikas</string>
     <string name="licenses_open_link">Ava brauseris</string>

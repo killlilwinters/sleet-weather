@@ -518,6 +518,7 @@
     <string name="licenses_data_geonames">도시 명소의 도시 중심 좌표(수정함) · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">도시 검색의 공항 · 퍼블릭 도메인</string>
     <string name="licenses_data_suncalc">해와 달 시각 · Apache License 2.0</string>
+    <string name="licenses_data_stars">밤하늘의 별 · BSD 3-Clause License</string>
     <string name="licenses_font_extended">Sleet용으로 GNU Unifont 글자를 추가</string>
     <string name="licenses_source">이 목록의 출처</string>
     <string name="licenses_open_link">브라우저에서 열기</string>

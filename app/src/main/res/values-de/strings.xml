@@ -519,6 +519,7 @@
     <string name="licenses_data_geonames">Stadtzentren für die Wahrzeichen, angepasst · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Flughäfen in der Städtesuche · gemeinfrei</string>
     <string name="licenses_data_suncalc">Sonnen- und Mondzeiten · Apache License 2.0</string>
+    <string name="licenses_data_stars">Sterne des Nachthimmels · BSD 3-Clause License</string>
     <string name="licenses_font_extended">Für Sleet um Zeichen aus GNU Unifont erweitert</string>
     <string name="licenses_source">Quelle dieser Liste</string>
     <string name="licenses_open_link">Im Browser öffnen</string>

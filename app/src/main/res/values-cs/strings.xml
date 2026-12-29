@@ -521,6 +521,7 @@
     <string name="licenses_data_geonames">Středy měst pro Dominanty měst, upravené · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_ourairports">Letiště při hledání měst · volné dílo</string>
     <string name="licenses_data_suncalc">Časy Slunce a Měsíce · Apache License 2.0</string>
+    <string name="licenses_data_stars">Hvězdy noční oblohy · BSD 3-Clause License</string>
     <string name="licenses_font_extended">Rozšířeno pro Sleet o znaky z GNU Unifont</string>
     <string name="licenses_source">Zdroj tohoto seznamu</string>
     <string name="licenses_open_link">Otevřít v prohlížeči</string>
