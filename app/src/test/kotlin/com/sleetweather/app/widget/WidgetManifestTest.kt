@@ -2,6 +2,7 @@ package com.sleetweather.app.widget
 
 import com.sleetweather.app.TestAppStrings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
@@ -65,5 +66,25 @@ class WidgetManifestTest {
         val values = xml(File(TestAppStrings.resDir(), "values/integers.xml")).all("integer")
         assertEquals(SeaWindow.FRAME_MS.toString(), values.single { it.getAttribute("name") == "widget_film_frame_ms" }.textContent)
         assertEquals(SeaWindow.LOOP_S, SeaWindow.FRAMES * SeaWindow.FRAME_MS / 1000f)
+    }
+
+    @Test
+    fun mainManifestStaysCoarseOnlyAndBackgroundOverlayAddsOnlyBackgroundLocation() {
+        val mainPermissions = manifest.all("uses-permission").map { it.of("name") }
+        assertTrue("android.permission.ACCESS_COARSE_LOCATION" in mainPermissions)
+        assertFalse("never fine location", "android.permission.ACCESS_FINE_LOCATION" in mainPermissions)
+        assertFalse("main manifest omits bg permission so -PbackgroundLocation=false strips it", "android.permission.ACCESS_BACKGROUND_LOCATION" in mainPermissions)
+        assertFalse("no foreground service", mainPermissions.any { "FOREGROUND_SERVICE" in it })
+
+        val overlayFile = File(TestAppStrings.resDir(), "../../backgroundLocation/AndroidManifest.xml")
+        val overlay = xml(overlayFile)
+        val overlayPermissions = overlay.all("uses-permission").map { it.of("name") }
+        assertTrue("android.permission.ACCESS_BACKGROUND_LOCATION" in overlayPermissions)
+        assertFalse("never fine location", "android.permission.ACCESS_FINE_LOCATION" in overlayPermissions)
+        assertFalse("no foreground service", overlayPermissions.any { "FOREGROUND_SERVICE" in it })
+
+        val overlayReceivers = overlay.all("receiver").associateBy { it.of("name") }
+        assertEquals("false", overlayReceivers.getValue(".widget.LocationMoveReceiver").of("exported"))
+        assertEquals("false", overlayReceivers.getValue(".widget.BackgroundLocationRestartReceiver").of("exported"))
     }
 }

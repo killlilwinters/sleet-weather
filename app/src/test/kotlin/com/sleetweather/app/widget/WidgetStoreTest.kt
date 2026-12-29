@@ -1,9 +1,13 @@
 package com.sleetweather.app.widget
 
 import android.content.SharedPreferences
+import com.sleetweather.core.model.DefaultLocations
+import com.sleetweather.core.model.SavedLocation
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Widgets on people's home screens keep their city and their looks through every update. */
@@ -106,6 +110,42 @@ class WidgetStoreTest {
         details.pick(TileMetric.WAVES)
         details.pick(TileMetric.UV)
         assertEquals("in the order they were picked", listOf(TileMetric.WIND, TileMetric.WAVES), details.settings.items(WidgetKind.DETAILS))
+    }
+
+    @Test
+    fun pinnedWidgetPlacePersistsMovesAndCleansUpWithoutTouchingSavedCities() {
+        val prefs = MemoryPreferences(emptyMap())
+        val store = WidgetStore(prefs)
+        val pinned = SavedLocation(
+            id = "${DefaultLocations.WIDGET_PLACE_ID_PREFIX}1a2b3c",
+            name = "Denver",
+            admin1 = "Colorado",
+            country = "United States",
+            latitude = 39.7392,
+            longitude = -104.9903,
+            timezoneId = "America/Denver",
+            isCurrentLocation = false
+        )
+        store.setLocationId(11, pinned.id)
+        store.setPinnedPlace(11, pinned)
+        store.setLocationId(12, DefaultLocations.MY_LOCATION_ID)
+
+        // Resolved even when saved list has neither Denver nor My Location
+        assertEquals(pinned, store.resolveLocation(11, emptyList()))
+        assertEquals(setOf(pinned.id), store.activePinnedIds(intArrayOf(11, 12)))
+        assertTrue(store.hasMyLocationWidget(intArrayOf(11, 12)))
+        assertFalse(store.hasMyLocationWidget(intArrayOf(11)))
+
+        // Restoring widget ids carries the pinned place along
+        store.move(intArrayOf(11, 12), intArrayOf(21, 22))
+        assertNull(store.pinnedPlace(11))
+        assertEquals(pinned, store.pinnedPlace(21))
+        assertEquals(pinned, store.resolveLocation(21, emptyList()))
+
+        // Removing the pinned widget clears its stored place and leaves no active pinned ids
+        store.remove(intArrayOf(21))
+        assertNull(store.pinnedPlace(21))
+        assertEquals(emptySet<String>(), store.activePinnedIds(intArrayOf(22)))
     }
 
     private class MemoryPreferences(stored: Map<String, Any>) : SharedPreferences {

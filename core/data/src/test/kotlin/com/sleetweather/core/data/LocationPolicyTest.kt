@@ -419,4 +419,150 @@ class LocationPolicyTest {
         val hereLondon = hereLA.copy(name = "London", latitude = 51.5072, longitude = -0.1276)
         assertNull(reusableSavedForecast(hereLondon, listOf(hereLondon, savedLA), { validSnap }, nowMs))
     }
+
+    @Test
+    fun declaresBackgroundLocationDetectsBothBuilds() {
+        assertTrue(
+            declaresBackgroundLocation(
+                arrayOf(
+                    "android.permission.ACCESS_COARSE_LOCATION",
+                    "android.permission.ACCESS_BACKGROUND_LOCATION"
+                )
+            )
+        )
+        assertFalse(declaresBackgroundLocation(arrayOf("android.permission.ACCESS_COARSE_LOCATION")))
+        assertFalse(declaresBackgroundLocation(null))
+    }
+
+    @Test
+    fun backgroundDoesNotUseGpsWhenLowPowerProviderExists() {
+        assertEquals(
+            emptyList<String>(),
+            fallbackProvidersFor(allowGpsFallback = false, hasEnabledPrimaryProvider = true, gpsProviderName = "gps")
+        )
+        assertEquals(
+            listOf("gps"),
+            fallbackProvidersFor(allowGpsFallback = false, hasEnabledPrimaryProvider = false, gpsProviderName = "gps")
+        )
+        assertEquals(
+            listOf("gps"),
+            fallbackProvidersFor(allowGpsFallback = true, hasEnabledPrimaryProvider = true, gpsProviderName = "gps")
+        )
+    }
+
+    @Test
+    fun backgroundResolveFixReusesFreshCacheWithoutWakingLiveProviders() = runBlocking {
+        val nowNs = 1_000L * MINUTE_NS
+        val recentFix = LocationFix(48.8566, 2.3522, nowNs - 30_000L * 1_000_000L)
+        val liveCalls = mutableListOf<String>()
+        val source = object : LocationSource {
+            override val primaryProviders = listOf("fused", "network")
+            override val fallbackProviders = emptyList<String>()
+            override val cachedProviders = listOf("fused", "network")
+            override suspend fun requestCurrent(provider: String, timeoutMs: Long): LocationFix? {
+                liveCalls += provider
+                return LocationFix(35.6762, 139.6503, nowNs)
+            }
+            override fun lastKnown(provider: String) = if (provider == "fused") recentFix else null
+            override fun elapsedRealtimeNanos() = nowNs
+        }
+
+        // Background accepts a < 2 min cached fix newer than lastFixNanos without calling live providers
+        val reused = resolveFix(
+            source = source,
+            nothingYet = false,
+            allowRecentCache = true,
+            lastFixNanos = recentFix.elapsedRealtimeNanos - 1L,
+            acceptRecentCacheWhenLocated = true
+        )
+        assertEquals(recentFix, reused?.fix)
+        assertTrue(liveCalls.isEmpty())
+
+        // If that fix was already seen (lastFixNanos == recentFix.elapsedRealtimeNanos), calls live provider
+        val fresh = resolveFix(
+            source = source,
+            nothingYet = false,
+            allowRecentCache = true,
+            lastFixNanos = recentFix.elapsedRealtimeNanos,
+            acceptRecentCacheWhenLocated = true
+        )
+        assertEquals(35.6762, fresh?.fix?.latitude ?: 0.0, 1e-4)
+        assertTrue(liveCalls.isNotEmpty())
+    }
+
+    @Test
+    fun isUsableBackgroundFixRejectsStaleOldAndInvalidFixes() {
+        val nowNs = 600L * MINUTE_NS
+        assertTrue(isUsableBackgroundFix(50.45, 30.52, nowNs - 10_000L * 1_000_000L, nowNs, newerThanNanos = 0L))
+        // Stale (> 5 min)
+        assertFalse(isUsableBackgroundFix(50.45, 30.52, nowNs - 6L * MINUTE_NS, nowNs, newerThanNanos = 0L))
+        // Not newer than last seen fix
+        assertFalse(isUsableBackgroundFix(50.45, 30.52, nowNs - 10_000L * 1_000_000L, nowNs, newerThanNanos = nowNs - 5_000L * 1_000_000L))
+        // Invalid coordinates
+        assertFalse(isUsableBackgroundFix(95.0, 30.52, nowNs - 10_000L * 1_000_000L, nowNs, newerThanNanos = 0L))
+        assertFalse(isUsableBackgroundFix(Double.NaN, 30.52, nowNs - 10_000L * 1_000_000L, nowNs, newerThanNanos = 0L))
+    }
+
+    @Test
+    fun currentPlaceStoreRulesKeepNewerFixAndPreventStaleOverwrites() {
+        val nowMs = 1_800_000_000_000L
+        val hereLA = SavedLocation(
+            id = DefaultLocations.MY_LOCATION_ID, name = "Los Angeles", latitude = 34.06, longitude = -118.25,
+            timezoneId = "America/Los_Angeles", isCurrentLocation = true
+        )
+        val hereTokyo = hereLA.copy(name = "Tokyo", latitude = 35.6762, longitude = 139.6503, timezoneId = "Asia/Tokyo")
+        val laSnap = DefaultLocations.fallbackSnapshot(hereLA, WeatherCondition.CLEAR_DAY)
+            .copy(fetchedAtEpochMs = nowMs, isLive = true)
+        val tokyoSnap = DefaultLocations.fallbackSnapshot(hereTokyo, WeatherCondition.CLEAR_DAY)
+            .copy(fetchedAtEpochMs = nowMs + 1_000L, isLive = true)
+
+        // Older fix loses to newer fix
+        assertFalse(
+            CurrentPlaceStoreRules.shouldSaveSnapshot(
+                storedLocation = hereTokyo, storedSnapshot = tokyoSnap, incoming = laSnap,
+                incomingFixNanos = 100L, latestFixNanos = 200L, isMove = true
+            )
+        )
+        // Stale non-move weather refresh of old city loses once DB moved to Tokyo
+        assertFalse(
+            CurrentPlaceStoreRules.shouldSaveSnapshot(
+                storedLocation = hereTokyo, storedSnapshot = tokyoSnap, incoming = laSnap.copy(fetchedAtEpochMs = nowMs + 5_000L),
+                incomingFixNanos = 0L, latestFixNanos = 200L, isMove = false
+            )
+        )
+        // Offline move reusing a valid saved forecast with older fetchedAtEpochMs still wins when fixNanos is newer
+        val reusedOlderSnap = tokyoSnap.copy(fetchedAtEpochMs = nowMs - 300_000L)
+        assertTrue(
+            CurrentPlaceStoreRules.shouldSaveSnapshot(
+                storedLocation = hereLA, storedSnapshot = laSnap, incoming = reusedOlderSnap,
+                incomingFixNanos = 300L, latestFixNanos = 200L, isMove = true
+            )
+        )
+        // Same place: older forecast loses, newer forecast wins
+        assertFalse(
+            CurrentPlaceStoreRules.shouldSaveSnapshot(
+                storedLocation = hereLA, storedSnapshot = laSnap, incoming = laSnap.copy(fetchedAtEpochMs = nowMs - 1_000L),
+                incomingFixNanos = 200L, latestFixNanos = 200L, isMove = false
+            )
+        )
+        assertTrue(
+            CurrentPlaceStoreRules.shouldSaveSnapshot(
+                storedLocation = hereLA, storedSnapshot = laSnap, incoming = laSnap.copy(fetchedAtEpochMs = nowMs + 1_000L),
+                incomingFixNanos = 200L, latestFixNanos = 200L, isMove = false
+            )
+        )
+        // Location turned off (storedLocation == null): every write is rejected
+        assertFalse(CurrentPlaceStoreRules.shouldSaveSnapshot(null, null, tokyoSnap, 300L, 0L, isMove = true))
+        assertFalse(CurrentPlaceStoreRules.shouldSaveUnfetchedMove(null, null, hereTokyo, 300L, 0L))
+        assertFalse(CurrentPlaceStoreRules.shouldRename(null, hereTokyo, 300L, 0L))
+        // Unfetched move does not wipe live weather already saved for that exact city
+        assertFalse(CurrentPlaceStoreRules.shouldSaveUnfetchedMove(hereTokyo, tokyoSnap, hereTokyo, 300L, 200L))
+        // Rename does not overwrite a city that already moved somewhere else
+        assertFalse(CurrentPlaceStoreRules.shouldRename(hereTokyo, hereLA, 300L, 200L))
+        assertTrue(CurrentPlaceStoreRules.shouldRename(hereLA.copy(name = DefaultLocations.UNNAMED), hereLA, 300L, 200L))
+    }
+
+    private companion object {
+        const val MINUTE_NS = 60_000L * 1_000_000L
+    }
 }

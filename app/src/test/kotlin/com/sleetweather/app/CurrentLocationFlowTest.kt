@@ -5,6 +5,7 @@ import com.sleetweather.core.data.LocatedPlace
 import com.sleetweather.core.data.LocationSchedule
 import com.sleetweather.core.data.REFRESH_AGE_MS
 import com.sleetweather.core.data.RefreshGate
+import com.sleetweather.core.data.StoredCurrentPlace
 import com.sleetweather.core.data.resolvePlaceChange
 import com.sleetweather.core.data.reusableSavedForecast
 import com.sleetweather.core.data.withWavesOf
@@ -907,5 +908,111 @@ class CurrentLocationFlowTest {
             millisUntilLocateRetry = { null }
         )
         assertEquals(REFRESH_AGE_MS, wait)
+    }
+
+    /** What the open app does with a place that the widgets' worker stored, and what it shows meanwhile. */
+    private class Screen(var location: SavedLocation?, var snapshot: WeatherSnapshot?) {
+        var mayCommit = true
+        var rests = 0
+        val events = ArrayList<String>()
+
+        fun adopt(stored: StoredCurrentPlace, duringRest: Screen.() -> Unit = {}): Boolean = runBlocking {
+            adoptExternalCurrentPlace(
+                stored = stored,
+                currentLocation = { location },
+                currentSnapshot = { snapshot },
+                canCommit = { mayCommit },
+                clearSky = { DefaultLocations.fallbackSnapshot(it) },
+                awaitRest = {
+                    rests++
+                    duringRest()
+                },
+                onAdoptedLive = { place, live ->
+                    location = place
+                    snapshot = live
+                    events += "live ${place.name}"
+                },
+                onAdoptedEmpty = { place, empty ->
+                    location = place
+                    snapshot = empty
+                    events += "empty ${place.name}"
+                },
+                onAdoptedRenamed = { place ->
+                    location = place
+                    events += "renamed ${place.name}"
+                }
+            )
+        }
+    }
+
+    private fun storedPlace(place: SavedLocation, snapshot: WeatherSnapshot?) =
+        StoredCurrentPlace(location = place, snapshot = snapshot, fixNanos = 5L, version = 1L)
+
+    @Test
+    fun theOpenAppTakesOverAPlaceTheWorkerFoundOnlyAtRestAndWithItsWeather() {
+        val screen = Screen(hereLosAngeles, liveSnapshot(hereLosAngeles, 20))
+        val tokyoSnap = liveSnapshot(hereTokyo, 9)
+
+        assertTrue(screen.adopt(storedPlace(hereTokyo, tokyoSnap)))
+        assertEquals(1, screen.rests)
+        assertEquals(listOf("live Tokyo"), screen.events)
+        assertEquals(tokyoSnap, screen.snapshot)
+    }
+
+    @Test
+    fun aMoveWithoutWeatherIsAnEmptySkyAndNeverTheOldCitysFigures() {
+        val screen = Screen(hereLosAngeles, liveSnapshot(hereLosAngeles, 20))
+        // What is stored still belongs to Los Angeles: it does not count for Tokyo
+        assertTrue(screen.adopt(storedPlace(hereTokyo, liveSnapshot(hereLosAngeles, 20))))
+        assertEquals(listOf("empty Tokyo"), screen.events)
+        assertFalse(screen.snapshot!!.isLive)
+        assertEquals("Tokyo", screen.snapshot!!.location.name)
+    }
+
+    @Test
+    fun whatIsStoredAndNoNewerThanTheScreenChangesNothing() {
+        val shown = liveSnapshot(hereLosAngeles, 20)
+        val screen = Screen(hereLosAngeles, shown)
+
+        assertFalse(screen.adopt(storedPlace(hereLosAngeles, shown)))
+        assertFalse(screen.adopt(storedPlace(hereLosAngeles, shown.copy(fetchedAtEpochMs = nowMs - 60_000L))))
+        // Within the blur of a coarse fix it is the same place
+        assertFalse(screen.adopt(storedPlace(hereLosAngeles.copy(latitude = 34.07), shown)))
+        assertEquals("not even a wait for the pager", 0, screen.rests)
+        assertTrue(screen.events.isEmpty())
+    }
+
+    @Test
+    fun aNewerForecastOfTheSamePlaceAndANameFoundLaterAreTaken() {
+        val newer = liveSnapshot(hereLosAngeles, 23).copy(fetchedAtEpochMs = nowMs + 60_000L)
+        val screen = Screen(hereLosAngeles, liveSnapshot(hereLosAngeles, 20))
+        assertTrue(screen.adopt(storedPlace(hereLosAngeles, newer)))
+        assertEquals(listOf("live Los Angeles"), screen.events)
+
+        val unnamed = hereLosAngeles.copy(name = DefaultLocations.UNNAMED)
+        val named = Screen(unnamed, null)
+        assertTrue(named.adopt(storedPlace(hereLosAngeles, null)))
+        assertEquals(listOf("renamed Los Angeles"), named.events)
+    }
+
+    @Test
+    fun nothingIsTakenOverOnceTheLocationIsOffOrTheScreenHasCaughtUpMeanwhile() {
+        val off = Screen(hereLosAngeles, liveSnapshot(hereLosAngeles, 20)).apply { mayCommit = false }
+        assertFalse(off.adopt(storedPlace(hereTokyo, liveSnapshot(hereTokyo, 9))))
+        assertTrue(off.events.isEmpty())
+
+        val gone = Screen(null, null)
+        assertFalse(gone.adopt(storedPlace(hereTokyo, liveSnapshot(hereTokyo, 9))))
+
+        // The app found Tokyo by itself while the pager came to rest
+        val tokyoSnap = liveSnapshot(hereTokyo, 9)
+        val caughtUp = Screen(hereLosAngeles, liveSnapshot(hereLosAngeles, 20))
+        assertFalse(
+            caughtUp.adopt(storedPlace(hereTokyo, tokyoSnap)) {
+                location = hereTokyo
+                snapshot = tokyoSnap
+            }
+        )
+        assertTrue(caughtUp.events.isEmpty())
     }
 }
