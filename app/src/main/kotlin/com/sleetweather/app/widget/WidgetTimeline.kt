@@ -12,6 +12,7 @@ import com.sleetweather.core.data.forDaylight
 import com.sleetweather.core.data.label
 import com.sleetweather.core.data.readAt
 import com.sleetweather.core.model.HourlyIconKind
+import com.sleetweather.core.model.SkyPlace
 import com.sleetweather.core.model.WeatherCondition
 import com.sleetweather.core.model.WeatherSnapshot
 import java.time.Instant
@@ -36,7 +37,9 @@ internal data class WidgetForecast(
     val days: List<DaySlot>,
     /** Set once the data is old enough that its age matters. */
     val updatedLabel: String?,
-    val waveHeightM: Float?
+    val waveHeightM: Float?,
+    /** For the stars of the night. Null is nowhere. */
+    val seenFrom: SkyPlace? = null
 )
 
 internal const val StaleAfterMs = 90 * 60_000L
@@ -91,6 +94,7 @@ internal fun widgetForecast(
         hours = hours,
         days = days,
         waveHeightM = shown.waves?.heightAt(nowMs / 1000),
+        seenFrom = SkyPlace.of(snapshot.location, nowMs / 1000),
         updatedLabel = if (ageMs >= StaleAfterMs) {
             updatedLabel(snapshot.fetchedAtEpochMs, nowMs, deviceZone, strings, is24Hour)
         } else {

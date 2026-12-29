@@ -18,6 +18,7 @@ import com.sleetweather.core.designsystem.WaveIconGrid
 import com.sleetweather.core.designsystem.WaveIconPalette
 import com.sleetweather.core.designsystem.pixelWeatherIconGrid
 import com.sleetweather.core.model.HourlyIconKind
+import com.sleetweather.core.model.SkyPlace
 import com.sleetweather.core.model.WeatherCondition
 import com.sleetweather.core.model.formatTemp
 import java.io.ByteArrayOutputStream
@@ -83,8 +84,11 @@ internal class WidgetRenderer(context: Context, private val units: UnitFormat) {
             condition = forecast?.sky ?: WeatherCondition.PARTLY_CLOUDY_NIGHT,
             isDaylight = forecast?.isDaylight ?: false,
             citySeed = (content as? WidgetContent.Weather)?.city?.hashCode() ?: 0,
+            seenFrom = forecast?.seenFrom ?: SkyPlace.NOWHERE,
             width = width,
-            height = height
+            height = height,
+            // Its pixels are a dp each, or as near to that as whole ones can be
+            skyRows = 266
         )
         shade(pixels, width, height, veil = if (forecast?.isDaylight == true) 0.30f else 0.22f)
         val bitmap = createBitmap(width, height)

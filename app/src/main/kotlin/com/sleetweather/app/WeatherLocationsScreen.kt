@@ -132,6 +132,7 @@ import com.sleetweather.core.designsystem.PixelWeatherPalette
 import com.sleetweather.core.model.GeocodingResult
 import com.sleetweather.core.model.LocationList
 import com.sleetweather.core.model.SavedLocation
+import com.sleetweather.core.model.SkyPlace
 import com.sleetweather.core.model.WeatherCondition
 import com.sleetweather.core.model.WeatherSceneState
 import com.sleetweather.core.model.WeatherSnapshot
@@ -144,6 +145,7 @@ import com.sleetweather.core.shaders.PixelLiquidGlassCircleButton
 import com.sleetweather.core.shaders.PixelLiquidGlassControl
 import com.sleetweather.core.shaders.PixelLiquidGlassPanel
 import com.sleetweather.core.shaders.PixelQuantizedBox
+import com.sleetweather.core.shaders.SkyPoints
 import com.sleetweather.core.shaders.recordBackdropOnce
 import com.sleetweather.core.shaders.trackGlassTouch
 import kotlin.math.abs
@@ -151,7 +153,6 @@ import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.random.Random
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
@@ -1032,6 +1033,7 @@ internal fun CityCardSky(
         condition = condition,
         isDaylight = isDaylight,
         citySeed = location.id.hashCode(),
+        seenFrom = remember(location, snapshot) { snapshot?.toSceneState()?.seenFrom ?: SkyPlace.of(location, System.currentTimeMillis() / 1000) },
         modifier = modifier
     )
     // Subtle readability veil (lighter in daylight so daytime cities pop). The living skies are
@@ -1130,10 +1132,11 @@ private fun MiniPixelSky(
     condition: WeatherCondition,
     isDaylight: Boolean,
     citySeed: Int,
+    seenFrom: SkyPlace,
     modifier: Modifier = Modifier
 ) {
-    val sky = remember(condition, isDaylight, citySeed) {
-        PixelBitmaps.miniSky(condition, isDaylight, citySeed)
+    val sky = remember(condition, isDaylight, citySeed, seenFrom) {
+        PixelBitmaps.miniSky(condition, isDaylight, citySeed, seenFrom)
     }
     Spacer(modifier = modifier.drawBehind { drawPixelBitmap(sky) })
 }
@@ -1149,13 +1152,14 @@ private fun DrawScope.drawPixelBitmap(image: ImageBitmap) {
 /** Main-thread bitmap cache, so a list card and its flying twin share one texture. */
 private object PixelBitmaps {
     private const val MaxSkies = 32
-    private val skies = LinkedHashMap<Triple<WeatherCondition, Boolean, Int>, ImageBitmap>(16, 0.75f, true)
+    private val skies = LinkedHashMap<List<Any?>, ImageBitmap>(16, 0.75f, true)
     private var sheen: ImageBitmap? = null
 
-    fun miniSky(condition: WeatherCondition, isDaylight: Boolean, citySeed: Int): ImageBitmap {
-        val key = Triple(condition, isDaylight, citySeed)
+    fun miniSky(condition: WeatherCondition, isDaylight: Boolean, citySeed: Int, seenFrom: SkyPlace): ImageBitmap {
+        // By day the hour changes nothing
+        val key = listOf(condition, isDaylight, citySeed, seenFrom.takeIf { !isDaylight })
         skies[key]?.let { return it }
-        val image = PixelSkyPainter.miniSky(condition, isDaylight, citySeed)
+        val image = PixelSkyPainter.miniSky(condition, isDaylight, citySeed, seenFrom)
             .toImageBitmap(PixelSkyPainter.SKY_W, PixelSkyPainter.SKY_H)
         skies[key] = image
         if (skies.size > MaxSkies) skies.remove(skies.keys.first())
@@ -1179,6 +1183,12 @@ internal object PixelSkyPainter {
     const val SHEEN_W = 135
     const val SHEEN_H = 270
 
+    /** One star to so many cells on a clear night. */
+    private const val CELLS_TO_A_STAR = 330
+
+    /** Stars at least as yellow as this, some three in ten, have a warm light. */
+    private const val WARM_FROM = 1.0f
+
     private val Bayer8 = intArrayOf(
         0, 32, 8, 40, 2, 34, 10, 42,
         48, 16, 56, 24, 50, 18, 58, 26,
@@ -1196,8 +1206,11 @@ internal object PixelSkyPainter {
         condition: WeatherCondition,
         isDaylight: Boolean,
         citySeed: Int,
+        seenFrom: SkyPlace,
         width: Int = SKY_W,
-        height: Int = SKY_H
+        height: Int = SKY_H,
+        /** How many rows of the picture are 266 dp, see [SkyPoints]. */
+        skyRows: Int = height * 266 / 121
     ): IntArray {
         val out = IntArray(width * height)
         val ramp = miniSkyRamp(condition, isDaylight)
@@ -1241,33 +1254,32 @@ internal object PixelSkyPainter {
                 for (dy in 0 until if (snow) 1 else 3) out.blend(width, x, y + dy, accent)
             }
         } else if (showMoon) {
-            clearNightStars(out, width, height, citySeed)
+            clearNightStars(out, width, height, SkyPoints(seenFrom, width, height, skyRows, CELLS_TO_A_STAR))
         } else if (!isDaylight) {
-            for (i in 0..8) {
-                val x = (scatter(i * 31.7f + seedPhase, 1341.3f) * width).toInt()
-                val y = (scatter(i * 17.3f + seedPhase * 0.7f, 9182.7f) * height * 0.55f).toInt()
-                out.blend(width, x, y, 0xCCD9ECFF.toInt())
+            // The few that are bright enough to be seen between clouds
+            val stars = SkyPoints(seenFrom, width, height, skyRows, CELLS_TO_A_STAR)
+            (0 until stars.size).filter { stars.cell(it) / width < height * 0.55f }.take(9).forEach { k ->
+                out.blend(width, stars.cell(k) % width, stars.cell(k) / width, 0xCCD9ECFF.toInt())
             }
         }
         return out
     }
 
-    /** The clear night of the main sky in small: many points of mixed brightness, a few crosses. */
-    private fun clearNightStars(out: IntArray, width: Int, height: Int, citySeed: Int) {
-        val random = Random(citySeed)
-        repeat(width * height / 330) { i ->
-            val x = random.nextInt(width)
-            val y = random.nextInt(height)
-            val r = random.nextFloat()
+    /** The clear night of the main sky in small: many points of mixed brightness, and the brightest are crosses. */
+    private fun clearNightStars(out: IntArray, width: Int, height: Int, stars: SkyPoints) {
+        for (k in 0 until stars.size) {
+            val x = stars.cell(k) % width
+            val y = stars.cell(k) / width
+            val r = stars.rank(k)
             val nearHorizon = (y / height.toFloat() - 0.45f).coerceAtLeast(0f)
             val level = (0.22f + 0.72f * r * r) * (1f - nearHorizon * 1.2f)
-            val tint = if (random.nextFloat() < 0.3f) 0xFFF5DB else 0xDBF0FF
+            val tint = if (stars.color(k) > WARM_FROM) 0xFFF5DB else 0xDBF0FF
             // The moon keeps its glow to itself
-            if (hypot((x / width.toFloat() - 0.54f) * 2.8f, y / height.toFloat() - 0.28f) < 0.16f) return@repeat
+            if (hypot((x / width.toFloat() - 0.54f) * 2.8f, y / height.toFloat() - 0.28f) < 0.16f) continue
             fun light(dx: Int, dy: Int, share: Float) =
                 out.blend(width, x + dx, y + dy, ((level * share * 255f).toInt() shl 24) or tint)
             light(0, 0, 1f)
-            if (i % 9 == 0) {
+            if (r > 1f - 1f / 9f) {
                 light(-1, 0, 0.5f)
                 light(1, 0, 0.5f)
                 light(0, -1, 0.5f)
