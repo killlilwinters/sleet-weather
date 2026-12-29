@@ -1064,8 +1064,9 @@
     <string name="widget_look_tinted_note">Szkło w kolorach twojej tapety.</string>
     <string name="widget_setup_app_pixels">Piksele jak w aplikacji</string>
     <string name="widget_setup_app_pixels_note">Rozmiar pikseli taki jak w ustawieniach aplikacji</string>
-    <string name="widget_setup_moving">Ruchoma woda</string>
-    <string name="widget_setup_moving_note">Stoi przy oszczędzaniu baterii i wyłączonych animacjach</string>
+    <string name="widget_setup_animated">Animowany</string>
+    <string name="widget_setup_animated_note">Po wyłączeniu zostaje nieruchomy obraz, który oszczędza baterię. Stoi też przy oszczędzaniu baterii i wyłączonych animacjach Androida.</string>
+    <string name="widget_setup_animated_paused">Teraz stoi: włączone jest oszczędzanie baterii albo animacje Androida są wyłączone.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Przetwarzanie…</string>
     <string name="widget_choose_city">Dotknij, aby wybrać miasto</string>

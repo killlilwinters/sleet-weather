@@ -1064,8 +1064,9 @@
     <string name="widget_look_tinted_note">Sklo v barvách vaší tapety.</string>
     <string name="widget_setup_app_pixels">Pixely jako v aplikaci</string>
     <string name="widget_setup_app_pixels_note">Velikost pixelů podle nastavení aplikace</string>
-    <string name="widget_setup_moving">Pohyblivá voda</string>
-    <string name="widget_setup_moving_note">Stojí při spořiči baterie a při vypnutých animacích</string>
+    <string name="widget_setup_animated">Animovaný</string>
+    <string name="widget_setup_animated_note">Po vypnutí zůstane nehybný obrázek, který šetří baterii. Stojí i při spořiči baterie a při vypnutých animacích Androidu.</string>
+    <string name="widget_setup_animated_paused">Teď stojí: je zapnutý spořič baterie nebo jsou vypnuté animace Androidu.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Zpracování…</string>
     <string name="widget_choose_city">Klepnutím vyberte město</string>

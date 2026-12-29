@@ -1057,8 +1057,9 @@
     <string name="widget_look_tinted_note">Vetro nei colori del tuo sfondo.</string>
     <string name="widget_setup_app_pixels">Stessi pixel dell\'app</string>
     <string name="widget_setup_app_pixels_note">Segue la dimensione dei pixel nelle impostazioni dell\'app</string>
-    <string name="widget_setup_moving">Acqua in movimento</string>
-    <string name="widget_setup_moving_note">Resta ferma con il risparmio energetico o senza animazioni</string>
+    <string name="widget_setup_animated">Animato</string>
+    <string name="widget_setup_animated_note">Disattiva per avere un\'immagine fissa che risparmia batteria. Resta fermo anche con il risparmio energetico o senza le animazioni di Android.</string>
+    <string name="widget_setup_animated_paused">Per ora è fermo: il risparmio energetico è attivo o le animazioni di Android sono disattivate.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Elaborazione…</string>
     <string name="widget_choose_city">Tocca per scegliere una città</string>

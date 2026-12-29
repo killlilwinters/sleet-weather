@@ -1050,8 +1050,9 @@
     <string name="widget_look_tinted_note">Тұсқағазыңыздың түсіндегі шыны.</string>
     <string name="widget_setup_app_pixels">Пиксельдер қолданбадағыдай</string>
     <string name="widget_setup_app_pixels_note">Қолданба баптауларындағы пиксель өлшемі</string>
-    <string name="widget_setup_moving">Қозғалмалы су</string>
-    <string name="widget_setup_moving_note">Батарея үнемделгенде және анимация өшірулі кезде тоқтайды</string>
+    <string name="widget_setup_animated">Анимация</string>
+    <string name="widget_setup_animated_note">Өшірсеңіз, батареяны үнемдейтін қозғалмайтын сурет қалады. Батарея үнемделгенде және Android анимациясы өшірулі кезде де тоқтайды.</string>
+    <string name="widget_setup_animated_paused">Қазір тоқтап тұр: батарея үнемделуде немесе Android анимациясы өшірулі.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Өңделуде…</string>
     <string name="widget_choose_city">Қала таңдау үшін түртіңіз</string>

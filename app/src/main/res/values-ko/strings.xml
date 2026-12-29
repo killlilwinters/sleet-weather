@@ -1043,8 +1043,9 @@
     <string name="widget_look_tinted_note">배경화면의 색을 담은 유리입니다.</string>
     <string name="widget_setup_app_pixels">앱과 같은 픽셀</string>
     <string name="widget_setup_app_pixels_note">앱 설정의 픽셀 크기를 따릅니다</string>
-    <string name="widget_setup_moving">움직이는 물</string>
-    <string name="widget_setup_moving_note">절전 모드이거나 애니메이션이 꺼져 있으면 멈춥니다</string>
+    <string name="widget_setup_animated">애니메이션</string>
+    <string name="widget_setup_animated_note">끄면 배터리를 아끼는 정지 화면이 됩니다. 절전 모드이거나 Android 애니메이션이 꺼져 있을 때도 멈춥니다.</string>
+    <string name="widget_setup_animated_paused">지금은 멈춰 있습니다. 절전 모드이거나 Android 애니메이션이 꺼져 있습니다.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">처리 중…</string>
     <string name="widget_choose_city">탭하여 도시 선택</string>

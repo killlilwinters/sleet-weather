@@ -1050,8 +1050,9 @@
     <string name="widget_look_tinted_note">Duvar kâğıdınızın renklerinde cam.</string>
     <string name="widget_setup_app_pixels">Uygulamayla aynı pikseller</string>
     <string name="widget_setup_app_pixels_note">Uygulama ayarlarındaki piksel boyutunu izler</string>
-    <string name="widget_setup_moving">Hareketli su</string>
-    <string name="widget_setup_moving_note">Pil tasarrufunda ve animasyonlar kapalıyken durur</string>
+    <string name="widget_setup_animated">Animasyonlu</string>
+    <string name="widget_setup_animated_note">Kapatırsanız pil tasarrufu sağlayan sabit bir resim kalır. Pil tasarrufunda ve Android animasyonları kapalıyken de durur.</string>
+    <string name="widget_setup_animated_paused">Şu anda duruyor: pil tasarrufu açık veya Android animasyonları kapalı.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">İşleniyor…</string>
     <string name="widget_choose_city">Şehir seçmek için dokunun</string>

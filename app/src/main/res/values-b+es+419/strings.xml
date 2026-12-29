@@ -1057,8 +1057,9 @@
     <string name="widget_look_tinted_note">Vidrio con los colores de tu fondo de pantalla.</string>
     <string name="widget_setup_app_pixels">Mismos píxeles que la app</string>
     <string name="widget_setup_app_pixels_note">Sigue el tamaño de píxel de la configuración de la app</string>
-    <string name="widget_setup_moving">Agua en movimiento</string>
-    <string name="widget_setup_moving_note">Se queda quieta con el ahorro de batería o sin animaciones</string>
+    <string name="widget_setup_animated">Animado</string>
+    <string name="widget_setup_animated_note">Desactívalo para tener una imagen fija y ahorrar batería. También se queda quieto con el ahorro de batería o sin las animaciones de Android.</string>
+    <string name="widget_setup_animated_paused">Por ahora está quieto: el ahorro de batería está activado o las animaciones de Android están desactivadas.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Procesando…</string>
     <string name="widget_choose_city">Toca para elegir ciudad</string>

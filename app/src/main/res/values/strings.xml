@@ -1066,8 +1066,10 @@
     <string name="widget_look_tinted_note">Glass in the colors of your wallpaper.</string>
     <string name="widget_setup_app_pixels">Same Pixels as the App</string>
     <string name="widget_setup_app_pixels_note">Follows Pixel Size in the settings of the app</string>
-    <string name="widget_setup_moving">Moving Water</string>
-    <string name="widget_setup_moving_note">Stands still in Battery Saver and while animations are off</string>
+    <!-- Everything that moves on a widget. Not the setting Moving Water, which is about a card of the app. The second note replaces the first while the switch is on and nothing can move -->
+    <string name="widget_setup_animated">Animated</string>
+    <string name="widget_setup_animated_note">Turn off for a still picture that saves battery. Also still in Battery Saver and while Android’s animations are off.</string>
+    <string name="widget_setup_animated_paused">Stands still for now: Battery Saver is on or Android’s animations are off.</string>
     <string name="widget_app_name">Sleet</string>
     <!-- In a corner of the widget and over its preview, while its moving picture is being made. As short as possible -->
     <string name="widget_processing">Processing…</string>

@@ -1050,8 +1050,9 @@
     <string name="widget_look_tinted_note">Glas in de kleuren van je achtergrond.</string>
     <string name="widget_setup_app_pixels">Zelfde pixels als de app</string>
     <string name="widget_setup_app_pixels_note">Volgt de pixelgrootte in de instellingen van de app</string>
-    <string name="widget_setup_moving">Bewegend water</string>
-    <string name="widget_setup_moving_note">Staat stil bij batterijbesparing en als animaties uit zijn</string>
+    <string name="widget_setup_animated">Geanimeerd</string>
+    <string name="widget_setup_animated_note">Zet uit voor een stilstaand beeld dat de batterij spaart. Staat ook stil bij batterijbesparing en als Android-animaties uit zijn.</string>
+    <string name="widget_setup_animated_paused">Staat nu stil: batterijbesparing is aan of Android-animaties zijn uit.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Verwerken…</string>
     <string name="widget_choose_city">Tik om een stad te kiezen</string>

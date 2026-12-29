@@ -1057,8 +1057,9 @@
     <string name="widget_look_tinted_note">Stikls jūsu fona krāsās.</string>
     <string name="widget_setup_app_pixels">Tādi paši pikseļi kā lietotnē</string>
     <string name="widget_setup_app_pixels_note">Pikseļu izmērs kā lietotnes iestatījumos</string>
-    <string name="widget_setup_moving">Kustīgs ūdens</string>
-    <string name="widget_setup_moving_note">Stāv uz vietas, ja taupāt akumulatoru vai animācijas ir izslēgtas</string>
+    <string name="widget_setup_animated">Animēts</string>
+    <string name="widget_setup_animated_note">Izslēdzot paliek nekustīgs attēls, kas taupa akumulatoru. Stāv uz vietas arī tad, ja taupāt akumulatoru vai Android animācijas ir izslēgtas.</string>
+    <string name="widget_setup_animated_paused">Pašlaik stāv uz vietas: tiek taupīts akumulators vai Android animācijas ir izslēgtas.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Apstrādā…</string>
     <string name="widget_choose_city">Izvēlieties pilsētu</string>

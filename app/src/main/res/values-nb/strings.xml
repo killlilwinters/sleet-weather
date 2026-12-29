@@ -1050,8 +1050,9 @@
     <string name="widget_look_tinted_note">Glass i fargene fra bakgrunnen din.</string>
     <string name="widget_setup_app_pixels">Samme piksler som appen</string>
     <string name="widget_setup_app_pixels_note">Følger pikselstørrelsen i appens innstillinger</string>
-    <string name="widget_setup_moving">Vann i bevegelse</string>
-    <string name="widget_setup_moving_note">Står stille ved batterisparing og når animasjoner er av</string>
+    <string name="widget_setup_animated">Animert</string>
+    <string name="widget_setup_animated_note">Slå av for et stillbilde som sparer batteri. Står også stille ved batterisparing og når Android-animasjoner er av.</string>
+    <string name="widget_setup_animated_paused">Står stille nå: Batterisparing er på eller Android-animasjoner er av.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Behandler…</string>
     <string name="widget_choose_city">Trykk for å velge sted</string>

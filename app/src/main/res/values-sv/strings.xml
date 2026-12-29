@@ -1050,8 +1050,9 @@
     <string name="widget_look_tinted_note">Glas i bakgrundens färger.</string>
     <string name="widget_setup_app_pixels">Samma pixlar som appen</string>
     <string name="widget_setup_app_pixels_note">Följer pixelstorleken i appens inställningar</string>
-    <string name="widget_setup_moving">Rörligt vatten</string>
-    <string name="widget_setup_moving_note">Står stilla i batterisparläge och när animationer är avstängda</string>
+    <string name="widget_setup_animated">Animerad</string>
+    <string name="widget_setup_animated_note">Stäng av för en stillbild som sparar batteri. Står också stilla i batterisparläge och när Androids animationer är avstängda.</string>
+    <string name="widget_setup_animated_paused">Står stilla just nu: batterisparläget är på eller Androids animationer är avstängda.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Bearbetar…</string>
     <string name="widget_choose_city">Tryck för att välja stad</string>

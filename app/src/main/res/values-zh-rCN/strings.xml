@@ -1043,8 +1043,9 @@
     <string name="widget_look_tinted_note">带有壁纸颜色的玻璃。</string>
     <string name="widget_setup_app_pixels">与应用相同的像素</string>
     <string name="widget_setup_app_pixels_note">跟随应用设置中的像素大小</string>
-    <string name="widget_setup_moving">流动的水面</string>
-    <string name="widget_setup_moving_note">省电模式开启或动画关闭时静止</string>
+    <string name="widget_setup_animated">动态效果</string>
+    <string name="widget_setup_animated_note">关闭后显示静止画面，更省电。省电模式开启或 Android 动画关闭时也会静止。</string>
+    <string name="widget_setup_animated_paused">目前静止：省电模式已开启或 Android 动画已关闭。</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">正在处理…</string>
     <string name="widget_choose_city">轻点以选择城市</string>

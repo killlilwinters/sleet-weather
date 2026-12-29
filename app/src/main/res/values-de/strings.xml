@@ -1050,8 +1050,9 @@
     <string name="widget_look_tinted_note">Glas in den Farben deines Hintergrundbilds.</string>
     <string name="widget_setup_app_pixels">Pixel wie in der App</string>
     <string name="widget_setup_app_pixels_note">Folgt der Pixelgröße in den Einstellungen der App</string>
-    <string name="widget_setup_moving">Bewegtes Wasser</string>
-    <string name="widget_setup_moving_note">Steht still, wenn der Energiesparmodus an ist oder Animationen aus sind</string>
+    <string name="widget_setup_animated">Animiert</string>
+    <string name="widget_setup_animated_note">Ausgeschaltet bleibt ein Standbild, das Akku spart. Steht auch still, wenn der Energiesparmodus an ist oder Android-Animationen aus sind.</string>
+    <string name="widget_setup_animated_paused">Steht gerade still: Der Energiesparmodus ist an oder Android-Animationen sind aus.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Wird erstellt…</string>
     <string name="widget_choose_city">Tippen, um eine Stadt zu wählen</string>

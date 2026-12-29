@@ -1043,8 +1043,9 @@
     <string name="widget_look_tinted_note">壁紙の色に染まったガラスです。</string>
     <string name="widget_setup_app_pixels">アプリと同じピクセル</string>
     <string name="widget_setup_app_pixels_note">アプリの設定のピクセルサイズに合わせます</string>
-    <string name="widget_setup_moving">動く水面</string>
-    <string name="widget_setup_moving_note">バッテリーセーバー中とアニメーションがオフの間は止まります</string>
+    <string name="widget_setup_animated">アニメーション</string>
+    <string name="widget_setup_animated_note">オフにすると静止画になり、バッテリーを節約できます。バッテリーセーバー中とAndroidのアニメーションがオフの間も止まります。</string>
+    <string name="widget_setup_animated_paused">今は止まっています。バッテリーセーバーがオンか、Androidのアニメーションがオフです。</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">処理中…</string>
     <string name="widget_choose_city">タップして 都市を選択</string>

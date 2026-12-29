@@ -1064,8 +1064,9 @@
     <string name="widget_look_tinted_note">Стекло в цветах ваших обоев.</string>
     <string name="widget_setup_app_pixels">Пиксели как в приложении</string>
     <string name="widget_setup_app_pixels_note">Размер пикселей из настроек приложения</string>
-    <string name="widget_setup_moving">Движущаяся вода</string>
-    <string name="widget_setup_moving_note">Стоит при экономии заряда и выключенной анимации</string>
+    <string name="widget_setup_animated">Анимация</string>
+    <string name="widget_setup_animated_note">Выключите, чтобы беречь заряд: останется неподвижная картинка. Виджет стоит и при экономии заряда или выключенной анимации Android.</string>
+    <string name="widget_setup_animated_paused">Сейчас виджет стоит: включена экономия заряда или выключена анимация Android.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Обработка…</string>
     <string name="widget_choose_city">Нажмите, чтобы выбрать город</string>

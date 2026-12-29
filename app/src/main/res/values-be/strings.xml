@@ -1064,8 +1064,9 @@
     <string name="widget_look_tinted_note">Шкло ў колерах вашых шпалер.</string>
     <string name="widget_setup_app_pixels">Пікселі як у праграме</string>
     <string name="widget_setup_app_pixels_note">Памер пікселяў з налад праграмы</string>
-    <string name="widget_setup_moving">Рухомая вада</string>
-    <string name="widget_setup_moving_note">Стаіць пры эканоміі зараду і выключанай анімацыі</string>
+    <string name="widget_setup_animated">Анімацыя</string>
+    <string name="widget_setup_animated_note">Выключыце, каб берагчы зарад: застанецца нерухомая карцінка. Віджэт стаіць і пры эканоміі зараду або выключанай анімацыі Android.</string>
+    <string name="widget_setup_animated_paused">Зараз віджэт стаіць: уключана эканомія зараду або выключана анімацыя Android.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Апрацоўка…</string>
     <string name="widget_choose_city">Націсніце, каб выбраць горад</string>

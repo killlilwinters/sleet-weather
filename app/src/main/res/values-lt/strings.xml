@@ -1064,8 +1064,9 @@
     <string name="widget_look_tinted_note">Stiklas jūsų fono spalvomis.</string>
     <string name="widget_setup_app_pixels">Tokie pat pikseliai kaip programoje</string>
     <string name="widget_setup_app_pixels_note">Pikselių dydis kaip programos nustatymuose</string>
-    <string name="widget_setup_moving">Judantis vanduo</string>
-    <string name="widget_setup_moving_note">Sustoja, kai tausojama baterija arba animacijos išjungtos</string>
+    <string name="widget_setup_animated">Animuotas</string>
+    <string name="widget_setup_animated_note">Išjungus lieka nejudantis vaizdas, kuris tausoja bateriją. Sustoja ir tada, kai tausojama baterija arba „Android“ animacijos išjungtos.</string>
+    <string name="widget_setup_animated_paused">Dabar nejuda: tausojama baterija arba „Android“ animacijos išjungtos.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Apdorojama…</string>
     <string name="widget_choose_city">Palieskite ir pasirinkite miestą</string>

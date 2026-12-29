@@ -1050,8 +1050,9 @@
     <string name="widget_look_tinted_note">Klaas sinu taustapildi värvides.</string>
     <string name="widget_setup_app_pixels">Samad pikslid mis rakendusel</string>
     <string name="widget_setup_app_pixels_note">Järgib rakenduse seadetes valitud pikslite suurust</string>
-    <string name="widget_setup_moving">Liikuv vesi</string>
-    <string name="widget_setup_moving_note">Seisab paigal, kui akusäästja on sees või animatsioonid väljas</string>
+    <string name="widget_setup_animated">Animeeritud</string>
+    <string name="widget_setup_animated_note">Lülita välja, et jääks akut säästev liikumatu pilt. Seisab paigal ka siis, kui akusäästja on sees või Androidi animatsioonid väljas.</string>
+    <string name="widget_setup_animated_paused">Praegu seisab paigal: akusäästja on sees või Androidi animatsioonid on väljas.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Töötlemine…</string>
     <string name="widget_choose_city">Puuduta ja vali linn</string>

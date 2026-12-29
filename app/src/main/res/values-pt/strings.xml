@@ -1057,8 +1057,9 @@
     <string name="widget_look_tinted_note">Vidro nas cores do seu fundo.</string>
     <string name="widget_setup_app_pixels">Píxeis iguais aos da app</string>
     <string name="widget_setup_app_pixels_note">Segue o tamanho dos píxeis das definições da app</string>
-    <string name="widget_setup_moving">Água em movimento</string>
-    <string name="widget_setup_moving_note">Fica parada com a poupança de bateria ou sem animações</string>
+    <string name="widget_setup_animated">Animado</string>
+    <string name="widget_setup_animated_note">Desative para ter uma imagem parada e poupar bateria. Também fica parado com a poupança de bateria ou sem as animações do Android.</string>
+    <string name="widget_setup_animated_paused">Parado por agora: a poupança de bateria está ativa ou as animações do Android estão desativadas.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">A processar…</string>
     <string name="widget_choose_city">Toque para escolher uma cidade</string>

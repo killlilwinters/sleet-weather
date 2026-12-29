@@ -2,6 +2,11 @@ package com.sleetweather.app.widget
 
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.PowerManager
 import android.util.SizeF
 import android.widget.RemoteViews
 import androidx.compose.animation.core.animateFloatAsState
@@ -32,9 +37,11 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -88,6 +95,7 @@ import com.sleetweather.app.detail.SheetText
 import com.sleetweather.app.detail.SwitchRow
 import com.sleetweather.app.detail.cornerInsets
 import com.sleetweather.app.displayLocationName
+import com.sleetweather.app.rememberAnimatorDurationScale
 import com.sleetweather.app.rememberAppStrings
 import com.sleetweather.core.designsystem.PixelSpinner
 import com.sleetweather.core.designsystem.PixelTinyIcon
@@ -172,6 +180,7 @@ internal fun WidgetSetupScreen(
         isMyLocationSelected = draft.location.isCurrentLocation,
         hasBackgroundPermission = locationControl.hasBackgroundPermission
     )
+    val mayMove = draft.kind.canMove && rememberMayMove(prefs)
     val inlineDisclosureVisible = showInlineDisclosure && needsBackground && !draft.isKept
     val showTopStatus = interactedWithInline && draft.location.isCurrentLocation &&
         locationControl.isBackgroundDeclared && !inlineDisclosureVisible && !draft.isKept
@@ -195,11 +204,12 @@ internal fun WidgetSetupScreen(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            WidgetPreviewBox(widgetId, draft, prefs, sizes)
+            WidgetPreviewBox(widgetId, draft, prefs, sizes, mayMove)
             SetupPanel(
                 draft = draft,
                 choices = choices,
                 prefs = prefs,
+                mayMove = mayMove,
                 locationControl = locationControl,
                 showInlineDisclosure = inlineDisclosureVisible,
                 showTopStatus = showTopStatus,
@@ -245,13 +255,13 @@ internal fun WidgetSetupScreen(
 }
 
 @Composable
-private fun WidgetPreviewBox(widgetId: Int, draft: WidgetDraft, prefs: AppPreferences, sizes: List<SizeF>) {
+private fun WidgetPreviewBox(widgetId: Int, draft: WidgetDraft, prefs: AppPreferences, sizes: List<SizeF>, mayMove: Boolean) {
     val size = sizes.first()
     val context = LocalContext.current
     val screen = LocalConfiguration.current
     val scale = minOf(1f, (screen.screenWidthDp - 32f) / size.width, screen.screenHeightDp * MOST_OF_SCREEN / size.height)
     // Not the app's context, which is a moment late when its language was just changed
-    val previewer = remember(prefs, sizes) { WidgetPreviewer(widgetId, context, prefs, draft.kind, sizes) }
+    val previewer = remember(prefs, sizes, mayMove) { WidgetPreviewer(widgetId, context, prefs, draft.kind, sizes) }
     var views by remember { mutableStateOf<RemoteViews?>(null) }
     LaunchedEffect(previewer) {
         var film: Job? = null
@@ -316,6 +326,7 @@ private fun SetupPanel(
     draft: WidgetDraft,
     choices: List<WidgetCityChoice>,
     prefs: AppPreferences,
+    mayMove: Boolean,
     locationControl: LocationControl,
     showInlineDisclosure: Boolean,
     showTopStatus: Boolean,
@@ -393,7 +404,7 @@ private fun SetupPanel(
                         )
                     }
                 }
-                LookOptions(draft, prefs)
+                LookOptions(draft, prefs, mayMove)
                 ItemOptions(draft)
                 CityOptions(
                     draft = draft,
@@ -449,8 +460,27 @@ private fun PanelButton(
     icon(Modifier.align(Alignment.Center).size(20.dp))
 }
 
+/** [WidgetStudio.mayMove], followed while the screen is up: Battery Saver is only a swipe away. */
 @Composable
-private fun LookOptions(draft: WidgetDraft, prefs: AppPreferences) {
+private fun rememberMayMove(prefs: AppPreferences): Boolean {
+    val context = LocalContext.current
+    val animatorScale = rememberAnimatorDurationScale()
+    var saverChanges by remember { mutableIntStateOf(0) }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                saverChanges++
+            }
+        }
+        context.registerReceiver(receiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), Context.RECEIVER_NOT_EXPORTED)
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    return remember(prefs, animatorScale, saverChanges) { WidgetStudio.mayMove(context, prefs) }
+}
+
+/** @param mayMove whether anything on the home screen can move right now, whatever is chosen here. */
+@Composable
+private fun LookOptions(draft: WidgetDraft, prefs: AppPreferences, mayMove: Boolean) {
     val settings = draft.settings
     val looks = remember(draft.kind) { WidgetDraft.looks(draft.kind) }
     // What a widget without a choice looks like depends on its kind
@@ -483,10 +513,12 @@ private fun LookOptions(draft: WidgetDraft, prefs: AppPreferences) {
                 if (prefs.reduceTransparency) Text(stringResource(R.string.settings_reduce_transparency_note), style = SheetText.note)
             }
         }
-        if (draft.kind == WidgetKind.WAVES) {
+        if (draft.kind.canMove) {
+            // The switch keeps what the user wants. Why nothing moves all the same, its note says
+            val isPaused = !settings.isStill && !mayMove
             SwitchRow(
-                title = stringResource(R.string.widget_setup_moving),
-                caption = stringResource(R.string.widget_setup_moving_note),
+                title = stringResource(R.string.widget_setup_animated),
+                caption = stringResource(if (isPaused) R.string.widget_setup_animated_paused else R.string.widget_setup_animated_note),
                 checked = !settings.isStill,
                 onCheckedChange = { draft.settings = draft.settings.copy(isStill = !it) },
                 pixelSizePx = prefs.pixelSizePx,

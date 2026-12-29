@@ -1057,8 +1057,9 @@
     <string name="widget_look_tinted_note">Du verre aux couleurs de votre fond d’écran.</string>
     <string name="widget_setup_app_pixels">Mêmes pixels que l’appli</string>
     <string name="widget_setup_app_pixels_note">Suit la taille des pixels des réglages de l’appli</string>
-    <string name="widget_setup_moving">Eau en mouvement</string>
-    <string name="widget_setup_moving_note">Reste immobile en économie d’énergie et quand les animations sont désactivées</string>
+    <string name="widget_setup_animated">Animé</string>
+    <string name="widget_setup_animated_note">Désactivez pour une image fixe qui économise la batterie. Reste aussi immobile en économie d’énergie et sans les animations d’Android.</string>
+    <string name="widget_setup_animated_paused">Immobile pour l’instant : l’économie d’énergie est activée ou les animations d’Android sont désactivées.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Traitement…</string>
     <string name="widget_choose_city">Touchez pour choisir une ville</string>

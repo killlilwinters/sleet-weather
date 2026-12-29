@@ -1048,8 +1048,9 @@
     <string name="widget_look_tinted_note">Скло в кольорах ваших шпалер.</string>
     <string name="widget_setup_app_pixels">Пікселі як у застосунку</string>
     <string name="widget_setup_app_pixels_note">Розмір пікселів з налаштувань застосунку</string>
-    <string name="widget_setup_moving">Рухома вода</string>
-    <string name="widget_setup_moving_note">Стоїть, коли заощаджується заряд або вимкнено анімації</string>
+    <string name="widget_setup_animated">Анімація</string>
+    <string name="widget_setup_animated_note">Вимкніть, щоб берегти заряд: залишиться нерухома картинка. Віджет стоїть і тоді, коли заощаджується заряд або вимкнено анімації Android.</string>
+    <string name="widget_setup_animated_paused">Зараз віджет стоїть: заощаджується заряд або вимкнено анімації Android.</string>
     <string name="widget_app_name">Sleet</string>
     <string name="widget_processing">Обробка…</string>
     <string name="widget_choose_city">Торкніться, щоб обрати місто</string>
