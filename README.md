@@ -150,7 +150,7 @@ Eight pixel-art widgets, drawn from the forecasts Sleet has already stored:
 - **Moon:** its phase as it hangs in your sky, with the next moonrise or moonset.
 - **Waves:** a window onto a moving sea, with waves as high as the forecast says and lit by the real sun or moon. On a clear night the stars above it fade out and in.
 
-Touch and hold a widget to edit it: its city, its look (**Sky**, **Glass** or **Tinted** in the colors of your wallpaper), how clear the glass is, and its pixel size. When **My Location** is active, setup lets you choose either **My Location (follows you)**—which can follow you to other cities in the background once you grant Android's background location permission—or the city you are currently in as a fixed place that stays put when you travel. Android gives widgets no way to blur or bend the wallpaper, so their glass is a simpler one than the app's. On Android 15 and later the widget picker shows your own city.
+Touch and hold a widget to edit it: its city, its look (**Sky**, **Glass** or **Tinted** in the colors of your wallpaper), how clear the glass is, and its pixel size. A widget that moves, such as **Waves**, also has a switch **Animated**: turn it off for a still picture that saves battery. When **My Location** is active, setup lets you choose either **My Location (follows you)**—which can follow you to other cities in the background once you grant Android's background location permission—or the city you are currently in as a fixed place that stays put when you travel. Android gives widgets no way to blur or bend the wallpaper, so their glass is a simpler one than the app's. On Android 15 and later the widget picker shows your own city.
 
 ### Settings & Accessibility
 
