@@ -88,6 +88,8 @@ internal class WidgetGround(
             )
         } ?: calm
         stars?.let { keepOffWords(it, columns, rows) }?.forEach { sky[it] = calm[it] }
+        // Standing still it is the film's first picture: some stars are out just then, as in any moment of a real night
+        if (stars != null && !isMoving) for (k in 0 until stars.size) stars.cell(k).let { sky[it] = stars.color(k, calm[it], 0f) }
         val open = if (sea != null && isWet) calm.copyOf() else sky.copyOf()
         val plain = calm.copyOf()
         val water = sea?.still(plain)

@@ -132,6 +132,27 @@ class WidgetFilmTest {
         }
     }
 
+    /** With all stars at their brightest it would be a sky that no film ever shows. */
+    @Test
+    fun aWidgetThatStandsStillShowsTheFirstPictureOfItsFilm() {
+        for ((w, h) in listOf(320 to 180, 320 to 326, 300 to 90, 156 to 156)) for (weather in listOf(starry(), starry(2), high)) {
+            val still = painter.draw(WidgetKind.WAVES, weather, WidgetLook(), emptyList(), w, h)
+            assertNull(still.film)
+            assertNull("one picture and no more", still.content)
+            val moving = painter.draw(WidgetKind.WAVES, weather, WidgetLook(), emptyList(), w, h, isMoving = true)
+            val film = checkNotNull(moving.film)
+            fun differing(moment: IntArray) = (0 until w * h).count { i ->
+                val x = i % w - film.left
+                val y = i / w - film.top
+                val under = if (x in 0 until film.width && y in 0 until film.height) WidgetCanvas.over(moving.ground[i], moment[y * film.width + x]) else moving.ground[i]
+                val shown = WidgetCanvas.over(under, checkNotNull(moving.content)[i])
+                listOf(16, 8, 0).any { kotlin.math.abs((shown shr it and 255) - (still.ground[i] shr it and 255)) > 2 }
+            }
+            val off = differing(film.pictures().first())
+            assertTrue("$w x $h: $off pixels differ", off < w * h / 200)
+        }
+    }
+
     /** By day, under clouds and in the rain a film is as small as ever. */
     @Test
     fun aSkyWithoutStarsCostsNothing() {
