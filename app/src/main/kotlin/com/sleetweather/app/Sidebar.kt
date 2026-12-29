@@ -214,11 +214,15 @@ internal fun LendSkyTo(sidebar: Sidebar) {
  */
 @Composable
 internal fun rememberSidebarGround(sidebar: Sidebar): DrawScope.() -> Unit {
-    val shade = if (LocalAccessibilityStyle.current.reduceTransparency) SolidShade else SidebarShade
-    return remember(sidebar, shade) {
+    val style = LocalAccessibilityStyle.current
+    val shade = if (style.reduceTransparency) SolidShade else SidebarShade
+    // The sky beside it is darker then
+    val contrast = if (style.increaseContrast) CONTRAST_SHADE else Color.Transparent
+    return remember(sidebar, shade, contrast) {
         {
             drawRect(SolidGround)
             with(sidebar) { drawSky() }
+            if (contrast.alpha > 0f) drawRect(contrast)
             drawRect(shade)
         }
     }

@@ -180,6 +180,9 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
     /** Null until the board is measured. */
     var sizes: GridSizes? = null
         private set
+
+    /** Those of [sizes], for whoever has to hear of it when there are others. Never written on a phone, which has two. */
+    private var columnsShown by mutableIntStateOf(2)
     private var density = 1f
     private val ownHeights = mutableMapOf<PageCard, Float>()
 
@@ -243,6 +246,7 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
             isElsewhere = true
         }
         sizes = GridSizes(cell.toFloat(), gap.toFloat(), columns, density) { card -> ownHeights[card] }
+        if (Snapshot.withoutReadObservation { columnsShown } != columns) columnsShown = columns
         remeasured()
     }
 
@@ -426,7 +430,7 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
 
     /** True for the cards at the top, which rain and snow come down on. */
     fun isInFirstRow(card: PageCard): Boolean {
-        val grid = sizes
+        val grid = sizes.takeIf { columnsShown > 2 }
         if (grid == null || !grid.hasLanes) return rows.firstOrNull()?.cards.orEmpty().any { it.card == card }
         return rows.places(grid)[card]?.top == 0f
     }
