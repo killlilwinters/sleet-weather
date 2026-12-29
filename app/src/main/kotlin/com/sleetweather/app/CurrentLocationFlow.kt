@@ -13,6 +13,7 @@ import com.sleetweather.core.data.LocateTrigger
 import com.sleetweather.core.data.LocatedPlace
 import com.sleetweather.core.data.LocationSchedule
 import com.sleetweather.core.data.PlaceChange
+import com.sleetweather.core.data.REFRESH_AGE_MS
 import com.sleetweather.core.data.isLongLocate
 import com.sleetweather.core.data.locateTimeoutMs
 import com.sleetweather.core.model.DefaultLocations
@@ -63,9 +64,14 @@ internal class ForegroundLocationRunner(
     }
 
     /**
-     * Runs [block] with the timeout for [trigger] and [known]. Long looks run detached so callers do
+     * Runs [block] with the timeout for [trigger] and [known]. [block] returns true only when this
+     * run itself failed a location look and scheduled a retry. Long looks run detached so callers do
      * not block; [LocateTrigger.USER_ASKED], [LocateTrigger.ARRIVAL] and [LocateTrigger.LOCATION_TURNED_ON]
      * end any earlier running look and start immediately.
+     *
+     * [onRetryScheduled] is called at most once, only when this run itself looked for the position,
+     * scheduled a retry, and its caller will not learn the new wait directly (detached long looks,
+     * or looks started outside the refresh loop such as dock taps and Location-on).
      */
     suspend fun run(
         known: SavedLocation,
@@ -73,8 +79,9 @@ internal class ForegroundLocationRunner(
         canLocate: () -> Boolean,
         isForecastDue: (SavedLocation) -> Boolean,
         hasGeocoder: () -> Boolean,
+        fromLoop: Boolean = false,
         onRetryScheduled: () -> Unit = {},
-        block: suspend (timeoutMs: Long) -> Unit
+        block: suspend (timeoutMs: Long) -> Boolean
     ) {
         val preempts = trigger == LocateTrigger.USER_ASKED ||
             trigger == LocateTrigger.ARRIVAL ||
@@ -101,22 +108,22 @@ internal class ForegroundLocationRunner(
 
         val isLong = action == LocateAction.LOCATE && isLongLocate(isLocated = known.isLocated, isRetry = isRetry)
         val timeoutMs = locateTimeoutMs(isLocated = known.isLocated, isRetry = isRetry)
+        val needsWakeIfRetryScheduled = action == LocateAction.LOCATE && (isLong || !fromLoop)
 
         if (shouldPreempt) activeRun?.cancel()
         val myGen = ++generation
         val job = scope.launch {
-            var completed = false
+            var retryScheduledByThisRun = false
             try {
-                block(timeoutMs)
-                completed = true
+                retryScheduledByThisRun = block(timeoutMs)
             } finally {
                 val isLatest = generation == myGen
                 if (isLatest) activeRun = null
                 // Wake KeepForecastsFresh only after activeRun is cleared so millisUntilRetry() sees the new wait
-                if (isLatest && completed && schedule.millisUntilRetry(nowMs()) != null) onRetryScheduled()
+                if (isLatest && retryScheduledByThisRun && needsWakeIfRetryScheduled) onRetryScheduled()
             }
         }
-        activeRun = job
+        activeRun = job.takeIf { it.isActive }
         if (!isLong) job.join()
     }
 }
@@ -149,6 +156,8 @@ internal fun rememberForegroundLocationRunner(): ForegroundLocationRunner {
  * name, weather, sky, skyline and waves replace the old city together after [awaitRest]. If the
  * moved place's weather fails or is held, reuses a valid nearby saved city's forecast when available,
  * otherwise shows an honest empty sky rather than the old city's figures.
+ *
+ * Returns true only when this call itself asked for a position, failed, and scheduled a retry.
  */
 internal suspend fun refreshCurrentLocation(
     known: SavedLocation,
@@ -174,11 +183,11 @@ internal suspend fun refreshCurrentLocation(
     onCommitRenamed: (place: SavedLocation) -> Unit,
     onRefreshUnchanged: suspend (place: SavedLocation, isAsked: Boolean) -> Unit,
     runUninterrupted: suspend (suspend () -> Unit) -> Unit = { it() }
-) {
+): Boolean {
     val isAsked = trigger == LocateTrigger.USER_ASKED
     if (!canLocate()) {
         if (known.isLocated && (isAsked || isForecastDue(known))) onRefreshUnchanged(known, isAsked)
-        return
+        return false
     }
     val forecastDue = known.isLocated && isForecastDue(known)
     when (
@@ -193,11 +202,11 @@ internal suspend fun refreshCurrentLocation(
     ) {
         LocateAction.SKIP -> {
             if (known.isLocated && (isAsked || isForecastDue(known))) onRefreshUnchanged(known, isAsked)
-            return
+            return false
         }
         LocateAction.NAME_ONLY -> {
             val named = geocode(known)?.takeIf { it.name != DefaultLocations.UNNAMED }
-            if (!canCommit()) return
+            if (!canCommit()) return false
             val place = if (named != null) {
                 runUninterrupted {
                     awaitRest()
@@ -209,19 +218,21 @@ internal suspend fun refreshCurrentLocation(
                 known
             }
             if (isAsked || isForecastDue(place)) onRefreshUnchanged(place, isAsked)
-            return
+            return false
         }
         LocateAction.LOCATE -> Unit
     }
 
     schedule.onAttemptStarted(trigger)
     val located = locate(!known.isLocated, !isAsked, schedule.lastFixNanos, timeoutMs)
-    if (!canCommit()) return
+    if (!canCommit()) return false
 
     if (located == null) {
-        schedule.recordFailure(nowMs())
+        val failedAt = nowMs()
+        schedule.recordFailure(failedAt)
+        val retryScheduled = schedule.millisUntilRetry(failedAt) != null
         if (known.isLocated && (isAsked || isForecastDue(known))) onRefreshUnchanged(known, isAsked)
-        return
+        return retryScheduled
     }
 
     schedule.recordSuccess(located.isFresh, located.elapsedRealtimeNanos, nowMs())
@@ -259,6 +270,7 @@ internal suspend fun refreshCurrentLocation(
             }
         }
     }
+    return false
 }
 
 /**
@@ -310,4 +322,20 @@ internal fun handleLocationToggle(
     } else {
         scope.launch { startImmediateLocate() }
     }
+}
+
+/**
+ * Milliseconds until [KeepForecastsFresh] should next wake for either a located city's forecast
+ * or a pending foreground location retry. An unlocated "My Location" has no forecast to age and
+ * must not force 30-second wakeups after retries end.
+ */
+internal fun nextRefreshWaitMs(
+    savedLocations: List<SavedLocation>,
+    canLocate: Boolean,
+    millisUntilForecast: (SavedLocation) -> Long,
+    millisUntilLocateRetry: () -> Long?
+): Long {
+    val forecastWait = savedLocations.filter { it.isLocated }.minOfOrNull(millisUntilForecast) ?: REFRESH_AGE_MS
+    val locateWait = if (canLocate) millisUntilLocateRetry() else null
+    return minOf(forecastWait, locateWait ?: REFRESH_AGE_MS)
 }

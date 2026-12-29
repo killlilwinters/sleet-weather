@@ -418,7 +418,7 @@ internal fun Phase1ShowcaseScreen(
         if (revealed.isNotEmpty()) scope.launch { revealed.forEach { refreshOtherIfAged(it) } }
     }
 
-    suspend fun refreshHere(city: SavedLocation, trigger: LocateTrigger) {
+    suspend fun refreshHere(city: SavedLocation, trigger: LocateTrigger, fromLoop: Boolean) {
         val current = allLocations.firstOrNull { it.id == city.id } ?: return
         locationRunner.run(
             known = current,
@@ -426,11 +426,12 @@ internal fun Phase1ShowcaseScreen(
             canLocate = { locationControl.access == LocationAccess.ON && !locationControl.isPhoneOff },
             isForecastDue = { millisUntilRefresh(it) <= 0L },
             hasGeocoder = repository::hasGeocoder,
+            fromLoop = fromLoop,
             onRetryScheduled = { refreshWakes.trySend(LocateTrigger.SCHEDULED) }
         ) { timeoutMs ->
             if (current.isLocated) loadNewerFromCache(current)
-            val latest = allLocations.firstOrNull { it.id == city.id } ?: return@run
-            refreshCurrentLocation(
+            val latest = allLocations.firstOrNull { it.id == city.id } ?: return@run false
+            val retryScheduled = refreshCurrentLocation(
                 known = latest,
                 trigger = trigger,
                 schedule = locationRunner.schedule,
@@ -490,6 +491,7 @@ internal fun Phase1ShowcaseScreen(
                 runUninterrupted = { block -> scope.async { block() }.await() }
             )
             allLocations.firstOrNull { it.id == city.id }?.let(::noteIfHeldWithoutData)
+            retryScheduled
         }
     }
 
@@ -500,7 +502,7 @@ internal fun Phase1ShowcaseScreen(
             allLocations = { allLocations },
             currentPage = { pagerState.currentPage },
             refreshHere = { city ->
-                if (checkGps) refreshHere(city, LocateTrigger.USER_ASKED) else fetch(city, isAsked = true)
+                if (checkGps) refreshHere(city, LocateTrigger.USER_ASKED, fromLoop = false) else fetch(city, isAsked = true)
             },
             refreshOther = { city -> fetch(city, isAsked = true) }
         )
@@ -513,16 +515,15 @@ internal fun Phase1ShowcaseScreen(
             savedLocations = { savedLocations },
             allLocations = { allLocations },
             currentPage = { pagerState.currentPage },
-            refreshHere = { city -> refreshHere(city, trigger) },
+            refreshHere = { city -> refreshHere(city, trigger, fromLoop = true) },
             refreshOther = ::refreshOtherIfAged
         )
-        val forecastWait = savedLocations.minOfOrNull { millisUntilRefresh(it) } ?: REFRESH_AGE_MS
-        val locateWait = if (locationControl.access == LocationAccess.ON && !locationControl.isPhoneOff) {
-            locationRunner.millisUntilRetry()
-        } else {
-            null
-        }
-        return minOf(forecastWait, locateWait ?: REFRESH_AGE_MS)
+        return nextRefreshWaitMs(
+            savedLocations = savedLocations,
+            canLocate = locationControl.access == LocationAccess.ON && !locationControl.isPhoneOff,
+            millisUntilForecast = ::millisUntilRefresh,
+            millisUntilLocateRetry = locationRunner::millisUntilRetry
+        )
     }
 
     /** Puts [place] at the end of the list, once. False if it is there already. */
@@ -629,7 +630,7 @@ internal fun Phase1ShowcaseScreen(
                 onWakeLoop = { refreshWakes.trySend(LocateTrigger.SCHEDULED) },
                 startImmediateLocate = {
                     allLocations.firstOrNull { it.isCurrentLocation }?.let {
-                        refreshHere(it, LocateTrigger.LOCATION_TURNED_ON)
+                        refreshHere(it, LocateTrigger.LOCATION_TURNED_ON, fromLoop = false)
                     }
                 }
             )

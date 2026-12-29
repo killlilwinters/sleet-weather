@@ -3,6 +3,7 @@ package com.sleetweather.app
 import com.sleetweather.core.data.LocateTrigger
 import com.sleetweather.core.data.LocatedPlace
 import com.sleetweather.core.data.LocationSchedule
+import com.sleetweather.core.data.REFRESH_AGE_MS
 import com.sleetweather.core.data.RefreshGate
 import com.sleetweather.core.data.resolvePlaceChange
 import com.sleetweather.core.data.reusableSavedForecast
@@ -18,8 +19,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -519,7 +526,8 @@ class CurrentLocationFlowTest {
             trigger = LocateTrigger.SCHEDULED,
             canLocate = { true },
             isForecastDue = { false },
-            hasGeocoder = { true }
+            hasGeocoder = { true },
+            fromLoop = true
         ) { timeoutMs ->
             retryStarted.complete(timeoutMs)
             try {
@@ -540,9 +548,11 @@ class CurrentLocationFlowTest {
             trigger = LocateTrigger.USER_ASKED,
             canLocate = { true },
             isForecastDue = { false },
-            hasGeocoder = { true }
+            hasGeocoder = { true },
+            fromLoop = false
         ) { timeoutMs ->
             dockTimeout = timeoutMs
+            false
         }
 
         assertTrue(retryCancelled.await())
@@ -557,7 +567,8 @@ class CurrentLocationFlowTest {
             trigger = LocateTrigger.ARRIVAL,
             canLocate = { true },
             isForecastDue = { false },
-            hasGeocoder = { true }
+            hasGeocoder = { true },
+            fromLoop = true
         ) { timeoutMs ->
             unlocatedStarted.complete(timeoutMs)
             try {
@@ -575,9 +586,11 @@ class CurrentLocationFlowTest {
             trigger = LocateTrigger.ARRIVAL,
             canLocate = { true },
             isForecastDue = { false },
-            hasGeocoder = { true }
+            hasGeocoder = { true },
+            fromLoop = true
         ) {
             arrivalRan.complete(Unit)
+            false
         }
         assertTrue(unlocatedCancelled.await())
         arrivalRan.await()
@@ -620,9 +633,11 @@ class CurrentLocationFlowTest {
                     trigger = LocateTrigger.LOCATION_TURNED_ON,
                     canLocate = { true },
                     isForecastDue = { false },
-                    hasGeocoder = { true }
+                    hasGeocoder = { true },
+                    fromLoop = false
                 ) {
                     locationTurnedOnRan.complete(Unit)
+                    false
                 }
             }
         )
@@ -685,5 +700,212 @@ class CurrentLocationFlowTest {
         assertEquals("Los Angeles", allLocations.first().name)
         assertEquals("Los Angeles", forecasts.shown.getValue(unnamed.id).location.name)
         assertEquals(22, forecasts.shown.getValue(unnamed.id).current.tempC)
+    }
+
+    /** Minimal virtual clock for driving [runRefreshLoop] and [ForegroundLocationRunner] without sleeping. */
+    private class VirtualClock(startMs: Long = 10_000L) {
+        private class Timer(val fireAtMs: Long, val done: CompletableDeferred<Unit> = CompletableDeferred())
+
+        var nowMs: Long = startMs
+            private set
+        private val timers = mutableListOf<Timer>()
+
+        suspend fun delay(ms: Long) {
+            if (ms <= 0L) {
+                yield()
+                return
+            }
+            val timer = Timer(nowMs + ms)
+            timers += timer
+            try {
+                timer.done.await()
+            } finally {
+                timers.remove(timer)
+            }
+        }
+
+        suspend fun awaitWake(timeoutMs: Long, block: suspend () -> LocateTrigger): LocateTrigger? = coroutineScope {
+            val timeout = async {
+                delay(timeoutMs)
+                null
+            }
+            val event = async { block() }
+            select {
+                event.onAwait {
+                    timeout.cancel()
+                    it
+                }
+                timeout.onAwait {
+                    event.cancel()
+                    null
+                }
+            }
+        }
+
+        suspend fun drain(maxSteps: Int = 200) {
+            repeat(maxSteps) { yield() }
+        }
+
+        suspend fun advanceBy(ms: Long, stopWhen: () -> Boolean = { false }) {
+            val target = nowMs + ms
+            drain(50)
+            while (!stopWhen()) {
+                val next = timers.filter { it.fireAtMs <= target }.minByOrNull { it.fireAtMs } ?: break
+                nowMs = next.fireAtMs
+                timers.remove(next)
+                next.done.complete(Unit)
+                drain(50)
+            }
+            if (!stopWhen()) nowMs = target
+        }
+    }
+
+    @Test
+    fun refreshLoopDoesNotSpinBetweenFailedLookAndRetry() = runBlocking {
+        // Drives the real runRefreshLoop + ForegroundLocationRunner + LocationSchedule with virtual
+        // time across: (1) a failed short look, (2) detached long retries through exhaustion, and
+        // (3) a failed dock tap while sleeping. Fails on e8913861 where SKIP passes re-woke the loop.
+        val clock = VirtualClock()
+        val schedule = LocationSchedule()
+        val runner = ForegroundLocationRunner(scope = this, isInForeground = { true }, schedule = schedule, nowMs = { clock.nowMs })
+        val wakes = Channel<LocateTrigger>(Channel.CONFLATED)
+        val network = MutableStateFlow(1L)
+        var passes = 0
+        var wakeSignals = 0
+        val locateTimeouts = mutableListOf<Long>()
+
+        suspend fun refreshHere(trigger: LocateTrigger, fromLoop: Boolean) {
+            runner.run(
+                known = hereLosAngeles,
+                trigger = trigger,
+                canLocate = { true },
+                isForecastDue = { false },
+                hasGeocoder = { true },
+                fromLoop = fromLoop,
+                onRetryScheduled = {
+                    wakeSignals++
+                    wakes.trySend(LocateTrigger.SCHEDULED)
+                }
+            ) { timeoutMs ->
+                refreshCurrentLocation(
+                    known = hereLosAngeles,
+                    trigger = trigger,
+                    schedule = schedule,
+                    canLocate = { true },
+                    canCommit = { true },
+                    isForecastDue = { false },
+                    nowMs = { clock.nowMs },
+                    timeoutMs = timeoutMs,
+                    locate = { _, _, _, budgetMs ->
+                        locateTimeouts += budgetMs
+                        clock.delay(budgetMs)
+                        null
+                    },
+                    resolve = { known, found -> resolvePlaceChange(known, found, listOf(hereLosAngeles)) },
+                    onMoved = {},
+                    fetchWeather = { _, _ -> error("should not fetch") },
+                    clearSky = ::clearSky,
+                    awaitRest = {},
+                    onCommitLive = { _, _, _ -> },
+                    onCommitMovedEmpty = { _, _ -> },
+                    onCommitRenamed = {},
+                    onRefreshUnchanged = { _, _ -> }
+                )
+            }
+        }
+
+        val loop = launch {
+            runRefreshLoop(
+                wakes = wakes.receiveAsFlow(),
+                networkChanges = network,
+                currentNetwork = { network.value },
+                refresh = { trigger ->
+                    passes++
+                    if (passes > 20) error("Refresh loop spun: $passes passes at t=${clock.nowMs}")
+                    refreshHere(trigger, fromLoop = true)
+                    nextRefreshWaitMs(
+                        savedLocations = listOf(hereLosAngeles),
+                        canLocate = true,
+                        millisUntilForecast = { REFRESH_AGE_MS },
+                        millisUntilLocateRetry = runner::millisUntilRetry
+                    )
+                },
+                awaitWake = clock::awaitWake,
+                pause = clock::delay
+            )
+        }
+
+        try {
+            // 1. Short ARRIVAL look (9 s) fails: caller returns wait directly -> 0 wake signals, 1 pass
+            clock.advanceBy(9_000L)
+            clock.drain(200)
+            assertEquals(listOf(9_000L), locateTimeouts)
+            assertEquals(0, wakeSignals)
+            assertEquals(1, passes)
+
+            // Quiet 30 s wait: zero extra passes until Retry #1 (30 s detached) starts at +30,050 ms
+            clock.advanceBy(29_000L)
+            assertEquals(1, passes)
+            clock.advanceBy(1_050L)
+            assertEquals(listOf(9_000L, 30_000L), locateTimeouts)
+            assertEquals(2, passes)
+
+            // 2. Detached 30 s Retry #1 fails -> wakes loop ONCE -> 1 SKIP pass reschedules 45 s sleep
+            clock.advanceBy(30_000L)
+            clock.drain(200)
+            assertEquals(1, wakeSignals)
+            assertEquals(3, passes)
+
+            // Quiet 45 s wait -> Retry #2 (30 s detached) starts on schedule
+            clock.advanceBy(44_000L)
+            assertEquals(3, passes)
+            clock.advanceBy(1_050L)
+            assertEquals(listOf(9_000L, 30_000L, 30_000L), locateTimeouts)
+            assertEquals(4, passes)
+
+            // Detached 30 s Retry #2 fails -> wakes ONCE -> quiet 60 s wait -> Retry #3 starts
+            clock.advanceBy(30_000L)
+            clock.drain(200)
+            assertEquals(2, wakeSignals)
+            assertEquals(5, passes)
+            clock.advanceBy(60_050L)
+            assertEquals(listOf(9_000L, 30_000L, 30_000L, 30_000L), locateTimeouts)
+            assertEquals(6, passes)
+
+            // Retry #3 fails -> retries exhausted -> 0 extra wake signals!
+            clock.advanceBy(30_000L)
+            clock.drain(200)
+            assertEquals(2, wakeSignals)
+            assertEquals(6, passes)
+
+            // 3. Dock tap while loop is sleeping fails (9 s) -> wakes loop ONCE -> quiet 30 s -> Retry #1 starts
+            val dock = launch { refreshHere(LocateTrigger.USER_ASKED, fromLoop = false) }
+            clock.advanceBy(9_000L)
+            dock.join()
+            clock.drain(200)
+            assertEquals(3, wakeSignals)
+            assertEquals(7, passes) // 1 wake-reschedule SKIP pass, no spin
+
+            clock.advanceBy(29_000L)
+            assertEquals(7, passes)
+            clock.advanceBy(1_050L)
+            assertEquals(listOf(9_000L, 30_000L, 30_000L, 30_000L, 9_000L, 30_000L), locateTimeouts)
+            assertEquals(8, passes)
+        } finally {
+            loop.cancel()
+            runner.cancelActive()
+        }
+    }
+
+    @Test
+    fun unlocatedPlaceDoesNotWakeEveryThirtySecondsAfterRetriesEnd() {
+        val unlocated = DefaultLocations.losAngeles
+        val wait = nextRefreshWaitMs(
+            savedLocations = listOf(unlocated),
+            canLocate = true,
+            millisUntilForecast = { 0L },
+            millisUntilLocateRetry = { null }
+        )
+        assertEquals(REFRESH_AGE_MS, wait)
     }
 }

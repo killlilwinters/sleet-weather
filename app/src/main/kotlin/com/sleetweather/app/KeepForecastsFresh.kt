@@ -38,19 +38,42 @@ internal fun KeepForecastsFresh(
     val latest by rememberUpdatedState(refresh)
     LaunchedEffect(lifecycle, wakes) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            var trigger = LocateTrigger.ARRIVAL
-            while (true) {
-                val network = PhoneNetwork.current()
-                val wait = latest(trigger)
-                val next = withTimeoutOrNull(wait.coerceIn(MIN_WAIT_MS, REFRESH_AGE_MS)) {
-                    merge(
-                        wakes,
-                        PhoneNetwork.changes.filter { it != network }.map { LocateTrigger.NETWORK_CHANGED }
-                    ).first()
-                }
-                if (next == LocateTrigger.NETWORK_CHANGED) delay(NETWORK_SETTLES_MS)
-                trigger = next ?: LocateTrigger.SCHEDULED
-            }
+            runRefreshLoop(
+                wakes = wakes,
+                networkChanges = PhoneNetwork.changes,
+                currentNetwork = PhoneNetwork::current,
+                refresh = { latest(it) }
+            )
         }
+    }
+}
+
+/**
+ * Foreground refresh loop behind [KeepForecastsFresh]: runs an initial [LocateTrigger.ARRIVAL],
+ * then sleeps until the returned wait elapses, [wakes] fires, or the phone switches networks.
+ * [awaitWake] and [pause] default to real time; tests pass a virtual clock.
+ */
+internal suspend fun runRefreshLoop(
+    wakes: Flow<LocateTrigger>,
+    networkChanges: Flow<Long>,
+    currentNetwork: () -> Long,
+    refresh: suspend (trigger: LocateTrigger) -> Long,
+    awaitWake: suspend (timeoutMs: Long, block: suspend () -> LocateTrigger) -> LocateTrigger? = { ms, block ->
+        withTimeoutOrNull(ms) { block() }
+    },
+    pause: suspend (Long) -> Unit = { delay(it) }
+) {
+    var trigger = LocateTrigger.ARRIVAL
+    while (true) {
+        val network = currentNetwork()
+        val wait = refresh(trigger)
+        val next = awaitWake(wait.coerceIn(MIN_WAIT_MS, REFRESH_AGE_MS)) {
+            merge(
+                wakes,
+                networkChanges.filter { it != network }.map { LocateTrigger.NETWORK_CHANGED }
+            ).first()
+        }
+        if (next == LocateTrigger.NETWORK_CHANGED) pause(NETWORK_SETTLES_MS)
+        trigger = next ?: LocateTrigger.SCHEDULED
     }
 }
