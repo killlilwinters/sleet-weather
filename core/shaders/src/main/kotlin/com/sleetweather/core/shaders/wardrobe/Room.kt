@@ -253,6 +253,7 @@ internal class Room(val outfit: Outfit) {
         tumble.pullX = x * G
         tumble.pullY = y * G
         tumble.pullZ = z * G
+        tumble.calm = calm
         seconds += steps * Cloth.STEP_S
         repeat(steps) {
             if (folded >= 1f) for (i in garments.indices) garments[i].put() else for (i in garments.indices) garments[i].cloth.step()
@@ -378,12 +379,12 @@ internal class Room(val outfit: Outfit) {
 
         private const val STIRS = 0.004f
         /** After this time under the same pull the last of a swing dies away. */
-        private const val CALMS_FROM_S = 2.5f
-        private const val CALMS_TO_S = 6f
+        private const val CALMS_FROM_S = 2f
+        private const val CALMS_TO_S = 4f
         private const val CALM = 12f
 
         /** And then a last tremble is not worth another frame. */
-        private const val ENOUGH_S = 8f
+        private const val ENOUGH_S = 5f
         private const val STILL = 0.004f
         private const val STILL_THINGS = 0.04f
         private const val SLEEPS_S = 0.6f

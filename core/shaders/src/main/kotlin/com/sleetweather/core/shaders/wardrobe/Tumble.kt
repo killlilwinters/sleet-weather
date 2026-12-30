@@ -111,6 +111,9 @@ internal class Tumble(val things: List<Loose>) {
     var pullZ = 0f
     var bumped: Bumped? = null
 
+    /** 1/s: what hangs swings the less for it, as the calm of a [Cloth]. */
+    var calm = 0f
+
     fun step() {
         repeat(Cloth.SUBSTEPS) { substep(Cloth.SUB_S) }
     }
@@ -124,6 +127,16 @@ internal class Tumble(val things: List<Loose>) {
             b.wx *= SPIN
             b.wy *= SPIN
             b.wz *= SPIN
+            if (b.hold != null) {
+                // Wool on a peg is no pendulum of a clock
+                val keeps = 1f - (HANGING_TIRES + calm) * dt
+                b.vx *= keeps
+                b.vy *= keeps
+                b.vz *= keeps
+                b.wx *= keeps
+                b.wy *= keeps
+                b.wz *= keeps
+            }
             b.x += b.vx * dt
             b.y += b.vy * dt
             b.z += b.vz * dt
@@ -346,6 +359,9 @@ internal class Tumble(val things: List<Loose>) {
         private const val PEG = 0.9985f
         private const val PEG_SPIN = 0.99f
         private const val FACES = 0.010f
+
+        /** 1/s: how much of its swing something on a peg loses. */
+        private const val HANGING_TIRES = 0.7f
 
         /** 1/s: how fast it is drawn back to its peg. */
         private const val PEG_PULL = 60f
