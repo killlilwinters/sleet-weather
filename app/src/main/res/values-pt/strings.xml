@@ -538,6 +538,7 @@
     <string name="licenses_section_libraries">Bibliotecas</string>
     <string name="licenses_section_texts">Textos das licenças</string>
     <string name="licenses_data_open_meteo">Meteorologia, ondas, qualidade do ar, clima passado e pesquisa de cidades · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ecmwf">Previsões de ondas do modelo ECMWF WAM · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_openfreemap">Mosaicos do mapa</string>
     <string name="licenses_data_openmaptiles">Esquema dos mosaicos · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_osm">Dados do mapa · © contribuidores do OpenStreetMap, ODbL</string>

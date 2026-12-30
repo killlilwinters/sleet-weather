@@ -537,6 +537,7 @@
     <string name="licenses_section_libraries">Bibliotek</string>
     <string name="licenses_section_texts">Licenstexter</string>
     <string name="licenses_data_open_meteo">Väder, vågor, luftkvalitet, tidigare klimat och stadssökning · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ecmwf">Vågprognoser från modellen ECMWF WAM · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_openfreemap">Kartrutor</string>
     <string name="licenses_data_openmaptiles">Schema för kartrutorna · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_osm">Kartdata · © bidragsgivare till OpenStreetMap, ODbL</string>

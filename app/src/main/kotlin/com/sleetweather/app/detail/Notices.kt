@@ -35,6 +35,8 @@ internal class DataSource(val name: String, @param:StringRes val note: Int, val 
 
 internal val DataSources = listOf(
     DataSource("Open-Meteo", R.string.licenses_data_open_meteo, "https://open-meteo.com/"),
+    // Open-Meteo asks that the providers of its models are named
+    DataSource("ECMWF", R.string.licenses_data_ecmwf, "https://www.ecmwf.int/en/forecasts/datasets/open-data"),
     DataSource("OpenFreeMap", R.string.licenses_data_openfreemap, "https://openfreemap.org/"),
     DataSource("OpenMapTiles", R.string.licenses_data_openmaptiles, "https://openmaptiles.org/"),
     DataSource("OpenStreetMap", R.string.licenses_data_osm, "https://www.openstreetmap.org/copyright"),

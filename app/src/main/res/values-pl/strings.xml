@@ -539,6 +539,7 @@
     <string name="licenses_section_libraries">Biblioteki</string>
     <string name="licenses_section_texts">Teksty licencji</string>
     <string name="licenses_data_open_meteo">Pogoda, fale, jakość powietrza, dawny klimat i wyszukiwanie miast · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ecmwf">Prognozy fal z modelu ECMWF WAM · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_openfreemap">Kafelki mapy</string>
     <string name="licenses_data_openmaptiles">Schemat kafelków mapy · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_osm">Dane mapy · © współtwórcy OpenStreetMap, ODbL</string>

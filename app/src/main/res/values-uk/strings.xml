@@ -527,6 +527,7 @@
     <string name="licenses_section_libraries">Бібліотеки</string>
     <string name="licenses_section_texts">Тексти ліцензій</string>
     <string name="licenses_data_open_meteo">Погода, хвилі, якість повітря, клімат минулих років і пошук міст · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ecmwf">Прогнози хвиль моделі ECMWF WAM · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_openfreemap">Плитки мапи</string>
     <string name="licenses_data_openmaptiles">Схема плиток мапи · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_osm">Дані мапи · © учасники OpenStreetMap, ODbL</string>

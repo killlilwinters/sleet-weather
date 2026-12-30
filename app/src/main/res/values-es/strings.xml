@@ -538,6 +538,7 @@
     <string name="licenses_section_libraries">Bibliotecas</string>
     <string name="licenses_section_texts">Textos de las licencias</string>
     <string name="licenses_data_open_meteo">Tiempo, oleaje, calidad del aire, clima pasado y búsqueda de ciudades · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ecmwf">Previsiones de oleaje del modelo ECMWF WAM · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_openfreemap">Teselas del mapa</string>
     <string name="licenses_data_openmaptiles">Esquema de las teselas · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_osm">Datos del mapa · © colaboradores de OpenStreetMap, ODbL</string>

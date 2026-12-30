@@ -75,7 +75,7 @@ class OpenMeteoClient(
             json.decodeFromString(OpenMeteoForecastDto.serializer(), body)
         }
 
-    internal suspend fun fetchMarine(latitude: Double, longitude: Double): MarineForecast =
+    internal suspend fun fetchMarine(latitude: Double, longitude: Double, model: String? = null): MarineForecast =
         withContext(Dispatchers.IO) {
             val url = "https://marine-api.open-meteo.com/v1/marine".toHttpUrl().newBuilder()
                 .addQueryParameter("latitude", latitude.toString())
@@ -86,6 +86,7 @@ class OpenMeteoClient(
                 // UTC samples need padding on both sides for five full local calendar days.
                 .addQueryParameter("past_days", "1")
                 .addQueryParameter("forecast_days", "6")
+                .apply { if (model != null) addQueryParameter("models", model) }
                 .build()
             json.decodeFromString(MarineForecast.serializer(), executeGet(url.toString()))
         }

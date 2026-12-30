@@ -537,6 +537,7 @@
     <string name="licenses_section_libraries">Teegid</string>
     <string name="licenses_section_texts">Litsentsitekstid</string>
     <string name="licenses_data_open_meteo">Ilm, lained, õhukvaliteet, varasem kliima ja linnaotsing · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ecmwf">ECMWF WAM mudeli laineprognoosid · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_openfreemap">Kaardipaanid</string>
     <string name="licenses_data_openmaptiles">Kaardipaanide skeem · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_osm">Kaardiandmed · © OpenStreetMapi kaastöölised, ODbL</string>

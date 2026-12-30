@@ -539,6 +539,7 @@
     <string name="licenses_section_libraries">Bibliotekos</string>
     <string name="licenses_section_texts">Licencijų tekstai</string>
     <string name="licenses_data_open_meteo">Orai, bangos, oro kokybė, praėjęs klimatas ir miestų paieška · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ecmwf">ECMWF WAM modelio bangų prognozės · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_openfreemap">Žemėlapio plytelės</string>
     <string name="licenses_data_openmaptiles">Žemėlapio plytelių schema · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_osm">Žemėlapio duomenys · © „OpenStreetMap“ talkininkai, ODbL</string>

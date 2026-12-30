@@ -538,6 +538,7 @@
     <string name="licenses_section_libraries">Bibliotēkas</string>
     <string name="licenses_section_texts">Licenču teksti</string>
     <string name="licenses_data_open_meteo">Laikapstākļi, viļņi, gaisa kvalitāte, pagājušo gadu klimats un pilsētu meklēšana · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ecmwf">ECMWF WAM modeļa viļņu prognozes · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_openfreemap">Kartes elementi</string>
     <string name="licenses_data_openmaptiles">Kartes elementu shēma · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_osm">Kartes dati · © OpenStreetMap līdzautori, ODbL</string>
