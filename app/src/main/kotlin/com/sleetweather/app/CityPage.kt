@@ -58,6 +58,7 @@ import com.sleetweather.core.model.WeatherSceneState
 import com.sleetweather.core.model.WeatherSnapshot
 import com.sleetweather.core.shaders.CardPinLine
 import com.sleetweather.core.shaders.LocalCardPinLine
+import com.sleetweather.app.postcard.PostcardRequest
 
 /** Between the cards. The margins beside them are the window's, see [PageRoom]. */
 internal val CardGap = WindowLayout.GAP.dp
@@ -97,6 +98,7 @@ internal fun CityPage(
     onOpenDetail: (DetailRequest) -> Unit,
     onOpenMap: (MapOrigin, WeatherMapLayer) -> Unit,
     onReportIssue: () -> Unit,
+    onSendPostcard: (PostcardRequest) -> Unit,
     /** Not 0 for a city that is only looked at, see [CityPreview.visit]. */
     visit: Int = 0,
     /** How much of the page's foot is off the screen, on a [CityPreviewSheet]. */
@@ -280,6 +282,9 @@ internal fun CityPage(
                     ReportIssueCard(onReportIssue, footer)
                     Spacer(modifier = Modifier.height(20.dp))
                     FooterRows(footer) {
+                        if (demoOverride == null && PostcardRequest.mayBeSent(snapshot)) {
+                            SendPostcardRow { onSendPostcard(PostcardRequest(snapshot, note)) }
+                        }
                         // The cards are arranged with the dock's buttons, which a city that is only looked at lacks
                         if (visit == 0) ArrangeCardsRow { if (editing.mayStart()) editing.start(board) }
                         OpenInMapsRow(location)

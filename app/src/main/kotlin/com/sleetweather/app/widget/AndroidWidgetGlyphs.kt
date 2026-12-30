@@ -25,6 +25,7 @@ internal class AndroidWidgetOutlines(context: Context) : WidgetOutlines {
             hinting = Paint.HINTING_OFF
             when (face) {
                 WidgetFace.PIXEL -> typeface = pixel
+                WidgetFace.TINY -> typeface = context.resources.getFont(DesignR.font.silkscreen_regular)
                 else -> {
                     val font = Font.Builder(context.resources, DesignR.font.inter_var)
                         .setWeight(face.weight)

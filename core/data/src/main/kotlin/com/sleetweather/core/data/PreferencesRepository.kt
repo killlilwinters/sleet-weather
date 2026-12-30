@@ -16,6 +16,8 @@ import com.sleetweather.core.model.DistanceUnit
 import com.sleetweather.core.model.HdrIntensity
 import com.sleetweather.core.model.LocationAnswers
 import com.sleetweather.core.model.PixelScale
+import com.sleetweather.core.model.PostcardShape
+import com.sleetweather.core.model.PostcardStyle
 import com.sleetweather.core.model.PrecipUnit
 import com.sleetweather.core.model.PressureUnit
 import com.sleetweather.core.model.TypographyMode
@@ -52,6 +54,8 @@ class PreferencesRepository(private val context: Context) {
     private val keyCards = stringPreferencesKey("cards")
     private val keyWaveCard = booleanPreferencesKey("wave_card_everywhere")
     private val keyWaveForm = stringPreferencesKey("wave_form")
+    private val keyPostcardStyle = stringPreferencesKey("postcard_style")
+    private val keyPostcardShape = stringPreferencesKey("postcard_shape")
     private val keyCompassEffects = booleanPreferencesKey("compass_effects")
     private val keyLocationAsked = longPreferencesKey("location_asked")
     private val keyLocationTurnedOff = booleanPreferencesKey("location_turned_off")
@@ -90,7 +94,9 @@ class PreferencesRepository(private val context: Context) {
             cityLandmarks = p[keyCityLandmarks] ?: false,
             cardLayout = CardLayout.of(p[keyCards], keepsWaves = p[keyWaveCard] ?: true),
             waveForm = WaveForm.of(p[keyWaveForm]),
-            compassEffects = p[keyCompassEffects] ?: false
+            compassEffects = p[keyCompassEffects] ?: false,
+            postcardStyle = PostcardStyle.of(p[keyPostcardStyle]),
+            postcardShape = PostcardShape.of(p[keyPostcardShape])
         )
     }
 
@@ -191,6 +197,13 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setWaveForm(form: WaveForm) {
         context.applicationContext.weatherPrefsStore.edit { it[keyWaveForm] = form.id }
+    }
+
+    suspend fun setPostcard(style: PostcardStyle, shape: PostcardShape) {
+        context.applicationContext.weatherPrefsStore.edit {
+            it[keyPostcardStyle] = style.id
+            it[keyPostcardShape] = shape.id
+        }
     }
 
     suspend fun setCompassEffects(enabled: Boolean) {

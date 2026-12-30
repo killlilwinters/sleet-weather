@@ -308,6 +308,7 @@
     <string name="issue_subject">Tema</string>
     <string name="issue_message">Laiškas</string>
     <string name="issue_copy">Kopijuoti</string>
+    <string name="footer_send_postcard">Siųsti atviruką</string>
     <string name="footer_arrange_cards">Išdėstyti korteles</string>
     <string name="footer_open_in_maps">Atverti žemėlapiuose</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -315,6 +316,23 @@
     <string name="footer_credits_middle">\u0020· Astronomija:\u0020</string>
     <string name="footer_credits_detail">Orų duomenys: Open-Meteo.com</string>
     <string name="footer_credits_map">Žemėlapis © %s</string>
+
+    <string name="postcard_title">Atvirukas</string>
+    <string name="postcard_style_stamps">Ženklai</string>
+    <string name="postcard_style_glass">Stiklas</string>
+    <string name="postcard_style_hours">Valandos</string>
+    <string name="postcard_shape_portrait">Stačias</string>
+    <string name="postcard_shape_story">Istorija</string>
+    <string name="postcard_shape_wide">Platus</string>
+    <string name="postcard_show_city">Rodyti miestą</string>
+    <string name="postcard_show_city_note">Jo pavadinimas, siluetas, žvaigždės ir laikas.</string>
+    <string name="postcard_show_city_note_here">Išjungta „Mano vietai“, kol neįjungsite.</string>
+    <string name="postcard_send">Siųsti</string>
+    <string name="postcard_making">Kuriamas vaizdas…</string>
+    <string name="postcard_failed">Nepavyko sukurti atviruko. Bandykite dar kartą.</string>
+    <string name="postcard_cd">Atvirukas: %1$s, %2$s, %3$s</string>
+    <string name="postcard_hidden_cd">Atvirukas be miesto: %1$s, %2$s</string>
+    <string name="postcard_animated_note">Artimiausios valandos kaip kelių sekundžių filmas.</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

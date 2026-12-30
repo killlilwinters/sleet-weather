@@ -307,6 +307,7 @@
     <string name="issue_subject">Oggetto</string>
     <string name="issue_message">Messaggio</string>
     <string name="issue_copy">Copia</string>
+    <string name="footer_send_postcard">Invia una cartolina</string>
     <string name="footer_arrange_cards">Disponi le schede</string>
     <string name="footer_open_in_maps">Apri in Mappe</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -314,6 +315,23 @@
     <string name="footer_credits_middle">\u0020· Astronomia:\u0020</string>
     <string name="footer_credits_detail">Dati meteo: Open-Meteo.com</string>
     <string name="footer_credits_map">Mappa © %s</string>
+
+    <string name="postcard_title">Cartolina</string>
+    <string name="postcard_style_stamps">Francobolli</string>
+    <string name="postcard_style_glass">Vetro</string>
+    <string name="postcard_style_hours">Ore</string>
+    <string name="postcard_shape_portrait">Verticale</string>
+    <string name="postcard_shape_story">Storia</string>
+    <string name="postcard_shape_wide">Orizzontale</string>
+    <string name="postcard_show_city">Mostra la città</string>
+    <string name="postcard_show_city_note">Il suo nome, lo skyline, le stelle e l’ora.</string>
+    <string name="postcard_show_city_note_here">Disattivato per La mia posizione finché non lo attivi.</string>
+    <string name="postcard_send">Invia</string>
+    <string name="postcard_making">Creazione dell’immagine…</string>
+    <string name="postcard_failed">Non è stato possibile creare la cartolina. Riprova.</string>
+    <string name="postcard_cd">Cartolina da %1$s: %2$s, %3$s</string>
+    <string name="postcard_hidden_cd">Cartolina senza la città: %1$s, %2$s</string>
+    <string name="postcard_animated_note">Le prossime ore in un filmato di pochi secondi.</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

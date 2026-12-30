@@ -1312,6 +1312,29 @@ fun pixelTinyIconGrid(type: String): List<String> {
             ".WWWWWWWWWWWWWWWWWW.",
             "..WWWWWWWWWWWWWWWW.."
         )
+        // Out of the app: an arrow that leaves its box
+        "share" -> listOf(
+            "....................",
+            ".........WW.........",
+            "........WWWW........",
+            ".......WWWWWW.......",
+            "......WW.WW.WW......",
+            ".....WW..WW..WW.....",
+            ".........WW.........",
+            ".........WW.........",
+            "...WWWW..WW..WWWW...",
+            "..WWWWW..WW..WWWWW..",
+            "..WW.....WW.....WW..",
+            "..WW.....WW.....WW..",
+            "..WW............WW..",
+            "..WW............WW..",
+            "..WW............WW..",
+            "..WW............WW..",
+            "..WWWWWWWWWWWWWWWW..",
+            "...WWWWWWWWWWWWWW...",
+            "....................",
+            "...................."
+        )
         "issue" -> listOf(
             "....................",
             "....................",

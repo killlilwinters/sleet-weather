@@ -307,6 +307,7 @@
     <string name="issue_subject">Temats</string>
     <string name="issue_message">Ziņojums</string>
     <string name="issue_copy">Kopēt</string>
+    <string name="footer_send_postcard">Sūtīt pastkarti</string>
     <string name="footer_arrange_cards">Kārtot kartītes</string>
     <string name="footer_open_in_maps">Atvērt kartēs</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -314,6 +315,23 @@
     <string name="footer_credits_middle">\u0020· Astronomija:\u0020</string>
     <string name="footer_credits_detail">Laikapstākļu dati: Open-Meteo.com</string>
     <string name="footer_credits_map">Karte © %s</string>
+
+    <string name="postcard_title">Pastkarte</string>
+    <string name="postcard_style_stamps">Pastmarkas</string>
+    <string name="postcard_style_glass">Stikls</string>
+    <string name="postcard_style_hours">Stundas</string>
+    <string name="postcard_shape_portrait">Vertikāla</string>
+    <string name="postcard_shape_story">Stāsts</string>
+    <string name="postcard_shape_wide">Plata</string>
+    <string name="postcard_show_city">Rādīt pilsētu</string>
+    <string name="postcard_show_city_note">Tās nosaukums, siluets, zvaigznes un laiks.</string>
+    <string name="postcard_show_city_note_here">“Manai vietai” izslēgts, līdz to ieslēgsiet.</string>
+    <string name="postcard_send">Sūtīt</string>
+    <string name="postcard_making">Veido attēlu…</string>
+    <string name="postcard_failed">Pastkarti neizdevās izveidot. Mēģiniet vēlreiz.</string>
+    <string name="postcard_cd">Pastkarte: %1$s, %2$s, %3$s</string>
+    <string name="postcard_hidden_cd">Pastkarte bez pilsētas: %1$s, %2$s</string>
+    <string name="postcard_animated_note">Tuvākās stundas kā dažu sekunžu filma.</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

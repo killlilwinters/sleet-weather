@@ -26,6 +26,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Hands the postcard that the user sends to the app they pick, and nothing else -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.postcards"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/postcard_paths" />
+        </provider>
+
         <!-- For the app itself: makes the film of a widget that somebody waits for -->
         <receiver
             android:name=".widget.FilmReceiver"

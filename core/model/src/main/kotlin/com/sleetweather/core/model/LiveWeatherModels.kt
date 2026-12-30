@@ -267,7 +267,10 @@ data class AppPreferences(
     /** What the wave card is filled with. */
     val waveForm: WaveForm = WaveForm.ORIGINAL,
     /** Rain, snow and fog stand around the viewer, and the phone looks into them. Only with [gravityEffects]. */
-    val compassEffects: Boolean = false
+    val compassEffects: Boolean = false,
+    /** The postcard that was looked at last. */
+    val postcardStyle: PostcardStyle = PostcardStyle.STAMPS,
+    val postcardShape: PostcardShape = PostcardShape.PORTRAIT
 )
 
 object DefaultLocations {

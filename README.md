@@ -145,6 +145,12 @@ Tap the map card to morph into a full-screen interactive map rendered from OpenF
   <img src="docs/screenshots/detail-sun.png" width="265" alt="Sunrise detail sheet showing pixelated solar elevation curve and daylight times" />
 </p>
 
+### Postcards
+
+**Send a Postcard** at the foot of a city's page turns its weather into a pixel-art picture to share, in three styles: a paper card with a postage stamp for each of the coming hours, a poster with the hours in a strip of glass, and a panorama that goes through the hours from left to right, with the sun, the moon and the real stars moving on. Each comes upright, tall for a story, or wide, and **Animated** makes it a short film.
+
+Everything is drawn on your phone and shared through Android's own share sheet. For **My Location** the city stays off the card until you turn on **Show City**.
+
 ### Home-Screen Widgets
 
 Eight pixel-art widgets, drawn from the forecasts Sleet has already stored:

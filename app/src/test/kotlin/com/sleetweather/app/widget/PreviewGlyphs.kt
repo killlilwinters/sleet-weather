@@ -25,7 +25,8 @@ internal object PreviewOutlines : WidgetOutlines {
         WidgetFace.PIXEL to Font.createFont(Font.TRUETYPE_FONT, res.resolve("dotgothic16_regular.ttf")),
         WidgetFace.LIGHT to inter(350),
         WidgetFace.REGULAR to inter(400),
-        WidgetFace.SEMIBOLD to inter(600)
+        WidgetFace.SEMIBOLD to inter(600),
+        WidgetFace.TINY to Font.createFont(Font.TRUETYPE_FONT, res.resolve("silkscreen_regular.ttf"))
     )
 
     private val context = FontRenderContext(AffineTransform(), true, true)

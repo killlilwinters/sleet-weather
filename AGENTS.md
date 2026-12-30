@@ -20,6 +20,7 @@ Read this before changing anything the user can see. The README describes featur
 - A city opened from the list has no "<" button: the list button in the dock leads back.
 - The cards of a city's page can be moved, and most of them resized, by the user (see Arranging the cards).
 - On an unfolded phone the hours and the days keep a phone's width beside the sidebar as well; Apple's hours reach over all columns there.
+- "Send a Postcard" stands at the foot of a city's page.
 - Extra entries exist in the "..." menu: Settings and, in debug builds, Display Lab.
 - The Moon sheet glides back to now; the iPhone jumps.
 - A city opens and closes faster than on the iPhone. In return it swells a little at the end, once and softly; the iPhone only glides home for longer.
@@ -325,6 +326,15 @@ The stretch, highlight, haptics, cancelling and Reduce Motion then come for free
   - **Colors** (`WallpaperTones`) are told to Android only when the kind of sky changes, not with every cloud, because the phone takes its own theme from them. Dark text is asked for only where all of the picture is bright.
   - **Setup** (`WallpaperSetupScreen`) and that of the widgets share one frame, `SetupScreen`. Its preview has the cells of the whole screen, each a few pixels smaller, so it makes the very film that the home screen will show. Android alone sets a wallpaper: from the app this opens its screen.
   - **Look at a change offline first**: `SeaScapePreview` (`SEASCAPE_OUT`, `SEASCAPE_PX`). `WallpaperThumbnail` makes the picture in Android's list. The Display Lab, or its broadcast (`WallpaperLab.obey`), sets any weather and waves.
+- **Postcards** (`app/postcard/`): "Send a Postcard" at the foot of a city's page makes its weather into a picture and hands it to Android's share sheet.
+  - **Three styles**, `StampCard`, `GlassPoster` and `HoursPanorama`, in three shapes (`PostcardStyle` and `PostcardShape` in `core/model`), all approved. The panorama is there on a quiet day too: sun, moon and stars move on through the hours.
+  - **A card is a picture for somebody else.** So it looks the same at every Pixel Size and in both typography modes, it has its skyline also with City Landmarks off, and it is made of whole cells, 4 or 6 pixels each. Its smallest figures are in Silkscreen (`PostcardType.tiny`, `WidgetFace.TINY`), and a text with any letter which that lacks is all in the pixel font.
+  - **It knows nothing of Android** up to `PostcardStudio`, like the widgets, and is worked out on other threads by `StillSky`, `SkylinePainter` and `StillStrike`, each card once. `StillSky.paint` takes `only` some cells, for a picture put together from several skies.
+  - **What is sent is what is seen**: the preview draws the very bitmap that is written, and Send waits for it. What is on it stays as it was when the sheet opened. An hour the forecast lacks is left out, never filled in, and without a temperature there is no postcard.
+  - **A hidden place tells nothing** (`PostcardContent.isPlaceHidden`). Show City is off for My Location each time anew, and is never remembered. Then there is no name, landmark, clock or star of that place: the town is the same for everybody, hours are "+1", a sunset is not named, the sun stands still and the moon has the phase of the day. Whatever new goes on a card must pass `PostcardTest.aHiddenPlaceLooksLikeAnyOther`, which compares two far cities cell for cell. All files have the same name and no word of a place in them.
+  - **The film** (`PostcardFilm`, `PostcardVideo`) is a loop of 8 seconds through the hours of the card, with clouds that race; the words stay those of now. Off by default. It never flashes, so it has no lightning, and a moon that is not up gives no light. The phone's own encoder writes the MP4 from the pictures that the preview plays. There is only one film in memory.
+  - **Sharing** (`PostcardMail`): `FileProvider` reaches one folder of the cache and nothing else, a file goes to the one app that the user picks, and is gone after a day.
+  - **Look at a change offline first**: `PostcardPreview` draws all cards (`POSTCARD_OUT`, `POSTCARD_ONLY`), and with `POSTCARD_FILM` the pictures of some films.
 - **Display Lab** is for development. Release builds hide it, unless built with `-PdisplayLab=true` to measure speed (`HAS_DISPLAY_LAB`).
 
 ## Foldables and wide windows
