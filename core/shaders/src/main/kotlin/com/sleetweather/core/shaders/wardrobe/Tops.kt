@@ -25,18 +25,31 @@ internal class TopCut(
     /** How steeply the sleeve leaves the shoulder, degrees below level. */
     val sleeveDrop: Float,
     val fabric: Fabric,
-    /** How far front and back are kept apart in the middle of the body and in the sleeves by what the garment is made of. */
+    /** How deep its body and its sleeves are, from front to back, with what the garment is made of. Without a filling, how far they are kept apart. */
     val body: Float = 0.006f,
     val arm: Float = 0.006f,
+    /** How far the elbow is out of a straight line, m: sleeves are cut like arms that hang. */
+    val elbow: Float = 0f,
     /** How deep the folds are that it starts with, m. Which of them stay is up to the cloth. */
     val waves: Float = 0.012f,
-    /** How far the filling stands off, m. */
-    val swell: Float = 0f,
     val hangerWidth: Float = 0.19f,
     val hangerRadius: Float = 0.009f,
     /** A neck like a V, for what opens at the front. */
     val isOpen: Boolean = false
-)
+) {
+    /** What keeps front and back from each other for certain. A filling does the rest, and may be pressed down to this. */
+    val least get() = if (fabric.fill > 0f) 0.45f else 1f
+
+    /** How far out of the middle the seam of the armhole is, [t] of the way down it: it goes in a little before it comes out to the side. */
+    fun armholeAt(t: Float) = shoulder + (chest - shoulder) * t * t * t - 0.012f * sin(t * PI.toFloat())
+
+    /** The body is held down along that seam, 0 to 1, or its filling would stand open there. */
+    fun besideArmhole(x: Float, y: Float): Float {
+        val t = (y - shoulderDrop * 0.5f) / (armhole + shoulderDrop * 0.5f)
+        if (t >= 1.25f) return 1f
+        return mixed(cushion(max(0f, armholeAt(t.coerceIn(0f, 1f)) - abs(x)), 0.035f), 1f, ramp(0.9f, 1.25f, t))
+    }
+}
 
 /** A top on its hanger: the cloth that is moved and the sheets that are drawn. */
 internal class Top3D(val cut: TopCut, look: TopLook, finer: Int, hasScarf: Boolean = false) {
@@ -60,9 +73,7 @@ internal class Top3D(val cut: TopCut, look: TopLook, finer: Int, hasScarf: Boole
         fun x(c: Int, r: Int): Float {
             val a = (c - half) / half.toFloat()
             val at = if (r <= armRows) {
-                // The armhole goes in a little before it comes out to the side seam
-                val t = r / armRows.toFloat()
-                cut.shoulder + (cut.chest - cut.shoulder) * t * t * t - 0.012f * sin(t * PI.toFloat())
+                cut.armholeAt(r / armRows.toFloat())
             } else mixed(cut.chest, cut.hem, (r - armRows) / rowsUnder.toFloat())
             return a * at
         }
@@ -102,8 +113,11 @@ internal class Top3D(val cut: TopCut, look: TopLook, finer: Int, hasScarf: Boole
         back = maker.panel(columns, rows, true, px, pattern(true), backNode, weight = look::weight, stiff = look::stiff)
         maker.face(front, back) { c, r ->
             val a = (c - half) / half.toFloat()
-            mixed(0.003f, cut.body, ramp(0f, 0.25f, r / rows.toFloat())) * cos(a * PI.toFloat() / 2f).coerceAtLeast(0.15f)
+            mixed(0.003f, cut.body * cut.least, ramp(0f, 0.25f, r / rows.toFloat())) * cos(a * PI.toFloat() / 2f).coerceAtLeast(0.15f)
         }
+
+        // Below the armholes a body is closed all around. Above them it is open to the sleeves, and gets flatter up to the shoulders
+        maker.fill(front, back, armRows / 2..rows - 1) { r -> cut.body * ramp(-0.2f * armRows, armRows.toFloat(), r.toFloat()) }
 
         val along = (cut.sleeve / SPACING).roundToInt() + 1
         val across = armRows + 1
@@ -115,14 +129,15 @@ internal class Top3D(val cut: TopCut, look: TopLook, finer: Int, hasScarf: Boole
             val dy = sin(drop)
             val sx = cut.shoulder
             val sy = cut.shoulderDrop
+            fun bow(j: Int) = cut.elbow * sin(j / (along - 1f) * PI.toFloat())
             fun ax(i: Int, j: Int): Float {
                 val s = i / (across - 1f)
                 val end = sx + cut.sleeve * dx - dy * cut.cuff * s
-                return side * mixed(side * x(edge, i), end, j / (along - 1f))
+                return side * (mixed(side * x(edge, i), end, j / (along - 1f)) + dy * bow(j))
             }
             fun ay(i: Int, j: Int): Float {
                 val s = i / (across - 1f)
-                return mixed(y(edge, i, false), sy + cut.sleeve * dy + dx * cut.cuff * s, j / (along - 1f))
+                return mixed(y(edge, i, false), sy + cut.sleeve * dy + dx * cut.cuff * s, j / (along - 1f)) - dx * bow(j)
             }
             fun cut(isBack: Boolean, other: IntArray?): IntArray {
                 val body = if (isBack) backNode else frontNode
@@ -143,12 +158,14 @@ internal class Top3D(val cut: TopCut, look: TopLook, finer: Int, hasScarf: Boole
             // Columns run from the shoulder to the underarm. On the right that mirrors the piece
             val fp = maker.panel(across, along, side > 0, fx, fy, f, weight = look::weight, stiff = look::stiffArm)
             val bp = maker.panel(across, along, side < 0, fx, fy, b, weight = look::weight, stiff = look::stiffArm)
-            maker.tube(fp, bp) { c, r -> gap(c, r, across) }
+            maker.tube(fp, bp) { c, r -> gap(c, r, across) * cut.least }
+            // Padding runs out towards the seam of the armhole, where a sleeve is cut at an angle
+            maker.fill(fp, bp, 3..along - 1) { r -> cut.arm * ramp(0f, 7f, r.toFloat()) }
             arms += Triple(fp, bp, side)
         }
 
         val scarf = if (hasScarf) Scarf(maker, cut) else null
-        maker.cover(arms.flatMap { (f, b, _) -> (across * 3 until across * along).flatMap { listOf(f.node[it], b.node[it]) } }, front, cut.fabric.thickness + 0.004f, scarf?.over.orEmpty(), 0.022f + cut.swell)
+        maker.cover(arms.flatMap { (f, b, _) -> (across * 3 until across * along).flatMap { listOf(f.node[it], b.node[it]) } }, front, cut.fabric.thickness + 0.004f + 1.4f * cut.fabric.loft, scarf?.over.orEmpty(), 0.022f + cut.fabric.loft)
 
         // From each point to the shoulder above it, along the cloth
         for (panel in listOf(front, back)) for (r in 2 until rows) for (c in 0 until columns) {
@@ -185,6 +202,8 @@ internal class Top3D(val cut: TopCut, look: TopLook, finer: Int, hasScarf: Boole
         )
 
         look.dress(this, front, back, arms, finer)
+        // Back and front of the body, then of each sleeve. What has a filling has no sharp sides
+        if (cut.fabric.fill > 0f) for (i in 0..2) sheets[i * 2].sew(sheets[i * 2 + 1], if (i == 0) armRows else 1)
         if (scarf != null) sheets += scarf.sheet(finer)
     }
 
@@ -197,7 +216,7 @@ internal class Top3D(val cut: TopCut, look: TopLook, finer: Int, hasScarf: Boole
     fun hang(x: Float, y: Float, z: Float) = cloth.carry(x - cloth.x[hanger.hook], y - cloth.y[hanger.hook], z - cloth.z[hanger.hook])
 
     fun follow() {
-        for (sheet in sheets) sheet.follow(cloth.x, cloth.y, cloth.z)
+        Sheet.followAll(sheets, cloth.x, cloth.y, cloth.z)
         for (trim in trims) trim.follow(cloth, hanger)
     }
 
@@ -281,6 +300,18 @@ internal fun Spot.patch(d: Float, high: Float = 0.003f) {
     if (d in -0.003f..0.0005f) tone -= 0.14f
 }
 
+/** How full a filling stands [d] meters from a seam that holds it down: like a cushion, at its fullest [reach] away. */
+internal fun cushion(d: Float, reach: Float): Float {
+    val t = 1f - (abs(d) / reach).coerceAtMost(1f)
+    return kotlin.math.sqrt(1f - t * t)
+}
+
+/** [along] a sleeve and across it, for what stands off from it. */
+internal fun sleeveSwell(cut: TopCut, swell: (along: Float, up: Float) -> Float): (Float, Float) -> Float {
+    val drop = cut.sleeveDrop * PI.toFloat() / 180f
+    return { x, y -> ((abs(x) - cut.shoulder) * cos(drop) + (y - cut.shoulderDrop) * sin(drop)).let { swell(it, cut.sleeve - it) } }
+}
+
 internal fun sleeveArt(panel: Panel, cut: TopCut, paint: Spot.(x: Float, y: Float, along: Float, up: Float) -> Unit): Art {
     val left = panel.px.min() - 0.006f
     val top = panel.py.min() - 0.006f
@@ -337,8 +368,16 @@ internal object JacketLook : TopLook() {
             dye = Dyes.CANVAS
             seam(cut.length - y, 0.045f)
         }
-        top.sheets += Sheet(back, finer, rear, Dyes.LINING)
-        top.sheets += Sheet(front, finer, lid, Dyes.LINING)
+        // Padded between its seams: the yoke, the side pieces and the hem hold it down
+        val loft = cut.fabric.loft
+        fun body(isFront: Boolean) = { x: Float, y: Float ->
+            val yoke = cushion(y - 0.15f - 0.02f * abs(x) / cut.chest, 0.045f)
+            val hem = cushion(cut.length - 0.045f - y, 0.035f) * cushion(cut.length - y, 0.022f)
+            val zip = if (isFront) cushion(x - 0.012f, 0.035f) else 1f
+            loft * mixed(0.25f, 1f, yoke) * mixed(0.10f, 1f, hem) * mixed(0.35f, 1f, zip) * ramp(0f, 0.03f, y) * cut.besideArmhole(x, y)
+        }
+        top.sheets += Sheet(back, finer, rear, Dyes.LINING, swell = body(false))
+        top.sheets += Sheet(front, finer, lid, Dyes.LINING, swell = body(true))
         for ((f, b, _) in arms) for (panel in listOf(b, f)) {
             top.sheets += Sheet(panel, finer, sleeveArt(panel, cut) { across, _, along, up ->
                 dye = Dyes.CANVAS
@@ -349,9 +388,9 @@ internal object JacketLook : TopLook() {
                     dye = Dyes.WOOD
                     height += 0.003f
                 }
-            }, null)
+            }, null, swell = sleeveSwell(cut) { along, up -> loft * cushion(along, 0.05f) * mixed(0.10f, 1f, cushion(up - 0.055f, 0.035f) * cushion(up, 0.022f)) })
         }
-        top.trims += Trim(front, back, finer, Dyes.CANVAS, Dyes.CANVAS_DARK, Trim.FOLDED)
+        top.trims += Trim(front, back, finer, Dyes.CANVAS, Dyes.CANVAS_DARK, Trim.folded(loft))
     }
 
     /** Meters inside of the edge of a box with its middle at 0, 0. */
@@ -387,8 +426,11 @@ internal object SweaterLook : TopLook() {
             }
             if (up in 0.055f..0.059f) tone -= 0.12f
         }
-        top.sheets += Sheet(back, finer, body(true), Dyes.WOOL_IN)
-        top.sheets += Sheet(front, finer, body(false), Dyes.WOOL_IN)
+        val loft = cut.fabric.loft
+        // Ribs draw a knit in
+        val round = { x: Float, y: Float -> loft * cut.besideArmhole(x, y) * ramp(0f, 0.03f, y) * mixed(0.4f, 1f, cushion(max(0f, cut.length - 0.05f - y), 0.03f)) }
+        top.sheets += Sheet(back, finer, body(true), Dyes.WOOL_IN, swell = round)
+        top.sheets += Sheet(front, finer, body(false), Dyes.WOOL_IN, swell = round)
         for ((f, b, _) in arms) for (panel in listOf(b, f)) top.sheets += Sheet(panel, finer, sleeveArt(panel, cut) { across, _, along, up ->
             dye = Dyes.WOOL
             if (up < 0.06f) ribs(across) else {
@@ -396,7 +438,7 @@ internal object SweaterLook : TopLook() {
                 band(across + 0.02f, along - 0.115f)
             }
             if (up in 0.06f..0.064f) tone -= 0.12f
-        }, null)
+        }, null, swell = sleeveSwell(cut) { along, up -> loft * ramp(0f, 0.05f, along) * mixed(0.4f, 1f, cushion(max(0f, up - 0.055f), 0.03f)) })
         val rib = Art(-0.5f, -0.05f, 1f, 0.4f) { x, _ -> dye = Dyes.WOOL; ribs(x) }
         top.trims += Trim(front, back, finer, Dyes.WOOL, Dyes.WOOL_IN, Trim.BAND, rib)
     }
@@ -434,13 +476,15 @@ internal object RainLook : TopLook() {
             seam(cut.length - y, 0.03f, -0.10f)
         }
         val rear = Art(-cut.chest - 0.03f, -0.01f, 2 * cut.chest + 0.06f, cut.length + 0.03f) { _, _ -> dye = Dyes.OCHRE }
-        top.sheets += Sheet(back, finer, rear, Dyes.OCHRE_IN)
-        top.sheets += Sheet(front, finer, lid, Dyes.OCHRE_IN)
+        val loft = cut.fabric.loft
+        val stands = { x: Float, y: Float -> loft * cut.besideArmhole(x, y) * ramp(0f, 0.03f, y) }
+        top.sheets += Sheet(back, finer, rear, Dyes.OCHRE_IN, swell = stands)
+        top.sheets += Sheet(front, finer, lid, Dyes.OCHRE_IN, swell = stands)
         for ((f, b, _) in arms) for (panel in listOf(b, f)) top.sheets += Sheet(panel, finer, sleeveArt(panel, cut) { _, _, along, up ->
             dye = Dyes.OCHRE
             if (along < 0.004f) tone -= 0.12f
             seam(up, 0.035f, -0.12f)
-        }, null)
+        }, null, swell = sleeveSwell(cut) { along, _ -> loft * ramp(0f, 0.04f, along) })
         val hood = Art(-0.5f, -0.05f, 1f, 0.4f) { _, y ->
             dye = Dyes.OCHRE
             if (y in 0.080f..0.086f) tone -= 0.14f
@@ -480,17 +524,14 @@ internal object CoatLook : TopLook() {
             if (d < 0.0045f && y in 0.455f..0.605f) { tone -= 0.26f }
         }
         val rear = Art(-cut.chest - 0.02f, -0.01f, 2 * cut.chest + 0.04f, cut.length + 0.03f) { x, y -> baffles(x, y) }
-        val body = { x: Float, y: Float -> cut.swell * puff(y) * ramp(0.004f, 0.02f, abs(x)) }
+        val loft = cut.fabric.loft
+        val body = { x: Float, y: Float -> loft * puff(y) * mixed(0.15f, 1f, cushion(x, 0.03f)) * ramp(0f, 0.02f, y) * cut.besideArmhole(x, y) }
         top.sheets += Sheet(back, finer, rear, Dyes.DOWN_IN, swell = body)
         top.sheets += Sheet(front, finer, lid, Dyes.DOWN_IN, swell = body)
-        val drop = cut.sleeveDrop * PI.toFloat() / 180f
         for ((f, b, _) in arms) for (panel in listOf(b, f)) top.sheets += Sheet(panel, finer, sleeveArt(panel, cut) { across, _, along, up ->
             baffles(across, along)
             if (up < 0.03f) { tone = -0.10f; height = 0f; ribs(across, 0.01f) }
-        }, null, swell = { x, y ->
-            val along = (abs(x) - cut.shoulder) * cos(drop) + (y - cut.shoulderDrop) * sin(drop)
-            cut.swell * puff(along) * ramp(0f, 0.25f, along)
-        })
+        }, null, swell = sleeveSwell(cut) { along, up -> loft * puff(along) * ramp(0f, 0.05f, along) * mixed(0.1f, 1f, cushion(max(0f, up - 0.025f), 0.03f)) })
         val hood = Art(-0.5f, -0.05f, 1f, 0.4f) { x, y ->
             dye = Dyes.DOWN
             if (y > 0.062f) {
@@ -507,21 +548,21 @@ internal object CoatLook : TopLook() {
 internal object Cuts {
     val SWEATER = TopCut(
         chest = 0.275f, hem = 0.262f, length = 0.66f, shoulder = 0.23f, shoulderDrop = 0.05f, neck = 0.092f, neckFront = 0.075f, neckBack = 0.018f,
-        armhole = 0.235f, sleeve = 0.58f, cuff = 0.115f, sleeveDrop = 60f, fabric = Fabric.KNIT, body = 0.022f, arm = 0.045f, waves = 0.006f, hangerWidth = 0.195f, hangerRadius = 0.012f
+        armhole = 0.235f, sleeve = 0.58f, cuff = 0.115f, sleeveDrop = 60f, fabric = Fabric.KNIT, body = 0.060f, arm = 0.075f, elbow = 0.010f, waves = 0.006f, hangerWidth = 0.195f, hangerRadius = 0.012f
     )
     val RAIN = TopCut(
         chest = 0.30f, hem = 0.325f, length = 0.80f, shoulder = 0.235f, shoulderDrop = 0.055f, neck = 0.09f, neckFront = 0.10f, neckBack = 0.018f,
-        armhole = 0.26f, sleeve = 0.62f, cuff = 0.15f, sleeveDrop = 62f, fabric = Fabric.COATED, body = 0.045f, arm = 0.065f, waves = 0.014f,
+        armhole = 0.26f, sleeve = 0.62f, cuff = 0.15f, sleeveDrop = 62f, fabric = Fabric.COATED, body = 0.075f, arm = 0.085f, elbow = 0.012f, waves = 0.014f,
         hangerWidth = 0.205f, hangerRadius = 0.016f, isOpen = true
     )
     val COAT = TopCut(
         chest = 0.30f, hem = 0.30f, length = 0.80f, shoulder = 0.235f, shoulderDrop = 0.05f, neck = 0.092f, neckFront = 0.12f, neckBack = 0.018f,
-        armhole = 0.265f, sleeve = 0.61f, cuff = 0.135f, sleeveDrop = 62f, fabric = Fabric.DOWN, body = 0.075f, arm = 0.070f, waves = 0.002f, swell = 0.013f,
+        armhole = 0.265f, sleeve = 0.61f, cuff = 0.135f, sleeveDrop = 62f, fabric = Fabric.DOWN, body = 0.110f, arm = 0.110f, elbow = 0.018f, waves = 0.002f,
         hangerWidth = 0.205f, hangerRadius = 0.017f, isOpen = true
     )
     val JACKET = TopCut(
         chest = 0.29f, hem = 0.285f, length = 0.72f, shoulder = 0.235f, shoulderDrop = 0.05f, neck = 0.09f, neckFront = 0.15f, neckBack = 0.018f,
-        armhole = 0.25f, sleeve = 0.61f, cuff = 0.13f, sleeveDrop = 62f, fabric = Fabric.CANVAS, waves = 0.004f, body = 0.05f, arm = 0.060f,
+        armhole = 0.25f, sleeve = 0.61f, cuff = 0.13f, sleeveDrop = 62f, fabric = Fabric.CANVAS, waves = 0.003f, body = 0.100f, arm = 0.110f, elbow = 0.020f,
         hangerWidth = 0.215f, hangerRadius = 0.017f, isOpen = true
     )
 

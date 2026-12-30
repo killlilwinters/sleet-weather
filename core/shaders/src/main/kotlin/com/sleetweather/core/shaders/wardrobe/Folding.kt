@@ -64,7 +64,12 @@ internal class Folding(private val creases: List<Crease>, private val loft: Floa
             // A long sleeve that comes out again on the right is turned back once more
             if (cut.sleeve > half * 2f) creases += Crease(true, 1f, half, 2.6f, 3.4f, 0.22f, 0.50f)
             var layers = 3.6f
-            if (cut.length > 2f * high) {
+            if (cut.length > 5f * high) {
+                // Long and thick: once more, or its end would look out above the collar
+                creases += Crease(false, 1f, 3f * high, layers, layers, 0.50f, 0.68f)
+                creases += Crease(false, 1f, 2f * high, layers, layers + 1f, 0.66f, 0.84f)
+                creases += Crease(false, 1f, high, layers, layers + 2f, 0.82f, 1f)
+            } else if (cut.length > 2f * high) {
                 creases += Crease(false, 1f, 2f * high, layers, layers, 0.50f, 0.76f)
                 creases += Crease(false, 1f, high, layers, layers + 1f, 0.74f, 1f)
             } else creases += Crease(false, 1f, high, layers, layers, 0.50f, 1f)

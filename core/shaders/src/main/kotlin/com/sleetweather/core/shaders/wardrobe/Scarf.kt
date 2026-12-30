@@ -19,7 +19,7 @@ internal class Scarf(maker: ClothMaker, cut: TopCut) {
         val node = IntArray(COLUMNS * rows)
         val px = FloatArray(COLUMNS * rows)
         val py = FloatArray(COLUMNS * rows)
-        val lid = cut.body / 2f + cut.swell + 0.045f
+        val lid = cut.body / 2f + cut.fabric.loft + 0.030f
         val front = ArrayList<Int>()
         for (r in 0 until rows) for (c in 0 until COLUMNS) {
             val s = r * STEP

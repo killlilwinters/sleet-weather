@@ -1,6 +1,8 @@
 package com.sleetweather.core.shaders.wardrobe
 
+import kotlin.math.PI
 import kotlin.math.hypot
+import kotlin.math.sqrt
 
 /**
  * A piece of cloth as cut from its pattern: [columns] x [rows] points, [node] in the cloth for each, and
@@ -26,6 +28,9 @@ internal class ClothMaker(private val fabric: Fabric) {
     private val ties = ArrayList<IntArray>()
     private val tubes = ArrayList<IntArray>()
     private val tubeGaps = ArrayList<Float>()
+    private val rings = ArrayList<IntArray>()
+    private val ringNumbers = ArrayList<FloatArray>()
+    private val ringNeighbors = ArrayList<IntArray>()
     private var over = IntArray(0)
     private var under: Panel? = null
     private var rooms = FloatArray(0)
@@ -107,6 +112,62 @@ internal class ClothMaker(private val fabric: Fabric) {
         }
     }
 
+    /**
+     * The filling between two panels that are sewn together at both sides, in the rows [rows]: with it they are
+     * [depth] deep there, or as round as the cloth around it allows.
+     */
+    fun fill(front: Panel, back: Panel, rows: IntRange, depth: (r: Int) -> Float) {
+        if (fabric.fill <= 0f) return
+        val first = rings.size
+        for (r in rows) {
+            val ring = ArrayList<Int>()
+            for (c in 0 until front.columns) ring += front[c, r]
+            for (c in front.columns - 1 downTo 0) if (back[c, r] !in ring) ring += back[c, r]
+            var around = 0f
+            for (c in 1 until front.columns) {
+                val i = r * front.columns + c
+                around += hypot(front.px[i] - front.px[i - 1], front.py[i] - front.py[i - 1]) + hypot(back.px[i] - back.px[i - 1], back.py[i] - back.py[i - 1])
+            }
+            val a = r * front.columns
+            val b = a + front.columns - 1
+            val high = listOf(a, b).map { hypot(front.px[it] - front.px[it - front.columns], front.py[it] - front.py[it - front.columns]) }.average().toFloat()
+            val full = roomOf(around, depth(r))
+            rings += ring.toIntArray()
+            ringNumbers += floatArrayOf(full, full / (fabric.fill * high))
+            val at = rings.size - 1
+            ringNeighbors += intArrayOf(maxOf(first, at - 1), minOf(first + rows.last - rows.first, at + 1))
+        }
+        // All the same way around, so that room is more than nothing
+        for (r in first until rings.size) if (roomAt(r) < 0f) rings[r].reverse()
+    }
+
+    /** What an oval has room for that is [around] long all the way around and [depth] deep. */
+    private fun roomOf(around: Float, depth: Float): Float {
+        val b = minOf(depth / 2f, around / (2f * PI.toFloat()))
+        var low = b
+        var high = around / 4f
+        repeat(24) {
+            val a = (low + high) / 2f
+            // Ramanujan
+            if (PI.toFloat() * (3f * (a + b) - sqrt((3f * a + b) * (a + 3f * b))) < around) low = a else high = a
+        }
+        return PI.toFloat() * low * b
+    }
+
+    private fun roomAt(r: Int): Float {
+        fun middle(ring: IntArray) = floatArrayOf(ring.map { startX[it] }.average().toFloat(), ring.map { startY[it] }.average().toFloat(), ring.map { startZ[it] }.average().toFloat())
+        val a = middle(rings[ringNeighbors[r][0]])
+        val b = middle(rings[ringNeighbors[r][1]])
+        val ring = rings[r]
+        var sum = 0f
+        for (k in ring.indices) {
+            val i = ring[k]
+            val j = ring[(k + 1) % ring.size]
+            sum += (b[0] - a[0]) * (startY[i] * startZ[j] - startZ[i] * startY[j]) + (b[1] - a[1]) * (startZ[i] * startX[j] - startX[i] * startZ[j]) + (b[2] - a[2]) * (startX[i] * startY[j] - startY[i] * startX[j])
+        }
+        return sum
+    }
+
     /** [points] stay [room] before [under], and [more], which lies over all, [moreRoom]. */
     fun cover(points: Iterable<Int>, under: Panel, room: Float, more: List<Int>, moreRoom: Float) {
         val first = points.toSet()
@@ -128,7 +189,8 @@ internal class ClothMaker(private val fabric: Fabric) {
             n, all,
             Cloth.Links(
                 IntArray(linkKeys.size) { (linkKeys[it] shr 32).toInt() }, IntArray(linkKeys.size) { linkKeys[it].toInt() },
-                FloatArray(linkKeys.size) { links.getValue(linkKeys[it])[0] }, FloatArray(linkKeys.size) { links.getValue(linkKeys[it])[1] }
+                FloatArray(linkKeys.size) { links.getValue(linkKeys[it])[0] }, FloatArray(linkKeys.size) { links.getValue(linkKeys[it])[1] },
+                linkKeys.indices.filter { minOf(startY[(linkKeys[it] shr 32).toInt()], startY[linkKeys[it].toInt()]) < CARRIES_TO || links.getValue(linkKeys[it])[0] < NARROW }.toIntArray()
             ),
             Cloth.Bends(
                 IntArray(bends.size) { bends[it][0] }, IntArray(bends.size) { bends[it][1] }, IntArray(bends.size) { bends[it][2] },
@@ -141,7 +203,12 @@ internal class ClothMaker(private val fabric: Fabric) {
             Cloth.Ties(IntArray(ties.size) { ties[it][0] }, IntArray(ties.size) { ties[it][1] }, FloatArray(ties.size) { tieLengths[it] }),
             Cloth.Tubes(IntArray(tubes.size) { tubes[it][0] }, IntArray(tubes.size) { tubes[it][1] }, FloatArray(tubes.size) { tubeGaps[it] }),
             Cloth.Layers(over, under?.node ?: IntArray(0), under?.columns ?: 1, rooms),
-            fabric.damping, fabric.friction, fabric.thickness
+            Cloth.Rings(
+                rings.runningFold(0) { sum, ring -> sum + ring.size }.toIntArray(), rings.flatMap { it.asList() }.toIntArray(),
+                FloatArray(rings.size) { ringNumbers[it][0] }, FloatArray(rings.size) { ringNumbers[it][1] },
+                IntArray(rings.size) { ringNeighbors[it][0] }, IntArray(rings.size) { ringNeighbors[it][1] }
+            ),
+            fabric.damping, fabric.friction, fabric.thickness, fabric.thickness + fabric.loft * PRESSED_AT_WALLS, fabric.tires
         )
         startX.copyInto(cloth.x, 0, 0, n)
         startY.copyInto(cloth.y, 0, 0, n)
@@ -149,11 +216,28 @@ internal class ClothMaker(private val fabric: Fabric) {
         startX.copyInto(cloth.flatX, 0, 0, n)
         startY.copyInto(cloth.flatY, 0, 0, n)
         startZ.copyInto(cloth.flatZ, 0, 0, n)
-        for (i in 0 until n) cloth.lightness[i] = 1f / mass[i]
+        // Where a pattern runs to a point, seams weigh more than the cloth between them. Without them such a point
+        // would weigh nothing, and be thrown about by whatever touches it
+        var sum = 0f
+        for (i in 0 until n) sum += mass[i]
+        val seam = sum / n * SEAMS_WEIGH
+        for (i in 0 until n) cloth.lightness[i] = 1f / maxOf(mass[i], seam)
         return cloth
     }
 
     private companion object {
         const val TIE_SLACK = 1.015f
+
+        /** The rows of a garment that all of it hangs from, m below its neck. */
+        const val CARRIES_TO = 0.05f
+
+        /** And the short threads where a pattern narrows, as under an arm: whatever pulls there pulls at a few of them. */
+        const val NARROW = 0.019f
+
+        /** The least a point weighs, as a share of the usual. */
+        const val SEAMS_WEIGH = 0.5f
+
+        /** A filling gives where it leans on something: this much of it is left there. */
+        const val PRESSED_AT_WALLS = 0.5f
     }
 }

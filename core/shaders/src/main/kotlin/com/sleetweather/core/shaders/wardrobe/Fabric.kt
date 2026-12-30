@@ -7,6 +7,9 @@ package com.sleetweather.core.shaders.wardrobe
  * rigidity in N m (moment per width and curvature). Kawabata's instruments give it in gf cm²/cm, which
  * is 9.81e-5 N m: about 0.01 to 0.05 for jersey and shirts, 0.07 to 0.15 for suits, 0.2 to 0.6 for denim.
  * Two cloths that are sewn or padded together are far stiffer than both apart, hence the coats.
+ *
+ * What makes a thick garment thick is its filling: it has a [loft], and it presses the garment open from
+ * within, so that a sleeve is a round tube and a body has a depth, see [Cloth.Rings]. A shirt has neither.
  */
 internal class Fabric(
     val density: Float,
@@ -20,17 +23,28 @@ internal class Fabric(
     /** Between it and wood. Textiles have 0.2 to 0.6. */
     val friction: Float,
     /** Half of the thickness, m. */
-    val thickness: Float
+    val thickness: Float,
+    /** How far the outside stands off from the cloth that carries it, between two seams, m. */
+    val loft: Float = 0f,
+    /** Pa: how hard it presses back when a garment has lost all of its room. 0 is limp. */
+    val fill: Float = 0f,
+    /** 1/s: the share of a swing that is lost in the garment itself and on its peg. The thicker it is, the sooner it hangs still. */
+    val tires: Float = 0.35f
 ) {
     companion object {
         /** Kawabata's unit of bending, in N m. */
         private const val KES = 9.81e-5f
 
         val JERSEY = Fabric(density = 0.17f, bending = 0.02f * KES, stretch = 2e-4f, shear = 2e-3f, damping = 0.010f, friction = 0.45f, thickness = 0.0006f)
-        val KNIT = Fabric(density = 0.45f, bending = 0.35f * KES, stretch = 3e-4f, shear = 2e-3f, damping = 0.030f, friction = 0.6f, thickness = 0.0025f)
-        val CANVAS = Fabric(density = 0.58f, bending = 2.2f * KES, stretch = 1e-5f, shear = 3e-4f, damping = 0.030f, friction = 0.4f, thickness = 0.0015f)
-        val COATED = Fabric(density = 0.34f, bending = 1.0f * KES, stretch = 1e-5f, shear = 2e-4f, damping = 0.022f, friction = 0.3f, thickness = 0.0008f)
-        val DOWN = Fabric(density = 0.85f, bending = 7f * KES, stretch = 1e-5f, shear = 4e-4f, damping = 0.05f, friction = 0.4f, thickness = 0.004f)
+        val KNIT = Fabric(density = 0.55f, bending = 0.8f * KES, stretch = 3e-4f, shear = 2e-3f, damping = 0.035f, friction = 0.6f, thickness = 0.0025f, loft = 0.006f, fill = 40f, tires = 0.6f)
+
+        /** Canvas, a padding and a lining, quilted together. */
+        val CANVAS = Fabric(density = 0.95f, bending = 14f * KES, stretch = 1e-5f, shear = 3e-4f, damping = 0.05f, friction = 0.4f, thickness = 0.003f, loft = 0.017f, fill = 420f, tires = 0.9f)
+
+        /** Thin, but it stands: a coating closes the weave, so the threads cannot slide. */
+        val COATED = Fabric(density = 0.40f, bending = 4.0f * KES, stretch = 1e-5f, shear = 1.5e-4f, damping = 0.025f, friction = 0.3f, thickness = 0.0008f, loft = 0.003f, fill = 90f, tires = 0.45f)
+        /** Two thin shells full of down: the thickest of all, and light for that. */
+        val DOWN = Fabric(density = 0.72f, bending = 24f * KES, stretch = 1e-5f, shear = 4e-4f, damping = 0.06f, friction = 0.4f, thickness = 0.004f, loft = 0.028f, fill = 520f, tires = 1.1f)
         val CHINO = Fabric(density = 0.30f, bending = 0.3f * KES, stretch = 1e-5f, shear = 5e-4f, damping = 0.018f, friction = 0.4f, thickness = 0.0008f)
         val SCARF = Fabric(density = 0.50f, bending = 0.12f * KES, stretch = 5e-4f, shear = 3e-3f, damping = 0.02f, friction = 0.6f, thickness = 0.003f)
     }

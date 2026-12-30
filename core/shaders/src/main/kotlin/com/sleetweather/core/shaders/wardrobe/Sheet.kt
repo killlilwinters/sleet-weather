@@ -16,6 +16,10 @@ internal class Sheet(
     /** Meters the cloth stands off from its points at each place, along its normal: a filled coat, say. */
     private val swell: ((u: Float, v: Float) -> Float)? = null
 ) {
+    /** What it is sewn to at both sides from the row [closedFrom] of the panel on: they go on into each other as one round thing. */
+    private var other: Sheet? = null
+    private var closedFrom = Int.MAX_VALUE
+
     val columns = (panel.columns - 1) * finer + 1
     val rows = (panel.rows - 1) * finer + 1
     val mesh = LifeMesh(columns * rows, (columns - 1) * (rows - 1) * 2)
@@ -57,12 +61,26 @@ internal class Sheet(
         }
     }
 
-    /** Takes the places of the points of [cloth]. */
+    /** Sews it to [with], the other side of the same body or sleeve. Without this the two meet in a sharp edge, as on a shirt. */
+    fun sew(with: Sheet, from: Int) {
+        other = with
+        with.other = this
+        closedFrom = from
+        with.closedFrom = from
+    }
+
+    /** Takes the places of the points of [cloth]. Those sewn to another go one part of the way after the other with it, see [followAll]. */
     fun follow(x: FloatArray, y: FloatArray, z: FloatArray) {
         spread(x, acrossX, mesh.x)
         spread(y, acrossY, mesh.y)
         spread(z, acrossZ, mesh.z)
         normals()
+        if (swells == null) return
+        swell()
+        normals()
+    }
+
+    private fun swell() {
         val swells = swells ?: return
         for (i in swells.indices) {
             val s = swells[i]
@@ -70,26 +88,27 @@ internal class Sheet(
             mesh.y[i] += mesh.ny[i] * s
             mesh.z[i] += mesh.nz[i] * s
         }
-        normals()
     }
 
     private fun spread(from: FloatArray, across: FloatArray, to: FloatArray) {
         val pc = panel.columns
         val pr = panel.rows
         val node = panel.node
+        val around = other?.panel?.node
         for (r in 0 until pr) {
             val row = r * pc
+            val isClosed = around != null && r >= closedFrom
             for (c in 0 until pc) {
                 val p1 = from[node[row + c]]
-                // A thread goes on straight beyond the edge, so the edge itself stays where it is
-                val p2 = if (c + 1 < pc) from[node[row + c + 1]] else 2f * p1 - from[node[row + c - 1]]
-                val p0 = if (c > 0) from[node[row + c - 1]] else 2f * p1 - p2
-                val p3 = if (c + 2 < pc) from[node[row + c + 2]] else 2f * p2 - p1
+                // A thread goes on straight beyond the edge, so the edge itself stays where it is, or around it to the other side
+                val p2 = if (c + 1 < pc) from[node[row + c + 1]] else if (isClosed) from[around[row + c - 1]] else 2f * p1 - from[node[row + c - 1]]
+                val p0 = if (c > 0) from[node[row + c - 1]] else if (isClosed) from[around[row + 1]] else 2f * p1 - p2
                 val at = r * columns + c * finer
                 if (c == pc - 1) {
-                    across[at] = p1
+                    across[at] = if (isClosed) (p0 + 4f * p1 + p2) / 6f else p1
                     break
                 }
+                val p3 = if (c + 2 < pc) from[node[row + c + 2]] else if (isClosed) from[around[row + pc - 2]] else 2f * p2 - p1
                 for (k in 0 until finer) across[at + k] = p0 * weights[k * 4] + p1 * weights[k * 4 + 1] + p2 * weights[k * 4 + 2] + p3 * weights[k * 4 + 3]
             }
         }
@@ -119,16 +138,27 @@ internal class Sheet(
     private fun normals() {
         val m = mesh
         val sign = if (panel.isBack) -1f else 1f
+        val o = other?.mesh
         for (r in 0 until rows) {
+            val isClosed = o != null && r >= closedFrom.toLong() * finer
             val up = if (r > 0) -columns else 0
             val down = if (r < rows - 1) columns else 0
             for (c in 0 until columns) {
                 val i = r * columns + c
                 val l = if (c > 0) i - 1 else i
                 val e = if (c < columns - 1) i + 1 else i
-                val ax = m.x[e] - m.x[l]
-                val ay = m.y[e] - m.y[l]
-                val az = m.z[e] - m.z[l]
+                var ax = m.x[e] - m.x[l]
+                var ay = m.y[e] - m.y[l]
+                var az = m.z[e] - m.z[l]
+                if (isClosed && l == i) {
+                    ax = m.x[e] - o!!.x[i + 1]
+                    ay = m.y[e] - o.y[i + 1]
+                    az = m.z[e] - o.z[i + 1]
+                } else if (isClosed && e == i) {
+                    ax = o!!.x[i - 1] - m.x[l]
+                    ay = o.y[i - 1] - m.y[l]
+                    az = o.z[i - 1] - m.z[l]
+                }
                 val bx = m.x[i + down] - m.x[i + up]
                 val by = m.y[i + down] - m.y[i + up]
                 val bz = m.z[i + down] - m.z[i + up]
@@ -144,4 +174,22 @@ internal class Sheet(
     }
 
     fun draw(on: LifeCanvas) = on.draw(mesh, art, inside, lift, isSame = inside == null)
+
+    companion object {
+        /** All sheets of a garment: each looks at what it is sewn to, so none is ahead of the others. */
+        fun followAll(sheets: List<Sheet>, x: FloatArray, y: FloatArray, z: FloatArray) {
+            for (i in sheets.indices) with(sheets[i]) {
+                spread(x, acrossX, mesh.x)
+                spread(y, acrossY, mesh.y)
+                spread(z, acrossZ, mesh.z)
+            }
+            for (i in sheets.indices) sheets[i].normals()
+            var isSwollen = false
+            for (i in sheets.indices) if (sheets[i].swells != null) {
+                sheets[i].swell()
+                isSwollen = true
+            }
+            if (isSwollen) for (i in sheets.indices) sheets[i].normals()
+        }
+    }
 }

@@ -53,7 +53,7 @@ internal class Room(val outfit: Outfit) {
         // Boots, or more than one thing for the cold, say more than pants
         val beside = listOf(outfit.hasWarmHat, outfit.hasGloves, outfit.hasSunHat).count { it }
         val isBare = outfit.shoes == WornShoes.SNEAKERS && beside < 2
-        val main = outfit.top?.let { garment(it, if (hasLater) TOP_X - 0.045f else if (outfit.hasSunHat) TOP_X + 0.045f else TOP_X, outfit.hasScarf, HANG_Z, BETWEEN, FRONT) }
+        val main = outfit.top?.let { garment(it, if (hasLater) TOP_X - 0.030f else if (outfit.hasSunHat) TOP_X + 0.045f else TOP_X, outfit.hasScarf, HANG_Z, BETWEEN, FRONT) }
         main?.let { pile += it }
         if (outfit.later != null) pile += garment(outfit.later, LATER_X, false, PANTS_Z, 0f, BETWEEN + 0.01f)
         else if (outfit.top != null) {
@@ -90,9 +90,9 @@ internal class Room(val outfit: Outfit) {
         // And a thick one shows its edge below
         val edge = when (what) {
             WornTop.TSHIRT -> 0.004f
-            WornTop.RAIN_JACKET, WornTop.JACKET -> 0.018f
-            WornTop.SWEATER -> 0.028f
-            WornTop.COAT -> 0.036f
+            WornTop.RAIN_JACKET -> 0.018f
+            WornTop.JACKET, WornTop.SWEATER -> 0.028f
+            WornTop.COAT -> 0.064f
         }
         val high = PILE_HIGH - collar - edge
         val top = Top3D(cut, look, if (what == WornTop.COAT) FINER_QUILT else FINER, hasScarf)

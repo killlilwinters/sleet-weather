@@ -227,16 +227,17 @@ internal class Trim(private val front: Panel, private val back: Panel, private v
             override fun out(at: Float, s: Float) = ((0.022f + 0.026f * ramp(0.1f, 0.7f, at)) * kotlin.math.sin(s * 2.0f) + 0.024f * ramp(0.5f, 0.75f, s)) * side(at)
         }
 
-        /** Stands up 3 cm and falls over by 7, with points in front. */
-        val FOLDED = object : Profile {
-            override val steps = 10
+        /** Stands up 3 cm and falls over by 7, with points in front. What is padded is as thick as [loft] says, and round at its edge. */
+        fun folded(loft: Float) = object : Profile {
+            override val steps = 12
             override fun up(at: Float, s: Float): Float {
                 val stand = 0.030f * ramp(0f, 0.3f, at) + 0.004f
                 val fall = (0.060f + 0.036f * ramp(0.6f, 0.2f, at)) * ramp(0.02f, 0.2f, at) + 0.004f
                 return if (s < 0.4f) stand * kotlin.math.sin(s / 0.4f * 1.5708f) else stand - fall * (s - 0.4f) / 0.6f
             }
 
-            override fun out(at: Float, s: Float): Float = 0.004f + 0.020f * ramp(0.1f, 0.6f, s) + 0.006f * s
+            override fun out(at: Float, s: Float): Float =
+                0.004f + 0.020f * ramp(0.1f, 0.6f, s) + 0.006f * s + loft * ramp(0.02f, 0.2f, at) * ramp(0.05f, 0.45f, s) * cushion(1f - s, 0.35f)
         }
     }
 }

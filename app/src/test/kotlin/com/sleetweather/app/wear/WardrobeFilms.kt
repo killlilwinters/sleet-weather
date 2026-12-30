@@ -108,6 +108,10 @@ class WardrobeFilms {
     @Test
     fun shake() = film("shake", 7f, listOf(WearDays.windy, WearDays.snow), shake)
 
+    /** The same hand for a jacket and a T-shirt, for the difference between what they are made of. */
+    @Test
+    fun shakeMaterials() = film("shake-jacket-and-shirt", 7f, listOf(WearDays.windy, WearDays.dusk), shake)
+
     @Test
     fun resize() = film("resize", 9f, listOf(WearDays.windy), { t, to -> to[0] = sin(lean(t, 4.4f to 12f, 5.2f to 0f)); to[1] = 1f; to[2] = 0f }) { t ->
         val tall = smooth(0.8f, 1.9f, t) * (1f - smooth(7.0f, 8.0f, t))

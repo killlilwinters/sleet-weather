@@ -23,9 +23,13 @@ internal class Cloth(
     val ties: Ties,
     val tubes: Tubes,
     val layers: Layers,
+    val rings: Rings,
     private val damping: Float,
     private val friction: Float,
-    private val thickness: Float
+    private val thickness: Float,
+    /** What lies between the points and a wall: with a filling more than the cloth. */
+    private val padding: Float = thickness,
+    private val tires: Float = 0.35f
 ) {
     val x = FloatArray(all)
     val y = FloatArray(all)
@@ -45,8 +49,8 @@ internal class Cloth(
     private val qy = FloatArray(all)
     private val qz = FloatArray(all)
 
-    /** Points kept near each other: from, to, length, and how much they give, m/N. */
-    class Links(val a: IntArray, val b: IntArray, val length: FloatArray, val gives: FloatArray)
+    /** Points kept near each other: from, to, length, and how much they give, m/N. Those that carry all the others, at the shoulders and under the arms, are looked at twice. */
+    class Links(val a: IntArray, val b: IntArray, val length: FloatArray, val gives: FloatArray, val carries: IntArray)
 
     /** Three points in a row that want to be straight, the middle one [share] of the way from a to c. */
     class Bends(val a: IntArray, val b: IntArray, val c: IntArray, val share: FloatArray, val gives: FloatArray)
@@ -62,11 +66,39 @@ internal class Cloth(
     class Tubes(val a: IntArray, val b: IntArray, val gap: FloatArray)
 
     /**
+     * Rows of points that run once around a body or a sleeve, ring [r] from [from] of r up to that of the next.
+     * Each wants to hold as much room as the filling of the garment gives it, [full], m², and presses outwards
+     * while it has less: a gas would, and wadding does. [gives] is how softly. What has been pressed for a while
+     * takes its time to come back. [above] and [below] are its neighbors: the way from one to the other is
+     * the way through it.
+     */
+    class Rings(val from: IntArray, val node: IntArray, val full: FloatArray, val gives: FloatArray, val above: IntArray, val below: IntArray) {
+        val count get() = full.size
+        val share = FloatArray(full.size) { 1f }
+        val middleX = FloatArray(full.size)
+        val middleY = FloatArray(full.size)
+        val middleZ = FloatArray(full.size)
+        val alongX = FloatArray(full.size)
+        val alongY = FloatArray(full.size)
+        val alongZ = FloatArray(full.size)
+
+        /** The room of each as it was last looked at, m². */
+        val room = FloatArray(full.size)
+        private val longest = (0 until full.size).maxOfOrNull { from[it + 1] - from[it] } ?: 0
+        val outX = FloatArray(longest)
+        val outY = FloatArray(longest)
+        val outZ = FloatArray(longest)
+    }
+
+    /**
      * Which cloth lies in front of which, once and for all: the points [over] stay before the surface of the
      * [columns] wide panel [under]. That surface is looked up on a coarse grid of the picture.
      */
     class Layers(val over: IntArray, val under: IntArray, val columns: Int, val room: FloatArray) {
         val near = FloatArray(GRID_W * GRID_H)
+
+        /** Which point of the panel that is, or is next to: it is pushed back. */
+        val who = IntArray(GRID_W * GRID_H)
     }
 
     /**
@@ -151,6 +183,7 @@ internal class Cloth(
         System.arraycopy(y, 0, wasY, 0, count)
         System.arraycopy(z, 0, wasZ, 0, count)
         turnPairs()
+        turnRings()
         lay()
         repeat(SUBSTEPS) { substep(SUB_S) }
         // By how far it gets in all of the step: what only trembles in place stands still
@@ -179,7 +212,7 @@ internal class Cloth(
             var c = vz[i] + gz
             val v2 = a * a + b * b + c * c
             // Air: a thin cloth is held back by it, a heavy one hardly
-            var slow = 1f / (1f + (AIR * sqrt(v2) + STILL_AIR + calm) * dt)
+            var slow = 1f / (1f + (AIR * sqrt(v2) + tires + calm) * dt)
             if (v2 > MOST_SPEED * MOST_SPEED) slow *= MOST_SPEED / sqrt(v2)
             a *= slow
             b *= slow
@@ -192,6 +225,7 @@ internal class Cloth(
         hold()
         link(1f / (dt * dt))
         bend(1f / (dt * dt))
+        fill(1f / (dt * dt))
         // What is drawn into its folded form has its layers from there
         if (folding < LAYS_ITSELF) {
             part()
@@ -216,7 +250,9 @@ internal class Cloth(
         val b = links.b
         val length = links.length
         val gives = links.gives
-        for (k in a.indices) {
+        val carries = links.carries
+        for (n in 0 until a.size + carries.size) {
+            val k = if (n < a.size) n else carries[n - a.size]
             val i = a[k]
             val j = b[k]
             val dx = x[j] - x[i]
@@ -291,6 +327,128 @@ internal class Cloth(
             p.nx[k] = nx / n
             p.ny[k] = ny / n
             p.nz[k] = nz / n
+        }
+    }
+
+    /** Where the way through each ring goes, once a step, and what its filling has made of the time since the last. */
+    private fun turnRings() {
+        val g = rings
+        for (r in 0 until g.count) {
+            var sx = 0f
+            var sy = 0f
+            var sz = 0f
+            for (k in g.from[r] until g.from[r + 1]) {
+                val i = g.node[k]
+                sx += x[i]
+                sy += y[i]
+                sz += z[i]
+            }
+            val per = 1f / (g.from[r + 1] - g.from[r])
+            g.middleX[r] = sx * per
+            g.middleY[r] = sy * per
+            g.middleZ[r] = sz * per
+        }
+        for (r in 0 until g.count) {
+            val a = g.above[r]
+            val b = g.below[r]
+            val dx = g.middleX[b] - g.middleX[a]
+            val dy = g.middleY[b] - g.middleY[a]
+            val dz = g.middleZ[b] - g.middleZ[a]
+            val d = sqrt(dx * dx + dy * dy + dz * dz)
+            if (d < 1e-6f) continue
+            g.alongX[r] = dx / d
+            g.alongY[r] = dy / d
+            g.alongZ[r] = dz / d
+            // Most of what it is pressed by stays for a while
+            val to = 1f - KEEPS_PRESSED * (1f - g.room[r] / g.full[r]).coerceIn(0f, 1f)
+            g.share[r] += (to - g.share[r]) * (if (to < g.share[r]) PRESSED_IN else COMES_BACK)
+        }
+    }
+
+    /** The filling presses outwards wherever a ring has less room than it wants. */
+    private fun fill(perDt2: Float) {
+        val g = rings
+        // Folded by hands it is pressed flat
+        val there = 1f - folding
+        if (g.count == 0 || there <= 0f) return
+        val node = g.node
+        for (r in 0 until g.count) {
+            val from = g.from[r]
+            val n = g.from[r + 1] - from
+            // Twice the room, as a vector across the ring: around its first point, so nothing large is taken from something large
+            var nx = 0f
+            var ny = 0f
+            var nz = 0f
+            val first = node[from]
+            val x0 = x[first]
+            val y0 = y[first]
+            val z0 = z[first]
+            var ux = 0f
+            var uy = 0f
+            var uz = 0f
+            for (k in 1 until n) {
+                val p = node[from + k]
+                val vx = x[p] - x0
+                val vy = y[p] - y0
+                val vz = z[p] - z0
+                nx += uy * vz - uz * vy
+                ny += uz * vx - ux * vz
+                nz += ux * vy - uy * vx
+                ux = vx
+                uy = vy
+                uz = vz
+            }
+            // The room grows across the ring itself. So it pushes and turns nothing as a whole: along any other way it
+            // would, and clothes would swing for ever. Only one that lies flat or inside out has to be told where that is.
+            val size = sqrt(nx * nx + ny * ny + nz * nz)
+            var ax = g.alongX[r]
+            var ay = g.alongY[r]
+            var az = g.alongZ[r]
+            val same = nx * ax + ny * ay + nz * az
+            val area: Float
+            if (same > 0.3f * size && size > 0.2f * g.full[r]) {
+                ax = nx / size
+                ay = ny / size
+                az = nz / size
+                area = size * 0.5f
+            } else area = same * 0.5f
+            g.room[r] = area
+            val off = g.full[r] * g.share[r] * there - area
+            if (off <= 0f) continue
+            var sum = 0f
+            var h = node[from + n - 1]
+            var i = node[from]
+            for (k in 0 until n) {
+                val j = node[if (k + 1 < n) from + k + 1 else from]
+                val dx = x[j] - x[h]
+                val dy = y[j] - y[h]
+                val dz = z[j] - z[h]
+                // The room grows by this much for each meter that the point moves
+                val ox = (dy * az - dz * ay) * 0.5f
+                val oy = (dz * ax - dx * az) * 0.5f
+                val oz = (dx * ay - dy * ax) * 0.5f
+                g.outX[k] = ox
+                g.outY[k] = oy
+                g.outZ[k] = oz
+                sum += lightness[i] * (ox * ox + oy * oy + oz * oz)
+                h = i
+                i = j
+            }
+            val s = off / (sum + g.gives[r] * perDt2)
+            for (k in 0 until n) {
+                val p = node[from + k]
+                val w = lightness[p] * s
+                val ox = g.outX[k] * w
+                val oy = g.outY[k] * w
+                val oz = g.outZ[k] * w
+                x[p] += ox
+                y[p] += oy
+                z[p] += oz
+                // Wadding is no spring: most of what pressed it is lost between its hairs
+                qx[p] += ox * SWALLOWS
+                qy[p] += oy * SWALLOWS
+                qz[p] += oz * SWALLOWS
+            }
         }
     }
 
@@ -377,17 +535,20 @@ internal class Cloth(
             val b = l.under[r * w + c + 1]
             val d = l.under[(r + 1) * w + c]
             val e = l.under[(r + 1) * w + c + 1]
-            put(near, (x[a] + x[b] + x[d] + x[e]) * 0.25f, (y[a] + y[b] + y[d] + y[e]) * 0.25f, max(max(z[a], z[b]), max(z[d], z[e])))
-            put(near, x[a], y[a], z[a])
+            put(near, (x[a] + x[b] + x[d] + x[e]) * 0.25f, (y[a] + y[b] + y[d] + y[e]) * 0.25f, max(max(z[a], z[b]), max(z[d], z[e])), a)
+            put(near, x[a], y[a], z[a], a)
         }
     }
 
-    private fun put(near: FloatArray, px: Float, py: Float, pz: Float) {
+    private fun put(near: FloatArray, px: Float, py: Float, pz: Float, who: Int) {
         val c = ((px - gridX) * PER_CELL).toInt()
         val r = ((py - gridY) * PER_CELL).toInt()
         if (c < 0 || r < 0 || c >= GRID_W || r >= GRID_H) return
         val i = r * GRID_W + c
-        if (pz > near[i]) near[i] = pz
+        if (pz > near[i]) {
+            near[i] = pz
+            layers.who[i] = who
+        }
     }
 
     private fun cover() {
@@ -407,6 +568,8 @@ internal class Cloth(
             val t = v - r
             var sum = 0f
             var share = 0f
+            var most = 0f
+            var under = -1
             for (n in 0..3) {
                 val cc = c - 1 + (n and 1)
                 val rr = r - 1 + (n shr 1)
@@ -416,13 +579,22 @@ internal class Cloth(
                 val w = (if (n and 1 == 0) 1f - s else s) * (if (n shr 1 == 0) 1f - t else t)
                 sum += near * w
                 share += w
+                if (w > most) {
+                    most = w
+                    under = l.who[rr * GRID_W + cc]
+                }
             }
             if (share < 0.05f) continue
             val off = sum / share + l.room[k] - z[i]
             if (off > 0f) {
-                val by = min(off * COVERS, MOST_PART)
-                z[i] += by
-                qz[i] += by * LAID
+                // Each gives way by its share of the weight. They are laid there and not thrown, and stop each other
+                val by = min(off * COVERS, MOST_PART) / (lightness[i] + lightness[under] + 1e-9f)
+                val up = by * lightness[i]
+                val down = by * lightness[under]
+                z[i] += up
+                qz[i] = min(qz[i] + up, z[i])
+                z[under] -= down
+                qz[under] = max(qz[under] - down, z[under])
                 // The cloth under it holds it back a little
                 x[i] -= (x[i] - qx[i]) * CLINGS
                 y[i] -= (y[i] - qy[i]) * CLINGS
@@ -455,7 +627,7 @@ internal class Cloth(
     }
 
     private fun wall() {
-        val t = thickness
+        val t = padding
         val grip = friction
         for (i in 0 until count) {
             var off = left + t - x[i]
@@ -588,8 +760,11 @@ internal class Cloth(
         const val MOST_SPEED = 5f
         private const val AIR = 0.9f
 
-        /** 1/s: the friction of the peg, and of air that goes through the cloth. It ends a swing. */
-        private const val STILL_AIR = 0.35f
+        /** What a filling that is pressed gives up at first, and the shares of the way in one step: pressed within a tenth of a second, back within one. */
+        private const val KEEPS_PRESSED = 0.6f
+        private const val SWALLOWS = 0.7f
+        private const val PRESSED_IN = STEP_S / 0.12f
+        private const val COMES_BACK = STEP_S / 0.9f
         private const val PUSHED = 6f
 
         /** Points that meet in a corner of a pattern are closer than this, and say nothing about how far cloth is stretched. */

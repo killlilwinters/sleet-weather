@@ -200,6 +200,89 @@ class WardrobeTest {
         assertTrue(reach(warm) > 0f && reach(cool) > 0f)
     }
 
+    /** How deep a sleeve is half way down, from front to back, as a share of how wide it is. */
+    private fun roundness(cut: TopCut, look: TopLook): Float {
+        val top = Top3D(cut, look, 2)
+        repeat(1200) { top.cloth.step() }
+        val back = top.sheets[top.sheets.size - 2].mesh
+        val front = top.sheets.last().mesh
+        top.follow()
+        val sheet = top.sheets.last()
+        val row = sheet.rows / 2
+        val all = (0 until sheet.columns).flatMap { c -> listOf(front, back).map { m -> (row * sheet.columns + c).let { floatArrayOf(m.x[it], m.y[it], m.z[it]) } } }
+        // Its longest way across, and the longest one square to that
+        var wide = 0f
+        var way = FloatArray(3)
+        for (p in all) for (q in all) {
+            val d = sqrt(square(p[0] - q[0]) + square(p[1] - q[1]) + square(p[2] - q[2]))
+            if (d > wide) { wide = d; way = FloatArray(3) { (q[it] - p[it]) / d } }
+        }
+        var deep = 0f
+        for (p in all) for (q in all) {
+            val d = FloatArray(3) { q[it] - p[it] }
+            val along = d[0] * way[0] + d[1] * way[1] + d[2] * way[2]
+            if (abs(along) < 0.02f) deep = max(deep, sqrt(max(0f, square(d[0]) + square(d[1]) + square(d[2]) - along * along)))
+        }
+        return deep / wide
+    }
+
+    @Test
+    fun aSleeveWithAFillingIsARoundTube() {
+        val jacket = roundness(Cuts.JACKET, JacketLook)
+        val coat = roundness(Cuts.COAT, CoatLook)
+        val rain = roundness(Cuts.RAIN, RainLook)
+        println("As deep as wide: jacket $jacket, coat $coat, rain jacket $rain")
+        assertTrue("$jacket", jacket > 0.6f)
+        assertTrue("$coat", coat > 0.6f)
+    }
+
+    @Test
+    fun aPressedFillingGivesAndTakesItsTimeToComeBack() {
+        val c = Top3D(Cuts.JACKET, JacketLook, 2).cloth
+        fun room() = c.rings.room.sum()
+        repeat(1200) { c.step() }
+        val was = room()
+        // Between two boards that come nearer
+        for (k in 0 until 60) { c.front = mixed(0.12f, 0.035f, k / 60f); c.back = -c.front; c.step() }
+        repeat(120) { c.step() }
+        val pressed = room()
+        c.front = 10f
+        c.back = -10f
+        repeat(12) { c.step() }
+        val soon = room()
+        repeat(600) { c.step() }
+        val later = room()
+        println("Room for the filling: $was, pressed $pressed, at once $soon, later $later")
+        assertTrue("It gives", pressed < 0.8f * was)
+        assertTrue("It is not back at once", soon < 0.96f * was)
+        assertTrue("But in the end", later > 0.93f * was && later > soon)
+    }
+
+    @Test
+    fun theThickerItIsTheSoonerItHangsStill() {
+        fun swing(cut: TopCut, look: TopLook): Float {
+            val c = Top3D(cut, look, 2).cloth
+            fun middle() = (0 until c.count).sumOf { c.x[it].toDouble() }.toFloat() / c.count
+            c.pullX = 5f
+            c.pullY = 8.4f
+            repeat(480) { c.step() }
+            c.pullX = 0f
+            c.pullY = 9.81f
+            // What is left of it in the third second
+            repeat(240) { c.step() }
+            var least = 9f
+            var most = -9f
+            repeat(120) { c.step(); least = minOf(least, middle()); most = max(most, middle()) }
+            return most - least
+        }
+        val shirt = swing(Cuts.TSHIRT, TShirtLook)
+        val jacket = swing(Cuts.JACKET, JacketLook)
+        val coat = swing(Cuts.COAT, CoatLook)
+        println("Still swinging by: T-shirt $shirt m, jacket $jacket m, coat $coat m")
+        assertTrue("$jacket $shirt", jacket < 0.75f * shirt)
+        assertTrue("$coat $shirt", coat < 0.75f * shirt)
+    }
+
     @Test
     fun foldingBendsClothAndDoesNotStretchIt() {
         for ((name, cut, look) in listOf(Triple("tee", Cuts.TSHIRT, TShirtLook as TopLook), Triple("jacket", Cuts.JACKET, JacketLook), Triple("coat", Cuts.COAT, CoatLook))) {
