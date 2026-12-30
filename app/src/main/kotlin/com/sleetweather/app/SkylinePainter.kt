@@ -23,6 +23,12 @@ internal object SkylinePainter {
 
     private const val BARE_TIP_ROWS = 3
 
+    /** The city's own building stays the highest. */
+    private const val HIGHEST_HOUSE = 26
+
+    /** The ground has its first hole a little below the foot of the city. */
+    private const val FIRM = 1.2f
+
     // Houses in the background, in letters that the hand-drawn art does not use. The last five are lit after dark
     private const val FAR_WALL = 'F'
     private const val FAR_WINDOW = 'V'
@@ -51,15 +57,15 @@ internal object SkylinePainter {
         skyline: CitySkyline, look: SkylineLook, grid: SkylineGrid,
         isSnowy: Boolean = look.isSnowy, column: Int = 0, row: Int = 0
     ): IntArray {
-        val art = Scene(skyline, grid.artColumns)
-        val cells = if (grid.isReduced) art.cells.reducedTo(grid, art.pivot, skyline.onRight) else art.cells
+        val art = Scene(skyline, grid)
+        val cells = if (grid.isReduced) art.cells.reducedTo(grid, art.pivot) else art.cells
         val snow = if (isSnowy) cells.ledges() else null
         val scale = grid.scale
         val palette = Palette(look)
-        val out = IntArray(grid.columns * grid.rows)
+        val out = IntArray(grid.columns * (grid.rows + grid.footing))
         fun haze(color: Int, depth: Int, x: Int, y: Int): Int {
             if (look.haze == LandmarkHaze.CLEAR) return color
-            val lost = (look.haze.loss(depth, 1f - y.toFloat() / grid.rows) * 8 + mapBayer(x + column, y + row)).toInt()
+            val lost = (look.haze.loss(depth, maxOf(0f, 1f - y.toFloat() / grid.rows)) * 8 + mapBayer(x + column, y + row)).toInt()
             return mixColors(color, look.sky, lost / 8f)
         }
         for (y in 0 until grid.rows) for (x in 0 until grid.columns) {
@@ -74,7 +80,7 @@ internal object SkylinePainter {
         // A stepped, dithered tree line ties the miniature to the top of the glass
         val high = grid.rows.toFloat() / HEIGHT
         for (x in 0 until grid.columns) {
-            val artX = if (grid.isReduced) sourceColumn(x, grid, art.pivot, skyline.onRight) else x / scale
+            val artX = if (grid.isReduced) sourceColumn(x, grid, art.pivot) else x / scale
             val height = (art.treesAt(artX) * high).roundToInt()
             for (up in 0 until height) {
                 val y = grid.rows - 1 - up
@@ -86,6 +92,13 @@ internal object SkylinePainter {
                 }
                 out[y * grid.columns + x] = haze(color, TREES, x, y)
             }
+        }
+
+        // The ground goes on behind the cards and falls apart there
+        for (down in 0 until grid.footing) for (x in down + 1 until grid.columns - 1 - down) {
+            val y = grid.rows + down
+            if (mapBayer(x + column, y + row) >= FIRM - down * FIRM / grid.footing) continue
+            out[y * grid.columns + x] = haze(palette.of('d', null), TREES, x, y)
         }
         return out
     }
@@ -132,15 +145,19 @@ internal object SkylinePainter {
         }
     }
 
-    /** What stands where, on the art's own grid. The city's building is a third of the way in, for the low sun. */
-    private class Scene(private val skyline: CitySkyline, private val columns: Int) {
-        val pivot = if (skyline.onRight) columns * 2 / 3 else columns / 3
+    /** What stands where, on the art's own grid. */
+    private class Scene(private val skyline: CitySkyline, grid: SkylineGrid) {
+        private val columns = grid.artColumns
+        val pivot = grid.pivot(skyline.onRight)
         val cells = Cells(columns, HEIGHT)
         private val place = skyline.landmark
         private val isOnHill = place == Landmark.GRIFFITH_OBSERVATORY
 
         /** The first column of the [WIDTH] that the city was laid out for. Wider pictures get more houses at both ends. */
         private val start = pivot - if (skyline.onRight) WIDTH * 2 / 3 else WIDTH / 3
+
+        /** What stands beyond that on a long one, else null. */
+        private val outskirts = if (grid.isLong) Outskirts(skyline, columns, start) else null
 
         init {
             val street = Random(skyline.seed.toLong())
@@ -149,6 +166,7 @@ internal object SkylinePainter {
                 val first = 2 + row * 3
                 var left = first
                 while (start + left < columns - 5) {
+                    if (outskirts != null && left >= WIDTH - 5) break
                     val seed = place?.let { (left * 37 + row * 13 + it.ordinal * 17) % 71 }
                         ?: (if (left < WIDTH - 5) street else suburbs).nextInt(71)
                     val width = minOf(4 + seed % 7, columns - 2 - start - left)
@@ -156,7 +174,8 @@ internal object SkylinePainter {
                     left += width + 1
                 }
                 var right = first - 2
-                while (start + right >= 5) {
+                outskirts?.build(row, ::house)
+                while (outskirts == null && start + right >= 5) {
                     val seed = place?.let { Math.floorMod(right * 37 + row * 13 + it.ordinal * 17, 71) } ?: suburbs.nextInt(71)
                     val width = minOf(4 + seed % 7, start + right - 1)
                     house(row, start + right - width + 1, width, seed)
@@ -171,7 +190,7 @@ internal object SkylinePainter {
         }
 
         /** Two receding rows, lower towards the edges of the card. Every window has its place, also while it is dark. */
-        private fun house(row: Int, left: Int, width: Int, seed: Int) {
+        private fun house(row: Int, left: Int, width: Int, seed: Int, rise: Float = 1f, roof: Roof = Roof.FLAT) {
             val edge = minOf(left, columns - left - width)
             if (edge < 2) return
             val isTall = skyline.highRise
@@ -180,10 +199,14 @@ internal object SkylinePainter {
             } else {
                 if (isTall) 5 + seed % 10 else 4 + seed % 6
             }
-            val top = HEIGHT - minOf(edge, height)
+            val top = HEIGHT - minOf(edge, (height * rise).roundToInt(), HIGHEST_HOUSE)
             val depth = FAR - row
             val face = if (row == 0) FAR_WALL else ROOF_WALL
-            if (width >= 6 && seed % 3 != 0) {
+            if (roof == Roof.GABLE) {
+                for (up in 1..(width - 1) / 2) for (u in up until width - up) cells.put(left + u, top - up, face, depth)
+            } else if (roof == Roof.MAST) {
+                for (up in 1..3 + seed % 3) cells.put(left + width / 2, top - up, face, depth)
+            } else if (width >= 6 && seed % 3 != 0) {
                 for (u in 2 until width - 2) cells.put(left + u, top - 1, face, depth)
                 if (isTall && seed % 2 == 0) for (up in 2..3) cells.put(left + 2, top - up, face, depth)
             }
@@ -205,8 +228,87 @@ internal object SkylinePainter {
             val distance = abs(pivot - x)
             val hump = if (isOnHill) (12 - (distance - 21).coerceAtLeast(0) / 4).coerceAtLeast(0) else 0
             val at = Math.floorMod(x - start, WIDTH)
+            if (outskirts != null && x - start !in 0 until WIDTH) return minOf(x, columns - 1 - x, outskirts.crowns[x])
             val crown = if (distance < 14) 2 else 4 - abs(at % 9 - 4) / 2 + (at / 9 * 7) % 3
             return minOf(x, columns - 1 - x, maxOf(hump, crown))
+        }
+    }
+
+    /** What a house of the [Outskirts] has on top. The usual one is flat, with something smaller on it now and then. */
+    private enum class Roof { FLAT, GABLE, MAST }
+
+    /**
+     * The houses and trees of a long skyline beyond the [WIDTH] of a phone's. So many of them side by side
+     * would show how they are made, so here no rule comes round again: quarters rise and sink, some
+     * houses have another roof, and now and then there is a gap with more trees.
+     */
+    private class Outskirts(private val skyline: CitySkyline, private val columns: Int, private val start: Int) {
+        private val seed = skyline.seed * 31L + (skyline.landmark?.ordinal ?: -1)
+        private val quarters = random(0).let { random -> List(2) { FloatArray(QUARTERS) { LOWEST + random.nextFloat() * (HIGHEST - LOWEST) } } }
+        val crowns = IntArray(columns)
+
+        /** Everything has a chance of its own and is made from the middle outwards, so the city stays the same however long it is. */
+        private fun random(what: Int) = Random(seed * 16 + what)
+
+        init {
+            for (side in 0..1) {
+                val random = random(1 + side)
+                var out = 0
+                while (at(side, out) in 0 until columns) {
+                    val width = 5 + random.nextInt(9)
+                    val high = 2 + random.nextInt(4) + if (width > 9) 1 else 0
+                    for (u in 0 until width) {
+                        val x = at(side, out + u)
+                        if (x in 0 until columns) crowns[x] = maxOf(1, high - abs(2 * u - width + 1) / 3)
+                    }
+                    out += width
+                }
+            }
+        }
+
+        /** The column that is [out] columns beyond the [WIDTH], on the left or the right [side]. */
+        private fun at(side: Int, out: Int) = if (side == 0) start - 1 - out else start + WIDTH + out
+
+        private fun rise(row: Int, x: Int): Float {
+            val at = (x - start + QUARTER * QUARTERS / 2f) / QUARTER
+            val first = at.toInt()
+            val way = at - first
+            val soft = way * way * (3f - 2f * way)
+            fun quarter(index: Int) = quarters[row][Math.floorMod(index, QUARTERS)]
+            return quarter(first) + (quarter(first + 1) - quarter(first)) * soft
+        }
+
+        /** All houses of a [row]. */
+        fun build(row: Int, house: (Int, Int, Int, Int, Float, Roof) -> Unit) {
+            for (side in 0..1) {
+                val random = random(3 + row * 2 + side)
+                var out = 0
+                while (at(side, out) in 0 until columns) {
+                    if (random.nextInt(PARK) == 0) out += 3 + random.nextInt(5)
+                    val width = 4 + random.nextInt(7)
+                    val left = if (side == 0) at(side, out + width - 1) else at(side, out)
+                    val seed = random.nextInt(71)
+                    val kind = random.nextInt(8)
+                    val roof = when {
+                        skyline.highRise -> if (kind == 0) Roof.MAST else Roof.FLAT
+                        kind < 3 -> Roof.GABLE
+                        else -> Roof.FLAT
+                    }
+                    house(row, left, width, seed, rise(row, left + width / 2), roof)
+                    out += width + 1
+                }
+            }
+        }
+
+        private companion object {
+            /** Columns from the middle of one quarter to that of the next, and how many there are before the first comes again. */
+            const val QUARTER = 34
+            const val QUARTERS = 32
+            const val LOWEST = 0.55f
+            const val HIGHEST = 1.4f
+
+            /** One house in so many has a gap before it. */
+            const val PARK = 9
         }
     }
 
@@ -235,23 +337,24 @@ internal object SkylinePainter {
         return out
     }
 
-    private fun Cells.reducedTo(grid: SkylineGrid, pivot: Int, onRight: Boolean): Cells {
+    private fun Cells.reducedTo(grid: SkylineGrid, pivot: Int): Cells {
         val out = Cells(grid.columns, grid.rows)
         for (y in 0 until grid.rows) for (x in 0 until grid.columns) {
-            val at = ((y + 0.5f) * HEIGHT / grid.rows).toInt() * columns + sourceColumn(x, grid, pivot, onRight)
+            val at = ((y + 0.5f) * HEIGHT / grid.rows).toInt() * columns + sourceColumn(x, grid, pivot)
             out.put(x, y, what[at], depth[at].toInt())
         }
         return out
     }
 
     /** Counted from the spire and not from the left edge: even a mast one cell wide must survive at 4x. */
-    private fun sourceColumn(x: Int, grid: SkylineGrid, pivot: Int, onRight: Boolean): Int {
-        val column = ((if (onRight) WIDTH * 2 / 3 else WIDTH / 3).toFloat() * (grid.columns - 1) / (WIDTH - 1)).roundToInt()
+    private fun sourceColumn(x: Int, grid: SkylineGrid, pivot: Int): Int {
+        val last = grid.artColumns - 1
+        val column = (pivot.toFloat() * (grid.columns - 1) / last).roundToInt()
         return when {
             // The Eiffel Tower's upper lattice is two thin rails with sky between them
             abs(x - column) <= 1 -> pivot + (x - column)
             x <= column -> (x.toFloat() * pivot / column).roundToInt()
-            else -> pivot + ((x - column).toFloat() * (WIDTH - 1 - pivot) / (grid.columns - 1 - column)).roundToInt()
+            else -> pivot + ((x - column).toFloat() * (last - pivot) / (grid.columns - 1 - column)).roundToInt()
         }
     }
 }

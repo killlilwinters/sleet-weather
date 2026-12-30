@@ -56,7 +56,7 @@ Every sky uses an 8×8 ordered Bayer matrix over curated colour ramps. In **Sett
 
 Swipe across your saved cities and the sky transforms in stages with your finger: precipitation clears, the sun or moon and ambient light shift, clouds gather or thin out, and the next city's rain or snow begins. You can also move a finger along the dots in the dock to run through your cities, with a light tick for each. When a city's weather changes in place, it transitions through the same stages.
 
-**Settings → Immersive Effects → City Landmarks** adds a stylized pixel skyline above every city’s forecast. Cities listed below have hand-drawn landmarks. For other cities, Sleet creates a repeatable illustration of rooftops and towers, not a map of real buildings. Windows light up at dusk, snow settles on roofs once it falls, and distant buildings fade into rain or fog, in step with the sky. The artwork is bundled with the app, uses no extra location requests and is off by default.
+**Settings → Immersive Effects → City Landmarks** adds a stylized pixel skyline above every city’s forecast. Cities listed below have hand-drawn landmarks. For other cities, Sleet creates a repeatable illustration of rooftops and towers, not a map of real buildings. Windows light up at dusk, snow settles on roofs once it falls, and distant buildings fade into rain or fog, in step with the sky. On an unfolded phone or a tablet the city runs across all lanes of cards. The artwork is bundled with the app, uses no extra location requests and is off by default.
 
 <details>
 <summary>Hand-drawn skylines</summary>

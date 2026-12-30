@@ -111,12 +111,13 @@ internal object HeroGeometry {
     /**
      * Centres the hero between [skyTop], the foot of the status bar, and the first card. [minTop]
      * is as high as the hero may go and [minGap] the least room above the card, which begins at [share] of the window.
+     * For a [skyline] it is a little above the middle, where less than that would be free.
      */
-    fun place(window: Float, heroHeight: Float, skyTop: Float, minTop: Float, minGap: Float, share: Float = CardTop): Place {
+    fun place(window: Float, heroHeight: Float, skyTop: Float, minTop: Float, minGap: Float, share: Float = CardTop, skyline: Float? = null): Place {
         val cardTop = window * share
         val centred = skyTop + (cardTop - skyTop - heroHeight) / 2
         // In a short window, or with large text, the hero moves up before the card moves down
-        val heroTop = maxOf(minTop, centred)
+        val heroTop = maxOf(minTop, if (skyline == null) centred else minOf(centred, cardTop - heroHeight - skyline))
         return Place(heroTop, maxOf(cardTop, heroTop + heroHeight + minGap))
     }
 
@@ -150,6 +151,8 @@ internal class HeaderPlacement(
     val cardTop: Float = HeroGeometry.CardTop,
     /** From the left edge of the sky to the header, null where it is in the middle of it. */
     val start: Dp? = null,
+    /** The hero makes a little room for one, as it never does on a phone. */
+    val hasLongSkyline: Boolean = false,
     /** On a sheet, where the same header will be once the city has a page of its own. */
     val onPage: HeaderPlacement? = null
 ) {
@@ -164,6 +167,8 @@ internal class HeaderSkyline(
     val scene: WeatherSceneState,
     val skylines: CitySkylines,
     val isSeen: () -> Boolean,
+    /** What the page is like that it stands on. */
+    val page: PageRoom,
     val pageAlpha: () -> Float
 )
 
@@ -329,7 +334,8 @@ internal fun CollapsingWeatherHeader(
             skyTop = on.skyTop.toPx(),
             minTop = on.columnTop.roundToPx() + HeroPadding.toPx(),
             minGap = minGapPx,
-            share = on.cardTop
+            share = on.cardTop,
+            skyline = if (on.hasLongSkyline) longSkylineRoom(density.density, cell) else null
         )
         val place = placeOf(placement)
         heights.restTop = place.heroTop.roundToInt()
@@ -349,6 +355,7 @@ internal fun CollapsingWeatherHeader(
                 scene = skyline.scene,
                 skylines = skyline.skylines,
                 isSeen = skyline.isSeen,
+                page = skyline.page,
                 pageAlpha = skyline.pageAlpha,
                 start = placement.start,
                 heroTop = { heights.restTop },

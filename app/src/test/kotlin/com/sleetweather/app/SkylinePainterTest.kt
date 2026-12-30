@@ -195,4 +195,121 @@ class SkylinePainterTest {
         }
         assertEquals(0f, last, 0f)
     }
+
+    private val longOnes = listOf(
+        SkylineGrid(394, 40, 5, 1, isLong = true, gap = 197, footing = 13),
+        SkylineGrid(250, 40, 5, 1, isLong = true, gap = 80, footing = 13),
+        SkylineGrid(620, 80, 2, 2, isLong = true, gap = 103, footing = 24),
+        SkylineGrid(236, 25, 8, 1, isReduced = true, isLong = true, gap = 188, footing = 8),
+        SkylineGrid(137, 40, 5, 1, isLong = true, footing = 13)
+    )
+
+    private fun CitySkyline.on(grid: SkylineGrid, condition: WeatherCondition = WeatherCondition.CLEAR_DAY) =
+        SkylinePainter.paint(this, look(condition), grid)
+
+    @Test
+    fun aLongCityReachesFromEndToEnd() {
+        for (grid in longOnes) for (city in skylines.filterIndexed { i, _ -> i % 11 == 0 } + skylines.takeLast(2)) {
+            val art = city.on(grid)
+            assertEquals(grid.columns * (grid.rows + grid.footing), art.size)
+            assertTrue(art.all { it == 0 || it ushr 24 == 0xFF })
+            // No hole in the ground, and nothing at the very edge
+            val foot = (grid.rows - 1) * grid.columns
+            assertTrue("$city $grid", (2 * grid.scale until grid.columns - 2 * grid.scale).all { art[foot + it] != 0 })
+            assertTrue((0 until grid.rows).all { art[it * grid.columns] == 0 && art[(it + 1) * grid.columns - 1] == 0 })
+        }
+    }
+
+    @Test
+    fun itsWeatherKeepsTheOutlineToo() {
+        for (grid in longOnes) for (city in skylines.takeLast(3)) {
+            val day = city.on(grid)
+            for (condition in WeatherCondition.entries) {
+                val other = city.on(grid, condition)
+                assertTrue("$city $condition", day.indices.all { (day[it] == 0) == (other[it] == 0) })
+            }
+        }
+    }
+
+    @Test
+    fun theGroundFallsApartBehindTheCards() {
+        for (grid in longOnes) {
+            val art = skylines.last().on(grid)
+            fun filled(down: Int): Float {
+                val from = grid.footing + 1
+                val row = (grid.rows + down) * grid.columns
+                return (from until grid.columns - from).count { art[row + it] != 0 } / (grid.columns - 2f * from)
+            }
+            assertEquals(1f, filled(0), 0f)
+            // One row has only every other threshold of the dither, two together say how much is left
+            assertTrue(filled(grid.footing - 1) + filled(grid.footing - 2) < 0.7f)
+            val half = grid.footing / 2
+            assertTrue((0 until half).sumOf { filled(it).toDouble() } > (half until 2 * half).sumOf { filled(it).toDouble() } * 1.5)
+        }
+    }
+
+    /** It is the phone's city with more houses on both sides, not another one and not a wider one. */
+    @Test
+    fun theMiddleOfALongCityIsThatOfAPhone() {
+        val grid = longOnes[0]
+        for (city in skylines) {
+            val short = city.at(WeatherCondition.CLEAR_DAY)
+            val long = city.on(grid)
+            val shift = grid.pivot(city.onRight) - oneToOne.pivot(city.onRight)
+            // Away from the phone's ends, where its houses get lower, and above the trees, whose dither goes by the screen
+            for (y in 0 until 27) for (x in 30 until 112) assertEquals("$city $x $y", short[y * 144 + x], long[y * grid.columns + x + shift])
+        }
+    }
+
+    @Test
+    fun noPartOfALongCityComesAgain() {
+        val grid = longOnes[0]
+        for (city in skylines) {
+            val art = city.on(grid)
+            val heights = (0 until grid.columns).map { x -> (0 until grid.rows).firstOrNull { art[it * grid.columns + x] != 0 } ?: grid.rows }
+            val middle = grid.pivot(city.onRight) - if (city.onRight) 96 else 48
+            // The middle is what a phone shows, and as it was approved there
+            fun isNew(at: Int) = at < middle || at + STRETCH > middle + 144
+            val again = (30 until grid.columns - 30 - STRETCH).groupBy { heights.subList(it, it + STRETCH) }.values.filter { it.size > 1 && it.any(::isNew) }
+            assertEquals("$city", emptyList<List<Int>>(), again)
+        }
+    }
+
+    @Test
+    fun theBuildingStandsOnACardAndNotOverTheGap() {
+        for (columns in 200..640 step 7) for (gap in listOf(columns / 2, columns / 3, columns * 2 / 3)) for (onRight in listOf(false, true)) {
+            val pivot = SkylineGrid(columns, 40, 5, 1, isLong = true, gap = gap).pivot(onRight)
+            assertTrue("$columns $gap $pivot", kotlin.math.abs(pivot - gap) >= 28)
+            assertTrue(pivot - 25 >= 0 && pivot + 25 <= columns)
+        }
+        // On a phone there is no gap to go by
+        assertEquals(48, oneToOne.pivot(false))
+        assertEquals(96, oneToOne.pivot(true))
+    }
+
+    /** With the font at its usual size, by the windows of real phones: unfolded with and without the sidebar, and folded. */
+    @Test
+    fun everyWindowOfAFoldableHasItsCity() {
+        class Case(val width: Int, val height: Int, val density: Float)
+        for (case in listOf(Case(2448, 1848, 2.75f), Case(2076, 2152, 2.4375f), Case(2208, 1840, 2.36f), Case(1223, 1780, 2.75f))) {
+            for (isOpen in listOf(false, true)) for (cell in 2..8) {
+                val d = case.density
+                val layout = WindowLayout.of(case.width / d, case.height / d, isOpen, hasSkylines = true)
+                val page = layout.page
+                val hero = 217 * d
+                val place = HeroGeometry.place(case.height.toFloat(), hero, 30 * d, 52 * d, 18 * d, page.cardTop, longSkylineRoom(d, cell.toFloat()))
+                val width = ((page.columns * page.cell + (page.columns - 1) * WindowLayout.GAP) * d).toInt()
+                val grid = checkNotNull(skylineGrid(layout, page, d, width, place.room(hero.toInt()), cell)) { "${case.width} $cell" }
+                assertTrue(grid.rows * cell <= place.room(hero.toInt()))
+                // From one end of the cards to the other, inside their corners
+                assertTrue("${case.width} $cell", width - grid.columns * cell in (44 * d).toInt() - 1..(44 * d).toInt() + 3 * cell + 1)
+                assertEquals(page.columns > 2, grid.gap >= 0)
+            }
+        }
+    }
+
+    private companion object {
+        /** So many heights side by side that are the same twice would be seen. */
+        const val STRETCH = 40
+    }
 }

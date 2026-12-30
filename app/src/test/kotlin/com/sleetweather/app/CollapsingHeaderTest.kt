@@ -91,6 +91,20 @@ class CollapsingHeaderTest {
     }
 
     @Test
+    fun theHeroMakesALittleRoomForALongSkyline() {
+        fun place(skyline: Float?, hero: Float = 217f) =
+            HeroGeometry.place(window = 672f, heroHeight = hero, skyTop = 30f, minTop = 52f, minGap = 18f, skyline = skyline)
+        val usual = place(null)
+        val high = place(84f)
+        assertEquals(usual.cardTop, high.cardTop, 0f)
+        assertEquals(84f, high.cardTop - high.heroTop - 217f, 1e-3f)
+        assertTrue(usual.heroTop - high.heroTop in 0f..24f)
+        // Not where there is room enough, and never into the status bar
+        assertEquals(usual.heroTop, place(40f).heroTop, 0f)
+        assertEquals(52f, place(84f, hero = 300f).heroTop, 0f)
+    }
+
+    @Test
     fun largeTextShrinksOnlyWhenTheHeroWouldNotFit() {
         fun scale(user: Float, room: Float) = HeroGeometry.fontScale(user, textPerScale = 208f, fixed = 4f, room = room)
         assertEquals(1f, scale(user = 1f, room = 555f), 0f)

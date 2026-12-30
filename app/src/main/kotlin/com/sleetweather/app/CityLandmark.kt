@@ -142,6 +142,7 @@ private class SkylineScreen {
 internal data class SkylineFrame(val grid: SkylineGrid, val left: Int, val top: Int, val column: Int, val row: Int) {
     val width: Int get() = grid.columns * grid.cell
     val height: Int get() = grid.rows * grid.cell
+    val heightWithFooting: Int get() = (grid.rows + grid.footing) * grid.cell
 
     companion object {
         /**
@@ -162,6 +163,41 @@ internal data class SkylineFrame(val grid: SkylineGrid, val left: Int, val top: 
  * tip of a spire may then come up to the text, but is faint by that time.
  */
 private val ShortestFade = 16.dp
+
+/**
+ * What a long skyline wants to have free above the cards, in px: all rows of the art at the usual Pixel
+ * Size and a little air, and with the coarsest pixels the fewest rows that it can do with.
+ */
+internal fun longSkylineRoom(density: Float, cell: Float): Float = maxOf(84f * density, SkylineGrid.FEWEST_ROWS * cell + SKYLINE_AIR * density)
+
+private const val SKYLINE_AIR = 12f
+
+/** How far the ground goes down behind the cards, as far as their corners are round. */
+private const val FOOTING = 24f
+
+/** On a phone, and on what is as narrow, it is as long as it is on the iPhone's width. */
+internal fun WindowLayout.hasLongSkyline(page: PageRoom): Boolean = kind != WindowKind.PHONE || page.columns > 2
+
+/**
+ * How a skyline fits over the first cards of a [page], which are [width] px wide, with [room] px free above
+ * them: inside the round corners of the cards at both ends. A larger skyline may use all of the room, as
+ * the last line of text ends well above it.
+ */
+internal fun skylineGrid(window: WindowLayout, page: PageRoom, density: Float, width: Int, room: Int, cell: Int): SkylineGrid? {
+    fun px(dp: Float) = (dp * density).roundToInt()
+    val isLong = window.hasLongSkyline(page)
+    val inside = width - px(2 * CARD_CORNER)
+    return SkylineGrid.fit(
+        width = if (isLong) inside else minOf(inside, px(PHONE_SKYLINE)),
+        room = room - px(SKYLINE_AIR),
+        most = room,
+        cell = cell,
+        long = if (isLong) LongSkyline(gap = window.laneGap(page)?.let { px(it - CARD_CORNER) }, footing = px(FOOTING)) else null
+    )
+}
+
+private const val CARD_CORNER = 22f
+private const val PHONE_SKYLINE = 360f
 
 /** What Increase Contrast lays over the sky, and so over what stands in it. */
 internal val CONTRAST_SHADE = Color(0xA6060B12)
@@ -185,6 +221,7 @@ internal fun CityLandmark(
     scene: WeatherSceneState,
     skylines: CitySkylines,
     isSeen: () -> Boolean,
+    page: PageRoom,
     pageAlpha: () -> Float,
     /** See [HeaderPlacement.start]. */
     start: Dp?,
@@ -202,6 +239,7 @@ internal fun CityLandmark(
     val cell = (backdrop?.pixelSizePx ?: 2f).roundToInt()
     val window = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
+    val layout = LocalWindowLayout.current
     val screen = remember(skyline) { SkylineScreen() }
     val presence = remember(screen) { Animatable(0f) }
     val stage by rememberUpdatedState(backdrop?.stage)
@@ -221,9 +259,10 @@ internal fun CityLandmark(
                 return@collectLatest
             }
             // Of another size there is nothing to fade from
-            if (screen.old?.bare?.let { it.width != frame.grid.columns || it.height != frame.grid.rows } == true) {
+            if (screen.old?.bare?.let { it.width != frame.grid.columns || it.height != frame.grid.rows + frame.grid.footing } == true) {
                 screen.settle(null)
-                presence.snapTo(0f)
+                // Nobody sees it come while the cards are away as well, for the sidebar
+                presence.snapTo(if (pageAlpha() > 0f) 0f else 1f)
             }
             screen.holdStill()
             // News may have come while the skyline was only half there: the rest still follows
@@ -243,7 +282,7 @@ internal fun CityLandmark(
             when {
                 screen.old == null -> {
                     screen.settle(picture)
-                    if (skylines.isStarting || !seen()) presence.snapTo(1f) else presence.animateTo(1f, tween(APPEAR_MS))
+                    if (skylines.isStarting || !seen() || pageAlpha() <= 0f) presence.snapTo(1f) else presence.animateTo(1f, tween(APPEAR_MS))
                     if (seen()) skylines.shown()
                 }
                 !seen() -> screen.settle(picture)
@@ -263,17 +302,10 @@ internal fun CityLandmark(
                 val gap = room()
                 val sizing = roomOnPage()
                 val x = start?.roundToPx() ?: ((window.width - constraints.maxWidth) / 2)
-                // Inside the rounded corners of the card. A larger skyline may use all of the room: the last
-                // line of text ends well above it
-                val grid = SkylineGrid.fit(
-                    width = minOf(constraints.maxWidth - 44.dp.roundToPx(), 360.dp.roundToPx()),
-                    room = sizing - 12.dp.roundToPx(),
-                    most = sizing,
-                    cell = cell
-                )
+                val grid = skylineGrid(layout, page, density.density, constraints.maxWidth, sizing, cell)
                 val frame = grid?.let { SkylineFrame.of(it, x, constraints.maxWidth, cardTop()) }
                 screen.frame = frame
-                val placeable = measurable.measure(Constraints.fixed(frame?.width ?: 0, frame?.height ?: 0))
+                val placeable = measurable.measure(Constraints.fixed(frame?.width ?: 0, frame?.heightWithFooting ?: 0))
                 val spare = maxOf(gap - (frame?.height ?: 0), ShortestFade.roundToPx()).toFloat()
                 layout(0, 0) {
                     if (frame != null) placeable.placeWithLayer(frame.left, frame.top - heroTop()) {
@@ -294,7 +326,7 @@ private fun DrawScope.drawCells(picture: ImageBitmap, size: IntSize, alpha: Floa
 private fun paintSkyline(skyline: CitySkyline, look: SkylineLook, frame: SkylineFrame): SkylinePicture {
     fun picture(isSnowy: Boolean): ImageBitmap {
         val pixels = SkylinePainter.paint(skyline, look, frame.grid, isSnowy, frame.column, frame.row)
-        val bitmap = Bitmap.createBitmap(pixels, frame.grid.columns, frame.grid.rows, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(pixels, frame.grid.columns, frame.grid.rows + frame.grid.footing, Bitmap.Config.ARGB_8888)
         bitmap.prepareToDraw()
         return bitmap.asImageBitmap()
     }

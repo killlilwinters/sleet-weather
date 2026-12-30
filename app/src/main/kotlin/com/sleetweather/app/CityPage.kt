@@ -124,6 +124,7 @@ internal fun CityPage(
     val window = LocalWindowLayout.current
     val room = content.page
     val foot = if (window.isWide) navigationBar + PageFoot else Dock.cover(navigationBar)
+    val hasLongSkyline = skylines != null && window.hasLongSkyline(room)
     val board = remember(scroll) { CardBoard(content.rows, scroll).also { it.isFixed = visit > 0 } }
     val view = LocalView.current
     val dockTop = with(LocalDensity.current) { windowHeight - foot.toPx() }
@@ -173,12 +174,15 @@ internal fun CityPage(
                         demoOverride = demoOverride,
                         missing = note.takeIf { !hasWeather },
                         skyline = skylines?.takeIf { hasWeather }?.let { shared ->
-                            HeaderSkyline(content.skylineOf, content.scene, shared, isSeen = { assembly.isSeen }, pageAlpha = { mapMorph.page.value })
+                            HeaderSkyline(content.skylineOf, content.scene, shared, isSeen = { assembly.isSeen }, page = room, pageAlpha = {
+                                // It stands on the cards, and so goes and comes with them
+                                mapMorph.page.value * (sidebar?.cards ?: 1f)
+                            })
                         },
                         useFahrenheit = prefs.useFahrenheit,
                         scrollState = scroll,
                         pinLine = pinLine,
-                        placement = remember(windowHeight, statusBar, windowStatusBar, foot, visit, cutOff, room, window) {
+                        placement = remember(windowHeight, statusBar, windowStatusBar, foot, visit, cutOff, room, window, hasLongSkyline) {
                             fun below(statusBar: Dp, height: Int, sideRoom: Dp = 0.dp, onPage: HeaderPlacement? = null) = HeaderPlacement(
                                 windowHeightPx = height,
                                 columnTop = statusBar + 18.dp,
@@ -188,6 +192,7 @@ internal fun CityPage(
                                 start = if (window.kind == WindowKind.PHONE) null else window.pageStartOf(visit) + room.start.dp,
                                 sideRoom = sideRoom,
                                 cardTop = room.cardTop,
+                                hasLongSkyline = hasLongSkyline,
                                 onPage = onPage
                             )
                             if (visit == 0) {

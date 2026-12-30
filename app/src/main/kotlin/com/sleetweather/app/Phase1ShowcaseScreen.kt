@@ -322,7 +322,7 @@ internal fun Phase1ShowcaseScreen(
         if (!transitionState.isSheet) sidebar.letSkyGo()
         transitionState.changeForm(isBeside = isWide, isList = place == ListPlace.SCREEN)
     }
-    val window = rememberWindowLayout(sidebar.isPageNarrow)
+    val window = rememberWindowLayout(sidebar.isPageNarrow, prefs.cityLandmarks)
     val pagerState = rememberPagerState(
         initialPage = start.pageOf(launchCityId),
         pageCount = { pages.size.coerceAtLeast(1) }

@@ -61,4 +61,24 @@ class WindowLayoutTest {
             layout.sheetWidth?.let { assertTrue(it <= width - 80f) }
         }
     }
+
+    @Test
+    fun aPassportPageHasRoomForASkylineOnlyWhereOneIsWanted() {
+        assertTrue(WindowLayout.of(445f, 647f).page.cardTop < WindowLayout.CARD_TOP)
+        assertEquals(WindowLayout.CARD_TOP, WindowLayout.of(445f, 647f, hasSkylines = true).page.cardTop, 0f)
+        // Nothing else depends on it
+        for ((width, height) in listOf(393f to 852f, 890f to 672f, 560f to 900f)) {
+            assertEquals(WindowLayout.of(width, height), WindowLayout.of(width, height, hasSkylines = true))
+        }
+    }
+
+    @Test
+    fun theLanesMeetInTheMiddleOfTheirGap() {
+        val closed = WindowLayout.of(890f, 672f)
+        val width = closed.page.columns * closed.page.cell + 3 * WindowLayout.GAP
+        assertEquals(width / 2, closed.laneGap(closed.page)!!, 0.01f)
+        val open = WindowLayout.of(890f, 672f, isSidebarOpen = true)
+        assertEquals(open.page.cell + WindowLayout.GAP / 2, open.laneGap(open.page)!!, 0.01f)
+        assertEquals(null, WindowLayout.of(445f, 647f).let { it.laneGap(it.page) })
+    }
 }

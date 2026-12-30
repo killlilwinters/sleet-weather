@@ -58,6 +58,15 @@ internal data class WindowLayout(
 ) {
     val isWide: Boolean get() = kind == WindowKind.WIDE
 
+    /**
+     * From the left end of the cards on a [page] to the middle of the gap between its lanes, null where
+     * there is one lane. The left one is a square narrower where there are three.
+     */
+    fun laneGap(page: PageRoom): Float? = when (page.columns) {
+        2 -> null
+        else -> (page.columns - 2) * (page.cell + GAP) - GAP / 2
+    }
+
     /** The page of a city that lies on a sheet, see [CityPreview]. */
     val sheetPage: PageRoom get() = sheetWidth?.let(::page) ?: page
 
@@ -102,11 +111,14 @@ internal data class WindowLayout(
         private const val SHEET_SIDE = 40f
 
         const val CARD_TOP = 0.55f
+
+        /** There a city has no room between the text and the card, so with skylines the card begins where it does on phones. */
         private const val PASSPORT_CARD_TOP = 0.47f
 
         private fun widthOf(columns: Int): Float = columns * SMALLEST_CELL + (columns - 1) * GAP + 2 * PHONE_SIDE
 
-        fun of(width: Float, height: Float, isSidebarOpen: Boolean = false): WindowLayout {
+        /** [hasSkylines] is the user's setting for City Landmarks. */
+        fun of(width: Float, height: Float, isSidebarOpen: Boolean = false, hasSkylines: Boolean = false): WindowLayout {
             val kind = when {
                 width >= widthOf(4) -> WindowKind.WIDE
                 width >= PASSPORT_FROM && width < widthOf(3) && height < width * PASSPORT_RATIO -> WindowKind.PASSPORT
@@ -119,13 +131,13 @@ internal data class WindowLayout(
                 height = height,
                 sidebar = if (kind == WindowKind.WIDE) SIDEBAR else 0f,
                 isSidebarOpen = isOpen,
-                page = if (kind == WindowKind.PASSPORT) passport(width) else page(if (isOpen) width - SIDEBAR else width),
+                page = if (kind == WindowKind.PASSPORT) passport(width, if (hasSkylines) CARD_TOP else PASSPORT_CARD_TOP) else page(if (isOpen) width - SIDEBAR else width),
                 sheetWidth = if (kind == WindowKind.WIDE) minOf(SHEET, width - 2 * SHEET_SIDE) else null
             )
         }
 
-        private fun passport(width: Float) =
-            PageRoom(columns = 2, PHONE_SIDE, STRIP, cell = (width - PHONE_SIDE - STRIP - GAP) / 2, PASSPORT_CARD_TOP)
+        private fun passport(width: Float, cardTop: Float) =
+            PageRoom(columns = 2, PHONE_SIDE, STRIP, cell = (width - PHONE_SIDE - STRIP - GAP) / 2, cardTop)
 
         private fun page(width: Float): PageRoom {
             val columns = (4 downTo 3).firstOrNull { width >= widthOf(it) } ?: 2
@@ -147,10 +159,12 @@ internal data class WindowLayout(
 internal val LocalWindowLayout = compositionLocalOf { WindowLayout.of(width = 393f, height = 852f) }
 
 @Composable
-internal fun rememberWindowLayout(isSidebarOpen: Boolean): WindowLayout {
+internal fun rememberWindowLayout(isSidebarOpen: Boolean, hasSkylines: Boolean = false): WindowLayout {
     val window = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current.density
-    return remember(window, density, isSidebarOpen) { WindowLayout.of(window.width / density, window.height / density, isSidebarOpen) }
+    return remember(window, density, isSidebarOpen, hasSkylines) {
+        WindowLayout.of(window.width / density, window.height / density, isSidebarOpen, hasSkylines)
+    }
 }
 
 /** From the window's right edge to a round button in the strip beside the cards, null where there is none. */
