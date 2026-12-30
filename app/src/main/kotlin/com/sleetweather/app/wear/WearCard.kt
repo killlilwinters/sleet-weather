@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,14 +27,17 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -183,33 +185,51 @@ private fun WearHeader() {
 /** What there is room for besides: the next twelve hours, what is needed when, and what it feels like. The same for both forms, but for what is below. */
 @Composable
 private fun Day(form: WearForm, plan: WearPlan, item: BoardCard) {
-    val cell = with(LocalDensity.current) { item.cellPx.toDp() }
-    val column = cell + CardFaces.Between
-    val side = MetricCardStyle.Side
-    fun Modifier.shown(share: () -> Float) = graphicsLayer {
-        alpha = share()
-        compositingStrategy = CompositingStrategy.ModulateAlpha
-    }
     fun Modifier.shownAs(size: CardSize) = shown { CardFaces.shown(size, item.wideness, item.tallness) }
     Box(Modifier.fillMaxSize()) {
         val isWide = CardSize.WIDE in item.faces
         val isLarge = CardSize.LARGE in item.faces
-        if (isWide || isLarge) Box(Modifier.padding(start = column, top = CardFaces.Top, end = side).shown { CardFaces.rise(item.wideness, 0.35f, 0.9f) }) { FaceTitle("NEXT 12 HOURS") }
-        if (isWide) Hours(plan, WearArt.STRIP_DOT_DP, Modifier.padding(start = column, top = WearArt.HOURS_FROM.dp, end = side).shownAs(CardSize.WIDE))
+        if (isWide || isLarge) Box(Modifier.beside(item, CardFaces.Top).shown { CardFaces.rise(item.wideness, 0.35f, 0.9f) }) { FaceTitle("NEXT 12 HOURS") }
+        if (isWide) Hours(plan, WearArt.STRIP_DOT_DP, Modifier.beside(item, WearArt.HOURS_FROM.dp).shownAs(CardSize.WIDE))
         if (isLarge) {
-            Box(Modifier.padding(start = column, top = WearArt.LINES_FROM.dp, end = side).shownAs(CardSize.LARGE)) { Lines(plan, cell - CardFaces.Foot - WearArt.LINES_FROM.dp) }
+            Box(Modifier.beside(item, WearArt.LINES_FROM.dp).shownAs(CardSize.LARGE)) { Lines(plan) }
             when (form) {
-                WearForm.ICONS -> Box(Modifier.padding(start = side, top = cell + 8.dp, end = side, bottom = CardFaces.Foot).fillMaxSize().shownAs(CardSize.LARGE)) { FeltChart(plan) }
-                WearForm.CLOTHES -> Hours(plan, WearArt.LOW_DOT_DP, Modifier.padding(start = column, top = cell + 26.dp, end = side).shownAs(CardSize.LARGE))
+                WearForm.ICONS -> Box(Modifier.on(item) { cell, width -> below(cell, 8.dp, 0, width) }.shownAs(CardSize.LARGE)) { FeltChart(plan) }
+                WearForm.CLOTHES -> Hours(plan, WearArt.LOW_DOT_DP, Modifier.on(item) { cell, width -> below(cell, 26.dp, cell, width) }.shownAs(CardSize.LARGE))
             }
         }
         if (CardSize.TALL in item.faces && form == WearForm.ICONS) {
-            Column(Modifier.width(cell).fillMaxHeight().padding(start = side, top = WearArt.ROWS_FROM.dp, end = side, bottom = CardFaces.Foot).shownAs(CardSize.TALL)) {
+            Column(Modifier.on(item) { cell, width -> IntRect(CardFaces.Side.roundToPx(), WearArt.ROWS_FROM.dp.roundToPx(), cell - CardFaces.Side.roundToPx(), width - CardFaces.Foot.roundToPx()) }.shownAs(CardSize.TALL)) {
                 for (hour in WearArt.HOURS) HourRow(plan, hour, Modifier.weight(1f))
             }
         }
     }
 }
+
+private fun Modifier.shown(share: () -> Float) = graphicsLayer {
+    alpha = share()
+    compositingStrategy = CompositingStrategy.ModulateAlpha
+}
+
+/**
+ * Lies at a [place] on the whole card, in px and told how large a square and the full width are. Those are
+ * known only once the board has been measured, so nothing may ask for them while it is composed.
+ */
+private fun Modifier.on(item: BoardCard, place: Density.(cell: Int, width: Int) -> IntRect) = layout { measurable, constraints ->
+    val at = place(item.cellPx, item.fullPx)
+    val placeable = measurable.measure(Constraints.fixed(at.width.coerceAtLeast(0), at.height.coerceAtLeast(0)))
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(at.left, at.top) }
+}
+
+/** To the right of the small card, [from] its upper edge on. */
+private fun Modifier.beside(item: BoardCard, from: Dp) = on(item) { cell, width ->
+    IntRect(cell + CardFaces.Between.roundToPx(), from.roundToPx(), width - CardFaces.Side.roundToPx(), cell - CardFaces.Foot.roundToPx())
+}
+
+/** In the lower half of a large card, [by] below the upper one, and from the left edge or from [column] on. */
+private fun Density.below(cell: Int, by: Dp, column: Int, width: Int) = IntRect(
+    if (column == 0) CardFaces.Side.roundToPx() else column + CardFaces.Between.roundToPx(), cell + by.roundToPx(), width - CardFaces.Side.roundToPx(), width - CardFaces.Foot.roundToPx()
+)
 
 /** Four moments side by side. */
 @Composable
@@ -254,14 +274,15 @@ private fun FeltChart(plan: WearPlan) {
     CardChart(spec, scale = scale)
 }
 
-/** What is needed when, in [high] dp. */
+/** What is needed when, spread over the height there is. */
 @Composable
-private fun Lines(plan: WearPlan, high: Dp) {
+private fun Lines(plan: WearPlan) {
     val rows = plan.lines.take(WearArt.LINES) + WearLine(emptyList(), "Feels like", plan.range)
     BoxWithConstraints {
         // One size for all of them, or a long one would stand small among the others
         val longest = rows.maxBy { it.label.length + it.time.length }.let { "${it.label}  ${it.time}" }
         val style: TextStyle = MetricText.note.fittedTo(longest, maxWidth - 24.dp)
+        val high = maxHeight
         Column {
             rows.forEachIndexed { i, row ->
                 Row(
