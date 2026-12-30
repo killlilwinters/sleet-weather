@@ -53,10 +53,10 @@ class Clothes(val outfit: Outfit, helpers: Int = 0) {
 
     internal fun liveliness() = room.liveliness()
 
-    /** Lets them hang until they rest, for a picture that stands still. */
-    fun settle() {
+    /** Lets them hang until they rest, for a picture that stands still, or for [most] steps. */
+    fun settle(most: Int = MOST_SETTLING) {
         var n = 0
-        while (!room.isAsleep && n < MOST_SETTLING) {
+        while (!room.isAsleep && n < most) {
             room.advance(4, 0f, 1f, 0f)
             n += 4
         }
@@ -79,6 +79,9 @@ class Clothes(val outfit: Outfit, helpers: Int = 0) {
 
         /** The scale of the wardrobe: a card of 171 dp is 79 cm wide. */
         const val M_PER_DP = 0.0046f
+
+        /** [folded] in a card so many dp high. */
+        fun foldedAt(height: Float): Float = 1f - ramp(Room.FOLDS_BELOW, Room.HANGS_FROM, height * M_PER_DP)
 
         /** Where folded clothes lie on a square card, between the headline and the sentence. */
         const val PILE_DP = 92.5f

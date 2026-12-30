@@ -19,14 +19,6 @@ import kotlin.math.roundToInt
 /** The three directions of the study. */
 internal enum class WearDesign { LAID_OUT, FIGURE, RAIL }
 
-/** A grid without its empty rows and columns, so that things line up by what is seen of them. */
-internal fun List<String>.trimmed(): List<String> {
-    val rows = filter { row -> row.any { it != '.' } }
-    val left = rows.minOf { row -> row.indexOfFirst { it != '.' } }
-    val right = rows.maxOf { row -> row.indexOfLast { it != '.' } }
-    return rows.map { it.substring(left, right + 1) }
-}
-
 /** Draws the card "What to Wear" at [left], [top] of a [studio], where the glass is already. In dp from the card's corner. */
 internal class WearCards(private val studio: CardStudio, private val plan: WearPlan, private val left: Int, private val top: Int, private val light: RoomLight? = null) {
     private fun x(dp: Float) = left + studio.px(dp)

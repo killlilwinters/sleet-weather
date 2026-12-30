@@ -360,8 +360,8 @@ internal class Room(val outfit: Outfit) {
         private const val MOST_GAP = 0.05f
 
         /** The heights of a card at which its clothes are folded and at which they hang, m. */
-        private const val FOLDS_BELOW = 190f * Clothes.M_PER_DP
-        private const val HANGS_FROM = 325f * Clothes.M_PER_DP
+        const val FOLDS_BELOW = 190f * Clothes.M_PER_DP
+        const val HANGS_FROM = 325f * Clothes.M_PER_DP
 
         /** From how far above one looks at the floor, and at the shelf, in radians. */
         const val PITCH = 0.10f

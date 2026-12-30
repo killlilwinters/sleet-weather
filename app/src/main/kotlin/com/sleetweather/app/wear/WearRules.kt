@@ -41,7 +41,13 @@ internal class WearLine(val grid: List<String>, val label: String, val time: Str
  * From the forecast to clothes: a study of the rules for the card "What to Wear", so that its pictures show
  * what the app would say and not what looks best. Every limit is here. See the design note for the reasons.
  */
-internal class WearPlan(val hours: List<WearHour>, private val zone: ZoneId) {
+internal class WearPlan(
+    val hours: List<WearHour>,
+    private val zone: ZoneId,
+    private val is24Hour: Boolean = false,
+    /** A felt temperature in the user's unit. */
+    private val degrees: (Float?) -> String = Companion::degrees
+) {
     private val now = hours.first()
 
     /** Null without a felt temperature: then nothing is advised. */
@@ -122,7 +128,7 @@ internal class WearPlan(val hours: List<WearHour>, private val zone: ZoneId) {
             rainFrom == 0 -> "Rain for the next 12 hours."
             change != null && change.second < top -> if (changeEnds != null) "${change.second.label} from ${clock(change.first)} to ${clock(changeEnds)}." else "${change.second.label} by ${clock(change.first)}."
             change != null -> "${change.second.label} from ${clock(change.first)}."
-            coldest < SCARF_C -> "It feels like ${coldest.roundToInt()}° out there."
+            coldest < SCARF_C -> "It feels like ${degrees(coldest)} out there."
             snowUntil != null -> "Snow until ${clock(snowUntil)}."
             windiest >= WINDY_MS && felt < 20f -> "The wind makes it feel colder."
             uvPeak.roundToInt() >= UV_STRONG && strongUntil != null -> "Strong sun until$NO_BREAK${clock(strongUntil)}."
@@ -153,7 +159,7 @@ internal class WearPlan(val hours: List<WearHour>, private val zone: ZoneId) {
     }
 
     /** "12° to 23°", what the next hours feel like. */
-    val range: String get() = hours.mapNotNull { it.feltC }.let { if (it.isEmpty()) "--" else if (it.min().roundToInt() == it.max().roundToInt()) degrees(it.min()) else "${degrees(it.min())} to ${degrees(it.max())}" }
+    val range: String get() = hours.mapNotNull { it.feltC }.let { if (it.isEmpty()) "--" else if (degrees(it.min()) == degrees(it.max())) degrees(it.min()) else "${degrees(it.min())} to ${degrees(it.max())}" }
 
     /** What the small card turns into later, unless rain or snow are more important. */
     val next: Top? = change?.second?.takeIf { rainFrom == null && !snowy }
@@ -167,12 +173,14 @@ internal class WearPlan(val hours: List<WearHour>, private val zone: ZoneId) {
 
     fun hourOf(i: Int): Int = Instant.ofEpochSecond(hours[i].epochSec).atZone(zone).hour
 
-    fun clock(i: Int): String = hourOf(i).let { h -> "${if (h % 12 == 0) 12 else h % 12}${if (h < 12) "AM" else "PM"}" }
+    fun degreesAt(i: Int): String = degrees(hours[i].feltC)
+
+    fun clock(i: Int): String = if (is24Hour) String.format(Locale.US, "%02d:00", hourOf(i)) else hourOf(i).let { h -> "${if (h % 12 == 0) 12 else h % 12}${if (h < 12) "AM" else "PM"}" }
 
     private fun span(from: Int, to: Int): String {
         val a = clock(from)
         val b = clock(to)
-        return if (a.takeLast(2) == b.takeLast(2)) "${a.dropLast(2)}–$b" else "$a–$b"
+        return if (!is24Hour && a.takeLast(2) == b.takeLast(2)) "${a.dropLast(2)}–$b" else "$a–$b"
     }
 
     companion object {
@@ -216,7 +224,7 @@ internal class WearPlan(val hours: List<WearHour>, private val zone: ZoneId) {
             else -> Top.COAT
         }
 
-        fun of(snapshot: WeatherSnapshot): WearPlan {
+        fun of(snapshot: WeatherSnapshot, is24Hour: Boolean = false, degrees: (Float?) -> String = ::degrees): WearPlan {
             val open = setOf(0, 1, 2)
             return WearPlan(
                 snapshot.hourly.take(HOURS).mapIndexed { i, h ->
@@ -227,7 +235,7 @@ internal class WearPlan(val hours: List<WearHour>, private val zone: ZoneId) {
                         h.precipMm, h.isSnow, h.windExactMs ?: h.windMs.toFloat(), h.uvIndex, h.wmoCode in open
                     )
                 },
-                ZoneId.of(snapshot.location.timezoneId)
+                ZoneId.of(snapshot.location.timezoneId), is24Hour, degrees
             )
         }
 

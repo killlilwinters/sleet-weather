@@ -1,6 +1,7 @@
 package com.sleetweather.app
 
 import androidx.compose.foundation.layout.widthIn
+import com.sleetweather.app.wear.LabWear
 import com.sleetweather.core.shaders.SkyRoom
 import android.appwidget.AppWidgetManager
 import android.os.SystemClock
@@ -273,6 +274,9 @@ internal fun Phase1ShowcaseScreen(
     var labFall by remember { mutableStateOf<LabFall?>(null) }
     // From the lab, waves of so many meters in all cities, to see their card anywhere
     var labWaves by remember { mutableStateOf<Float?>(null) }
+    // From the lab, the study of what to wear: null is no card
+    val labContext = LocalContext.current
+    var labWear by remember { mutableStateOf(if (BuildConfig.HAS_DISPLAY_LAB) LabWear.stored(labContext) else null) }
     // From the lab, for the ice on the glass only: no figure on screen is made up from it
     var labCold by remember { mutableStateOf<LabCold?>(null) }
     var forecastTab by remember { mutableStateOf(ForecastTab.CONDITIONS) }
@@ -1125,7 +1129,8 @@ internal fun Phase1ShowcaseScreen(
                                 windowHeightDp = windowHeightDp,
                                 page = if (isPreview) window.sheetPage else window.page,
                                 scene = remember(snap, demoOverride, labFall) { sceneOf(snap) },
-                                skylineOf = remember(loc, allLocations) { LocationList.standsFor(loc, allLocations) ?: loc }
+                                skylineOf = remember(loc, allLocations) { LocationList.standsFor(loc, allLocations) ?: loc },
+                                wear = labWear
                             )
                             val assembly = assemblies.rememberPage(pageIdx, pagerState, latest)
                             val content = assembly.content(latest)
@@ -1379,6 +1384,14 @@ internal fun Phase1ShowcaseScreen(
                     },
                     waves = labWaves,
                     onWaves = { labWaves = it },
+                    wear = labWear,
+                    onWear = { wear ->
+                        if (labWear == null && wear != null) arrange(LabWear.placed(cardLayout))
+                        labWear = wear
+                        LabWear.store(labContext, wear)
+                        labFall = null
+                        demoOverride = wear?.sky
+                    },
                     onStrikeBolt = lightning::strikeBolt,
                     onFlashCloud = lightning::flashCloud,
                     onPixelSizeChange = { px ->

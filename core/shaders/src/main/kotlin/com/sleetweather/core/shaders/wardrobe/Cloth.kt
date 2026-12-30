@@ -536,13 +536,17 @@ internal class Cloth(
         }
     }
 
-    /** How much longer than they are the threads are, as a share: of all but the [worst] in a thousand. For tests. */
+    /**
+     * How much longer than they are the threads are, as a share: of all but the [worst] in a thousand. The
+     * shortest, where a pattern narrows under an arm, count as if they were [USUAL] long: there a few
+     * millimeters are half of the thread, and still a few millimeters. For tests.
+     */
     fun stretched(worst: Int): Float {
         val all = ArrayList<Float>()
         for (k in links.a.indices) if (links.length[k] > SHORTEST) {
             val i = links.a[k]
             val j = links.b[k]
-            all += sqrt(square(x[i] - x[j]) + square(y[i] - y[j]) + square(z[i] - z[j])) / links.length[k] - 1f
+            all += sqrt(square(x[i] - x[j]) + square(y[i] - y[j]) + square(z[i] - z[j])).let { (it - links.length[k]) / max(links.length[k], USUAL) }
         }
         all.sort()
         return all[(all.size - 1) * (1000 - worst) / 1000]
@@ -590,6 +594,7 @@ internal class Cloth(
 
         /** Points that meet in a corner of a pattern are closer than this, and say nothing about how far cloth is stretched. */
         private const val SHORTEST = 0.008f
+        private const val USUAL = 0.02f
         private const val PARTS = 0.6f
 
         /** Layers that are kept apart are laid where they belong and not thrown: this much of it gives no speed. */
