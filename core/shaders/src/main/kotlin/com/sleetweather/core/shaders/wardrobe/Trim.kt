@@ -1,5 +1,6 @@
 package com.sleetweather.core.shaders.wardrobe
 
+import kotlin.math.max
 import kotlin.math.sqrt
 
 /**
@@ -144,7 +145,8 @@ internal class Trim(private val front: Panel, private val back: Panel, private v
                 val out = -profile.out(at, s)
                 val k = r * columns + c
                 m.x[k] = x + ax * up + ox * out
-                m.y[k] = y + ay * up + oy * out
+                // What lies above presses it flat
+                m.y[k] = max(cloth.top + cloth.padding, y + ay * up + oy * out)
                 m.z[k] = z + az * up + oz * out
             }
         }

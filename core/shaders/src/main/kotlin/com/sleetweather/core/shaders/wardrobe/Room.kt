@@ -4,7 +4,6 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sqrt
 
 /**
  * The wardrobe of a card, from the clothes folded in a pile and seen from above to the clothes on their
@@ -19,8 +18,7 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
     private val stiffs = ArrayList<Stiff>()
     private val pile = ArrayList<Piece>()
     private val shoes = ArrayList<Stiff>()
-    private var glasses: Solid? = null
-    private var topFront: IntArray? = null
+    private var glasses: Glasses? = null
     private val follows = ArrayList<() -> Unit>()
     val tumble: Tumble
     private var rod: Solid? = null
@@ -72,7 +70,7 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         tumble.front = DEEP
         for (g in garments) follows += g.follows
         for (s in stiffs) follows += s.body::follow
-        if (glasses != null) follows += ::hook
+        glasses?.let { follows += it::follow }
     }
 
     private fun garment(what: WornTop, x: Float, hasScarf: Boolean, z: Float, back: Float, front: Float): Garment {
@@ -101,8 +99,7 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         val high = PILE_HIGH - collar - edge
         val top = Top3D(cut, look, if (what == WornTop.COAT) FINER_QUILT else FINER, hasScarf)
         if (what == WornTop.TSHIRT && outfit.hasSunglasses && outfit.top == what) {
-            glasses = Extras.sunglasses()
-            topFront = intArrayOf(top.front(-2, 1), top.front(2, 1), top.front(0, 0), top.front(0, 3))
+            glasses = Glasses(top)
         }
         val made = Garment(
             top.cloth, Folding.top(cut, FOLDED_HALF, high), high + edge - collar, 2f * FOLDED_HALF, x, ROD_Y, z, top.hanger.hook, 0f, back, top.follows,
@@ -126,23 +123,24 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         val isPair = outfit.later == null
         val fromAbove = Shoes.turned(-PI.toFloat() / 2f, 0f, -1.35f)
         val onSide = Shoes.times(floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f), Shoes.turned(0.12f, 0.06f, 0f))
-        fun hang(body: Loose, x: Float, wide: Float, lying: FloatArray, up: Float, isInPile: Boolean) {
+        fun hang(body: Loose, x: Float, wide: Float, lying: FloatArray, up: Float, isInPile: Boolean, low: Float = 0f) {
             body.pegX = x
             body.pegY = ROD_Y
             body.pegZ = SIDE_Z
             val hold = body.hold!!
             stiffs += Stiff(body, wide, lying, up).also {
+                it.low = low
                 it.stand(x - hold[0], ROD_Y - hold[1], SIDE_Z - hold[2], flat)
                 if (isInPile) pile += it
             }
         }
         val left = ArrayList<(Float) -> Unit>()
         val right = ArrayList<(Float) -> Unit>()
-        if (outfit.hasSunHat) left += { x -> hang(Extras.hanging(Extras.sunHat(), 0.10f, floatArrayOf(0f, Extras.SUN_HAT_Y, 0.02f), floatArrayOf(0.32f, 0.32f, 0.10f), floatArrayOf(-0.12f, Extras.SUN_HAT_Y, 0.02f, 0.03f, 0.12f, Extras.SUN_HAT_Y, 0.02f, 0.03f, 0f, 0.245f, 0.02f, 0.03f), 0f), x + 0.115f, 0.300f, flat, 0.02f, true) }
-        if (outfit.hasWarmHat) left += { x -> hang(Extras.hanging(Extras.warmHat(), 0.12f, floatArrayOf(0f, 0.15f, 0f), floatArrayOf(0.20f, 0.20f, 0.16f), floatArrayOf(-0.055f, 0.19f, 0f, 0.05f, 0.055f, 0.19f, 0f, 0.05f), 0f), x, 0.205f, Shoes.turned(0f, 0.10f), 0.07f, true) }
-        if (outfit.hasUmbrella) right += { x -> hang(Extras.hanging(Extras.umbrella(isShort = true), 0.38f, floatArrayOf(0.022f, 0.19f, 0f), floatArrayOf(0.07f, 0.34f, 0.07f), floatArrayOf(0.022f, 0.12f, 0f, 0.034f, 0.022f, 0.24f, 0f, 0.022f), 0.2f), x, 0.160f, Shoes.turned(0f, 0.55f), 0.05f, true) }
-        if (outfit.hasGloves) right += { x -> hang(Extras.hanging(Extras.gloves(), 0.10f, floatArrayOf(0f, 0.15f, 0f), floatArrayOf(0.17f, 0.20f, 0.05f), floatArrayOf(-0.045f, 0.18f, 0f, 0.035f, 0.045f, 0.18f, 0f, 0.035f), 0f), x, 0.170f, flat, 0.05f, true) }
-        if (isPair && !outfit.hasSunHat && !outfit.hasWarmHat && outfit.shoes == WornShoes.SNEAKERS) left += { x -> hang(Extras.hanging(Extras.socksOnClip(), 0.07f, floatArrayOf(0.02f, 0.16f, 0f), floatArrayOf(0.15f, 0.24f, 0.04f), floatArrayOf(0f, 0.10f, 0f, 0.03f, 0.05f, 0.22f, 0f, 0.03f), 0f), x, 0.140f, flat, 0f, false) }
+        if (outfit.hasSunHat) left += { x -> hang(Extras.hanging(Extras.sunHat(), 0.10f, floatArrayOf(0f, Extras.SUN_HAT_Y, 0.02f), floatArrayOf(0.32f, 0.32f, 0.10f), floatArrayOf(-0.12f, Extras.SUN_HAT_Y, 0.02f, 0.03f, 0.12f, Extras.SUN_HAT_Y, 0.02f, 0.03f, 0f, 0.245f, 0.02f, 0.03f), floatArrayOf(0f, Extras.SUN_HAT_Y, 0.02f, 0.13f), 0f), x + 0.115f, 0.300f, flat, 0.02f, true) }
+        if (outfit.hasWarmHat) left += { x -> hang(Extras.hanging(Extras.warmHat(), 0.12f, floatArrayOf(0f, 0.15f, 0f), floatArrayOf(0.20f, 0.20f, 0.16f), floatArrayOf(-0.055f, 0.19f, 0f, 0.05f, 0.055f, 0.19f, 0f, 0.05f), floatArrayOf(-0.084f, 0.225f, 0f, 0.025f, 0.084f, 0.225f, 0f, 0.025f, 0f, 0.225f, -0.062f, 0.025f, 0f, 0.225f, 0.062f, 0.025f, 0f, 0.03f, 0f, 0.032f), 0f), x, 0.205f, Shoes.turned(0f, 0.10f), 0.07f, true) }
+        if (outfit.hasUmbrella) right += { x -> hang(Extras.hanging(Extras.umbrella(isShort = true), 0.38f, floatArrayOf(0.022f, 0.19f, 0f), floatArrayOf(0.07f, 0.34f, 0.07f), floatArrayOf(0.022f, 0.12f, 0f, 0.034f, 0.022f, 0.24f, 0f, 0.022f), floatArrayOf(0.022f, 0.12f, 0f, 0.040f, 0.022f, 0.305f, 0f, 0.020f), 0.2f), x, 0.160f, Shoes.turned(0f, 0.55f), 0.05f, true, low = 0.036f) }
+        if (outfit.hasGloves) right += { x -> hang(Extras.hanging(Extras.gloves(), 0.10f, floatArrayOf(0f, 0.15f, 0f), floatArrayOf(0.17f, 0.20f, 0.05f), floatArrayOf(-0.045f, 0.18f, 0f, 0.035f, 0.045f, 0.18f, 0f, 0.035f), floatArrayOf(-0.125f, 0.165f, 0f, 0.022f, 0.105f, 0.165f, 0f, 0.022f, 0f, 0.225f, 0f, 0.025f), 0f), x, 0.170f, flat, 0.05f, true) }
+        if (isPair && !outfit.hasSunHat && !outfit.hasWarmHat && outfit.shoes == WornShoes.SNEAKERS) left += { x -> hang(Extras.hanging(Extras.socksOnClip(), 0.07f, floatArrayOf(0.02f, 0.16f, 0f), floatArrayOf(0.15f, 0.24f, 0.04f), floatArrayOf(0f, 0.10f, 0f, 0.03f, 0.05f, 0.22f, 0f, 0.03f), floatArrayOf(-0.025f, 0.08f, 0f, 0.022f, 0.125f, 0.235f, 0f, 0.025f), 0f), x, 0.140f, flat, 0f, false) }
         left.forEachIndexed { i, put -> put(LEFT_X + 0.13f * i) }
         right.forEachIndexed { i, put -> put((if (outfit.hasUmbrella) RIGHT_X else RIGHT_X - 0.025f) - 0.12f * i) }
 
@@ -150,6 +148,7 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         for (side in intArrayOf(-1, 1)) {
             val shoe = if (isBoot) Shoes.looseBoot(side, outfit.shoes == WornShoes.SNOW_BOOTS) else Shoes.looseSneaker(side)
             stiffs += Stiff(shoe, if (isBoot) 0.27f else 0.115f, if (isBoot) onSide else fromAbove, if (isBoot) 0.05f else 0.03f).also {
+                if (!isBoot) it.low = -0.008f
                 // Not quite straight, as somebody puts them down
                 it.stand(if (side < 0) 0.235f else 0.555f, 0f, if (side < 0) 0.27f else 0.24f, Shoes.turned(if (side < 0) 0.30f else 0.16f, 0f))
                 shoes += it
@@ -179,6 +178,9 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         tumble.right = width - CORNER
         for (g in garments) g.cloth.right = column + 0.02f
         for (g in garments) g.cloth.left = 0f
+        // A shelf lies above the pole: whatever is thrown up in a shake stays out of the words. A pile lies higher and has none
+        tumble.top = SHELF
+        for (g in garments) g.cloth.top = if (now > 0f) -10f else SHELF - g.cloth.padding
         if (rodRight != column) {
             rodRight = column
             rod = Extras.rod(0.050f, column - 0.050f, ROD_Y + 0.001f, 0.10f).also { it.turn(floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f), 0f, 0f, 0f) }
@@ -187,12 +189,14 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         if (isFirst) {
             for (s in shoes) s.body.let { s.stand(it.x, tumble.bottom - standing(it), it.z, it.turn.copyOf()) }
             for (g in garments) g.hang()
+            glasses?.put()
         }
         for (s in stiffs) s.fold(now, if (s.body.hold == null) tumble.bottom else 0f)
         for (g in garments) {
             g.fold(now)
             if (isFirst) g.put()
         }
+        if (isFirst) glasses?.put()
         if (isFirst && now >= 1f) isAsleep = true
     }
 
@@ -207,10 +211,12 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
     private fun lay(column: Float, y: Float) {
         val hasArrow = outfit.later != null
         val sum = pile.sumOf { it.wide.toDouble() }.toFloat()
-        val room = column - 2f * SIDE
+        // From margin to margin in the picture, which shows them a little smaller
+        val side = column / 2f - (column / 2f - SIDE) / Clothes.FOLDED_NEAR
+        val room = column - 2f * side
         val arrow = if (hasArrow) max(0.09f, room - sum) else 0f
         val gap = if (pile.size < 2) 0f else if (hasArrow) arrow else min(MOST_GAP, (room - sum) / (pile.size - 1))
-        var x = SIDE
+        var x = side
         pile.forEachIndexed { i, piece ->
             piece.lieX = x + piece.wide / 2f
             piece.lieY = y
@@ -221,7 +227,7 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
             if (piece is Garment) piece.lieZ += PILE_Z
             // Seen at an angle, what lies higher seems to lie further up
             val up = if (piece is Stiff) piece.lieZ + piece.lyingUp else piece.lieZ
-            piece.lieY = (y - up * kotlin.math.sin(PITCH_FOLDED)) / kotlin.math.cos(PITCH_FOLDED)
+            piece.lieY = (y + piece.low - up * kotlin.math.sin(PITCH_FOLDED)) / kotlin.math.cos(PITCH_FOLDED)
         }
         arrowX = if (hasArrow) (pile[0].lieX + pile[1].lieX) / 2f else Float.NaN
         // What is not in the pile waits beside the picture
@@ -265,23 +271,27 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         var fast = 0f
         for (i in garments.indices) fast = max(fast, garments[i].cloth.liveliness)
         // Folded it is where it should be, and only has to get there
-        val isQuiet = folded >= 1f || aloneFor > ENOUGH_S && tumble.fastest < 3f * STILL_THINGS || fast < STILL && tumble.fastest < STILL_THINGS
+        val isQuiet = folded >= 1f || aloneFor > ENOUGH_S && tumble.fastest < (if (tumble.hangs || aloneFor > PATIENT_S) 3f else 1f) * STILL_THINGS || fast < STILL && tumble.fastest < STILL_THINGS && (glasses?.speed ?: 0f) < STILL_THINGS
         quietFor = if (isQuiet) quietFor + steps * Cloth.STEP_S else 0f
         if (quietFor > SLEEPS_S) {
             isAsleep = true
             for (i in garments.indices) garments[i].cloth.rest()
             tumble.rest()
+            glasses?.rest()
         }
     }
 
     private var steps = 0
     private val movePart: (Int) -> Unit = { n ->
         if (n == garments.size) repeat(steps) { tumble.step() }
-        else if (folded >= 1f) garments[n].put()
-        else repeat(steps) { garments[n].cloth.step() }
+        else if (folded >= 1f) {
+            garments[n].put()
+            if (n == 0) glasses?.put()
+        } else repeat(steps) {
+            garments[n].cloth.step()
+            if (n == 0) glasses?.step(folded)
+        }
     }
-
-    private val frame = FloatArray(9)
 
     /** The speed of all the clothes and of the fastest other thing, m/s: for tests. */
     fun liveliness(): Pair<List<Float>, Float> = garments.map { it.cloth.liveliness } to tumble.fastest
@@ -312,30 +322,6 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         glasses?.draw(on)
     }
 
-    /** The sunglasses hang in the neck of the shirt and go wherever it goes. */
-    private fun hook() {
-        val glasses = glasses ?: return
-        val at = topFront ?: return
-        val c = garments[0].cloth
-        var ax = c.x[at[1]] - c.x[at[0]]
-        var ay = c.y[at[1]] - c.y[at[0]]
-        var az = c.z[at[1]] - c.z[at[0]]
-        val a = sqrt(ax * ax + ay * ay + az * az)
-        ax /= a; ay /= a; az /= a
-        var bx = c.x[at[3]] - c.x[at[2]]
-        var by = c.y[at[3]] - c.y[at[2]]
-        var bz = c.z[at[3]] - c.z[at[2]]
-        val d = ax * bx + ay * by + az * bz
-        bx -= ax * d; by -= ay * d; bz -= az * d
-        val b = sqrt(bx * bx + by * by + bz * bz)
-        bx /= b; by /= b; bz /= b
-        val m = frame
-        m[0] = ax; m[3] = ay; m[6] = az
-        m[1] = bx; m[4] = by; m[7] = bz
-        m[2] = ay * bz - az * by; m[5] = az * bx - ax * bz; m[8] = ax * by - ay * bx
-        glasses.turn(m, c.x[at[2]] + bx * 0.018f + m[2] * 0.012f, c.y[at[2]] + by * 0.018f + m[5] * 0.012f, c.z[at[2]] + bz * 0.018f + m[8] * 0.012f)
-    }
-
     companion object {
         const val G = 9.81f
 
@@ -356,6 +342,7 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         const val ROD_Y = 0.500f
         private const val TOP_X = 0.394f
         private const val LATER_X = 0.560f
+        private const val SHELF = ROD_Y - 0.014f
         private const val LEFT_X = 0.105f
         private const val RIGHT_X = 0.680f
 
@@ -394,6 +381,9 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
 
         /** And then a last tremble is not worth another frame. */
         private const val ENOUGH_S = 5f
+
+        /** What does not hang yet is given longer to sink back to where it does, unless it lies still. */
+        private const val PATIENT_S = 9f
         private const val STILL = 0.004f
         private const val STILL_THINGS = 0.04f
         private const val SLEEPS_S = 0.6f

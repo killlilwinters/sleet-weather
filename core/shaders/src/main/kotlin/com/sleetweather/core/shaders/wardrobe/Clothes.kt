@@ -16,6 +16,8 @@ class Clothes(val outfit: Outfit, helpers: Int = 0) {
     private val canvas = LifeCanvas(crew)
     private var perDp = 1f
     private var height = 0f
+    private var column = 0f
+    private var pileY = 0f
 
     /** Nothing moves, and the last picture stays true until something wakes it. */
     val isAsleep: Boolean get() = room.isAsleep
@@ -24,7 +26,10 @@ class Clothes(val outfit: Outfit, helpers: Int = 0) {
     val folded: Float get() = room.folded
 
     /** Between what is worn now and later there is room for an arrow, at this dp. NaN if there is none. */
-    val arrowDp: Float get() = room.arrowX / M_PER_DP
+    val arrowDp: Float get() = (column / 2f + (room.arrowX - column / 2f) * near()) / M_PER_DP
+
+    /** Folded clothes are looked at from a little further away, so that the words above and below them have room of their own. */
+    private fun near() = mixed(1f, FOLDED_NEAR, room.folded)
 
     fun onBump(listener: ClothesBumped?) {
         room.tumble.bumped = listener?.let { l -> Bumped { _, push, speed -> l.bumped(push, speed) } }
@@ -36,7 +41,9 @@ class Clothes(val outfit: Outfit, helpers: Int = 0) {
      */
     fun shape(column: Float, width: Float, height: Float, pileY: Float = PILE_DP) {
         this.height = height * M_PER_DP
-        room.shape(column * M_PER_DP, width * M_PER_DP, this.height, pileY * M_PER_DP)
+        this.column = column * M_PER_DP
+        this.pileY = pileY * M_PER_DP
+        room.shape(this.column, width * M_PER_DP, this.height, this.pileY)
     }
 
     /** How large the picture is: [cellsPerDp] cells to a dp, each looked at [fine] x [fine] times. */
@@ -64,7 +71,10 @@ class Clothes(val outfit: Outfit, helpers: Int = 0) {
 
     fun paint(light: RoomLight, out: IntArray) {
         val folded = room.folded
-        canvas.begin(perDp / M_PER_DP, 0f, 0f, Room.pitchOf(folded), if (folded < 1f) Room.floorOf(height) else 1e6f)
+        val near = near()
+        val perM = perDp / M_PER_DP
+        // From further away about the middle of the pile
+        canvas.begin(perM * near, column / 2f * (1f - near) * perM, pileY * (1f - near) * perM, Room.pitchOf(folded), if (folded < 1f) Room.floorOf(height) else 1e6f)
         room.follow()
         room.draw(canvas)
         canvas.finish(LifeLight(light.red, light.green, light.blue, light.key), out)
@@ -84,7 +94,10 @@ class Clothes(val outfit: Outfit, helpers: Int = 0) {
         fun foldedAt(height: Float): Float = 1f - ramp(Room.FOLDS_BELOW, Room.HANGS_FROM, height * M_PER_DP)
 
         /** Where folded clothes lie on a square card, between the headline and the sentence. */
-        const val PILE_DP = 92.5f
+        const val PILE_DP = 90.5f
+
+        /** How large they are there, as a share of their size on the rail. */
+        internal const val FOLDED_NEAR = 0.85f
         private const val MOST_SETTLING = 1200
     }
 }

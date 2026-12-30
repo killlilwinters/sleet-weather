@@ -248,7 +248,7 @@ internal object Shoes {
         ball(0.035f, -0.066f, 0f, 0.036f)
         ball(-0.03f, -0.13f, 0f, 0.030f)
         ball(-0.12f, -0.13f, 0f, 0.020f)
-        return Loose(boot(side, high, isSnow), out.toFloatArray(), if (isSnow) 0.75f else 0.85f, floatArrayOf(0.29f, high, 0.11f), bounce = if (isSnow) 0.12f else 0.28f, grip = 0.38f)
+        return Loose(boot(side, high, isSnow), out.toFloatArray(), if (isSnow) 0.75f else 0.85f, floatArrayOf(0.29f, high, 0.11f), bounce = if (isSnow) 0.12f else 0.28f, grip = 0.38f, sole = SOLE_BOOT)
     }
 
     private const val FOOT = 0.45f
@@ -271,7 +271,11 @@ internal object Shoes {
         return out.toFloatArray()
     }
 
-    fun looseSneaker(side: Int) = Loose(sneaker(side), balls(0.11f), 0.38f, floatArrayOf(0.29f, 0.11f, 0.10f), bounce = 0.32f, grip = 0.34f)
+    /** Heavier than any sole is, but so they get up again from their side, slowly. */
+    private const val SOLE_BOOT = 0.075f
+    private const val SOLE_SNEAKER = 0.045f
+
+    fun looseSneaker(side: Int) = Loose(sneaker(side), balls(0.11f), 0.38f, floatArrayOf(0.29f, 0.11f, 0.10f), bounce = 0.32f, grip = 0.34f, sole = SOLE_SNEAKER)
 
     /** Moves a form so that the center of mass is at 0, 0, 0. */
     private fun center(form: Form, y: Float) {

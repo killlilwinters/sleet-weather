@@ -16,6 +16,9 @@ internal abstract class Piece {
     var lieY = 0f
     var lieZ = 0f
 
+    /** How much lower its weight has to lie than the pile, m, so that it is in the middle of it as one sees it. */
+    var low = 0f
+
     /** Puts it where it is when it is [folded] by that share: 1 lies in the pile, 0 hangs or stands free. */
     abstract fun fold(folded: Float)
 }

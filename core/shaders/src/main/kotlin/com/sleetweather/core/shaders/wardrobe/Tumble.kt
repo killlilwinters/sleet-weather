@@ -1,6 +1,7 @@
 package com.sleetweather.core.shaders.wardrobe
 
 import kotlin.math.abs
+import kotlin.math.acos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -19,7 +20,11 @@ internal class Loose(
     val bounce: Float,
     val grip: Float,
     /** Where it hangs from a peg, x, y and z from its center of mass, or null if it stands or lies free. */
-    val hold: FloatArray? = null
+    val hold: FloatArray? = null,
+    /** What of it meets the shelf above the pole, as [balls]: a hat that swings up is wider there than where it touches the wall. */
+    private val high: FloatArray = balls,
+    /** How far below its middle the weight of its sole is, m: like a toy that rolls and always stands up again. */
+    val sole: Float = 0f
 ) {
     /** The peg. */
     var pegX = 0f
@@ -53,6 +58,7 @@ internal class Loose(
     /** The inverse of its inertia in the picture, xx xy xz yy yz zz. */
     val inertia = FloatArray(6)
     val at = FloatArray(balls.size)
+    val highAt = if (high === balls) at else FloatArray(high.size)
 
     fun settle() {
         val m = turn
@@ -62,6 +68,12 @@ internal class Loose(
         inertia[3] = m[3] * m[3] * ix + m[4] * m[4] * iy + m[5] * m[5] * iz
         inertia[4] = m[3] * m[6] * ix + m[4] * m[7] * iy + m[5] * m[8] * iz
         inertia[5] = m[6] * m[6] * ix + m[7] * m[7] * iy + m[8] * m[8] * iz
+        put(balls, at)
+        if (highAt !== at) put(high, highAt)
+    }
+
+    private fun put(balls: FloatArray, at: FloatArray) {
+        val m = turn
         var k = 0
         while (k < balls.size) {
             val a = balls[k]
@@ -82,6 +94,9 @@ internal class Loose(
         how.copyInto(turn)
         settle()
     }
+
+    /** From its peg to its middle, m. */
+    val reach = hold?.let { sqrt(it[0] * it[0] + it[1] * it[1] + it[2] * it[2]) } ?: 0f
 
     val isFree get() = hold == null && !isCarried
 
@@ -139,7 +154,8 @@ internal class Tumble(val things: List<Loose>) {
                 b.wx *= keeps
                 b.wy *= keeps
                 b.wz *= keeps
-            }
+                straighten(b, dt)
+            } else if (b.sole != 0f) weigh(b, dt)
             b.x += b.vx * dt
             b.y += b.vy * dt
             b.z += b.vz * dt
@@ -154,12 +170,17 @@ internal class Tumble(val things: List<Loose>) {
                 var k = 0
                 while (k < b.at.size) {
                     val r = b.at[k + 3]
-                    wall(b, n, k, bottom - (b.y + b.at[k + 1] + r), 0f, -1f, 0f, 0f, bottomSpeed, pass)
-                    wall(b, n, k, b.x + b.at[k] - r - left, 1f, 0f, 0f, leftSpeed, 0f, pass)
-                    wall(b, n, k, right - (b.x + b.at[k] + r), -1f, 0f, 0f, rightSpeed, 0f, pass)
-                    wall(b, n, k, b.z + b.at[k + 2] - r - back, 0f, 0f, 1f, 0f, 0f, pass)
-                    wall(b, n, k, front - (b.z + b.at[k + 2] + r), 0f, 0f, -1f, 0f, 0f, pass)
-                    wall(b, n, k, b.y + b.at[k + 1] - r - top, 0f, 1f, 0f, 0f, 0f, pass)
+                    wall(b, n, b.at, k, bottom - (b.y + b.at[k + 1] + r), 0f, -1f, 0f, 0f, bottomSpeed, pass)
+                    wall(b, n, b.at, k, b.x + b.at[k] - r - left, 1f, 0f, 0f, leftSpeed, 0f, pass)
+                    wall(b, n, b.at, k, right - (b.x + b.at[k] + r), -1f, 0f, 0f, rightSpeed, 0f, pass)
+                    wall(b, n, b.at, k, b.z + b.at[k + 2] - r - back, 0f, 0f, 1f, 0f, 0f, pass)
+                    wall(b, n, b.at, k, front - (b.z + b.at[k + 2] + r), 0f, 0f, -1f, 0f, 0f, pass)
+                    k += 4
+                }
+                k = 0
+                val top = if (b.hold == null) top + BENEATH else top
+                while (k < b.highAt.size) {
+                    wall(b, n, b.highAt, k, b.y + b.highAt[k + 1] - b.highAt[k + 3] - top, 0f, 1f, 0f, 0f, 0f, pass)
                     k += 4
                 }
             }
@@ -192,12 +213,56 @@ internal class Tumble(val things: List<Loose>) {
         }
     }
 
-    private fun wall(b: Loose, n: Int, k: Int, room: Float, nx: Float, ny: Float, nz: Float, speedX: Float, speedY: Float, pass: Int) {
+    /**
+     * The loop it hangs by is short and stiff and sewn on straight, so it turns what hangs on it down again,
+     * also where the phone lies nearly flat and hardly anything pulls. A little against its weight, but it never tires.
+     */
+    private fun straighten(b: Loose, dt: Float) {
+        val m = b.turn
+        var x = m[5] - m[7]
+        var y = m[6] - m[2]
+        var z = m[1] - m[3]
+        val l = sqrt(x * x + y * y + z * z)
+        val angle = acos(((m[0] + m[4] + m[8] - 1f) / 2f).coerceIn(-1f, 1f))
+        if (l < 1e-3f) {
+            if (angle < 1f) return
+            // Upside down it could go either way
+            x = 0f; y = 0f; z = 1f
+        } else {
+            x /= l; y /= l; z /= l
+        }
+        val by = angle * LOOP * dt
+        b.wx += x * by
+        b.wy += y * by
+        b.wz += z * by
+    }
+
+    /** What pulls at a heavy sole turns the shoe onto it. */
+    private fun weigh(b: Loose, dt: Float) {
+        val m = b.turn
+        val f = b.kg * b.sole * dt
+        val x = m[1] * f
+        val y = m[4] * f
+        val z = m[7] * f
+        val i = b.inertia
+        val cx = y * pullZ - z * pullY
+        val cy = z * pullX - x * pullZ
+        val cz = x * pullY - y * pullX
+        b.wx += i[0] * cx + i[1] * cy + i[2] * cz
+        b.wy += i[1] * cx + i[3] * cy + i[4] * cz
+        b.wz += i[2] * cx + i[4] * cy + i[5] * cz
+    }
+
+    /** Everything on a peg hangs from it, and does not lie across or over it. */
+    val hangs: Boolean
+        get() = things.all { it.hold == null || it.isCarried || it.y - it.pegY > HANGS * it.reach }
+
+    private fun wall(b: Loose, n: Int, at: FloatArray, k: Int, room: Float, nx: Float, ny: Float, nz: Float, speedX: Float, speedY: Float, pass: Int) {
         if (room > 0f) return
-        val r = b.at[k + 3]
-        val rx = b.at[k] - nx * r
-        val ry = b.at[k + 1] - ny * r
-        val rz = b.at[k + 2] - nz * r
+        val r = at[k + 3]
+        val rx = at[k] - nx * r
+        val ry = at[k + 1] - ny * r
+        val rz = at[k + 2] - nz * r
         val ux = b.vx + b.wy * rz - b.wz * ry - speedX
         val uy = b.vy + b.wz * rx - b.wx * rz - speedY
         val uz = b.vz + b.wx * ry - b.wy * rx
@@ -363,12 +428,21 @@ internal class Tumble(val things: List<Loose>) {
         private const val PEG_SPIN = 0.99f
         private const val FACES = 0.010f
 
+        /** 1/s²: how fast the loop of what hangs turns it back for each radian. Its weight does some seventy. */
+        private const val LOOP = 9f
+
+        /** So much of the way from its peg is down at least, or it does not hang. */
+        private const val HANGS = 0.7f
+
         /** 1/s: how much of its swing something on a peg loses. */
         private const val HANGING_TIRES = 0.7f
 
         /** 1/s: how fast it is drawn back to its peg. */
         private const val PEG_PULL = 60f
         private const val OUT = 0.3f
+
+        /** Shoes are larger than the balls they are made of, and stay so much lower below the shelf, m. */
+        private const val BENEATH = 0.02f
 
         /** m/s: slower than this it is laid down and does not hit. */
         const val QUIET = 0.12f

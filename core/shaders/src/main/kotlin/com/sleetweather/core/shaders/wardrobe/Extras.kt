@@ -289,15 +289,39 @@ internal object Extras {
         return Solid(forms)
     }
 
-    /** A [solid] whose peg is at 0, 0, 0, as something that swings from it. [middle] is its center of mass and [half] its half width there. */
-    fun hanging(solid: Solid, kg: Float, middle: FloatArray, size: FloatArray, balls: FloatArray, bounce: Float): Loose {
+    /**
+     * The same as they hang from the edge of a shirt at 0, 0, 0 by one temple: x is down along them and z away
+     * from the cloth. Of that temple one sees how it goes over the edge. The other is folded behind the lenses.
+     */
+    fun hungSunglasses(): Solid {
+        val forms = ArrayList(sunglasses().forms)
+        for (form in forms) for (i in form.mesh.x.indices) {
+            form.mesh.x[i] += 0.069f
+            form.mesh.z[i] += 0.006f
+        }
+        // A flat bar, bent over the edge: out of the frame, up, back and down inside
+        forms += Form(8, 14, 0.024f, 0.06f, null, { a, b, to ->
+            val w = a * TAU
+            val t = (b.coerceIn(0f, 1f) * 1.8f - 0.4f).coerceIn(0f, 1f) * PI.toFloat()
+            val beyond = max(0f, abs(b.coerceIn(0f, 1f) - 0.5f) - 0.278f) * (if (b < 0.5f) 0.01f else 0.10f)
+            val r = 0.0085f + 0.0022f * cos(w)
+            to.set(0.002f - r * sin(t) + beyond, -0.004f + 0.0055f * sin(w), 0.0005f + r * cos(t))
+        }) { _, _, _ -> dye = Dyes.AMBER }
+        return Solid(forms)
+    }
+
+    /** The grip of what hangs: wool on smooth wood slides, or it would stick to the wall wherever a shake has left it. */
+    private const val SLIDES = 0.06f
+
+    /** A [solid] whose peg is at 0, 0, 0, as something that swings from it. [middle] is its center of mass and [high] what meets the shelf. */
+    fun hanging(solid: Solid, kg: Float, middle: FloatArray, size: FloatArray, balls: FloatArray, high: FloatArray, bounce: Float): Loose {
         for (form in solid.forms) for (i in form.mesh.x.indices) {
             form.mesh.x[i] -= middle[0]
             form.mesh.y[i] -= middle[1]
             form.mesh.z[i] -= middle[2]
         }
-        val around = FloatArray(balls.size) { if (it % 4 == 3) balls[it] else balls[it] - middle[it % 4] }
-        return Loose(solid, around, kg, size, bounce, 0.4f, floatArrayOf(-middle[0], -middle[1], -middle[2]))
+        fun around(balls: FloatArray) = FloatArray(balls.size) { if (it % 4 == 3) balls[it] else balls[it] - middle[it % 4] }
+        return Loose(solid, around(balls), kg, size, bounce, SLIDES, floatArrayOf(-middle[0], -middle[1], -middle[2]), around(high))
     }
 
     /** The pole of the wardrobe from [left] to [right] at [y], [z]: wood, with a holder of steel at each end. */

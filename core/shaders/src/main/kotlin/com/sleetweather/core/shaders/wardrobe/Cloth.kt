@@ -28,7 +28,7 @@ internal class Cloth(
     private val friction: Float,
     private val thickness: Float,
     /** What lies between the points and a wall: with a filling more than the cloth. */
-    private val padding: Float = thickness,
+    val padding: Float = thickness,
     private val tires: Float = 0.35f
 ) {
     val x = FloatArray(all)
@@ -721,6 +721,7 @@ internal class Cloth(
                 if (off > 0f) { y[i] += off; rub(i, off * grip, 1) }
             }
         }
+        if (isHeld) hanger?.stoop(this)
     }
 
     /** Coulomb: what presses with [most] keeps a point back by no more than that. */
@@ -908,6 +909,7 @@ internal class Hanger(private val first: Int, val radius: Float, private val hal
             keep(c, stem, tipL, side)
             keep(c, stem, tipR, side)
             keep(c, tipL, tipR, 2f * halfWidth)
+            stoop(c)
         }
         // The hook sits on its peg and does not like to turn: the shoulders face the viewer
         val turn = (c.z[tipL] - c.z[tipR]) * TURNS_BACK
@@ -917,6 +919,23 @@ internal class Hanger(private val first: Int, val radius: Float, private val hal
         val spin = (c.movedZ(tipL) - c.movedZ(tipR)) * PEG_RUBS
         c.z[tipL] -= spin
         c.z[tipR] += spin
+    }
+
+    /** It meets nothing but the shelf above it, and that it does with its arms. */
+    fun stoop(c: Cloth) {
+        val most = c.top + c.padding + 2f * radius
+        if (c.y[stem] < most) {
+            // It turns about its peg and does not get shorter
+            val dx = c.x[stem] - c.x[hook]
+            val dz = c.z[stem] - c.z[hook]
+            val down = most - c.y[hook]
+            val aside = sqrt(max(0f, neck * neck - down * down) / (dx * dx + dz * dz + 1e-9f))
+            c.x[stem] = c.x[hook] + dx * aside
+            c.y[stem] = most
+            c.z[stem] = c.z[hook] + dz * aside
+        }
+        if (c.y[tipL] < most) c.y[tipL] = most
+        if (c.y[tipR] < most) c.y[tipR] = most
     }
 
     private fun keep(c: Cloth, i: Int, j: Int, length: Float) {

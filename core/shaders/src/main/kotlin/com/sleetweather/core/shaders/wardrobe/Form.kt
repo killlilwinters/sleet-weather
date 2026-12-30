@@ -1,5 +1,6 @@
 package com.sleetweather.core.shaders.wardrobe
 
+import kotlin.math.max
 import kotlin.math.sqrt
 
 /** A place of a form while it is made. */
@@ -104,8 +105,8 @@ internal class Solid(val forms: List<Form>) {
         forms[i].mesh.corner.copyInto(m.corner)
     }
 
-    /** [m] is a rotation, row by row. */
-    fun turn(m: FloatArray, px: Float, py: Float, pz: Float) {
+    /** [m] is a rotation, row by row. Nothing of it is drawn above [highest], m. */
+    fun turn(m: FloatArray, px: Float, py: Float, pz: Float, highest: Float = -10f) {
         for (k in forms.indices) {
             val a = forms[k].mesh
             val b = placed[k]
@@ -114,7 +115,7 @@ internal class Solid(val forms: List<Form>) {
                 val y = a.y[i]
                 val z = a.z[i]
                 b.x[i] = m[0] * x + m[1] * y + m[2] * z + px
-                b.y[i] = m[3] * x + m[4] * y + m[5] * z + py
+                b.y[i] = max(highest, m[3] * x + m[4] * y + m[5] * z + py)
                 b.z[i] = m[6] * x + m[7] * y + m[8] * z + pz
                 val nx = a.nx[i]
                 val ny = a.ny[i]

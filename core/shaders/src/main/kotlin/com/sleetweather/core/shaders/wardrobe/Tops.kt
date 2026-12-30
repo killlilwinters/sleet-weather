@@ -328,6 +328,9 @@ internal fun sleeveArt(panel: Panel, cut: TopCut, paint: Spot.(x: Float, y: Floa
 }
 
 internal object JacketLook : TopLook() {
+    /** A sleeve is filled a little less than the body, or it looks like a balloon. */
+    private const val SLEEVE_LOFT = 0.90f
+
     // Two layers of canvas and a facing down the front and in the collar
     override fun stiff(c: Int, r: Int) = if (r < 3 || c in 8..10) 2.5f else 1f
 
@@ -392,7 +395,7 @@ internal object JacketLook : TopLook() {
                     dye = Dyes.WOOD
                     height += 0.003f
                 }
-            }, null, swell = sleeveSwell(cut) { along, up -> loft * cushion(along, 0.05f) * mixed(0.10f, 1f, cushion(up - 0.055f, 0.035f) * cushion(up, 0.022f)) })
+            }, null, swell = sleeveSwell(cut) { along, up -> SLEEVE_LOFT * loft * cushion(along, 0.05f) * mixed(0.10f, 1f, cushion(up - 0.055f, 0.035f) * cushion(up, 0.022f)) })
         }
         top.trims += Trim(front, back, finer, Dyes.CANVAS, Dyes.CANVAS_DARK, Trim.folded(loft))
     }
@@ -500,6 +503,15 @@ internal object RainLook : TopLook() {
 internal object CoatLook : TopLook() {
     private const val BAFFLE = 0.078f
 
+    /**
+     * How far a chamber stands off at its seams and in its middle, as shares of the loft: on the body and on the sleeves.
+     * The seams of a sleeve are lifted and its middles are lower, so that it is one sleeve with quilted stripes and not a row of rings.
+     */
+    private const val BODY_SEAM = 0.05f
+    private const val BODY_FULL = 0.90f
+    private const val SLEEVE_SEAM = 0.13f
+    private const val SLEEVE_FULL = 0.73f
+
     private fun puff(y: Float): Float {
         val t = y / BAFFLE - kotlin.math.floor(y / BAFFLE)
         return kotlin.math.sqrt(sin(t * PI.toFloat()).coerceAtLeast(0f))
@@ -529,13 +541,13 @@ internal object CoatLook : TopLook() {
         }
         val rear = Art(-cut.chest - 0.02f, -0.01f, 2 * cut.chest + 0.04f, cut.length + 0.03f) { x, y -> baffles(x, y) }
         val loft = cut.fabric.loft
-        val body = { x: Float, y: Float -> loft * puff(y) * mixed(0.15f, 1f, cushion(x, 0.03f)) * ramp(0f, 0.02f, y) * cut.besideArmhole(x, y) }
+        val body = { x: Float, y: Float -> loft * mixed(BODY_SEAM, BODY_FULL, puff(y)) * mixed(0.15f, 1f, cushion(x, 0.03f)) * ramp(0f, 0.02f, y) * cut.besideArmhole(x, y) }
         top.sheets += Sheet(back, finer, rear, Dyes.DOWN_IN, swell = body)
         top.sheets += Sheet(front, finer, lid, Dyes.DOWN_IN, swell = body)
         for ((f, b, _) in arms) for (panel in listOf(b, f)) top.sheets += Sheet(panel, finer, sleeveArt(panel, cut) { across, _, along, up ->
             baffles(across, along)
             if (up < 0.03f) { tone = -0.10f; height = 0f; ribs(across, 0.01f) }
-        }, null, swell = sleeveSwell(cut) { along, up -> loft * puff(along) * ramp(0f, 0.05f, along) * mixed(0.1f, 1f, cushion(max(0f, up - 0.025f), 0.03f)) })
+        }, null, swell = sleeveSwell(cut) { along, up -> loft * mixed(SLEEVE_SEAM, SLEEVE_FULL, puff(along)) * ramp(0f, 0.05f, along) * mixed(0.1f, 1f, cushion(max(0f, up - 0.025f), 0.03f)) })
         val hood = Art(-0.5f, -0.05f, 1f, 0.4f) { x, y ->
             dye = Dyes.DOWN
             if (y > 0.062f) {

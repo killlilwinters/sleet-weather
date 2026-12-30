@@ -6,7 +6,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** What the hanger looks like: two arms of wood and a hook of steel, or a bar with two clips for pants. */
-internal class HangerForm(private val hanger: Hanger, halfWidth: Float, drop: Float, neck: Float, thick: Float, isBar: Boolean) {
+internal class HangerForm(private val hanger: Hanger, halfWidth: Float, drop: Float, private val neck: Float, thick: Float, isBar: Boolean) {
     private val solid: Solid
     private val turn = FloatArray(9)
 
@@ -80,11 +80,15 @@ internal class HangerForm(private val hanger: Hanger, halfWidth: Float, drop: Fl
         turn[0] = ax; turn[3] = ay; turn[6] = az
         turn[1] = bx; turn[4] = by; turn[7] = bz
         turn[2] = ay * bz - az * by; turn[5] = az * bx - ax * bz; turn[8] = ax * by - ay * bx
-        solid.turn(turn, c.x[h.hook], c.y[h.hook], c.z[h.hook])
+        // From where its arms meet: in a hard shake that is not quite as far from the peg as it is long
+        solid.turn(turn, c.x[h.stem] - bx * neck, c.y[h.stem] - by * neck, c.z[h.stem] - bz * neck, c.top + c.padding - WIRE)
     }
 
     companion object {
         const val HOOK = 0.018f
+
+        /** How far the wire reaches up to the shelf, m. In a hard shake the arms would be drawn beyond it, which is a line of words. */
+        private const val WIRE = 0.012f
 
         /** Where on the bar the clips are, as a share of its half. */
         const val CLIPS = 0.86f
