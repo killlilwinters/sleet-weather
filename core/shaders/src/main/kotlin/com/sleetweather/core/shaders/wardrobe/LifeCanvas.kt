@@ -18,7 +18,12 @@ internal class LifeMesh(vertices: Int, triangles: Int) {
     val u = FloatArray(vertices)
     val v = FloatArray(vertices)
     val corner = IntArray(triangles * 3)
-    var triangles = triangles
+    val triangles = triangles
+
+    /** Where each corner is in the picture, in samples, and how near. */
+    val sx = FloatArray(vertices)
+    val sy = FloatArray(vertices)
+    val sz = FloatArray(vertices)
 }
 
 /** The light of the room: that of the city's sky, weak enough for white words over it. */
@@ -40,9 +45,10 @@ internal class LifeLight(
  * left, with the shade that one thing throws on the next and the dimness of deep folds. At last each cell
  * takes the stuff most of it shows and its mean light, in one of a few tones through the 8x8 Bayer matrix.
  *
- * Arrays only, nothing is allocated for a picture. One thread at a time.
+ * Arrays only, nothing is allocated for a picture. One thread at a time, which may have a [crew] to help it.
  */
-internal class LifeCanvas {
+internal class LifeCanvas(private val crew: Crew? = null) {
+    private val parts = crew?.parts ?: 1
     var columns = 0
         private set
     var rows = 0
@@ -87,6 +93,7 @@ internal class LifeCanvas {
             blurB = FloatArray(n)
             spare = FloatArray(n)
             light = FloatArray(n)
+            shows = IntArray(n)
         }
     }
 
@@ -96,7 +103,7 @@ internal class LifeCanvas {
      */
     fun begin(cellsPerMeter: Float, originColumn: Float, originRow: Float, pitch: Float, floor: Float = 1e6f) {
         depth.fill(NOTHING, 0, w * h)
-        dye.fill(null, 0, w * h)
+        handedIn = 0
         scale = cellsPerMeter * fine
         originX = originColumn * fine
         originY = originRow * fine
@@ -127,41 +134,57 @@ internal class LifeCanvas {
     /** 0..1: how much of the next things is there, as cells of the Bayer matrix. */
     var share = 1f
 
-    private var isSame = false
+    // What has been handed in for this picture, and which triangle of it each sample shows
+    private val meshes = arrayOfNulls<LifeMesh>(MOST_MESHES)
+    private val arts = arrayOfNulls<Art>(MOST_MESHES)
+    private val insides = arrayOfNulls<Dye>(MOST_MESHES)
+    private val sames = BooleanArray(MOST_MESHES)
+    private var handedIn = 0
+    private var shows = IntArray(0)
 
     /**
      * Draws [mesh]. With [inside], what looks away from the viewer shows that and not [art]; without, it is left
-     * out. With [isSame] both sides are alike.
+     * out. With [isSame] both sides are alike. At first only the nearest triangle is noted for each sample:
+     * most of a garment lies behind something, and what is never seen is never painted.
      */
     fun draw(mesh: LifeMesh, art: Art, inside: Dye? = null, lift: Float = 0f, isSame: Boolean = false) {
-        this.isSame = isSame
-        val corner = mesh.corner
-        var t = 0
-        val end = mesh.triangles * 3
-        while (t < end) {
-            triangle(mesh, corner[t], corner[t + 1], corner[t + 2], art, inside, lift)
-            t += 3
-        }
-    }
-
-    private fun triangle(m: LifeMesh, a: Int, b: Int, c: Int, art: Art, inside: Dye?, lift: Float) {
+        if (handedIn == MOST_MESHES || share <= 0f) return
+        val n = handedIn++
+        meshes[n] = mesh
+        arts[n] = art
+        insides[n] = inside
+        sames[n] = isSame
         val s = scale
         val sp = sinPitch
         val cp = cosPitch
-        val x0 = m.x[a] * s + originX
-        val y0 = (m.y[a] * cp + m.z[a] * sp) * s + originY
-        val x1 = m.x[b] * s + originX
-        val y1 = (m.y[b] * cp + m.z[b] * sp) * s + originY
-        val x2 = m.x[c] * s + originX
-        val y2 = (m.y[c] * cp + m.z[c] * sp) * s + originY
+        val px = mesh.sx
+        val py = mesh.sy
+        val pz = mesh.sz
+        for (i in px.indices) {
+            val y = mesh.y[i]
+            val z = mesh.z[i]
+            px[i] = mesh.x[i] * s + originX
+            py[i] = (y * cp + z * sp) * s + originY
+            pz[i] = z * cp - y * sp + lift
+        }
+        val corner = mesh.corner
+        val isTwoSided = inside != null || isSame
+        for (t in 0 until mesh.triangles) {
+            val a = corner[t * 3]
+            val b = corner[t * 3 + 1]
+            val c = corner[t * 3 + 2]
+            cover(px[a], py[a], pz[a], px[b], py[b], pz[b], px[c], py[c], pz[c], isTwoSided, n shl MESH_SHIFT or t)
+        }
+    }
+
+    private fun cover(x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float, x2: Float, y2: Float, z2: Float, isTwoSided: Boolean, id: Int) {
         val area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
-        if (area > -1e-6f && area < 1e-6f) return
-        val isBack = area < 0f
-        if (isBack && inside == null && !isSame) return
-        var left = floor(min(x0, min(x1, x2))).toInt()
-        var right = floor(max(x0, max(x1, x2))).toInt()
-        var top = floor(min(y0, min(y1, y2))).toInt()
-        var bottom = floor(max(y0, max(y1, y2))).toInt()
+        if (area < 1e-6f && (!isTwoSided || area > -1e-6f)) return
+        // The samples are at the middles
+        var left = (min(x0, min(x1, x2)) + 0.5f).toInt()
+        var right = (max(x0, max(x1, x2)) + 0.5f).toInt() - 1
+        var top = (min(y0, min(y1, y2)) + 0.5f).toInt()
+        var bottom = (max(y0, max(y1, y2)) + 0.5f).toInt() - 1
         if (left < 0) left = 0
         if (top < 0) top = 0
         if (right >= w) right = w - 1
@@ -171,69 +194,123 @@ internal class LifeCanvas {
         if (top < fromY) fromY = top
         if (right > toX) toX = right
         if (bottom > toY) toY = bottom
-        val z0 = m.z[a] * cp - m.y[a] * sp + lift
-        val z1 = m.z[b] * cp - m.y[b] * sp + lift
-        val z2 = m.z[c] * cp - m.y[c] * sp + lift
-        // Along the pattern, for what stands out of the cloth
-        val du1 = m.u[b] - m.u[a]
-        val dv1 = m.v[b] - m.v[a]
-        val du2 = m.u[c] - m.u[a]
-        val dv2 = m.v[c] - m.v[a]
-        val det = du1 * dv2 - du2 * dv1
-        val per = if (abs(det) < 1e-10f) 0f else 1f / det
-        val ex1 = m.x[b] - m.x[a]
-        val ey1 = m.y[b] - m.y[a]
-        val ez1 = m.z[b] - m.z[a]
-        val ex2 = m.x[c] - m.x[a]
-        val ey2 = m.y[c] - m.y[a]
-        val ez2 = m.z[c] - m.z[a]
-        val tx = (ex1 * dv2 - ex2 * dv1) * per
-        val ty = (ey1 * dv2 - ey2 * dv1) * per
-        val tz = (ez1 * dv2 - ez2 * dv1) * per
-        val bx = (ex2 * du1 - ex1 * du2) * per
-        val by = (ey2 * du1 - ey1 * du2) * per
-        val bz = (ez2 * du1 - ez1 * du2) * per
         val inv = 1f / area
         val dax = (y1 - y2) * inv
         val day = (x2 - x1) * inv
         val dbx = (y2 - y0) * inv
         val dby = (x0 - x2) * inv
-        val side = if (isBack) -1f else 1f
+        val dz = dax * (z0 - z2) + dbx * (z1 - z2)
+        val fx = left + 0.5f - x2
         for (py in top..bottom) {
-            val fy = py + 0.5f
-            var wa = (left + 0.5f - x2) * dax + (fy - y2) * day
-            var wb = (left + 0.5f - x2) * dbx + (fy - y2) * dby
+            val fy = py + 0.5f - y2
+            var wa = fx * dax + fy * day
+            var wb = fx * dbx + fy * dby
+            var z = wa * (z0 - z2) + wb * (z1 - z2) + z2
             var i = py * w + left
             for (px in left..right) {
-                val wc = 1f - wa - wb
-                if (wa >= -EDGE && wb >= -EDGE && wc >= -EDGE) {
-                    val z = wa * z0 + wb * z1 + wc * z2
-                    if (z > depth[i] && (share >= 1f || GRAINS[(py / fine and 7) * 8 + (px / fine and 7)] < share)) {
-                        depth[i] = z
-                        val at = art.at(wa * m.u[a] + wb * m.u[b] + wc * m.u[c], wa * m.v[a] + wb * m.v[b] + wc * m.v[c])
-                        val gx = art.slopeX[at]
-                        val gy = art.slopeY[at]
-                        var qx = (wa * m.nx[a] + wb * m.nx[b] + wc * m.nx[c]) * side
-                        var qy = (wa * m.ny[a] + wb * m.ny[b] + wc * m.ny[c]) * side
-                        var qz = (wa * m.nz[a] + wb * m.nz[b] + wc * m.nz[c]) * side
-                        if (!isBack || isSame) {
-                            qx -= tx * gx + bx * gy
-                            qy -= ty * gx + by * gy
-                            qz -= tz * gx + bz * gy
-                            dye[i] = art.dye[at]
-                            tone[i] = art.tone[at]
-                        } else {
-                            dye[i] = inside
-                            tone[i] = 0f
-                        }
-                        val l = 1f / sqrt(qx * qx + qy * qy + qz * qz + 1e-12f)
-                        nx[i] = qx * l
-                        ny[i] = (qy * cp + qz * sp) * l
-                        nz[i] = (qz * cp - qy * sp) * l
-                    }
+                if (wa >= -EDGE && wb >= -EDGE && wa + wb <= 1f + EDGE && z > depth[i] && (share >= 1f || GRAINS[(py / fine and 7) * 8 + (px / fine and 7)] < share)) {
+                    depth[i] = z
+                    shows[i] = id
                 }
                 wa += dax
                 wb += dbx
+                z += dz
+                i++
+            }
+        }
+    }
+
+    /** Works out what each sample shows: its stuff, its tone and where it looks. */
+    private fun paint(x0: Int, y0: Int, x1: Int, y1: Int) {
+        val sp = sinPitch
+        val cp = cosPitch
+        var last = -1
+        var m: LifeMesh? = null
+        var art: Art? = null
+        var isInside = false
+        var side = 1f
+        var a = 0
+        var b = 0
+        var c = 0
+        var dax = 0f; var day = 0f; var dbx = 0f; var dby = 0f
+        var tx = 0f; var ty = 0f; var tz = 0f
+        var bx = 0f; var by = 0f; var bz = 0f
+        for (y in y0 until y1) {
+            var i = y * w + x0
+            for (x in x0 until x1) {
+                if (depth[i] == NOTHING) {
+                    dye[i++] = null
+                    continue
+                }
+                val id = shows[i]
+                if (id != last) {
+                    last = id
+                    val n = id ushr MESH_SHIFT
+                    val mesh = meshes[n]!!
+                    m = mesh
+                    art = arts[n]
+                    val t = (id and (1 shl MESH_SHIFT) - 1) * 3
+                    a = mesh.corner[t]
+                    b = mesh.corner[t + 1]
+                    c = mesh.corner[t + 2]
+                    val px2 = mesh.sx[c]
+                    val py2 = mesh.sy[c]
+                    val area = (mesh.sx[b] - mesh.sx[a]) * (py2 - mesh.sy[a]) - (px2 - mesh.sx[a]) * (mesh.sy[b] - mesh.sy[a])
+                    val inv = 1f / area
+                    dax = (mesh.sy[b] - py2) * inv
+                    day = (px2 - mesh.sx[b]) * inv
+                    dbx = (py2 - mesh.sy[a]) * inv
+                    dby = (mesh.sx[a] - px2) * inv
+                    val isBack = area < 0f
+                    side = if (isBack) -1f else 1f
+                    isInside = isBack && !sames[n]
+                    // Along the pattern, for what stands out of the cloth
+                    val du1 = mesh.u[b] - mesh.u[a]
+                    val dv1 = mesh.v[b] - mesh.v[a]
+                    val du2 = mesh.u[c] - mesh.u[a]
+                    val dv2 = mesh.v[c] - mesh.v[a]
+                    val det = du1 * dv2 - du2 * dv1
+                    val per = if (abs(det) < 1e-10f) 0f else 1f / det
+                    val ex1 = mesh.x[b] - mesh.x[a]
+                    val ey1 = mesh.y[b] - mesh.y[a]
+                    val ez1 = mesh.z[b] - mesh.z[a]
+                    val ex2 = mesh.x[c] - mesh.x[a]
+                    val ey2 = mesh.y[c] - mesh.y[a]
+                    val ez2 = mesh.z[c] - mesh.z[a]
+                    tx = (ex1 * dv2 - ex2 * dv1) * per
+                    ty = (ey1 * dv2 - ey2 * dv1) * per
+                    tz = (ez1 * dv2 - ez2 * dv1) * per
+                    bx = (ex2 * du1 - ex1 * du2) * per
+                    by = (ey2 * du1 - ey1 * du2) * per
+                    bz = (ez2 * du1 - ez1 * du2) * per
+                }
+                val mesh = m!!
+                val fx = x + 0.5f - mesh.sx[c]
+                val fy = y + 0.5f - mesh.sy[c]
+                val wa = fx * dax + fy * day
+                val wb = fx * dbx + fy * dby
+                val wc = 1f - wa - wb
+                var qx = (wa * mesh.nx[a] + wb * mesh.nx[b] + wc * mesh.nx[c]) * side
+                var qy = (wa * mesh.ny[a] + wb * mesh.ny[b] + wc * mesh.ny[c]) * side
+                var qz = (wa * mesh.nz[a] + wb * mesh.nz[b] + wc * mesh.nz[c]) * side
+                if (isInside) {
+                    dye[i] = insides[shows[i] ushr MESH_SHIFT]
+                    tone[i] = 0f
+                } else {
+                    val from = art!!
+                    val at = from.at(wa * mesh.u[a] + wb * mesh.u[b] + wc * mesh.u[c], wa * mesh.v[a] + wb * mesh.v[b] + wc * mesh.v[c])
+                    val gx = from.slopeX[at]
+                    val gy = from.slopeY[at]
+                    qx -= tx * gx + bx * gy
+                    qy -= ty * gx + by * gy
+                    qz -= tz * gx + bz * gy
+                    dye[i] = from.dye[at]
+                    tone[i] = from.tone[at]
+                }
+                val l = 1f / sqrt(qx * qx + qy * qy + qz * qz + 1e-12f)
+                nx[i] = qx * l
+                ny[i] = (qy * cp + qz * sp) * l
+                nz[i] = (qz * cp - qy * sp) * l
                 i++
             }
         }
@@ -269,13 +346,50 @@ internal class LifeCanvas {
         val x1 = min(w, (min(w - 1, toX - shiftX[steps - 1] + 1) / fine + 1) * fine)
         val y1 = min(h, (min(h - 1, toY - shiftY[steps - 1] + 1) / fine + 1) * fine)
         // How much nearer everything around is: what lies deeper than that is in the dim
+        this.x0 = x0
+        this.y0 = y0
+        this.x1 = x1
+        this.y1 = y1
+        this.room = room
+        this.out = out
+        this.steps = steps
+        if (crew == null) paintPart(0) else crew.run(paintPart)
         fillWall(x0, y0, x1, y1)
         blur(near, blurA, x0, y0, x1, y1)
         blur(wide, blurB, x0, y0, x1, y1)
+        if (crew == null) lightPart(0) else crew.run(lightPart)
+        this.out = null
+    }
+
+    // What is being worked at, for all who help
+    private var x0 = 0
+    private var y0 = 0
+    private var x1 = 0
+    private var y1 = 0
+    private var steps = 0
+    private var room = LifeLight()
+    private var out: IntArray? = null
+
+    /** Whole rows of cells. */
+    private fun from(part: Int) = y0 + (y1 - y0) / fine * part / parts * fine
+
+    private val paintPart: (Int) -> Unit = { part -> paint(x0, from(part), x1, from(part + 1)) }
+    private val lightPart: (Int) -> Unit = { part ->
+        light(from(part), from(part + 1))
+        resolve(room, out!!, x0 / fine, from(part) / fine, x1 / fine, from(part + 1) / fine, counters[part])
+    }
+
+    private fun light(from: Int, until: Int) {
+        val lx = LIGHT_X
+        val ly = LIGHT_Y
+        val lz = LIGHT_Z
+        val x0 = x0
+        val x1 = x1
+        val steps = steps
         val key = room.key
         val ambient = AMBIENT * (1.25f - 0.25f * key)
         val lamp = KEY * (0.75f + 0.25f * key)
-        for (y in y0 until y1) {
+        for (y in from until until) {
             var i = y * w + x0
             for (x in x0 until x1) {
                 val stuff = dye[i]
@@ -317,7 +431,6 @@ internal class LifeCanvas {
                 light[i++] = l + tone[i - 1] * (0.35f + 0.65f * open)
             }
         }
-        resolve(room, out, x0 / fine, y0 / fine, x1 / fine, y1 / fine)
     }
 
     private val shiftX = IntArray(SHADOW_STEPS)
@@ -332,11 +445,18 @@ internal class LifeCanvas {
         }
     }
 
-    private val counted = arrayOfNulls<Dye>(16)
-    private val counts = IntArray(16)
-    private val sums = FloatArray(16)
+    private class Counter {
+        val counted = arrayOfNulls<Dye>(16)
+        val counts = IntArray(16)
+        val sums = FloatArray(16)
+    }
 
-    private fun resolve(room: LifeLight, out: IntArray, x0: Int, y0: Int, x1: Int, y1: Int) {
+    private val counters = Array(parts) { Counter() }
+
+    private fun resolve(room: LifeLight, out: IntArray, x0: Int, y0: Int, x1: Int, y1: Int, counter: Counter) {
+        val counted = counter.counted
+        val counts = counter.counts
+        val sums = counter.sums
         val f = fine
         val all = f * f
         for (cy in y0 until y1) for (cx in x0 until x1) {
@@ -429,6 +549,8 @@ internal class LifeCanvas {
         private const val NOTHING = -1e9f
         private val GRAINS = FloatArray(64) { BoltRaster.bayer8(it and 7, it shr 3) }
         private const val EDGE = 1e-4f
+        private const val MOST_MESHES = 256
+        private const val MESH_SHIFT = 20
 
         /** Towards the light: from the top left and from the front. */
         const val LIGHT_X = -0.46f

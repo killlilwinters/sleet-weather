@@ -63,6 +63,62 @@ class WardrobePreview {
         }
     }
 
+    /** What a frame costs while everything swings. The fastest tenth, as other work on the computer only adds to it. */
+    @Test
+    fun cost() {
+        for (helpers in 0..2) for (name in listOf("windy", "frost")) {
+            val clothes = Clothes(outfits.getValue(name), helpers)
+            clothes.shape(CELL, CELL, WIDE)
+            val steps = ArrayList<Long>()
+            fun swing(f: Int): Unit = System.nanoTime().let { t ->
+                val lean = 0.5f * kotlin.math.sin(f / 60f * 4f)
+                clothes.advance(2, kotlin.math.sin(lean), kotlin.math.cos(lean), 0f)
+                steps += System.nanoTime() - t
+            }
+            repeat(100) { swing(it) }
+            val log = StringBuilder()
+            for ((px, fine) in listOf(5 to 2, 2 to 1)) {
+                val columns = (CELL * 2.75f / px).toInt()
+                val rows = (WIDE * 2.75f / px).toInt()
+                val cells = IntArray(columns * rows)
+                clothes.picture(columns, rows, 2.75f / px, fine)
+                val paints = ArrayList<Long>()
+                repeat(80) { f ->
+                    swing(200 + f)
+                    val t = System.nanoTime()
+                    clothes.paint(RoomLight(1f, 1f, 1f, 1f), cells)
+                    paints += System.nanoTime() - t
+                }
+                log.append(", $px px at $fine: %.2f".format(paints.sorted()[8] / 1e6))
+            }
+            println("$name with $helpers helpers: a frame of motion %.2f ms, a picture$log ms".format(steps.sorted()[steps.size / 10] / 1e6))
+        }
+    }
+
+    @Test
+    fun parts() {
+        val room = Room(outfits.getValue("windy"))
+        room.shape(CELL * 0.0046f, CELL * 0.0046f, WIDE * 0.0046f, 0.43f)
+        room.advance(100, 0f, 1f, 0f)
+        val canvas = LifeCanvas()
+        val cells = IntArray(94 * 194)
+        val took = List(4) { ArrayList<Long>() }
+        repeat(150) {
+            canvas.size(94, 193, 3)
+            val a = System.nanoTime()
+            canvas.begin(0.55f / 0.0046f, 0f, 0f, 0.1f, 1.5f)
+            val b = System.nanoTime()
+            room.follow()
+            val c = System.nanoTime()
+            room.draw(canvas)
+            val d = System.nanoTime()
+            canvas.finish(LifeLight(), cells)
+            val e = System.nanoTime()
+            took[0] += b - a; took[1] += c - b; took[2] += d - c; took[3] += e - d
+        }
+        println("begin, follow, draw, finish: " + took.joinToString { "%.2f".format(it.sorted()[15] / 1e6) })
+    }
+
     @Test
     fun rest() {
         for ((name, cut, look) in listOf(Triple("tee", Cuts.TSHIRT, TShirtLook as TopLook), Triple("jacket", Cuts.JACKET, JacketLook), Triple("sweater", Cuts.SWEATER, SweaterLook))) {
@@ -111,7 +167,7 @@ class WardrobePreview {
                 clothes.settle()
                 val rested = clothes.seconds
                 val t2 = System.nanoTime()
-                clothes.picture(columns, rows, 2.75f / px, if (px == 5) 3 else 1)
+                clothes.picture(columns, rows, 2.75f / px, if (px == 5) 2 else 1)
                 clothes.paint(RoomLight(1f, 1f, 1f, 1f), cells)
                 println("$name $px ${outfits.keys.elementAt(i)}: made ${(t1 - t0) / 1000000} ms, settled ${(t2 - t1) / 1000000} ms, asleep ${clothes.isAsleep} after ${rested} s ${clothes.liveliness()}, painted ${(System.nanoTime() - t2) / 1000} us")
                 strip.put(i, cells, ::over)

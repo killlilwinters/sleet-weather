@@ -14,7 +14,7 @@ import kotlin.math.sqrt
  *
  * One thread at a time. Nothing is allocated once it is made.
  */
-internal class Room(val outfit: Outfit, finer: Int) {
+internal class Room(val outfit: Outfit) {
     private val garments = ArrayList<Garment>()
     private val stiffs = ArrayList<Stiff>()
     private val pile = ArrayList<Piece>()
@@ -53,13 +53,13 @@ internal class Room(val outfit: Outfit, finer: Int) {
         // Boots, or more than one thing for the cold, say more than pants
         val beside = listOf(outfit.hasWarmHat, outfit.hasGloves, outfit.hasSunHat).count { it }
         val isBare = outfit.shoes == WornShoes.SNEAKERS && beside < 2
-        val main = outfit.top?.let { garment(it, if (hasLater) TOP_X - 0.045f else if (outfit.hasSunHat) TOP_X + 0.045f else TOP_X, finer, outfit.hasScarf, HANG_Z, BETWEEN, FRONT) }
+        val main = outfit.top?.let { garment(it, if (hasLater) TOP_X - 0.045f else if (outfit.hasSunHat) TOP_X + 0.045f else TOP_X, outfit.hasScarf, HANG_Z, BETWEEN, FRONT) }
         main?.let { pile += it }
-        if (outfit.later != null) pile += garment(outfit.later, LATER_X, finer, false, PANTS_Z, 0f, BETWEEN + 0.01f)
+        if (outfit.later != null) pile += garment(outfit.later, LATER_X, false, PANTS_Z, 0f, BETWEEN + 0.01f)
         else if (outfit.top != null) {
             val cut = if (outfit.isShort) Pants3D.SHORTS else Pants3D.CHINOS
             // Shorts on longer clips, or they would hide behind the shirt
-            val pants = Pants3D(cut, finer, if (outfit.isShort) 0.36f else 0.125f)
+            val pants = Pants3D(cut, FINER, if (outfit.isShort) 0.36f else 0.125f)
             pile += Garment(
                 pants.cloth, Folding.pants(cut, FOLDED_HIGH), FOLDED_HIGH, 0.255f, TOP_X, ROD_Y, PANTS_Z, pants.hanger.hook, 0.1275f, 0f, pants::follow,
                 { on, hanger -> on.share = hanger; if (hanger > 0f) pants.drawHanger(on); on.share = 1f; pants.draw(on, withHanger = false) }
@@ -71,7 +71,7 @@ internal class Room(val outfit: Outfit, finer: Int) {
         tumble.front = DEEP
     }
 
-    private fun garment(what: WornTop, x: Float, finer: Int, hasScarf: Boolean, z: Float, back: Float, front: Float): Garment {
+    private fun garment(what: WornTop, x: Float, hasScarf: Boolean, z: Float, back: Float, front: Float): Garment {
         val (cut, look) = when (what) {
             WornTop.TSHIRT -> Cuts.TSHIRT to TShirtLook
             WornTop.SWEATER -> Cuts.SWEATER to SweaterLook
@@ -79,7 +79,7 @@ internal class Room(val outfit: Outfit, finer: Int) {
             WornTop.RAIN_JACKET -> Cuts.RAIN to RainLook
             WornTop.COAT -> Cuts.COAT to CoatLook
         }
-        val top = Top3D(cut, look, finer, hasScarf)
+        val top = Top3D(cut, look, if (what == WornTop.COAT) FINER_QUILT else FINER, hasScarf)
         if (what == WornTop.TSHIRT && outfit.hasSunglasses && outfit.top == what) {
             glasses = Extras.sunglasses()
             topFront = intArrayOf(top.front(-2, 1), top.front(2, 1), top.front(0, 0), top.front(0, 3))
@@ -240,7 +240,7 @@ internal class Room(val outfit: Outfit, finer: Int) {
         var fast = 0f
         for (i in garments.indices) fast = max(fast, garments[i].cloth.liveliness)
         // Folded it is where it should be, and only has to get there
-        val isQuiet = folded >= 1f || fast < STILL && tumble.fastest < STILL_THINGS
+        val isQuiet = folded >= 1f || aloneFor > ENOUGH_S && tumble.fastest < 3f * STILL_THINGS || fast < STILL && tumble.fastest < STILL_THINGS
         quietFor = if (isQuiet) quietFor + steps * Cloth.STEP_S else 0f
         if (quietFor > SLEEPS_S) {
             isAsleep = true
@@ -254,6 +254,11 @@ internal class Room(val outfit: Outfit, finer: Int) {
     /** The speed of all the clothes and of the fastest other thing, m/s: for tests. */
     fun liveliness(): Pair<List<Float>, Float> = garments.map { it.cloth.liveliness } to tumble.fastest
 
+    /** Lays what is drawn over the points that are moved. */
+    fun follow() {
+        for (i in garments.indices) garments[i].follow()
+    }
+
     fun draw(on: LifeCanvas) {
         // The pole and the hangers come out of the grid of the picture as the clothes rise to them
         val there = 1f - ramp(0.30f, 0.70f, folded)
@@ -261,9 +266,7 @@ internal class Room(val outfit: Outfit, finer: Int) {
         if (there > 0f) rod?.draw(on)
         on.share = 1f
         for (i in garments.indices) {
-            val g = garments[i]
-            g.follow()
-            g.draw(on, there)
+            garments[i].draw(on, there)
         }
         for (i in stiffs.indices) {
             val s = stiffs[i]
@@ -304,6 +307,10 @@ internal class Room(val outfit: Outfit, finer: Int) {
 
     companion object {
         const val G = 9.81f
+
+        /** What is drawn is this much finer than what is moved. A quilt has more to show. */
+        private const val FINER = 2
+        private const val FINER_QUILT = 3
 
         /** How deep the wardrobe is, m: pants at the back, then the top, then what hangs beside it. */
         const val DEEP = 0.40f
@@ -352,6 +359,9 @@ internal class Room(val outfit: Outfit, finer: Int) {
         private const val CALMS_FROM_S = 2.5f
         private const val CALMS_TO_S = 6f
         private const val CALM = 12f
+
+        /** And then a last tremble is not worth another frame. */
+        private const val ENOUGH_S = 8f
         private const val STILL = 0.004f
         private const val STILL_THINGS = 0.04f
         private const val SLEEPS_S = 0.6f
