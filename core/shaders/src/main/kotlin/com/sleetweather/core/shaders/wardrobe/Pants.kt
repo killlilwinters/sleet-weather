@@ -125,8 +125,8 @@ internal class Pants3D(val cut: PantsCut, finer: Int, neck: Float) {
         for (sheet in sheets) sheet.follow(cloth.x, cloth.y, cloth.z)
     }
 
-    fun draw(on: LifeCanvas) {
-        form.draw(cloth, on)
+    fun draw(on: LifeCanvas, withHanger: Boolean = true) {
+        if (withHanger) form.draw(cloth, on)
         for (sheet in sheets) sheet.draw(on)
     }
 

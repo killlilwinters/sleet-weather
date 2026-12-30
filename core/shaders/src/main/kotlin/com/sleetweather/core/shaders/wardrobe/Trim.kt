@@ -6,10 +6,13 @@ import kotlin.math.sqrt
  * A collar or a hood: too thick and too stiff to be moved by itself, so it is built upon the edge of the
  * neck as that lies at the moment. [profile] says where each part of it is from there.
  */
-internal class Trim(private val front: Panel, private val back: Panel, private val finer: Int, dye: Dye, private val inside: Dye, private val profile: Profile, art: Art? = null) {
+internal class Trim(private val front: Panel, private val back: Panel, private val finer: Int, dye: Dye, private val inside: Dye, private val profile: Profile, art: Art? = null, private val insideArt: Art? = null) {
     /** From the edge of the neck at [s] of the height: how far up along the cloth, how far out of it. [at] is 0 in the middle of the front and 1 in the middle of the back. */
     interface Profile {
         val steps: Int
+
+        /** Stands straight up around the neck, and not as the cloth below it lies. */
+        val stands: Boolean get() = false
         fun up(at: Float, s: Float): Float
         fun out(at: Float, s: Float): Float
     }
@@ -60,7 +63,15 @@ internal class Trim(private val front: Panel, private val back: Panel, private v
         }
     }
 
-    fun follow(cloth: Cloth) {
+    fun follow(cloth: Cloth, hanger: Hanger) {
+        // Up along the neck of the hanger
+        var hx = cloth.x[hanger.hook] - cloth.x[hanger.stem]
+        var hy = cloth.y[hanger.hook] - cloth.y[hanger.stem]
+        var hz = cloth.z[hanger.hook] - cloth.z[hanger.stem]
+        val hl = sqrt(hx * hx + hy * hy + hz * hz)
+        hx /= hl
+        hy /= hl
+        hz /= hl
         for (i in 0 until points) {
             val a = loop[i]
             val b = under[i]
@@ -121,6 +132,12 @@ internal class Trim(private val front: Panel, private val back: Panel, private v
             ax = cx / cl
             ay = cy / cl
             az = cz / cl
+            if (profile.stands) {
+                val erect = ramp(0.1f, 0.4f, at)
+                ax = mixed(ax, hx, erect)
+                ay = mixed(ay, hy, erect)
+                az = mixed(az, hz, erect)
+            }
             for (r in 0..steps) {
                 val s = r / steps.toFloat()
                 val up = profile.up(at, s)
@@ -178,10 +195,37 @@ internal class Trim(private val front: Panel, private val back: Panel, private v
         }
     }
 
-    fun draw(on: LifeCanvas) = on.draw(mesh, art, inside)
+    fun draw(on: LifeCanvas) = on.draw(mesh, art, inside, isSame = insideArt != null)
 
     companion object {
         private const val LONG = 0.1f
+
+        /** On the shoulders out is sideways, and there is no room. */
+        private fun side(at: Float) = 1f - 0.72f * ridge(at - 0.5f, 0.3f)
+
+        /** The ribbed neck of a sweater: 2.6 cm, leaning in a little. */
+        val BAND = object : Profile {
+            override val steps = 4
+            override val stands = true
+            override fun up(at: Float, s: Float) = 0.028f * s
+            override fun out(at: Float, s: Float) = 0.004f * kotlin.math.sin(s * 3.14f) + 0.002f - 0.003f * s
+        }
+
+        /** A hood that has fallen back: a wide soft roll around the neck, high at the back. */
+        val HOOD = object : Profile {
+            override val steps = 10
+            override val stands = true
+            override fun up(at: Float, s: Float) = (0.045f + 0.060f * ramp(0.3f, 0.95f, at)) * ramp(-0.03f, 0.14f, at) * kotlin.math.sin(s * 1.75f)
+            override fun out(at: Float, s: Float) = ((0.020f + 0.024f * ramp(0.1f, 0.7f, at)) * kotlin.math.sin(s * 2.3f) + 0.004f) * side(at)
+        }
+
+        /** The same with a rim of fur. */
+        val FURRED = object : Profile {
+            override val steps = 12
+            override val stands = true
+            override fun up(at: Float, s: Float) = (0.050f + 0.055f * ramp(0.3f, 0.95f, at)) * ramp(-0.03f, 0.14f, at) * kotlin.math.sin(s * 2.0f)
+            override fun out(at: Float, s: Float) = ((0.022f + 0.026f * ramp(0.1f, 0.7f, at)) * kotlin.math.sin(s * 2.0f) + 0.024f * ramp(0.5f, 0.75f, s)) * side(at)
+        }
 
         /** Stands up 3 cm and falls over by 7, with points in front. */
         val FOLDED = object : Profile {

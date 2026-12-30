@@ -28,8 +28,10 @@ internal class ClothMaker(private val fabric: Fabric) {
     private val tubeGaps = ArrayList<Float>()
     private var over = IntArray(0)
     private var under: Panel? = null
-    private var room = 0f
+    private var rooms = FloatArray(0)
     private val tieLengths = ArrayList<Float>()
+
+    fun start(i: Int) = floatArrayOf(startX[i], startY[i], startZ[i])
 
     fun point(x: Float, y: Float, z: Float): Int {
         startX[n] = x
@@ -38,7 +40,7 @@ internal class ClothMaker(private val fabric: Fabric) {
         return n++
     }
 
-    fun panel(columns: Int, rows: Int, isBack: Boolean, px: FloatArray, py: FloatArray, node: IntArray, weight: (c: Int, r: Int) -> Float = { _, _ -> 1f }, stiff: (c: Int, r: Int) -> Float = { _, _ -> 1f }): Panel {
+    fun panel(columns: Int, rows: Int, isBack: Boolean, px: FloatArray, py: FloatArray, node: IntArray, fabric: Fabric = this.fabric, weight: (c: Int, r: Int) -> Float = { _, _ -> 1f }, stiff: (c: Int, r: Int) -> Float = { _, _ -> 1f }): Panel {
         val panel = Panel(columns, rows, node, px, py, isBack)
         panels += panel
         for (r in 0 until rows - 1) for (c in 0 until columns - 1) {
@@ -54,8 +56,8 @@ internal class ClothMaker(private val fabric: Fabric) {
             link(panel, r * columns + c, (r + 1) * columns + c + 1, fabric.shear)
             link(panel, r * columns + c + 1, (r + 1) * columns + c, fabric.shear)
         }
-        for (r in 0 until rows) for (c in 1 until columns - 1) bend(panel, r * columns + c - 1, r * columns + c, r * columns + c + 1, stiff(c, r))
-        for (r in 1 until rows - 1) for (c in 0 until columns) bend(panel, (r - 1) * columns + c, r * columns + c, (r + 1) * columns + c, stiff(c, r))
+        for (r in 0 until rows) for (c in 1 until columns - 1) bend(panel, r * columns + c - 1, r * columns + c, r * columns + c + 1, stiff(c, r) * fabric.bending)
+        for (r in 1 until rows - 1) for (c in 0 until columns) bend(panel, (r - 1) * columns + c, r * columns + c, (r + 1) * columns + c, stiff(c, r) * fabric.bending)
         return panel
     }
 
@@ -71,7 +73,7 @@ internal class ClothMaker(private val fabric: Fabric) {
     }
 
     /** Energy of a bend: half the rigidity times the curvature squared, over the area of a point (Discrete Shells, in rows). */
-    private fun bend(p: Panel, i: Int, m: Int, j: Int, stiff: Float) {
+    private fun bend(p: Panel, i: Int, m: Int, j: Int, rigidity: Float) {
         val a = hypot(p.px[i] - p.px[m], p.py[i] - p.py[m])
         val b = hypot(p.px[j] - p.px[m], p.py[j] - p.py[m])
         if (a < 1e-5f || b < 1e-5f) return
@@ -79,7 +81,7 @@ internal class ClothMaker(private val fabric: Fabric) {
         val h = (a + b) / 2f
         bends += intArrayOf(p.node[i], p.node[m], p.node[j])
         // The points are off the line by c = curvature h²/2, on a patch of h²
-        bendNumbers += floatArrayOf(share, h * h / (4f * fabric.bending * stiff))
+        bendNumbers += floatArrayOf(share, h * h / (4f * rigidity))
     }
 
     /** Two panels of the same points lie on each other, [gap] apart. */
@@ -105,10 +107,12 @@ internal class ClothMaker(private val fabric: Fabric) {
         }
     }
 
-    fun cover(points: Iterable<Int>, under: Panel, room: Float) {
-        over = points.toSet().toIntArray()
+    /** [points] stay [room] before [under], and [more], which lies over all, [moreRoom]. */
+    fun cover(points: Iterable<Int>, under: Panel, room: Float, more: List<Int>, moreRoom: Float) {
+        val first = points.toSet()
+        over = first.toIntArray() + more
         this.under = under
-        this.room = room
+        rooms = FloatArray(over.size) { if (it < first.size) room else moreRoom }
     }
 
     fun tie(point: Int, to: Int, length: Float) {
@@ -136,12 +140,15 @@ internal class ClothMaker(private val fabric: Fabric) {
             ),
             Cloth.Ties(IntArray(ties.size) { ties[it][0] }, IntArray(ties.size) { ties[it][1] }, FloatArray(ties.size) { tieLengths[it] }),
             Cloth.Tubes(IntArray(tubes.size) { tubes[it][0] }, IntArray(tubes.size) { tubes[it][1] }, FloatArray(tubes.size) { tubeGaps[it] }),
-            Cloth.Layers(over, under?.node ?: IntArray(0), under?.columns ?: 1, room),
+            Cloth.Layers(over, under?.node ?: IntArray(0), under?.columns ?: 1, rooms),
             fabric.damping, fabric.friction, fabric.thickness
         )
         startX.copyInto(cloth.x, 0, 0, n)
         startY.copyInto(cloth.y, 0, 0, n)
         startZ.copyInto(cloth.z, 0, 0, n)
+        startX.copyInto(cloth.flatX, 0, 0, n)
+        startY.copyInto(cloth.flatY, 0, 0, n)
+        startZ.copyInto(cloth.flatZ, 0, 0, n)
         for (i in 0 until n) cloth.lightness[i] = 1f / mass[i]
         return cloth
     }

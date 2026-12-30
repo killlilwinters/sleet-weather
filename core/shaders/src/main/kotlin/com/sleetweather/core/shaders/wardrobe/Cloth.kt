@@ -34,6 +34,11 @@ internal class Cloth(
     val vy = FloatArray(all)
     val vz = FloatArray(all)
 
+    /** Where each point lies while the garment is flat on a table. */
+    val flatX = FloatArray(count)
+    val flatY = FloatArray(count)
+    val flatZ = FloatArray(count)
+
     /** 1/kg, 0 for what cannot be moved. */
     val lightness = FloatArray(all)
     private val qx = FloatArray(all)
@@ -60,7 +65,7 @@ internal class Cloth(
      * Which cloth lies in front of which, once and for all: the points [over] stay before the surface of the
      * [columns] wide panel [under]. That surface is looked up on a coarse grid of the picture.
      */
-    class Layers(val over: IntArray, val under: IntArray, val columns: Int, val room: Float) {
+    class Layers(val over: IntArray, val under: IntArray, val columns: Int, val room: FloatArray) {
         val near = FloatArray(GRID_W * GRID_H)
     }
 
@@ -96,6 +101,27 @@ internal class Cloth(
         private set
 
     class Held(val point: IntArray, val arm: IntArray, val along: FloatArray, val slack: FloatArray)
+
+    /** Where the points are drawn to while the garment is being folded, and how strongly, 0 to 1. */
+    var goal: Goal? = null
+    var folding = 0f
+
+    class Goal(points: Int) {
+        val x = FloatArray(points)
+        val y = FloatArray(points)
+        val z = FloatArray(points)
+    }
+
+    private fun fold() {
+        val goal = goal ?: return
+        if (folding <= 0f) return
+        val by = folding * folding * FOLDS
+        for (i in 0 until count) {
+            x[i] += (goal.x[i] - x[i]) * by
+            y[i] += (goal.y[i] - y[i]) * by
+            z[i] += (goal.z[i] - z[i]) * by
+        }
+    }
 
     fun step() {
         fastest = 0f
@@ -136,6 +162,7 @@ internal class Cloth(
         cover()
         tie()
         hanger?.push(this)
+        fold()
         wall()
         val per = 1f / dt
         var most = fastest
@@ -319,14 +346,15 @@ internal class Cloth(
 
     private fun cover() {
         val l = layers
-        for (i in l.over) {
+        for (k in l.over.indices) {
+            val i = l.over[k]
             val fx = x[i] - gridX
             val fy = y[i] - gridY
             if (fx < 0f || fy < 0f) continue
             val c = (fx * PER_CELL).toInt()
             val r = (fy * PER_CELL).toInt()
             if (c >= GRID_W || r >= GRID_H) continue
-            val off = l.near[r * GRID_W + c] + l.room - z[i]
+            val off = l.near[r * GRID_W + c] + l.room[k] - z[i]
             if (off > 0f && l.near[r * GRID_W + c] > -1f) {
                 val by = min(off * COVERS, MOST_PART)
                 z[i] += by
@@ -479,6 +507,7 @@ internal class Cloth(
         private const val AIR = 0.9f
         private const val PUSHED = 6f
         private const val PARTS = 0.6f
+        private const val FOLDS = 0.12f
         private const val TUBES = 0.25f
         private const val COVERS = 0.3f
         private const val CLINGS = 0.03f

@@ -35,7 +35,7 @@ internal class HangerForm(private val hanger: Hanger, halfWidth: Float, drop: Fl
                 // Bent like shoulders, thicker towards the ends
                 val y = neck + drop * (t * 0.86f + 0.14f * t * t) - 0.004f * sin(t * PI.toFloat())
                 val end = sqrt((1f - ((t - 0.93f).coerceAtLeast(0f) / 0.07f).let { it * it }).coerceAtLeast(0f))
-                to.set(side * halfWidth * 1.02f * t, y + cos(w) * thick * 0.8f * end, sin(w) * thick * end)
+                to.set(side * halfWidth * 1.02f * t, y + cos(w) * thick * 0.55f * end, sin(w) * thick * 0.7f * end)
             }) { _, b, _ ->
                 dye = Dyes.WOOD
                 tone = 0.05f * sin(b * 40f + sin(b * 9f) * 3f)

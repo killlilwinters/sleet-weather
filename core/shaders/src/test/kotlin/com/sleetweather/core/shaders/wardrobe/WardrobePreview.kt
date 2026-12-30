@@ -32,6 +32,10 @@ class WardrobePreview {
         assumeTrue(out != null)
         tops("tshirt", Top3D(Cuts.TSHIRT, TShirtLook, 3))
         tops("jacket", Top3D(Cuts.JACKET, JacketLook, 3))
+        tops("sweater", Top3D(Cuts.SWEATER, SweaterLook, 3))
+        tops("rain", Top3D(Cuts.RAIN, RainLook, 3))
+        tops("coat", Top3D(Cuts.COAT, CoatLook, 3))
+        tops("scarf", Top3D(Cuts.COAT, CoatLook, 3, hasScarf = true))
         for ((name, cut) in listOf("pants" to Pants3D.CHINOS, "shorts" to Pants3D.SHORTS)) {
             val pants = Pants3D(cut, 3, 0.10f)
             repeat(480) { pants.cloth.step() }
@@ -94,25 +98,68 @@ class WardrobePreview {
     }
 
     @Test
+    fun folded() {
+        assumeTrue(out != null)
+        val dp = 0.0046f
+        for (px in listOf(5, 2)) {
+            val canvas = LifeCanvas()
+            val columns = 940 / px
+            val rows = 940 / px
+            canvas.size(columns, rows, if (px == 5) 3 else 1)
+            canvas.begin(2.75f / px / dp, 0f, 0f, -0.22f)
+            listOf(Cuts.TSHIRT to TShirtLook, Cuts.SWEATER to SweaterLook, Cuts.JACKET to JacketLook, Cuts.RAIN to RainLook, Cuts.COAT to CoatLook).forEachIndexed { i, (cut, look) ->
+                val top = Top3D(cut, look, 3)
+                for ((k, t) in listOf(1f, 0.55f, 0.3f).withIndex()) {
+                    if (k > 0 && i !in 0..2) continue
+                    val goal = Cloth.Goal(top.cloth.count)
+                    Folding.top(cut, 0.13f, 0.29f).pose(top.cloth, goal, t, 0.17f + 0.31f * i + (if (k == 0) 0f else 0.3f * i), listOf(0.10f, 0.55f, 0.95f)[k], 0.12f)
+                    goal.x.copyInto(top.cloth.x); goal.y.copyInto(top.cloth.y); goal.z.copyInto(top.cloth.z)
+                    top.follow()
+                    top.draw(canvas, withHanger = false)
+                }
+            }
+            for ((i, cut) in listOf(Pants3D.CHINOS, Pants3D.SHORTS).withIndex()) {
+                val pants = Pants3D(cut, 3, 0.1f)
+                val goal = Cloth.Goal(pants.cloth.count)
+                Folding.pants(cut, 0.29f).pose(pants.cloth, goal, 1f, 1.30f, 0.52f + 0.4f * i, 0.12f)
+                goal.x.copyInto(pants.cloth.x); goal.y.copyInto(pants.cloth.y); goal.z.copyInto(pants.cloth.z)
+                pants.follow()
+                pants.draw(canvas, withHanger = false)
+            }
+            val cells = IntArray(columns * rows)
+            canvas.finish(LifeLight(), cells)
+            save(cells, columns, px * 2, 0x3E71A3, "folded-$px")
+        }
+    }
+
+    @Test
     fun shoes() {
         assumeTrue(out != null)
         val canvas = LifeCanvas()
         for ((size, px) in listOf("a" to 5, "b" to 2)) {
-            val columns = 480 / px
-            val rows = 560 / px
+            val columns = 720 / px
+            val rows = 640 / px
             canvas.size(columns, rows, if (px == 5) 3 else 1)
             val cells = IntArray(columns * rows)
             canvas.begin(2.75f / px / 0.0046f, 0f, 0f, 0.1f)
+            val flat = Shoes.turned(0f, 0f)
             val poses = listOf(
-                Shoes.turned(0.25f, 0f) to floatArrayOf(0.2f, 0.16f), Shoes.turned(0.6f, 0f) to floatArrayOf(0.56f, 0.16f),
-                Shoes.turned(3.5f, 0f) to floatArrayOf(0.2f, 0.4f), Shoes.turned(-1.2f, 0f) to floatArrayOf(0.56f, 0.4f),
-                Shoes.turned(-1.57f, 0f, 1.45f) to floatArrayOf(0.15f, 0.72f), Shoes.turned(-1.57f, 0f, 1.45f) to floatArrayOf(0.27f, 0.72f),
-                Shoes.turned(0.2f, 2f) to floatArrayOf(0.56f, 0.7f)
+                Triple(Shoes.looseSneaker(1).solid, Shoes.turned(0.35f, 0f), floatArrayOf(0.18f, 0.14f)),
+                Triple(Shoes.looseBoot(1, false).solid, Shoes.turned(0.35f, 0f), floatArrayOf(0.52f, 0.22f)),
+                Triple(Shoes.looseBoot(1, true).solid, Shoes.turned(0.35f, 0f), floatArrayOf(0.88f, 0.20f)),
+                Triple(Shoes.looseSneaker(1).solid, Shoes.turned(-PI.toFloat() / 2f, 0f, -1.35f), floatArrayOf(0.10f, 0.42f)),
+                Triple(Shoes.looseSneaker(-1).solid, Shoes.turned(-PI.toFloat() / 2f, 0f, -1.35f), floatArrayOf(0.23f, 0.42f)),
+                Triple(Extras.warmHat(), flat, floatArrayOf(0.48f, 0.42f)),
+                Triple(Extras.gloves(), flat, floatArrayOf(0.72f, 0.42f)),
+                Triple(Extras.glovesLying(), flat, floatArrayOf(0.95f, 0.52f)),
+                Triple(Extras.sunHat(), flat, floatArrayOf(0.24f, 0.76f)),
+                Triple(Extras.socks(), flat, floatArrayOf(0.56f, 0.85f)),
+                Triple(Extras.sunglasses(), flat, floatArrayOf(0.90f, 0.72f)),
+                Triple(Extras.umbrella(), flat, floatArrayOf(1.10f, 0.12f)),
             )
-            poses.forEachIndexed { i, (m, at) ->
-                val shoe = Shoes.sneaker(if (i == 5) -1 else 1)
-                shoe.turn(m, at[0], at[1], 0.1f)
-                shoe.draw(canvas)
+            for ((solid, m, at) in poses) {
+                solid.turn(m, at[0], at[1], 0.1f)
+                solid.draw(canvas)
             }
             canvas.finish(LifeLight(), cells)
             save(cells, columns, px * 2, 0x3E71A3, "shoes-$size")

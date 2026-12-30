@@ -22,7 +22,8 @@ internal class Form(
     val high: Float,
     val inside: Dye?,
     private val shape: (a: Float, b: Float, to: Place) -> Unit,
-    isInsideOut: Boolean = false,
+    /** Which side looks out, for a surface that does not tell by itself, like a flat one. */
+    isInsideOut: Boolean? = null,
     paint: Spot.(a: Float, b: Float, at: Place) -> Unit
 ) {
     val mesh = LifeMesh((columns + 1) * (rows + 1), columns * rows * 2)
@@ -58,15 +59,24 @@ internal class Form(
             var ny = az * bx - ax * bz
             var nz = ax * by - ay * bx
             val l = sqrt(nx * nx + ny * ny + nz * nz) + 1e-20f
-            if (isInsideOut) { nx = -nx; ny = -ny; nz = -nz }
             mesh.nx[i] = nx / l
             mesh.ny[i] = ny / l
             mesh.nz[i] = nz / l
         }
+        val mx = mesh.x.average()
+        val my = mesh.y.average()
+        val mz = mesh.z.average()
+        // Out is away from its middle
+        val isTurned = isInsideOut ?: (mesh.x.indices.sumOf { (mesh.x[it] - mx) * mesh.nx[it] + (mesh.y[it] - my) * mesh.ny[it] + (mesh.z[it] - mz) * mesh.nz[it] } < 0.0)
+        if (isTurned) for (i in mesh.nx.indices) {
+            mesh.nx[i] = -mesh.nx[i]
+            mesh.ny[i] = -mesh.ny[i]
+            mesh.nz[i] = -mesh.nz[i]
+        }
         var k = 0
         for (r in 0 until rows) for (c in 0 until columns) {
             val i = r * w + c
-            if (isInsideOut) {
+            if (isTurned) {
                 mesh.corner[k++] = i; mesh.corner[k++] = i + w; mesh.corner[k++] = i + 1
                 mesh.corner[k++] = i + 1; mesh.corner[k++] = i + w; mesh.corner[k++] = i + w + 1
             } else {

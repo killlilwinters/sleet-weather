@@ -1,0 +1,86 @@
+package com.sleetweather.core.shaders.wardrobe
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.sin
+
+/** A scarf laid around the neck of a coat, its two ends down the front. A part of the same cloth as the coat it lies on. */
+internal class Scarf(maker: ClothMaker, cut: TopCut) {
+    class Around(val point: Int, val arm: Int, val along: Float, val slack: Float)
+
+    val panel: Panel
+    val around = ArrayList<Around>()
+    val over: List<Int>
+
+    init {
+        val rows = ((LEFT + RIGHT + LOOP) / STEP).toInt() + 1
+        val node = IntArray(COLUMNS * rows)
+        val px = FloatArray(COLUMNS * rows)
+        val py = FloatArray(COLUMNS * rows)
+        val lid = cut.body / 2f + cut.swell + 0.045f
+        val front = ArrayList<Int>()
+        for (r in 0 until rows) for (c in 0 until COLUMNS) {
+            val s = r * STEP
+            val across = (c / (COLUMNS - 1f) - 0.5f) * WIDE
+            val i = r * COLUMNS + c
+            px[i] = across
+            py[i] = s
+            // Up the left side, behind the neck and down on the right
+            node[i] = when {
+                s < LEFT -> maker.point(-SIDE + across * 0.8f, 0.03f + LEFT - s, lid + 0.004f * sin(c * 2f)).also { front += it }
+                s > LEFT + LOOP -> maker.point(SIDE - across * 0.8f, 0.03f + s - LEFT - LOOP, lid + 0.010f + 0.004f * sin(c * 2f)).also { front += it }
+                else -> {
+                    val a = (s - LEFT) / LOOP * PI.toFloat()
+                    val arm = if (a < PI.toFloat() / 2f) -1 else 1
+                    // From lying flat in front to standing on its edge behind
+                    val flat = square(square(cos(a)))
+                    val x = -cos(a) * (SIDE + 0.010f * sin(a)) + across * 0.8f * flat * -arm
+                    maker.point(x, 0.03f - 0.085f * sin(a) + across * 0.55f * (1f - flat), lid * flat - 0.060f * sin(a) + 0.045f * (1f - flat) * abs(cos(a))).also {
+                        around += Around(it, arm, (abs(cos(a)) * SIDE / cut.hangerWidth).coerceIn(0.05f, 1f), 0f)
+                    }
+                }
+            }
+        }
+        panel = maker.panel(COLUMNS, rows, false, px, py, node, Fabric.SCARF)
+        over = front
+        // As far from the hanger as it was laid, and not much further
+        val slope = cut.shoulderDrop / (cut.shoulder - cut.neck)
+        for (i in around.indices) {
+            val a = around[i]
+            val p = maker.start(a.point)
+            val ax = a.arm * a.along * cut.hangerWidth
+            val ay = slope * (kotlin.math.abs(ax) - cut.neck)
+            around[i] = Around(a.point, a.arm, a.along, kotlin.math.sqrt(square(p[0] - ax) + square(p[1] - ay) + square(p[2])) + 0.006f)
+        }
+    }
+
+    fun sheet(finer: Int): Sheet {
+        val long = panel.py.max()
+        return Sheet(panel, finer, Art(-WIDE / 2f - 0.006f, -0.006f, WIDE + 0.012f, long + 0.012f) { x, y ->
+            val end = minOf(y, long - y)
+            dye = Dyes.WOOL
+            val rib = x / 0.016f
+            val at = abs(rib - floor(rib) - 0.5f) * 2f
+            height = 0.004f * (1f - at * at)
+            tone = 0.06f * (0.4f - at)
+            if (end in 0.075f..0.095f || end in 0.115f..0.150f || end in 0.170f..0.190f) dye = Dyes.WOOL_LIGHT
+            // Fringes: threads with dark between them
+            if (end < 0.045f) {
+                val f = x / 0.012f
+                tone = if (abs(f - floor(f) - 0.5f) < 0.28f) 0.02f else -0.30f
+            }
+        }, null)
+    }
+
+    private companion object {
+        const val COLUMNS = 6
+        const val STEP = 0.027f
+        const val WIDE = 0.15f
+        const val LEFT = 0.50f
+        const val RIGHT = 0.40f
+        const val LOOP = 0.30f
+        const val SIDE = 0.085f
+    }
+}
