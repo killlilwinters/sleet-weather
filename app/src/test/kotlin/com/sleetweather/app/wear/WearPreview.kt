@@ -6,6 +6,8 @@ import com.sleetweather.core.model.WeatherSnapshot
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import com.sleetweather.core.shaders.wardrobe.Clothes
+import com.sleetweather.core.shaders.wardrobe.RoomLight
 import java.awt.image.BufferedImage
 import java.io.File
 import java.time.Instant
@@ -90,6 +92,39 @@ class WearPreview {
         WearCards(studio, day.plan, left, top).run { when (size) { Size.SMALL -> small(design); Size.WIDE -> wide(); Size.LARGE -> large() } }
         val margin = studio.px(12f)
         return studio.image(left - margin, top - margin, w + 2 * margin, h + 2 * margin)
+    }
+
+    internal enum class Hung(val wide: Float, val high: Float) {
+        SMALL(WearCards.CELL, WearCards.CELL), TALL(WearCards.CELL, WearCards.WIDTH), WIDE(WearCards.WIDTH, WearCards.CELL), LARGE(WearCards.WIDTH, WearCards.WIDTH)
+    }
+
+    /** A card with the wardrobe, its clothes at rest. */
+    internal fun wardrobe(day: WearDay, size: Hung, cell: Int = 5, isEasy: Boolean = false, clothes: Clothes = Clothes(day.plan.wardrobe())): BufferedImage {
+        val studio = CardStudio(1080, 2160, cell = cell, isEasy = isEasy)
+        studio.sky(day.scene, day.snapshot.location.name.hashCode())
+        val w = studio.px(size.wide)
+        val h = studio.px(size.high)
+        val left = studio.px(20f) / cell * cell
+        val top = studio.px(300f) / cell * cell
+        studio.glass(left, top, w, h)
+        clothes.shape(WearCards.CELL, size.wide, size.high)
+        clothes.settle()
+        WearCards(studio, day.plan, left, top, RoomLight.of(day.scene)).run {
+            when (size) { Hung.SMALL, Hung.TALL -> wardrobe(clothes, size.high); Hung.WIDE -> wideWardrobe(clothes); Hung.LARGE -> largeWardrobe(clothes) }
+        }
+        val margin = studio.px(12f)
+        return studio.image(left - margin, top - margin, w + 2 * margin, h + 2 * margin)
+    }
+
+    /** The wardrobe in many weathers, sizes and Pixel Sizes, several at a time. */
+    @Test
+    fun wardrobes() {
+        assumeTrue(out != null)
+        val days = WearDays.six + listOf(WearDays.later, WearDays.night, WearDays.dusk)
+        val jobs = days.flatMap { day -> Hung.entries.map { size -> { save(wardrobe(day, size), "wardrobe/raw/${size.name.lowercase()}-${day.name}") } } } +
+            listOf(2, 8).flatMap { cell -> listOf(WearDays.windy, WearDays.frost).flatMap { day -> listOf(Hung.SMALL, Hung.TALL).map { size -> { save(wardrobe(day, size, cell), "wardrobe/raw/${size.name.lowercase()}-${day.name}-px$cell") } } } } +
+            listOf(Hung.TALL, Hung.LARGE).map { size -> { save(wardrobe(WearDays.change, size, isEasy = true), "wardrobe/raw/${size.name.lowercase()}-change-easy") } }
+        jobs.parallelStream().forEach { it() }
     }
 
     @Test

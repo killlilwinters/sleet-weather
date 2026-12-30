@@ -87,7 +87,7 @@ internal class Garment(
 }
 
 /** Something that keeps its form. */
-internal class Stiff(val body: Loose, override val wide: Float, private val lying: FloatArray, private val lyingUp: Float) : Piece() {
+internal class Stiff(val body: Loose, override val wide: Float, private val lying: FloatArray, val lyingUp: Float) : Piece() {
     private val free = FloatArray(9)
     private var freeX = 0f
     private var freeY = 0f

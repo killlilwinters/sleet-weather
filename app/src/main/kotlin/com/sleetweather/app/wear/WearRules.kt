@@ -1,6 +1,9 @@
 package com.sleetweather.app.wear
 
 import com.sleetweather.core.model.WeatherSnapshot
+import com.sleetweather.core.shaders.wardrobe.Outfit
+import com.sleetweather.core.shaders.wardrobe.WornShoes
+import com.sleetweather.core.shaders.wardrobe.WornTop
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -236,4 +239,35 @@ internal class WearPlan(val hours: List<WearHour>, private val zone: ZoneId) {
 
         fun degrees(felt: Float?): String = felt?.let { String.format(Locale.US, "%d°", it.roundToInt()) } ?: "--"
     }
+}
+
+/** What of a [WearPlan] is in the wardrobe. */
+internal fun WearPlan.wardrobe() = Outfit(
+    top = when {
+        top == null -> null
+        wearsRainJacket -> WornTop.RAIN_JACKET
+        else -> top.worn
+    },
+    later = next?.worn,
+    isShort = Extra.SHORTS in extras,
+    shoes = when {
+        // Below zero nobody stands in sneakers, whether it snows or not. It is no advice, so no words name them
+        Extra.SNOW_BOOTS in extras || Extra.GLOVES in extras -> WornShoes.SNOW_BOOTS
+        Extra.RAIN_BOOTS in extras -> WornShoes.RAIN_BOOTS
+        else -> WornShoes.SNEAKERS
+    },
+    hasUmbrella = Extra.UMBRELLA in extras,
+    hasWarmHat = Extra.HAT in extras,
+    hasGloves = Extra.GLOVES in extras,
+    hasScarf = Extra.SCARF in extras,
+    // With two tops on the rail there is no room for it. The large card still names it
+    hasSunHat = Extra.SUN_HAT in extras && next == null,
+    hasSunglasses = Extra.SUNGLASSES in extras
+)
+
+private val Top.worn: WornTop get() = when (this) {
+    Top.TSHIRT -> WornTop.TSHIRT
+    Top.SWEATER -> WornTop.SWEATER
+    Top.JACKET -> WornTop.JACKET
+    Top.COAT -> WornTop.COAT
 }

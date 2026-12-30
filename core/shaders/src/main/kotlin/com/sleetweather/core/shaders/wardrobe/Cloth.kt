@@ -536,6 +536,18 @@ internal class Cloth(
         }
     }
 
+    /** How much longer than they are the threads are, as a share: of all but the [worst] in a thousand. For tests. */
+    fun stretched(worst: Int): Float {
+        val all = ArrayList<Float>()
+        for (k in links.a.indices) if (links.length[k] > SHORTEST) {
+            val i = links.a[k]
+            val j = links.b[k]
+            all += sqrt(square(x[i] - x[j]) + square(y[i] - y[j]) + square(z[i] - z[j])) / links.length[k] - 1f
+        }
+        all.sort()
+        return all[(all.size - 1) * (1000 - worst) / 1000]
+    }
+
     /** The most any thread is longer than it is, as a share: for tests. */
     fun mostStretched(): Float {
         var most = 0f
@@ -543,7 +555,7 @@ internal class Cloth(
             val i = links.a[k]
             val j = links.b[k]
             val d = sqrt((x[i] - x[j]) * (x[i] - x[j]) + (y[i] - y[j]) * (y[i] - y[j]) + (z[i] - z[j]) * (z[i] - z[j]))
-            most = max(most, d / links.length[k] - 1f)
+            if (links.length[k] > SHORTEST) most = max(most, d / links.length[k] - 1f)
         }
         return most
     }
@@ -575,6 +587,9 @@ internal class Cloth(
         /** 1/s: the friction of the peg, and of air that goes through the cloth. It ends a swing. */
         private const val STILL_AIR = 0.35f
         private const val PUSHED = 6f
+
+        /** Points that meet in a corner of a pattern are closer than this, and say nothing about how far cloth is stretched. */
+        private const val SHORTEST = 0.008f
         private const val PARTS = 0.6f
 
         /** Layers that are kept apart are laid where they belong and not thrown: this much of it gives no speed. */

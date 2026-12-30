@@ -61,7 +61,7 @@ internal class Room(val outfit: Outfit) {
             // Shorts on longer clips, or they would hide behind the shirt
             val pants = Pants3D(cut, FINER, if (outfit.isShort) 0.36f else 0.125f)
             pile += Garment(
-                pants.cloth, Folding.pants(cut, FOLDED_HIGH), FOLDED_HIGH, 0.255f, TOP_X, ROD_Y, PANTS_Z, pants.hanger.hook, 0.1275f, 0f, pants::follow,
+                pants.cloth, Folding.pants(cut, PANTS_HIGH), PANTS_HIGH, 0.255f, TOP_X, ROD_Y, PANTS_Z, pants.hanger.hook, 0.1275f, 0f, pants::follow,
                 { on, hanger -> on.share = hanger; if (hanger > 0f) pants.drawHanger(on); on.share = 1f; pants.draw(on, withHanger = false) }
             ).also { add(it, 0f, BETWEEN + 0.01f); if (!isBare) pile.remove(it) }
         }
@@ -79,13 +79,22 @@ internal class Room(val outfit: Outfit) {
             WornTop.RAIN_JACKET -> Cuts.RAIN to RainLook
             WornTop.COAT -> Cuts.COAT to CoatLook
         }
+        // A hood or a collar lies above the fold: together they are as high as everything else in the pile
+        val collar = when (what) {
+            WornTop.TSHIRT -> 0.008f
+            WornTop.SWEATER -> 0.014f
+            WornTop.JACKET -> 0.024f
+            WornTop.RAIN_JACKET -> 0.050f
+            WornTop.COAT -> 0.055f
+        }
+        val high = PILE_HIGH - collar
         val top = Top3D(cut, look, if (what == WornTop.COAT) FINER_QUILT else FINER, hasScarf)
         if (what == WornTop.TSHIRT && outfit.hasSunglasses && outfit.top == what) {
             glasses = Extras.sunglasses()
             topFront = intArrayOf(top.front(-2, 1), top.front(2, 1), top.front(0, 0), top.front(0, 3))
         }
         val made = Garment(
-            top.cloth, Folding.top(cut, FOLDED_HALF, FOLDED_HIGH), FOLDED_HIGH, 2f * FOLDED_HALF, x, ROD_Y, z, top.hanger.hook, 0f, back, top::follow,
+            top.cloth, Folding.top(cut, FOLDED_HALF, high), high - collar, 2f * FOLDED_HALF, x, ROD_Y, z, top.hanger.hook, 0f, back, top::follow,
             { on, hanger -> on.share = hanger; if (hanger > 0f) top.drawHanger(on); on.share = 1f; top.draw(on, withHanger = false) }
         )
         add(made, back, front)
@@ -118,9 +127,9 @@ internal class Room(val outfit: Outfit) {
         }
         val left = ArrayList<(Float) -> Unit>()
         val right = ArrayList<(Float) -> Unit>()
-        if (outfit.hasSunHat) left += { x -> hang(Extras.hanging(Extras.sunHat(), 0.10f, floatArrayOf(0f, 0.05f, 0.02f), floatArrayOf(0.32f, 0.32f, 0.10f), floatArrayOf(-0.12f, 0.05f, 0.02f, 0.03f, 0.12f, 0.05f, 0.02f, 0.03f, 0f, 0.17f, 0.02f, 0.03f), 0f), x + 0.115f, 0.300f, flat, 0.02f, true) }
+        if (outfit.hasSunHat) left += { x -> hang(Extras.hanging(Extras.sunHat(), 0.10f, floatArrayOf(0f, Extras.SUN_HAT_Y, 0.02f), floatArrayOf(0.32f, 0.32f, 0.10f), floatArrayOf(-0.12f, Extras.SUN_HAT_Y, 0.02f, 0.03f, 0.12f, Extras.SUN_HAT_Y, 0.02f, 0.03f, 0f, 0.245f, 0.02f, 0.03f), 0f), x + 0.115f, 0.300f, flat, 0.02f, true) }
         if (outfit.hasWarmHat) left += { x -> hang(Extras.hanging(Extras.warmHat(), 0.12f, floatArrayOf(0f, 0.15f, 0f), floatArrayOf(0.20f, 0.20f, 0.16f), floatArrayOf(-0.055f, 0.19f, 0f, 0.05f, 0.055f, 0.19f, 0f, 0.05f), 0f), x, 0.205f, Shoes.turned(0f, 0.10f), 0.07f, true) }
-        if (outfit.hasUmbrella) right += { x -> hang(Extras.hanging(Extras.umbrella(isShort = true), 0.38f, floatArrayOf(0.022f, 0.19f, 0f), floatArrayOf(0.07f, 0.34f, 0.07f), floatArrayOf(0.022f, 0.12f, 0f, 0.034f, 0.022f, 0.24f, 0f, 0.022f), 0.2f), x, 0.085f, Shoes.turned(0f, 0.05f), 0.04f, true) }
+        if (outfit.hasUmbrella) right += { x -> hang(Extras.hanging(Extras.umbrella(isShort = true), 0.38f, floatArrayOf(0.022f, 0.19f, 0f), floatArrayOf(0.07f, 0.34f, 0.07f), floatArrayOf(0.022f, 0.12f, 0f, 0.034f, 0.022f, 0.24f, 0f, 0.022f), 0.2f), x, 0.160f, Shoes.turned(0f, 0.55f), 0.05f, true) }
         if (outfit.hasGloves) right += { x -> hang(Extras.hanging(Extras.gloves(), 0.10f, floatArrayOf(0f, 0.15f, 0f), floatArrayOf(0.17f, 0.20f, 0.05f), floatArrayOf(-0.045f, 0.18f, 0f, 0.035f, 0.045f, 0.18f, 0f, 0.035f), 0f), x, 0.170f, flat, 0.05f, true) }
         if (isPair && !outfit.hasSunHat && !outfit.hasWarmHat && outfit.shoes == WornShoes.SNEAKERS) left += { x -> hang(Extras.hanging(Extras.socksOnClip(), 0.07f, floatArrayOf(0.02f, 0.16f, 0f), floatArrayOf(0.15f, 0.24f, 0.04f), floatArrayOf(0f, 0.10f, 0f, 0.03f, 0.05f, 0.22f, 0f, 0.03f), 0f), x, 0.140f, flat, 0f, false) }
         left.forEachIndexed { i, put -> put(LEFT_X + 0.13f * i) }
@@ -197,7 +206,12 @@ internal class Room(val outfit: Outfit) {
             piece.lieZ = if (gap < 0f) 0.035f * (pile.size - 1 - i) else 0f
             x += piece.wide + gap
         }
-        for (piece in pile) if (piece is Garment) piece.lieZ += PILE_Z
+        for (piece in pile) {
+            if (piece is Garment) piece.lieZ += PILE_Z
+            // Seen at an angle, what lies higher seems to lie further up
+            val up = if (piece is Stiff) piece.lieZ + piece.lyingUp else piece.lieZ
+            piece.lieY = (y - up * kotlin.math.sin(PITCH_FOLDED)) / kotlin.math.cos(PITCH_FOLDED)
+        }
         arrowX = if (hasArrow) (pile[0].lieX + pile[1].lieX) / 2f else Float.NaN
         // What is not in the pile waits beside the picture
         for (s in stiffs) if (s !in pile) { s.lieX = if (s in shoes) column / 2f else s.body.x; s.lieY = if (s in shoes) y + 0.4f else s.body.y; if (s !in shoes) s.lieZ = s.body.z }
@@ -330,7 +344,8 @@ internal class Room(val outfit: Outfit) {
 
         /** A folded garment, as shops fold them. */
         private const val FOLDED_HALF = 0.13f
-        private const val FOLDED_HIGH = 0.29f
+        private const val PILE_HIGH = 0.265f
+        private const val PANTS_HIGH = 0.25f
         private const val PILE_Z = 0.05f
 
         /** The margins of every card, 16 dp. */

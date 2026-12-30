@@ -10,6 +10,8 @@ import com.sleetweather.app.detail.temperatureColor
 import com.sleetweather.app.detail.withAlpha
 import com.sleetweather.app.widget.WidgetCanvas
 import com.sleetweather.core.designsystem.pixelTinyIconGrid
+import com.sleetweather.core.shaders.wardrobe.Clothes
+import com.sleetweather.core.shaders.wardrobe.RoomLight
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -26,7 +28,7 @@ internal fun List<String>.trimmed(): List<String> {
 }
 
 /** Draws the card "What to Wear" at [left], [top] of a [studio], where the glass is already. In dp from the card's corner. */
-internal class WearCards(private val studio: CardStudio, private val plan: WearPlan, private val left: Int, private val top: Int) {
+internal class WearCards(private val studio: CardStudio, private val plan: WearPlan, private val left: Int, private val top: Int, private val light: RoomLight? = null) {
     private fun x(dp: Float) = left + studio.px(dp)
     private fun y(dp: Float) = top + studio.px(dp)
 
@@ -149,11 +151,57 @@ internal class WearCards(private val studio: CardStudio, private val plan: WearP
         }
     }
 
+    // The wardrobe
+
+    /** What [clothes] show, at rest or in the middle of a swing, in a card [wide] x [high] dp. */
+    fun clothes(clothes: Clothes, wide: Float, high: Float) {
+        clothes.shape(CELL, wide, high)
+        val columns = studio.px(wide) / studio.cell
+        val rows = studio.px(high) / studio.cell
+        clothes.picture(columns, rows, studio.density / studio.cell, if (studio.cell < 4) 1 else if (studio.cell < 7) 2 else 3)
+        val cells = IntArray(columns * rows)
+        clothes.paint(light ?: RoomLight(1f, 1f, 1f, 1f), cells)
+        for (r in 0 until rows) for (c in 0 until columns) {
+            val argb = cells[r * columns + c]
+            if (argb ushr 24 != 0) studio.rect(left + c * studio.cell, top + r * studio.cell, studio.cell, studio.cell, argb)
+        }
+    }
+
+    /** One column wide: folded clothes between the words, or in a tall card the words above the clothes on their rail. */
+    fun wardrobe(clothes: Clothes, high: Float) {
+        header()
+        studio.text(plan.headline, x(SIDE), y(HEADLINE), 20f)
+        clothes(clothes, CELL, high)
+        if (high <= CELL) {
+            if (!clothes.arrowDp.isNaN()) Arrow.trimmed().let { studio.grid(it, x(clothes.arrowDp) - it[0].length * dot / 2, y(Clothes.PILE_DP) - it.size * dot / 2, dot, one = CardStudio.Muted) }
+            note(plan.note)
+        } else studio.wrap(plan.note, studio.px(CELL - 2 * SIDE), 15f).take(2).forEachIndexed { i, line -> studio.text(line, x(SIDE), y(TALL_NOTE + 18f * i), 15f) }
+    }
+
+    fun wideWardrobe(clothes: Clothes) {
+        wardrobe(clothes, CELL)
+        hours()
+    }
+
+    /** The wardrobe, and beside it the next hours and what else to know about them. */
+    fun largeWardrobe(clothes: Clothes) {
+        header()
+        studio.text(plan.headline, x(SIDE), y(HEADLINE), 20f)
+        clothes(clothes, WIDTH, WIDTH)
+        studio.wrap(plan.note, studio.px(CELL - 2 * SIDE), 15f).take(2).forEachIndexed { i, line -> studio.text(line, x(SIDE), y(TALL_NOTE + 18f * i), 15f) }
+        hours()
+        lines(LINES_FROM, LINE, 4)
+    }
+
     // The larger sizes of A
 
     /** Beside the small card: what is worn hour by hour, as the hourly card shows the weather. */
     fun wide() {
         small(WearDesign.LAID_OUT)
+        hours()
+    }
+
+    private fun hours() {
         faceTitle("NEXT 12 HOURS")
         val from = CELL + 4f
         val step = (WIDTH - SIDE - from) / HOURS.size
@@ -181,25 +229,28 @@ internal class WearCards(private val studio: CardStudio, private val plan: WearP
     fun large() {
         small(WearDesign.LAID_OUT)
         faceTitle("NEXT 12 HOURS")
+        val count = min(plan.lines.size, 3) + 1
+        lines(28f, (CELL - 10f - 28f) / max(3, count), 3)
+        chart()
+    }
+
+    private fun lines(first: Float, high: Float, most: Int) {
         val from = CELL + 4f
-        val lines = plan.lines.take(3) + WearLine(emptyList(), "Feels like", plan.range)
-        val area = CELL - 10f - 28f
-        val high = area / max(3, lines.size)
+        val lines = plan.lines.take(most) + WearLine(emptyList(), "Feels like", plan.range)
         val tiny = (TINY_DOT_DP * studio.density).roundToInt()
         val room = studio.px(WIDTH - SIDE - from - 24f)
         // One size for all of them, or a long one would stand small among the others
         var size = 15f
         while (size > 11f && lines.any { studio.widthOf("${it.label}  ${it.time}", size) > room }) size -= 0.5f
         lines.forEachIndexed { i, line ->
-            val top = 28f + i * high
-            if (i > 0) studio.rect(x(from), y(top), studio.px(WIDTH - SIDE - from), studio.cell, ChartRaster.GRID)
+            val top = first + i * high
+            if (i > 0 || first > 28f) studio.rect(x(from), y(top), studio.px(WIDTH - SIDE - from), studio.cell, ChartRaster.GRID)
             val art = line.grid.ifEmpty { pixelTinyIconGrid("thermo") }.trimmed()
             studio.grid(art, x(from + 9f) - art[0].length * tiny / 2, y(top + high / 2f) - art.size * tiny / 2, tiny, one = CardStudio.Muted.takeIf { line.grid.isEmpty() })
             val base = y(top + high / 2f + 5.5f)
             studio.text(line.label, x(from + 24f), base, size, CardStudio.Muted)
             studio.textRight(line.time, x(WIDTH - SIDE), base, size)
         }
-        chart()
     }
 
     private fun faceTitle(text: String) = studio.text(text, x(CELL + 4f), y(HEADER), 13f, CardStudio.Faint, spacing = 1f, isHeading = true)
@@ -261,6 +312,11 @@ internal class WearCards(private val studio: CardStudio, private val plan: WearP
         const val NOTE = 157.8f
         const val MIDDLE = 92f
         private const val AXIS = 28f
+
+        /** The sentence under the headline of a tall card, and the rows beside the clothes of a large one. */
+        private const val TALL_NOTE = 79f
+        private const val LINES_FROM = 168f
+        private const val LINE = 29f
 
         /** Dp of a dot: 5, 4 and 2 pixels on most phones. */
         const val HERO_DOT_DP = 1.82f

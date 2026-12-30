@@ -76,7 +76,7 @@ internal object Extras {
         }
         val brim = Form(48, 8, 1f, 0.12f, Dyes.STRAW, { a, b, to ->
             val w = a * TAU
-            val r = mixed(0.084f, 0.158f, b)
+            val r = mixed(0.084f, 0.142f, b)
             // Turned up a little at the edge, uneven as straw is
             val lift = 0.018f * b * b + 0.006f * b * sin(w * 2f + 0.6f)
             to.set(cos(w) * r, sin(w) * r, lift)
@@ -94,8 +94,11 @@ internal object Extras {
             straw(this, at.x, at.y, if (at.z > 0.09f) hypot(at.x, at.y) else at.z)
             if (at.z in 0.004f..0.046f) { dye = Dyes.BAND; tone = 0f; height = 0.003f }
         }
-        return Solid(listOf(brim, crown).onEach { f -> for (i in f.mesh.y.indices) f.mesh.y[i] += 0.05f })
+        return Solid(listOf(brim, crown).onEach { f -> for (i in f.mesh.y.indices) f.mesh.y[i] += SUN_HAT_Y })
     }
+
+    /** How far below its peg its middle hangs. */
+    const val SUN_HAT_Y = 0.125f
 
     /** A flat soft thing with a given outline: [reach] is how far it goes from its middle in each direction. */
     private fun pillow(reach: (Float) -> Float, thick: Float, x: Float, y: Float, z: Float, paint: Spot.(x: Float, y: Float) -> Unit): List<Form> = listOf(1f, -1f).map { side ->
@@ -226,7 +229,7 @@ internal object Extras {
 
     /** A closed umbrella on its crook. A [isShort] one goes into a bag. */
     fun umbrella(isShort: Boolean = false): Solid {
-        val crook = if (isShort) 0.022f else 0.030f
+        val crook = if (isShort) 0.021f else 0.030f
         val top = if (isShort) 0.085f else 0.17f
         val long = if (isShort) 0.20f else 0.56f
         val grip = if (isShort) 0.16f else 0.25f
@@ -240,7 +243,7 @@ internal object Extras {
         }
         val canopy = Form(40, 16, 0.24f, long, null, { a, b, to ->
             val w = a * TAU
-            val r = mixed(0.012f, 0.034f, ramp(0f, 0.10f, b)) * (1f - 0.80f * ramp(0.15f, 1f, b))
+            val r = mixed(0.012f, if (isShort) 0.040f else 0.034f, ramp(0f, 0.10f, b)) * (1f - 0.80f * ramp(0.15f, 1f, b))
             // Rolled up: each of its folds lies over the next
             val roll = a * 5f + b * 0.8f
             val lap = roll - floor(roll)

@@ -58,16 +58,16 @@ internal class Folding(private val creases: List<Crease>, private val loft: Floa
                 else -> 0.0065f
             }
             val creases = arrayListOf(
-                Crease(true, 1f, half, 1f, 1f, 0.45f, 0.85f),
-                Crease(true, -1f, half, 1.6f, 2f, 0.50f, 0.90f)
+                Crease(true, 1f, half, 1f, 1f, 0.05f, 0.42f),
+                Crease(true, -1f, half, 1.6f, 2f, 0.10f, 0.47f)
             )
             // A long sleeve that comes out again on the right is turned back once more
-            if (cut.sleeve > half * 2f) creases += Crease(true, 1f, half, 2.6f, 3.4f, 0.72f, 0.98f)
+            if (cut.sleeve > half * 2f) creases += Crease(true, 1f, half, 2.6f, 3.4f, 0.22f, 0.50f)
             var layers = 3.6f
             if (cut.length > 2f * high) {
-                creases += Crease(false, 1f, 2f * high, layers, layers, 0.20f, 0.65f)
-                creases += Crease(false, 1f, high, layers, layers + 1f, 0.05f, 0.60f)
-            } else creases += Crease(false, 1f, high, layers, layers, 0.05f, 0.60f)
+                creases += Crease(false, 1f, 2f * high, layers, layers, 0.50f, 0.76f)
+                creases += Crease(false, 1f, high, layers, layers + 1f, 0.74f, 1f)
+            } else creases += Crease(false, 1f, high, layers, layers, 0.50f, 1f)
             layers *= 2f
             return Folding(creases, loft)
         }
@@ -75,10 +75,10 @@ internal class Folding(private val creases: List<Crease>, private val loft: Floa
         /** Pants: one leg on the other, then in three. */
         fun pants(cut: PantsCut, high: Float): Folding = Folding(
             if (cut.length > 0.6f) listOf(
-                Crease(true, -1f, 0f, 1f, 1f, 0.5f, 0.9f),
-                Crease(false, 1f, 2f * high, 2f, 2f, 0.25f, 0.7f),
-                Crease(false, 1f, high, 2f, 4f, 0.05f, 0.6f)
-            ) else listOf(Crease(true, -1f, 0f, 1f, 1f, 0.5f, 0.9f), Crease(false, 1f, high, 2f, 2f, 0.05f, 0.6f)),
+                Crease(true, -1f, 0f, 1f, 1f, 0.05f, 0.48f),
+                Crease(false, 1f, 2f * high, 2f, 2f, 0.48f, 0.76f),
+                Crease(false, 1f, high, 2f, 4f, 0.74f, 1f)
+            ) else listOf(Crease(true, -1f, 0f, 1f, 1f, 0.05f, 0.48f), Crease(false, 1f, high, 2f, 2f, 0.48f, 1f)),
             0.005f
         )
     }
