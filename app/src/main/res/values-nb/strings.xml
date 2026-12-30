@@ -306,6 +306,7 @@
     <string name="issue_subject">Emne</string>
     <string name="issue_message">Melding</string>
     <string name="issue_copy">Kopier</string>
+    <string name="footer_send_postcard">Send et postkort</string>
     <string name="footer_arrange_cards">Ordne kort</string>
     <string name="footer_open_in_maps">Åpne i Kart</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -313,6 +314,23 @@
     <string name="footer_credits_middle">\u0020· Astronomi fra\u0020</string>
     <string name="footer_credits_detail">Værdata fra Open-Meteo.com</string>
     <string name="footer_credits_map">Kart © %s</string>
+
+    <string name="postcard_title">Postkort</string>
+    <string name="postcard_style_stamps">Frimerker</string>
+    <string name="postcard_style_glass">Glass</string>
+    <string name="postcard_style_hours">Timer</string>
+    <string name="postcard_shape_portrait">Stående</string>
+    <string name="postcard_shape_story">Story</string>
+    <string name="postcard_shape_wide">Liggende</string>
+    <string name="postcard_show_city">Vis byen</string>
+    <string name="postcard_show_city_note">Navnet, silhuetten, stjernene og tiden.</string>
+    <string name="postcard_show_city_note_here">Av for Min posisjon til du slår det på.</string>
+    <string name="postcard_send">Send</string>
+    <string name="postcard_making">Lager bildet …</string>
+    <string name="postcard_failed">Postkortet kunne ikke lages. Prøv igjen.</string>
+    <string name="postcard_cd">Postkort fra %1$s: %2$s, %3$s</string>
+    <string name="postcard_hidden_cd">Postkort uten byen: %1$s, %2$s</string>
+    <string name="postcard_animated_note">De neste timene som en film på noen sekunder.</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

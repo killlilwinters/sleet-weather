@@ -306,6 +306,7 @@
     <string name="issue_subject">Onderwerp</string>
     <string name="issue_message">Bericht</string>
     <string name="issue_copy">Kopiëren</string>
+    <string name="footer_send_postcard">Stuur een ansichtkaart</string>
     <string name="footer_arrange_cards">Kaarten schikken</string>
     <string name="footer_open_in_maps">Open in Maps</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -313,6 +314,23 @@
     <string name="footer_credits_middle">\u0020· Astronomie van\u0020</string>
     <string name="footer_credits_detail">Weergegevens van Open-Meteo.com</string>
     <string name="footer_credits_map">Kaart © %s</string>
+
+    <string name="postcard_title">Ansichtkaart</string>
+    <string name="postcard_style_stamps">Postzegels</string>
+    <string name="postcard_style_glass">Glas</string>
+    <string name="postcard_style_hours">Uren</string>
+    <string name="postcard_shape_portrait">Staand</string>
+    <string name="postcard_shape_story">Verhaal</string>
+    <string name="postcard_shape_wide">Liggend</string>
+    <string name="postcard_show_city">Toon stad</string>
+    <string name="postcard_show_city_note">De naam, skyline, sterren en tijd.</string>
+    <string name="postcard_show_city_note_here">Uit voor Mijn locatie totdat je het aanzet.</string>
+    <string name="postcard_send">Stuur</string>
+    <string name="postcard_making">Afbeelding maken…</string>
+    <string name="postcard_failed">De ansichtkaart kon niet worden gemaakt. Probeer het opnieuw.</string>
+    <string name="postcard_cd">Ansichtkaart uit %1$s: %2$s, %3$s</string>
+    <string name="postcard_hidden_cd">Ansichtkaart zonder de stad: %1$s, %2$s</string>
+    <string name="postcard_animated_note">De komende uren als film van een paar seconden.</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

@@ -1,24 +1,12 @@
 package com.sleetweather.app.postcard
 
 import androidx.compose.ui.graphics.toArgb
-import com.sleetweather.app.widget.PreviewOutlines
 import com.sleetweather.app.widget.TextMask
 import com.sleetweather.app.widget.WidgetCanvas
-import com.sleetweather.app.widget.WidgetFace
-import com.sleetweather.app.widget.WidgetGlyphs
 import com.sleetweather.core.designsystem.PixelWeatherIconPalette
-import com.sleetweather.core.designsystem.pixelTinyIconGrid
 import com.sleetweather.core.designsystem.pixelWeatherIconGrid
 import com.sleetweather.core.model.HourlyIconKind
 import com.sleetweather.core.shaders.bayer8
-import java.awt.Color
-import java.awt.Font
-import java.awt.RenderingHints
-import java.awt.font.FontRenderContext
-import java.awt.geom.AffineTransform
-import java.awt.image.BufferedImage
-import java.io.File
-import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -26,7 +14,7 @@ import kotlin.math.pow
 
 /**
  * A picture in whole cells: everything on a postcard, letters included, stands on this one grid. It becomes
- * pixels only in [enlarged], by a whole number, so nothing is ever smoothed.
+ * pixels only where it is saved or shown, by a whole number, so nothing is ever smoothed.
  */
 internal class PostcardCanvas(val columns: Int, val rows: Int, val cells: IntArray = IntArray(columns * rows)) {
 
@@ -79,15 +67,6 @@ internal class PostcardCanvas(val columns: Int, val rows: Int, val cells: IntArr
     fun weatherIcon(kind: HourlyIconKind, left: Int, top: Int, dot: Int = 1) = pixelWeatherIconGrid(kind).forEachIndexed { y, row ->
         row.forEachIndexed { x, c -> PixelWeatherIconPalette[c]?.let { rect(left + x * dot, top + y * dot, dot, dot, it.toArgb()) } }
     }
-
-    fun tinyIcon(rows: List<String>, left: Int, top: Int, argb: Int, dot: Int = 1) = rows.forEachIndexed { y, row ->
-        row.forEachIndexed { x, c ->
-            val share = when (c) { 'W', 'Y' -> 255; 'C' -> 184; 'B' -> 140; else -> 0 }
-            if (share > 0) rect(left + x * dot, top + y * dot, dot, dot, WidgetCanvas.faded(argb, share))
-        }
-    }
-
-    fun tinyIcon(name: String, left: Int, top: Int, argb: Int, dot: Int = 1) = tinyIcon(pixelTinyIconGrid(name), left, top, argb, dot)
 
     // Glass
 
@@ -177,24 +156,6 @@ internal class PostcardCanvas(val columns: Int, val rows: Int, val cells: IntArr
         return out
     }
 
-    // Out
-
-    /** One cell to [scale] by [scale] pixels. */
-    fun enlarged(scale: Int): BufferedImage {
-        val image = BufferedImage(columns * scale, rows * scale, BufferedImage.TYPE_INT_RGB)
-        val row = IntArray(columns * scale)
-        for (y in 0 until rows) {
-            for (x in row.indices) row[x] = cells[y * columns + x / scale]
-            for (i in 0 until scale) image.setRGB(0, y * scale + i, row.size, 1, row, 0, row.size)
-        }
-        return image
-    }
-
-    fun save(file: File, scale: Int) {
-        file.absoluteFile.parentFile!!.mkdirs()
-        ImageIO.write(enlarged(scale), "png", file)
-    }
-
     companion object {
         fun argb(r: Float, g: Float, b: Float): Int {
             fun channel(v: Float) = (v.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
@@ -206,46 +167,4 @@ internal class PostcardCanvas(val columns: Int, val rows: Int, val cells: IntArr
 internal data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     val width get() = right - left
     val height get() = bottom - top
-}
-
-/** The app's three fonts, always one dot to a whole number of cells. */
-internal object PostcardType {
-    private val glyphs = WidgetGlyphs(PreviewOutlines)
-    private val known = HashMap<Triple<String, WidgetFace, Int>, TextMask>()
-
-    /** DotGothic16, the app's pixel font. */
-    fun pixel(text: String, dot: Int = 1) =
-        PostcardCanvas.Line(known.getOrPut(Triple(text, WidgetFace.PIXEL, 16)) { glyphs.mask(text, WidgetFace.PIXEL, 16f, isSmooth = false) }, dot)
-
-    /** Inter cut into cells, as the large header of the main screen. */
-    fun large(text: String, em: Int, face: WidgetFace = WidgetFace.REGULAR) =
-        PostcardCanvas.Line(known.getOrPut(Triple(text, face, em)) { glyphs.mask(text, face, em.toFloat(), isSmooth = false) }, 1)
-
-    /** Whether Inter has all letters. Others, such as Japanese, are set in the pixel font. */
-    fun isInter(text: String): Boolean = inter.canDisplayUpTo(text) < 0
-
-    /** The city's name in at most [room] cells, in the first size of Inter that fits, or in whole dots of the pixel font. */
-    fun name(text: String, room: Int, sizes: List<Int>, face: WidgetFace = WidgetFace.REGULAR): PostcardCanvas.Line {
-        if (!isInter(text)) return listOf(3, 2, 1).filter { it * 16 <= sizes.first() + 8 }.map { pixel(text, it) }.let { all -> all.firstOrNull { it.width <= room } ?: all.last() }
-        return sizes.map { large(text, it, face) }.let { all -> all.firstOrNull { it.width <= room } ?: all.last() }
-    }
-
-    /** Silkscreen, as on the map: figures five cells high. Other alphabets than Latin are not in it. */
-    fun tiny(text: String, dot: Int = 1): PostcardCanvas.Line = PostcardCanvas.Line(known.getOrPut(Triple(text, WidgetFace.PIXEL, 8)) {
-        val outline = silkscreen.createGlyphVector(context, text)
-        val image = BufferedImage(outline.logicalBounds.width.toInt() + 4, 12, BufferedImage.TYPE_INT_ARGB)
-        image.createGraphics().run {
-            setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-            setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
-            color = Color.WHITE
-            fill(outline.getOutline(1f, 9f))
-            dispose()
-        }
-        TextMask.trimmed(image.width, image.height, 9) { x, y -> if (image.getRGB(x, y) ushr 24 > 127) 255 else 0 }
-    }, dot)
-
-    private val fonts = listOf(File("../core/designsystem/src/main/res/font"), File("core/designsystem/src/main/res/font")).first { it.isDirectory }
-    private val silkscreen = Font.createFont(Font.TRUETYPE_FONT, fonts.resolve("silkscreen_regular.ttf")).deriveFont(8f)
-    val inter: Font = Font.createFont(Font.TRUETYPE_FONT, fonts.resolve("inter_var.ttf"))
-    private val context = FontRenderContext(AffineTransform(), true, true)
 }

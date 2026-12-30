@@ -24,6 +24,7 @@ import kotlin.math.sqrt
  * @param starRows how many rows of open sky there are, at the top, for the stars to be fitted into, see [StarView.window].
  * @param starSkyRows how high 266 dp are, which the size of the constellations goes by: a window higher than that shows more of them.
  * @param seed other clouds for another place. Its stars are those of [WeatherSceneState.seenFrom].
+ * @param flow how far the clouds have drifted, in the measure of [CloudField], for a film. Null is a moment by the [seed].
  * @param ceiling the brightest the sky gets behind text, 0 to 1; only the sun and moon go above it.
  */
 class StillSkyView(
@@ -38,6 +39,7 @@ class StillSkyView(
     val discLight: Float = 1f,
     val seed: Int = 0,
     val ceiling: Float = 1f,
+    val flow: Float? = null,
     starRows: Int = rows,
     starSkyRows: Int = skyRows
 ) {
@@ -54,14 +56,22 @@ object StillSky {
      * One opaque ARGB color for each cell. With [calm], a list of as many cells, that one gets the same
      * sky without stars, rain and snow: the ground for text, which they would make hard to read.
      * [living] makes the night richer, and is filled with its stars.
+     * Only the cells that [only] says are painted, for a picture that is put together from several skies: into [into], which keeps the others.
      */
-    fun paint(scene: WeatherSceneState, view: StillSkyView, calm: IntArray? = null, living: LivingStars? = null): IntArray {
+    fun paint(
+        scene: WeatherSceneState,
+        view: StillSkyView,
+        calm: IntArray? = null,
+        living: LivingStars? = null,
+        only: BooleanArray? = null,
+        into: IntArray = IntArray(view.columns * view.rows)
+    ): IntArray {
         val frame = SkyFrame().apply { set(scene) }
         view.discX?.let { frame.discX = it }
         view.discY?.let { frame.discY = it }
         if (SkyDisc.isShown(scene)) frame.discLight *= view.discLight
         if (view.ceiling < 1f && scene.condition == WeatherCondition.CLEAR_DAY) frame.greyUnderClouds()
-        return Painter(frame, view, scene.seenFrom, calm, living).paint()
+        return Painter(frame, view, scene.seenFrom, calm, living).paint(into, only)
     }
 
     /**
@@ -77,6 +87,15 @@ object StillSky {
 
     private const val MOST_GREY = 0.8f
 
+    /** Minutes of drifting clouds, for places to be anywhere in. */
+    private fun cloudTime(seed: Int): Float = CloudField.hash21((seed and 0xFFF).toFloat(), (seed ushr 12 and 0xFFF).toFloat()) * 900f
+
+    /** How far the clouds of the picture have drifted, for whoever needs the same ones. */
+    internal fun StillSkyView.cloudFlow(frame: SkyFrame): Float = flow ?: driftedBy(seed, frame.wind)
+
+    /** How far they are at the moment that belongs to a [seed], for a film to go on from. */
+    fun driftedBy(seed: Int, wind: Float): Float = cloudTime(seed) * (0.025f + 0.048f * wind)
+
     private class Painter(private val f: SkyFrame, private val view: StillSkyView, place: SkyPlace?, private val calm: IntArray?, private val living: LivingStars?) {
         private val columns = view.columns
         private val skyRows = view.skyRows.coerceAtLeast(1)
@@ -86,9 +105,8 @@ object StillSky {
         private val clear = f.clarity.coerceIn(0f, 1f)
         private val lowSun = if (f.discIsSun) smoothstep(0.24f, 0.42f, f.discY) else 0f
 
-        /** Minutes of drifting clouds, for places to be anywhere in. */
-        private val time = CloudField.hash21((view.seed and 0xFFF).toFloat(), (view.seed ushr 12 and 0xFFF).toFloat()) * 900f
-        private val flow = time * (0.025f + 0.048f * f.wind)
+        private val time = cloudTime(view.seed)
+        private val flow = view.cloudFlow(f)
         private val clouds = CloudField(aspect, flow, f.cloudCover, f.discX, f.discY, f.discLight, f.storm)
         private val field = if (isDay < 1f) StarField(place ?: SkyPlace.NOWHERE, view.stars, if (living != null) LivingStars.MORE else 0f) else null
         private val stars = field?.map
@@ -96,9 +114,11 @@ object StillSky {
         // One place's figures, kept here so that nothing is allocated for a cell
         private var density = 0f
 
-        fun paint(): IntArray {
-            val out = IntArray(columns * view.rows)
-            for (y in 0 until view.rows) for (x in 0 until columns) out[y * columns + x] = cell(x, y)
+        fun paint(out: IntArray, only: BooleanArray?): IntArray {
+            for (y in 0 until view.rows) for (x in 0 until columns) {
+                val at = y * columns + x
+                if (only == null || only[at]) out[at] = cell(x, y)
+            }
             return out
         }
 
@@ -301,7 +321,7 @@ private val Bayer8 = FloatArray(64) { i ->
     two(x, y) + 0.25f * two(x shr 1, y shr 1) + 0.0625f * two(x shr 2, y shr 2)
 }
 
-private fun opaque(r: Float, g: Float, b: Float): Int {
+internal fun opaque(r: Float, g: Float, b: Float): Int {
     fun channel(v: Float) = (v.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
     return (0xFF shl 24) or (channel(r) shl 16) or (channel(g) shl 8) or channel(b)
 }

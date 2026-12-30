@@ -306,6 +306,7 @@
     <string name="issue_subject">Ämne</string>
     <string name="issue_message">Meddelande</string>
     <string name="issue_copy">Kopiera</string>
+    <string name="footer_send_postcard">Skicka ett vykort</string>
     <string name="footer_arrange_cards">Ordna kort</string>
     <string name="footer_open_in_maps">Öppna i Kartor</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -313,6 +314,23 @@
     <string name="footer_credits_middle">\u0020· Astronomi från\u0020</string>
     <string name="footer_credits_detail">Väderdata från Open-Meteo.com</string>
     <string name="footer_credits_map">Karta © %s</string>
+
+    <string name="postcard_title">Vykort</string>
+    <string name="postcard_style_stamps">Frimärken</string>
+    <string name="postcard_style_glass">Glas</string>
+    <string name="postcard_style_hours">Timmar</string>
+    <string name="postcard_shape_portrait">Stående</string>
+    <string name="postcard_shape_story">Story</string>
+    <string name="postcard_shape_wide">Liggande</string>
+    <string name="postcard_show_city">Visa staden</string>
+    <string name="postcard_show_city_note">Dess namn, silhuett, stjärnor och tid.</string>
+    <string name="postcard_show_city_note_here">Av för Min plats tills du slår på det.</string>
+    <string name="postcard_send">Skicka</string>
+    <string name="postcard_making">Skapar bilden …</string>
+    <string name="postcard_failed">Vykortet kunde inte skapas. Försök igen.</string>
+    <string name="postcard_cd">Vykort från %1$s: %2$s, %3$s</string>
+    <string name="postcard_hidden_cd">Vykort utan staden: %1$s, %2$s</string>
+    <string name="postcard_animated_note">De närmaste timmarna som en film på några sekunder.</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

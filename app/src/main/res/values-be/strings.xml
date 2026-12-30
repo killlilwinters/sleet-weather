@@ -308,6 +308,7 @@
     <string name="issue_subject">Тэма</string>
     <string name="issue_message">Паведамленне</string>
     <string name="issue_copy">Капіяваць</string>
+    <string name="footer_send_postcard">Адправіць паштоўку</string>
     <string name="footer_arrange_cards">Упарадкаваць карткі</string>
     <string name="footer_open_in_maps">Адкрыць на карце</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -315,6 +316,23 @@
     <string name="footer_credits_middle">\u0020· Астраномія:\u0020</string>
     <string name="footer_credits_detail">Даныя пра надвор’е: Open-Meteo.com</string>
     <string name="footer_credits_map">Карта © %s</string>
+
+    <string name="postcard_title">Паштоўка</string>
+    <string name="postcard_style_stamps">Маркі</string>
+    <string name="postcard_style_glass">Шкло</string>
+    <string name="postcard_style_hours">Гадзіны</string>
+    <string name="postcard_shape_portrait">Вертыкальная</string>
+    <string name="postcard_shape_story">Гісторыя</string>
+    <string name="postcard_shape_wide">Шырокая</string>
+    <string name="postcard_show_city">Паказваць горад</string>
+    <string name="postcard_show_city_note">Яго назва, абрысы, зоркі і час.</string>
+    <string name="postcard_show_city_note_here">Выключана для «Маё месца», пакуль вы не ўключыце.</string>
+    <string name="postcard_send">Адправіць</string>
+    <string name="postcard_making">Ствараем відарыс…</string>
+    <string name="postcard_failed">Не ўдалося стварыць паштоўку. Паспрабуйце яшчэ раз.</string>
+    <string name="postcard_cd">Паштоўка: %1$s, %2$s, %3$s</string>
+    <string name="postcard_hidden_cd">Паштоўка без горада: %1$s, %2$s</string>
+    <string name="postcard_animated_note">Бліжэйшыя гадзіны як фільм на некалькі секунд.</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

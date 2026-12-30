@@ -1,73 +1,74 @@
 package com.sleetweather.app.postcard
 
+import com.sleetweather.core.model.PostcardShape
+import com.sleetweather.core.model.PostcardStyle
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
-import java.awt.image.BufferedImage
-import java.io.File
-import java.util.Locale
-import javax.imageio.ImageIO
 
 /**
- * Ideas for a picture of a city's weather that can be shared, drawn by the app's own painters. Nothing of it is
- * in the app. Set `POSTCARD_OUT` to a folder to get them and `WIDGET_PREVIEW_FONTS` as in `PreviewGlyphs`. The
- * lightning comes from `PostcardStorm` in core/shaders: run this, then that, then this again. Skipped without it.
+ * All postcards on a computer, as large as they are sent. Set `POSTCARD_OUT` to a folder to get them and
+ * `WIDGET_PREVIEW_FONTS` as in `PreviewGlyphs`; `POSTCARD_ONLY` keeps to files with that in their names.
  */
 class PostcardPreview {
-    private val out get() = checkNotNull(PostcardScene.out)
+    private val out = System.getenv("POSTCARD_OUT")?.let(::File)
+    private val only = System.getenv("POSTCARD_ONLY")?.let(::Regex)
 
     @Before
-    fun isAskedFor() = assumeTrue(PostcardScene.out != null)
+    fun isAskedFor() = assumeTrue(out != null)
 
-    private fun save(name: String, card: PostcardCanvas, scale: Int = 4) = card.save(File(out, "$name.png"), scale)
-
-    private fun save(name: String, picture: BufferedImage) {
-        ImageIO.write(picture, "png", File(out, "$name.png").also { it.parentFile?.mkdirs() })
-    }
+    /** On all cores: there are more than a hundred. */
+    private fun save(cards: List<Triple<String, Int, () -> PostcardCanvas>>) = cards
+        .filter { (name) -> only?.containsMatchIn(name) != false }
+        .parallelStream().forEach { (name, scale, card) ->
+            ImageIO.write(card().enlarged(scale), "png", File(out, "$name.png").also { it.parentFile?.mkdirs() })
+        }
 
     @Test
-    fun recommended() {
-        with(PostcardScenes) {
-            for (scene in listOf(tokyo, paris, newYork, losAngeles, sydney, rio, sanFrancisco, london, newcastle, kyoto, toronto, frankfurt, parisShort, hidden)) {
-                save("a-stamps/portrait-4x5/${scene.name}", StampCard.paint(scene, Shape.PORTRAIT))
+    fun cards() = save(PostcardStyle.entries.flatMap { style ->
+        PostcardShape.entries.flatMap { shape ->
+            fun card(name: String, content: PostcardContent) = Triple("${style.id}/${shape.name.lowercase()}/$name", shape.scale) {
+                PostcardDesign.of(style, content, PostcardExamples.type, shape).still()
             }
-            for (scene in listOf(tokyo, paris, newYork, losAngeles, sydney, rio, newcastle, kyoto, toronto, frankfurt, hidden)) {
-                save("a-stamps/story-9x16/${scene.name}", StampCard.paint(scene, Shape.STORY), 6)
-                save("a-stamps/wide-3x2/${scene.name}", StampCard.paint(scene, Shape.LANDSCAPE))
-            }
+            val hidden = listOf(PostcardExamples.tokyoSunset, PostcardExamples.losAngelesNight, PostcardExamples.london)
+            PostcardExamples.all.map { card(it.name, it.content()) } +
+                hidden.map { card("hidden-${it.name}", it.content(isPlaceHidden = true)) } +
+                card("fahrenheit", PostcardExamples.sydney.content(useFahrenheit = true))
         }
-    }
+    })
 
-    @Test
-    fun otherDirections() {
-        with(PostcardScenes) {
-            for (scene in listOf(tokyo, paris, sydney, losAngeles)) save("directions/b-glass-poster-${scene.name}", GlassPoster.paint(scene, Shape.PORTRAIT))
-            for (scene in listOf(tokyoEvening, london)) {
-                save("directions/c-panorama-${scene.name}", HoursPanorama.paint(scene, Shape.LANDSCAPE, 5))
-                save("directions/c-panorama-portrait-${scene.name}", HoursPanorama.paint(scene, Shape.PORTRAIT, 4))
-            }
-        }
-    }
-
-    /** Three screens: the way in, a city that was chosen, and the place somebody is at. */
-    @Test
-    fun inTheApp() {
-        with(PostcardScenes) {
-            save("in-the-app/1-entry", PostcardMockup.entry(tokyo), 3)
-            save("in-the-app/2-preview", PostcardMockup.preview(tokyo, StampCard.paint(tokyo, Shape.PORTRAIT), hasCity = true, isMine = false), 3)
-            save("in-the-app/3-preview-my-location", PostcardMockup.preview(losAngeles, StampCard.paint(hidden, Shape.PORTRAIT), hasCity = false, isMine = true), 3)
-            save("in-the-app/4-in-a-chat", PostcardSheet.chat(StampCard.paint(newYork, Shape.PORTRAIT), StampCard.paint(sydney, Shape.LANDSCAPE), "Wow! And here:").image)
-        }
-    }
-
-    /** One picture for each frame. `ffmpeg` makes the film from them. */
+    /** Every picture of some films, for `ffmpeg -framerate 12.5`. Only with `POSTCARD_FILM`, as they are many. */
     @Test
     fun films() {
-        for ((name, film) in listOf("tokyo" to PostcardOverview.tokyoFilm(), "london" to PostcardOverview.londonFilm())) {
-            for (i in 0 until film.count) save("film/$name/${String.format(Locale.ROOT, "%03d", i)}", film.frame(i))
+        assumeTrue(System.getenv("POSTCARD_FILM") != null)
+        val moving = with(PostcardExamples) { listOf(tokyoSunset, losAngelesNight, london) }
+        for (style in PostcardStyle.entries) for (example in moving) {
+            val name = "film/${style.id}-${example.name}"
+            if (only?.containsMatchIn(name) == false) continue
+            val film = PostcardDesign.of(style, example.content(), PostcardExamples.type, PostcardShape.PORTRAIT).film()
+            val start = System.nanoTime()
+            film.pictures(0)
+            println("$name: a step takes ${(System.nanoTime() - start) / 1_000_000} ms")
+            (0 until PostcardFilm.STEPS).toList().parallelStream().forEach { step ->
+                film.pictures(step).forEachIndexed { i, picture ->
+                    val file = File(out, "$name/%03d.png".format(step * PostcardFilm.SKY_EVERY + i)).also { it.parentFile?.mkdirs() }
+                    ImageIO.write(picture.enlarged(2), "png", file)
+                }
+            }
         }
     }
+}
 
-    @Test
-    fun overview() = save("overview", PostcardOverview.paint().image)
+/** One cell to [scale] by [scale] pixels. */
+internal fun PostcardCanvas.enlarged(scale: Int): BufferedImage {
+    val image = BufferedImage(columns * scale, rows * scale, BufferedImage.TYPE_INT_RGB)
+    val row = IntArray(columns * scale)
+    for (y in 0 until rows) {
+        for (x in row.indices) row[x] = cells[y * columns + x / scale]
+        for (i in 0 until scale) image.setRGB(0, y * scale + i, row.size, 1, row, 0, row.size)
+    }
+    return image
 }

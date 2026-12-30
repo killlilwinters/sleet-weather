@@ -305,6 +305,7 @@
     <string name="issue_subject">제목</string>
     <string name="issue_message">내용</string>
     <string name="issue_copy">복사</string>
+    <string name="footer_send_postcard">엽서 보내기</string>
     <string name="footer_arrange_cards">카드 정렬</string>
     <string name="footer_open_in_maps">지도 앱에서 열기</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -312,6 +313,23 @@
     <string name="footer_credits_middle">\u0020· 천문 계산:\u0020</string>
     <string name="footer_credits_detail">날씨 데이터: Open-Meteo.com</string>
     <string name="footer_credits_map">지도 © %s</string>
+
+    <string name="postcard_title">엽서</string>
+    <string name="postcard_style_stamps">우표</string>
+    <string name="postcard_style_glass">유리</string>
+    <string name="postcard_style_hours">시간</string>
+    <string name="postcard_shape_portrait">세로</string>
+    <string name="postcard_shape_story">스토리</string>
+    <string name="postcard_shape_wide">가로</string>
+    <string name="postcard_show_city">도시 표시</string>
+    <string name="postcard_show_city_note">이름, 스카이라인, 별, 시각.</string>
+    <string name="postcard_show_city_note_here">나의 위치에서는 직접 켤 때까지 꺼져 있습니다.</string>
+    <string name="postcard_send">보내기</string>
+    <string name="postcard_making">이미지 만드는 중…</string>
+    <string name="postcard_failed">엽서를 만들 수 없습니다. 다시 시도해 주세요.</string>
+    <string name="postcard_cd">%1$s 엽서: %2$s, %3$s</string>
+    <string name="postcard_hidden_cd">도시를 표시하지 않은 엽서: %1$s, %2$s</string>
+    <string name="postcard_animated_note">앞으로 몇 시간을 몇 초짜리 영상으로 보여 줍니다.</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

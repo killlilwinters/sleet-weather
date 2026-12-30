@@ -88,6 +88,10 @@ internal fun FooterRows(modifier: Modifier = Modifier, rows: @Composable () -> U
     }
 }
 
+/** To send the weather of this city as a picture. */
+@Composable
+internal fun SendPostcardRow(onClick: () -> Unit) = FooterRow(stringResource(R.string.footer_send_postcard), "share", onClick)
+
 /** Another way to arrange the cards than holding one, for whoever would not think of that. It stands where the cards end. */
 @Composable
 internal fun ArrangeCardsRow(onClick: () -> Unit) = FooterRow(stringResource(R.string.footer_arrange_cards), "pencil", onClick)
