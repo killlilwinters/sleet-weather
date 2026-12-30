@@ -117,7 +117,7 @@ internal fun WearCard(form: WearForm, plan: WearPlan, scene: WeatherSceneState, 
 
 @Composable
 private fun Wardrobe(plan: WearPlan, scene: WeatherSceneState, item: BoardCard?, modifier: Modifier) {
-    val haptics = rememberClothesHaptics()
+    val onBump: (Float) -> Unit = if (CLOTHES_ARE_FELT) rememberClothesHaptics()::bump else ::notFelt
     val outfit = remember(plan) { plan.wardrobe() }
     val light = remember(scene) { RoomLight.of(scene) }
     val arrow = remember { WearArt.Arrow.trimmed().toImage() }
@@ -125,7 +125,7 @@ private fun Wardrobe(plan: WearPlan, scene: WeatherSceneState, item: BoardCard?,
         outfit = outfit,
         light = light,
         columnPx = { item?.cellPx ?: 0 },
-        onBump = haptics::bump,
+        onBump = onBump,
         modifier = modifier,
         between = { atDp ->
             val cell = (item?.cellPx ?: 0) / density

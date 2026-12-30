@@ -13,6 +13,14 @@ import com.sleetweather.app.HapticMeans
 import kotlin.math.roundToInt
 
 /**
+ * Off: a card never vibrates by itself, however alive it is, as there may be many of them on a page. The
+ * code stays, as the maintainer has not given up on it: true brings the knocks back.
+ */
+internal const val CLOTHES_ARE_FELT = false
+
+internal fun notFelt(@Suppress("UNUSED_PARAMETER") strength: Float) = Unit
+
+/**
  * What a shoe feels like that hits the floor or a wall of its card: a dull knock, and a light tick if it
  * only touches. The effects are made once, for a few strengths, so nothing is allocated while shoes tumble.
  */
