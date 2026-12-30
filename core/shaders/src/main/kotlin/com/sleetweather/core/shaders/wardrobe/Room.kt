@@ -87,14 +87,21 @@ internal class Room(val outfit: Outfit) {
             WornTop.RAIN_JACKET -> 0.050f
             WornTop.COAT -> 0.055f
         }
-        val high = PILE_HIGH - collar
+        // And a thick one shows its edge below
+        val edge = when (what) {
+            WornTop.TSHIRT -> 0.004f
+            WornTop.RAIN_JACKET, WornTop.JACKET -> 0.018f
+            WornTop.SWEATER -> 0.028f
+            WornTop.COAT -> 0.036f
+        }
+        val high = PILE_HIGH - collar - edge
         val top = Top3D(cut, look, if (what == WornTop.COAT) FINER_QUILT else FINER, hasScarf)
         if (what == WornTop.TSHIRT && outfit.hasSunglasses && outfit.top == what) {
             glasses = Extras.sunglasses()
             topFront = intArrayOf(top.front(-2, 1), top.front(2, 1), top.front(0, 0), top.front(0, 3))
         }
         val made = Garment(
-            top.cloth, Folding.top(cut, FOLDED_HALF, high), high - collar, 2f * FOLDED_HALF, x, ROD_Y, z, top.hanger.hook, 0f, back, top::follow,
+            top.cloth, Folding.top(cut, FOLDED_HALF, high), high + edge - collar, 2f * FOLDED_HALF, x, ROD_Y, z, top.hanger.hook, 0f, back, top::follow,
             { on, hanger -> on.share = hanger; if (hanger > 0f) top.drawHanger(on); on.share = 1f; top.draw(on, withHanger = false) }
         )
         add(made, back, front)
@@ -344,7 +351,7 @@ internal class Room(val outfit: Outfit) {
 
         /** A folded garment, as shops fold them. */
         private const val FOLDED_HALF = 0.13f
-        private const val PILE_HIGH = 0.265f
+        private const val PILE_HIGH = 0.252f
         private const val PANTS_HIGH = 0.25f
         private const val PILE_Z = 0.05f
 

@@ -167,6 +167,24 @@ internal class WearCards(private val studio: CardStudio, private val plan: WearP
         }
     }
 
+    /** The words at any height between the two, for a film: the sentence goes to its other place while the clothes are on their way. */
+    fun wordsAt(plan: WearPlan, folded: Float) {
+        header()
+        studio.text(plan.headline, x(SIDE), y(HEADLINE), 20f)
+        val down = ((folded - 0.85f) / 0.15f).coerceIn(0f, 1f)
+        val up = (1f - folded / 0.25f).coerceIn(0f, 1f)
+        if (down > 0f) {
+            val lines = studio.wrap(plan.note, studio.px(CELL - 2 * SIDE), 15f).take(2)
+            lines.forEachIndexed { i, line -> studio.text(line, x(SIDE), y(NOTE - 18f * (lines.size - 1 - i)), 15f, WidgetCanvas.faded(CardStudio.Primary, (down * 255).toInt())) }
+        }
+        if (up > 0f) studio.wrap(plan.note, studio.px(CELL - 2 * SIDE), 15f).take(2).forEachIndexed { i, line -> studio.text(line, x(SIDE), y(TALL_NOTE + 18f * i), 15f, WidgetCanvas.faded(CardStudio.Primary, (up * 255).toInt())) }
+    }
+
+    fun nextHours() {
+        hours()
+        lines(LINES_FROM, LINE, 4)
+    }
+
     /** One column wide: folded clothes between the words, or in a tall card the words above the clothes on their rail. */
     fun wardrobe(clothes: Clothes, high: Float) {
         header()

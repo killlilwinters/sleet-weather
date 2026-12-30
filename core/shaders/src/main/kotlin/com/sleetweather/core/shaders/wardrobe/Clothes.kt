@@ -81,7 +81,7 @@ class Clothes(val outfit: Outfit, helpers: Int = 0) {
         const val M_PER_DP = 0.0046f
 
         /** Where folded clothes lie on a square card, between the headline and the sentence. */
-        const val PILE_DP = 94f
+        const val PILE_DP = 92.5f
         private const val MOST_SETTLING = 1200
     }
 }
