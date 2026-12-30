@@ -294,6 +294,7 @@
     <string name="cards_size_small">Small size</string>
     <string name="cards_size_wide">Wide size</string>
     <string name="cards_size_large">Large size</string>
+    <string name="cards_size_tall">Tall size</string>
     <!-- Read aloud: "Humidity: Large size" and "Humidity: 3 of 14" -->
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d of %3$d</string>
@@ -407,6 +408,7 @@
     <string name="card_pressure_trend_cd">Pressure %1$s, %2$s</string>
 
     <string name="card_wave_height">WAVE HEIGHT</string>
+    <string name="card_wear">WHAT TO WEAR</string>
     <!-- Beside a switch, in a city without a sea, while the cards are arranged. Off: the card is only in cities by the sea -->
     <string name="waves_switch">Show this card in every city, even if wave data is unavailable.</string>
     <!-- On the card, below two dashes -->

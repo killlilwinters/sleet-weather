@@ -291,6 +291,7 @@
     <string name="cards_size_small">Küçük boyut</string>
     <string name="cards_size_wide">Geniş boyut</string>
     <string name="cards_size_large">Büyük boyut</string>
+    <string name="cards_size_tall">Uzun boyut</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
     <string name="dock_pages_no_location_cd">Şehir %1$d / %2$d, %3$s. İlk şehir ve yenileme</string>
@@ -398,6 +399,7 @@
     <string name="card_pressure_trend_cd">Basınç %1$s, %2$s</string>
 
     <string name="card_wave_height">DALGA YÜKSEKLİĞİ</string>
+    <string name="card_wear">NE GİYMELİ</string>
     <string name="waves_switch">Dalga verisi olmasa bile bu kartı her şehirde göster.</string>
     <string name="waves_none">Bu şehir için dalga verisi yok.</string>
     <string name="waves_place_no_reading">Şu anda dalga yüksekliği yok. Kart kendiliğinden geri gelir.</string>

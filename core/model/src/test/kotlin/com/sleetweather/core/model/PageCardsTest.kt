@@ -85,7 +85,7 @@ class PageCardsTest {
         assertEquals(CardSize.WIDE, CardLayout.of("hours,days,map,waves,uv:large").sizeOf(PageCard.WAVES))
         assertEquals(CardSize.WIDE, CardLayout.of(null).sizeOf(PageCard.WAVES))
         assertEquals(CardSize.WIDE, CardLayout.of("waves:huge").sizeOf(PageCard.WAVES))
-        for (size in CardSize.entries) {
+        for (size in PageCard.WAVES.sizes) {
             val stored = CardLayout(CardLayout.Standard.map { if (it.card == PageCard.WAVES) it.copy(size = size) else it })
             val read = CardLayout.of(stored.text())
             assertEquals(stored, read)

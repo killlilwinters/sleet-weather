@@ -293,6 +293,7 @@
     <string name="cards_size_small">Mažas dydis</string>
     <string name="cards_size_wide">Platus dydis</string>
     <string name="cards_size_large">Didelis dydis</string>
+    <string name="cards_size_tall">Aukštas dydis</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d iš %3$d</string>
     <string name="dock_pages_no_location_cd">Miestas %1$d iš %2$d, %3$s. Pirmas miestas ir atnaujinimas</string>
@@ -400,6 +401,7 @@
     <string name="card_pressure_trend_cd">Slėgis %1$s, %2$s</string>
 
     <string name="card_wave_height">BANGŲ AUKŠTIS</string>
+    <string name="card_wear">KĄ APSIRENGTI</string>
     <string name="waves_switch">Rodyti šią kortelę visuose miestuose, net jei nėra bangų duomenų.</string>
     <string name="waves_none">Šiam miestui bangų duomenų nėra.</string>
     <string name="waves_place_no_reading">Šiuo metu bangų aukščio nėra. Kortelė grįš pati.</string>

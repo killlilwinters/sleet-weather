@@ -99,7 +99,7 @@ internal fun CardBoardLayout(
                 size == CardSize.WIDE && card.standardSize == CardSize.WIDE ->
                     measurable.measure(Constraints(minWidth = width, maxWidth = width)).also { board.ownHeight(card, it.height.toFloat()) }
                 else -> measurable.measure(
-                    Constraints.fixed(if (size.columns == 2) width else cell, if (size == CardSize.LARGE) width else cell)
+                    Constraints.fixed(if (size.columns == 2) width else cell, if (size.rows == 2) width else cell)
                 )
             }
         }

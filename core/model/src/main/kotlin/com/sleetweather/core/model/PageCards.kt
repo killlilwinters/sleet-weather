@@ -6,7 +6,15 @@ import kotlinx.serialization.Serializable
 enum class CardSize(val columns: Int, val rows: Int) {
     SMALL(1, 1),
     WIDE(2, 1),
-    LARGE(2, 2)
+    LARGE(2, 2),
+
+    /** Only for a card that has something high and narrow to show. */
+    TALL(1, 2);
+
+    companion object {
+        /** What a square card can become. */
+        val ofSquareCards: List<CardSize> = listOf(SMALL, WIDE, LARGE)
+    }
 }
 
 /**
@@ -17,18 +25,21 @@ enum class PageCard(val id: String, val standardSize: CardSize, val sizes: List<
     HOURS("hours", CardSize.WIDE, listOf(CardSize.WIDE)),
     DAYS("days", CardSize.WIDE, listOf(CardSize.WIDE)),
     MAP("map", CardSize.WIDE, listOf(CardSize.WIDE)),
-    WAVES("waves", CardSize.WIDE, CardSize.entries),
-    AIR_QUALITY("air_quality", CardSize.WIDE, CardSize.entries),
-    FEELS_LIKE("feels_like", CardSize.SMALL, CardSize.entries),
-    WIND("wind", CardSize.SMALL, CardSize.entries),
-    MOON("moon", CardSize.SMALL, CardSize.entries),
-    SUN("sun", CardSize.SMALL, CardSize.entries),
-    UV("uv", CardSize.SMALL, CardSize.entries),
-    AVERAGES("averages", CardSize.SMALL, CardSize.entries),
-    PRECIPITATION("precipitation", CardSize.SMALL, CardSize.entries),
-    VISIBILITY("visibility", CardSize.SMALL, CardSize.entries),
-    HUMIDITY("humidity", CardSize.SMALL, CardSize.entries),
-    PRESSURE("pressure", CardSize.SMALL, CardSize.entries);
+    WAVES("waves", CardSize.WIDE, CardSize.ofSquareCards),
+    AIR_QUALITY("air_quality", CardSize.WIDE, CardSize.ofSquareCards),
+    FEELS_LIKE("feels_like", CardSize.SMALL, CardSize.ofSquareCards),
+    WIND("wind", CardSize.SMALL, CardSize.ofSquareCards),
+    MOON("moon", CardSize.SMALL, CardSize.ofSquareCards),
+    SUN("sun", CardSize.SMALL, CardSize.ofSquareCards),
+    UV("uv", CardSize.SMALL, CardSize.ofSquareCards),
+    AVERAGES("averages", CardSize.SMALL, CardSize.ofSquareCards),
+    PRECIPITATION("precipitation", CardSize.SMALL, CardSize.ofSquareCards),
+    VISIBILITY("visibility", CardSize.SMALL, CardSize.ofSquareCards),
+    HUMIDITY("humidity", CardSize.SMALL, CardSize.ofSquareCards),
+    PRESSURE("pressure", CardSize.SMALL, CardSize.ofSquareCards),
+
+    /** A design study, which only the Display Lab puts on the page. In the order a tap on the grip goes through. */
+    WEAR("wear", CardSize.TALL, listOf(CardSize.SMALL, CardSize.TALL, CardSize.LARGE, CardSize.WIDE));
 
     val isResizable: Boolean get() = sizes.size > 1
 

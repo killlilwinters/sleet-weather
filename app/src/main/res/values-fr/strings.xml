@@ -292,6 +292,7 @@
     <string name="cards_size_small">Petite taille</string>
     <string name="cards_size_wide">Taille large</string>
     <string name="cards_size_large">Grande taille</string>
+    <string name="cards_size_tall">Taille haute</string>
     <string name="cards_spoken_size">%1$s : %2$s</string>
     <string name="cards_spoken_place">%1$s : %2$d sur %3$d</string>
     <string name="dock_pages_no_location_cd">Ville %1$d sur %2$d, %3$s. Première ville et actualisation</string>
@@ -399,6 +400,7 @@
     <string name="card_pressure_trend_cd">Pression %1$s, %2$s</string>
 
     <string name="card_wave_height">HAUTEUR DES VAGUES</string>
+    <string name="card_wear">COMMENT S’HABILLER</string>
     <string name="waves_switch">Afficher cette carte dans toutes les villes, même sans données de vagues.</string>
     <string name="waves_none">Pas de données de vagues pour cette ville.</string>
     <string name="waves_place_no_reading">Pas de hauteur de vagues pour l’instant. La carte reviendra d’elle-même.</string>

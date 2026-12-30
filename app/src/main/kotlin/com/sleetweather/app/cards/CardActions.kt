@@ -55,6 +55,7 @@ private fun CardSize.nameRes(): Int = when (this) {
     CardSize.SMALL -> R.string.cards_size_small
     CardSize.WIDE -> R.string.cards_size_wide
     CardSize.LARGE -> R.string.cards_size_large
+    CardSize.TALL -> R.string.cards_size_tall
 }
 
 private fun PageCard.nameRes(): Int = when (this) {
@@ -73,4 +74,5 @@ private fun PageCard.nameRes(): Int = when (this) {
     PageCard.VISIBILITY -> R.string.detail_metric_visibility
     PageCard.HUMIDITY -> R.string.detail_metric_humidity
     PageCard.PRESSURE -> R.string.detail_metric_pressure
+    PageCard.WEAR -> R.string.card_wear
 }

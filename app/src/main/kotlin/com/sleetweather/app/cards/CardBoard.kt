@@ -431,7 +431,7 @@ internal class CardBoard(rows: List<CardRow>, private val scroll: ScrollState) {
     /** True for the cards at the top, which rain and snow come down on. */
     fun isInFirstRow(card: PageCard): Boolean {
         val grid = sizes.takeIf { columnsShown > 2 }
-        if (grid == null || !grid.hasLanes) return rows.firstOrNull()?.cards.orEmpty().any { it.card == card }
+        if (grid == null || !grid.hasLanes) return rows.firstOrNull()?.let { row -> row.under?.card != card && row.cards.any { it.card == card } } == true
         return rows.places(grid)[card]?.top == 0f
     }
 

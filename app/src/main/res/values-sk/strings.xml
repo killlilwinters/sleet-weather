@@ -293,6 +293,7 @@
     <string name="cards_size_small">Malá veľkosť</string>
     <string name="cards_size_wide">Široká veľkosť</string>
     <string name="cards_size_large">Veľká veľkosť</string>
+    <string name="cards_size_tall">Vysoká veľkosť</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d z %3$d</string>
     <string name="dock_pages_no_location_cd">Mesto %1$d z %2$d, %3$s. Prvé mesto a aktualizácia</string>
@@ -400,6 +401,7 @@
     <string name="card_pressure_trend_cd">Tlak %1$s, %2$s</string>
 
     <string name="card_wave_height">VÝŠKA VĹN</string>
+    <string name="card_wear">ČO SI OBLIECŤ</string>
     <string name="waves_switch">Zobraziť túto kartu vo všetkých mestách, aj keď chýbajú údaje o vlnách.</string>
     <string name="waves_none">Pre toto mesto nie sú údaje o vlnách.</string>
     <string name="waves_place_no_reading">Výška vĺn teraz nie je k dispozícii. Karta sa sama vráti.</string>

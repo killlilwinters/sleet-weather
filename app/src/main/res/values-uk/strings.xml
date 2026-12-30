@@ -286,6 +286,7 @@
     <string name="cards_size_small">Малий розмір</string>
     <string name="cards_size_wide">Широкий розмір</string>
     <string name="cards_size_large">Великий розмір</string>
+    <string name="cards_size_tall">Високий розмір</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d з %3$d</string>
     <string name="dock_pages_no_location_cd">Місто %1$d із %2$d, %3$s. Перше місто та оновлення</string>
@@ -388,6 +389,7 @@
     <string name="card_pressure_trend_cd">Тиск %1$s, %2$s</string>
 
     <string name="card_wave_height">ВИСОТА ХВИЛЬ</string>
+    <string name="card_wear">ЩО ВДЯГНУТИ</string>
     <string name="waves_switch">Показувати цю картку в усіх містах, навіть якщо даних про хвилі немає.</string>
     <string name="waves_none">Для цього міста немає даних про хвилі.</string>
     <string name="waves_place_no_reading">Зараз немає висоти хвиль. Картка повернеться сама.</string>

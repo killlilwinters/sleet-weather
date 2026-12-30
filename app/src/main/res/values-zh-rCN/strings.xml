@@ -290,6 +290,7 @@
     <string name="cards_size_small">小尺寸</string>
     <string name="cards_size_wide">宽尺寸</string>
     <string name="cards_size_large">大尺寸</string>
+    <string name="cards_size_tall">高尺寸</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
     <string name="dock_pages_no_location_cd">第 %1$d 个城市，共 %2$d 个，%3$s。第一个城市和刷新</string>
@@ -397,6 +398,7 @@
     <string name="card_pressure_trend_cd">气压 %1$s，%2$s</string>
 
     <string name="card_wave_height">浪高</string>
+    <string name="card_wear">穿什么</string>
     <string name="waves_switch">在所有城市显示此卡片，即使没有海浪数据。</string>
     <string name="waves_none">这座城市没有海浪数据。</string>
     <string name="waves_place_no_reading">目前没有浪高数据。卡片会自动恢复。</string>

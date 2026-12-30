@@ -291,6 +291,7 @@
     <string name="cards_size_small">Шағын өлшем</string>
     <string name="cards_size_wide">Кең өлшем</string>
     <string name="cards_size_large">Үлкен өлшем</string>
+    <string name="cards_size_tall">Биік өлшем</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
     <string name="dock_pages_no_location_cd">Қала: %1$d, барлығы %2$d, %3$s. Бірінші қала және жаңарту</string>
@@ -398,6 +399,7 @@
     <string name="card_pressure_trend_cd">Қысым %1$s, %2$s</string>
 
     <string name="card_wave_height">ТОЛҚЫН БИІКТІГІ</string>
+    <string name="card_wear">НЕ КИЮ КЕРЕК</string>
     <string name="waves_switch">Толқын деректері болмаса да, бұл картаны барлық қалада көрсету.</string>
     <string name="waves_none">Бұл қала үшін толқын деректері жоқ.</string>
     <string name="waves_place_no_reading">Қазір толқын биіктігі жоқ. Карта өзі қайта келеді.</string>

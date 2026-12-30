@@ -79,7 +79,7 @@ internal fun MetricPageCard(
         PageCard.VISIBILITY -> VisibilityBentoCard(metrics, units, hours, opens(DetailMetric.VISIBILITY))
         PageCard.HUMIDITY -> HumidityBentoCard(metrics, units, hours, opens(DetailMetric.HUMIDITY))
         PageCard.PRESSURE -> PressureBentoCard(metrics, units, hours, opens(DetailMetric.PRESSURE))
-        PageCard.HOURS, PageCard.DAYS, PageCard.MAP, PageCard.WAVES -> Unit
+        PageCard.HOURS, PageCard.DAYS, PageCard.MAP, PageCard.WAVES, PageCard.WEAR -> Unit
     }
 }
 

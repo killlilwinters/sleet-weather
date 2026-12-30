@@ -292,6 +292,7 @@
     <string name="cards_size_small">Dimensione piccola</string>
     <string name="cards_size_wide">Dimensione larga</string>
     <string name="cards_size_large">Dimensione grande</string>
+    <string name="cards_size_tall">Dimensione alta</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d di %3$d</string>
     <string name="dock_pages_no_location_cd">Città %1$d di %2$d, %3$s. Prima città e aggiornamento</string>
@@ -399,6 +400,7 @@
     <string name="card_pressure_trend_cd">Pressione %1$s, %2$s</string>
 
     <string name="card_wave_height">ALTEZZA DELLE ONDE</string>
+    <string name="card_wear">COSA INDOSSARE</string>
     <string name="waves_switch">Mostra questa scheda in tutte le città, anche se mancano i dati sulle onde.</string>
     <string name="waves_none">Nessun dato sulle onde per questa città.</string>
     <string name="waves_place_no_reading">Ora non c\'è l\'altezza delle onde. La scheda tornerà da sola.</string>

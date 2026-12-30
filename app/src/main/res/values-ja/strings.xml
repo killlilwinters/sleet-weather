@@ -290,6 +290,7 @@
     <string name="cards_size_small">小サイズ</string>
     <string name="cards_size_wide">横長サイズ</string>
     <string name="cards_size_large">大サイズ</string>
+    <string name="cards_size_tall">縦長サイズ</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
     <string name="dock_pages_no_location_cd">%2$d都市中%1$d番目、%3$s。最初の都市と更新</string>
@@ -397,6 +398,7 @@
     <string name="card_pressure_trend_cd">気圧%1$s、%2$s</string>
 
     <string name="card_wave_height">波の高さ</string>
+    <string name="card_wear">今日の服装</string>
     <string name="waves_switch">波のデータがない都市でも、このカードを表示します。</string>
     <string name="waves_none">この都市の波のデータはありません。</string>
     <string name="waves_place_no_reading">現在、波の高さのデータがありません。カードは自動的に戻ります。</string>

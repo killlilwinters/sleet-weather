@@ -293,6 +293,7 @@
     <string name="cards_size_small">Mały rozmiar</string>
     <string name="cards_size_wide">Szeroki rozmiar</string>
     <string name="cards_size_large">Duży rozmiar</string>
+    <string name="cards_size_tall">Wysoki rozmiar</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d z %3$d</string>
     <string name="dock_pages_no_location_cd">Miasto %1$d z %2$d, %3$s. Pierwsze miasto i odświeżanie</string>
@@ -400,6 +401,7 @@
     <string name="card_pressure_trend_cd">Ciśnienie %1$s, %2$s</string>
 
     <string name="card_wave_height">WYSOKOŚĆ FAL</string>
+    <string name="card_wear">W CO SIĘ UBRAĆ</string>
     <string name="waves_switch">Pokazuj tę kartę we wszystkich miastach, nawet jeśli brak danych o falach.</string>
     <string name="waves_none">Brak danych o falach dla tego miasta.</string>
     <string name="waves_place_no_reading">Brak teraz wysokości fal. Karta sama wróci.</string>

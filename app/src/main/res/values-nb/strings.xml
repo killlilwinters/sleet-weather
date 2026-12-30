@@ -291,6 +291,7 @@
     <string name="cards_size_small">Liten størrelse</string>
     <string name="cards_size_wide">Bred størrelse</string>
     <string name="cards_size_large">Stor størrelse</string>
+    <string name="cards_size_tall">Høy størrelse</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d av %3$d</string>
     <string name="dock_pages_no_location_cd">Sted %1$d av %2$d, %3$s. Første sted og oppdatering</string>
@@ -398,6 +399,7 @@
     <string name="card_pressure_trend_cd">Lufttrykk %1$s, %2$s</string>
 
     <string name="card_wave_height">BØLGEHØYDE</string>
+    <string name="card_wear">HVA DU TAR PÅ DEG</string>
     <string name="waves_switch">Vis dette kortet i alle byer, også når bølgedata mangler.</string>
     <string name="waves_none">Ingen bølgedata for denne byen.</string>
     <string name="waves_place_no_reading">Ingen bølgehøyde akkurat nå. Kortet kommer tilbake av seg selv.</string>

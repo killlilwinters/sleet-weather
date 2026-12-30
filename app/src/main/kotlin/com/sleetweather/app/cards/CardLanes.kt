@@ -22,11 +22,26 @@ import com.sleetweather.core.model.SizedCard
 internal class RowSpot(
     val left: Float,
     val top: Float,
-    /** Its small cards stand one above the other. */
-    val isStacked: Boolean
+    /** All of its cards stand one above the other. */
+    val isStacked: Boolean,
+    private val form: RowForm
 ) {
-    fun leftOf(place: Int, sizes: GridSizes): Float = if (place == 0 || isStacked) left else left + sizes.pitch
-    fun topOf(place: Int, sizes: GridSizes): Float = if (place == 0 || !isStacked) top else top + sizes.pitch
+    /** Of its small card number [place], 0 or 1. */
+    fun leftOf(place: Int, sizes: GridSizes): Float {
+        val column = if (form.isTall) (if (form.isBigRight) 0 else 1) else place
+        return if (isStacked) left else left + sizes.pitch * column
+    }
+
+    fun topOf(place: Int, sizes: GridSizes): Float = top + sizes.pitch * when {
+        !form.isTall -> if (isStacked) place else 0
+        !isStacked -> place
+        // Read as beside each other: a tall card that stands on the right has one small card before it
+        form.isBigRight -> place * 3
+        else -> place + 2
+    }
+
+    fun bigLeft(sizes: GridSizes): Float = if (form.isBigRight && !isStacked) left + sizes.pitch else left
+    fun bigTop(sizes: GridSizes): Float = if (form.isBigRight && isStacked) top + sizes.pitch else top
 }
 
 /** Where the right lane begins. */
@@ -38,37 +53,41 @@ internal fun GridSizes.isInRightColumn(left: Float): Boolean = if (left >= right
 /** Whether [left] is in a lane of a single column. */
 internal fun GridSizes.isSingleColumn(left: Float): Boolean = columns == 3 && left < rightLane - 0.5f
 
-/** Where every row lies. [isLastAlone] if there is only one card in the last row of small ones. */
-internal fun Shape.spots(sizes: GridSizes, isLastAlone: Boolean): List<RowSpot> {
+/** Where every row lies with [small] cards in it. */
+internal fun Shape.spots(sizes: GridSizes, small: Int): List<RowSpot> {
     if (!sizes.hasLanes) {
         var top = 0f
-        return map { row -> RowSpot(0f, top, isStacked = false).also { top += (row?.let(sizes::heightOf) ?: sizes.cell) + sizes.gap } }
+        return map { row -> RowSpot(0f, top, isStacked = false, row).also { top += sizes.heightOf(row) + sizes.gap } }
     }
-    val isRight = lanes(sizes, isLastAlone)
-    val last = lastIndexOf(null)
+    val inRow = smallInRows(small)
+    val isRight = lanes(sizes, inRow)
     val tops = floatArrayOf(0f, 0f)
     return mapIndexed { index, row ->
         val lane = if (isRight[index]) 1 else 0
         val isStacked = lane == 0 && sizes.columns == 3
-        val height = when {
-            row != null -> sizes.heightOf(row)
-            isStacked && !(isLastAlone && index == last) -> sizes.width
-            else -> sizes.cell
-        }
-        RowSpot(if (lane == 1) sizes.rightLane else 0f, tops[lane], isStacked).also { tops[lane] += height + sizes.gap }
+        val height = if (isStacked) sizes.pitch * row.stacked(inRow[index]) - sizes.gap else sizes.heightOf(row)
+        RowSpot(if (lane == 1) sizes.rightLane else 0f, tops[lane], isStacked, row).also { tops[lane] += height + sizes.gap }
     }
 }
 
+/** How many small cards each row has: two, but for the last ones. */
+private fun Shape.smallInRows(small: Int): IntArray {
+    var left = small
+    return IntArray(size) { index -> if (this[index].isWide) 0 else minOf(left, 2).also { left -= it } }
+}
+
+/** How many squares high a row is with all its cards one above the other. */
+private fun RowForm.stacked(small: Int): Int = small + (if (isTall) 2 else 0)
+
 /** Which rows go to the right lane. */
-private fun Shape.lanes(sizes: GridSizes, isLastAlone: Boolean): BooleanArray {
+private fun Shape.lanes(sizes: GridSizes, inRow: IntArray): BooleanArray {
     val isNarrow = sizes.columns == 3
-    val isRight = BooleanArray(size) { index -> this[index].let { it != null && (isNarrow || it.card.isLong) } }
-    val last = lastIndexOf(null)
+    val isRight = BooleanArray(size) { index -> this[index].let { it.isWide && (isNarrow || it.big?.card?.isLong == true) } }
     val square = sizes.cell / sizes.density
     val gap = sizes.gap / sizes.density
-    fun height(index: Int, isRight: Boolean): Float = gap + when (val row = this[index]) {
-        null -> if (isNarrow && !isRight && !(isLastAlone && index == last)) 2 * square + gap else square
-        else -> usualHeight(row, square, gap)
+    fun height(index: Int, isRight: Boolean): Float {
+        val row = this[index]
+        return if (isNarrow && !isRight) (square + gap) * row.stacked(inRow[index]) else gap + (row.big?.let { usualHeight(it, square, gap) } ?: square)
     }
     var left = 0f
     var right = 0f
@@ -91,7 +110,7 @@ private val PageCard.isLong: Boolean get() = this == PageCard.HOURS || this == P
 
 /** About how high a wide card is, in dp. */
 private fun usualHeight(card: SizedCard, square: Float, gap: Float): Float = when {
-    card.size == CardSize.LARGE -> 2 * square + gap
+    card.size.rows == 2 -> 2 * square + gap
     card.card == PageCard.HOURS -> 190f
     card.card == PageCard.DAYS -> 590f
     // The map in it is a square, with a title above
