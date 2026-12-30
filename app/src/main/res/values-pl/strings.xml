@@ -472,6 +472,7 @@
     <string name="settings_location_phone_off">Lokalizacja jest wyłączona w całym telefonie. Aby ją włączyć, otwórz Ustawienia &gt; Lokalizacja.</string>
     <string name="settings_location_open">Otwórz ustawienia</string>
     <string name="settings_location_widget_background_note">Widżet Moja lokalizacja aktualizuje miejsce, gdy otwierasz Sleet. Zezwól na lokalizację w tle, by za tobą podążał.</string>
+    <string name="settings_location_wallpaper_background_note">Animowana tapeta aktualizuje miejsce, gdy otwierasz Sleet. Zezwól na lokalizację w tle, by za tobą podążała.</string>
     <string name="settings_location_widget_background_action">Zezwól na lokalizację w tle</string>
     <string name="settings_easier_text_title">Czytelniejszy tekst</string>
     <string name="settings_easier_text_summary">Zwykła czcionka w drobnym tekście. Nagłówki pozostają pikselowe.</string>
@@ -483,6 +484,7 @@
     <string name="settings_hdr_intensity">Intensywność HDR</string>
     <string name="settings_vibrations_title">Wibracje</string>
     <string name="settings_vibrations_summary">Wszystko, co w aplikacji można poczuć pod palcem.</string>
+    <string name="settings_wallpaper_summary">Niebo lub morze twojego miasta na ekranie głównym</string>
     <string name="settings_section_immersive">Efekty specjalne</string>
     <string name="settings_frozen_glass_title">Zamarznięte szkło</string>
     <string name="settings_frozen_glass_summary">Na mrozie przyciski pokrywają się lodem. Pociągnij mocno, aby go skruszyć.</string>
@@ -1104,4 +1106,21 @@
     <string name="widget_cd_next_days">Najbliższe dni: %1$s.</string>
     <string name="widget_cd_day_range">%1$s od %2$s do %3$s</string>
 
+
+    <!-- Live wallpaper -->
+    <string name="wallpaper_name">Żywe niebo</string>
+    <string name="wallpaper_description">Prawdziwe niebo nad twoim miastem lub pobliskie morze, takie jak teraz</string>
+    <string name="wallpaper_setup_title">Animowana tapeta</string>
+    <string name="wallpaper_setup_preview">Podgląd tapety</string>
+    <string name="wallpaper_setup_city">Miasto</string>
+    <string name="wallpaper_scene_sea">Morze</string>
+    <string name="wallpaper_scene_sky_note">Niebo nad miastem takie, jakie jest teraz, w dzień i w nocy.</string>
+    <string name="wallpaper_scene_sea_note">To samo niebo nad morzem, z falami tak wysokimi jak w prognozie.</string>
+    <string name="wallpaper_scene_no_sea">%1$s: brak morza w pobliżu. Tapeta pokazuje zamiast niego niebo.</string>
+    <string name="wallpaper_scene_sea_unknown">%1$s: wysokość fal nie jest jeszcze znana. Do tego czasu tapeta pokazuje niebo.</string>
+    <string name="wallpaper_skyline_title">Panorama miasta</string>
+    <string name="wallpaper_skyline_note">Na dole ekranu, za twoimi ikonami</string>
+    <string name="wallpaper_battery_note">Porusza się tylko wtedy, gdy ją widzisz, i stoi przy oszczędzaniu baterii.</string>
+    <string name="wallpaper_bg_location_body">Sleet odczytuje przybliżoną lokalizację w tle, nawet gdy aplikacja jest zamknięta lub nieużywana, aby animowana tapeta pokazywała miejsce, w którym jesteś.</string>
+    <string name="wallpaper_bg_location_decline_note">Bez tego tapeta nadal aktualizuje miejsce przy każdym otwarciu Sleet.</string>
 </resources>

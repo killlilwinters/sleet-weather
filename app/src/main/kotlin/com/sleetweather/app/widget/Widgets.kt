@@ -22,6 +22,8 @@ import com.sleetweather.app.R
 import com.sleetweather.app.detail.UnitFormat
 import com.sleetweather.app.detail.unitFormat
 import com.sleetweather.app.displayLocationName
+import com.sleetweather.app.wallpaper.WallpaperStore
+import com.sleetweather.app.wallpaper.Wallpapers
 import com.sleetweather.core.data.DeviceLocationProvider
 import com.sleetweather.core.data.PreferencesRepository
 import com.sleetweather.core.data.SunCalcService
@@ -97,6 +99,20 @@ internal object Widgets {
 
     /** The Moon is worked out on the phone, so its widgets need nothing from any server. */
     fun idsWithForecast(context: Context): IntArray = placed(context) { _, kind -> kind != WidgetKind.MOON }
+
+    /**
+     * Whose cities have to be known: all widgets and, while it is in use, the live wallpaper, which counts as one of
+     * them in everything that is about a city. Nothing can be drawn by these numbers.
+     */
+    fun cityIds(context: Context): IntArray = placedIds(context) + wallpaperId(context)
+
+    /** Those of them that show a forecast. */
+    fun forecastCityIds(context: Context): IntArray = idsWithForecast(context) + wallpaperId(context)
+
+    /** Those that may keep a place of their own, also a wallpaper that is only just being set. */
+    fun pinningIds(context: Context): IntArray = placedIds(context) + WallpaperStore.ID
+
+    private fun wallpaperId(context: Context) = if (Wallpapers.isInUse(context)) intArrayOf(WallpaperStore.ID) else IntArray(0)
 
     /** Those a film may be made for. One that its owner has made stand still is none of them, so work on the others leaves it alone. */
     fun idsThatMove(context: Context): IntArray {
@@ -228,7 +244,7 @@ internal object Widgets {
         )
     }
 
-    /** True when a placed widget's city has nothing cached, or the cache is for a place it has left. */
+    /** True when the city of a placed widget or of the wallpaper has nothing cached, or the cache is for a place it has left. */
     suspend fun needsFetch(context: Context): Boolean {
         val cache = WeatherCacheDatabase.get(context)
         val locations = cache.getSavedLocations()
@@ -236,7 +252,7 @@ internal object Widgets {
         val provider = DeviceLocationProvider(context)
         val isLocationOn = provider.hasLocationPermission() &&
             PreferencesRepository(context).locationAnswers()?.isTurnedOff != true
-        return idsWithForecast(context).any { id ->
+        return forecastCityIds(context).any { id ->
             val location = store.resolveLocation(id, locations)?.takeIf { it.isLocated } ?: return@any false
             if (location.isCurrentLocation && !isLocationOn) return@any false
             val snapshot = cache.getSnapshot(location.id)

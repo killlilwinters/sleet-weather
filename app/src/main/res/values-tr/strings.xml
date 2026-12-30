@@ -470,6 +470,7 @@
     <string name="settings_location_phone_off">Konum tüm telefonda kapalı. Açmak için şuraya gidin: Ayarlar &gt; Konum.</string>
     <string name="settings_location_open">Ayarları aç</string>
     <string name="settings_location_widget_background_note">Konumum widget’ı Sleet’i açtığınızda yerinizi günceller. Sizi izlemesi için arka plan konumuna izin verin.</string>
+    <string name="settings_location_wallpaper_background_note">Canlı duvar kâğıdınız Sleet’i açtığınızda yerinizi günceller. Sizi izlemesi için arka plan konumuna izin verin.</string>
     <string name="settings_location_widget_background_action">Arka planda izin ver</string>
     <string name="settings_easier_text_title">Daha okunaklı metin</string>
     <string name="settings_easier_text_summary">Küçük metinlerde normal yazı tipi kullanılır. Başlıklar pikselli kalır.</string>
@@ -481,6 +482,7 @@
     <string name="settings_hdr_intensity">HDR yoğunluğu</string>
     <string name="settings_vibrations_title">Titreşimler</string>
     <string name="settings_vibrations_summary">Uygulamada hissedebildiğiniz her şey.</string>
+    <string name="settings_wallpaper_summary">Ana ekranda şehrinizin gökyüzü veya denizi</string>
     <string name="settings_section_immersive">Sürükleyici efektler</string>
     <string name="settings_frozen_glass_title">Donmuş cam</string>
     <string name="settings_frozen_glass_summary">Düğmeler soğukta buz tutar. Buzu kırmak için birini kuvvetlice çekin.</string>
@@ -1090,4 +1092,21 @@
     <string name="widget_cd_next_days">Sonraki günler: %1$s.</string>
     <string name="widget_cd_day_range">%1$s %2$s ile %3$s arasında</string>
 
+
+    <!-- Live wallpaper -->
+    <string name="wallpaper_name">Canlı Gökyüzü</string>
+    <string name="wallpaper_description">Şehrinizin üzerindeki gerçek gökyüzü veya yakındaki deniz, tam şu anki hâliyle</string>
+    <string name="wallpaper_setup_title">Canlı Duvar Kâğıdı</string>
+    <string name="wallpaper_setup_preview">Duvar kâğıdı önizlemesi</string>
+    <string name="wallpaper_setup_city">Şehir</string>
+    <string name="wallpaper_scene_sea">Deniz</string>
+    <string name="wallpaper_scene_sky_note">Şehrin üzerindeki gökyüzü, gece gündüz tam şu anki hâliyle.</string>
+    <string name="wallpaper_scene_sea_note">Denizin üzerinde aynı gökyüzü; dalgalar tahmindeki kadar yüksek.</string>
+    <string name="wallpaper_scene_no_sea">%1$s yakınında deniz yok. Duvar kâğıdı bunun yerine gökyüzünü gösterir.</string>
+    <string name="wallpaper_scene_sea_unknown">%1$s yakınındaki dalga yüksekliği henüz bilinmiyor. O zamana kadar duvar kâğıdı gökyüzünü gösterir.</string>
+    <string name="wallpaper_skyline_title">Şehir silüeti</string>
+    <string name="wallpaper_skyline_note">Ekranın altında, simgelerinizin arkasında</string>
+    <string name="wallpaper_battery_note">Yalnızca siz görürken hareket eder, pil tasarrufunda durur.</string>
+    <string name="wallpaper_bg_location_body">Sleet, uygulama kapalıyken veya kullanılmıyorken bile arka planda yaklaşık konumunuzu okur; böylece canlı duvar kâğıdınız bulunduğunuz yeri gösterir.</string>
+    <string name="wallpaper_bg_location_decline_note">Buna izin vermezseniz duvar kâğıdı yine de Sleet’i her açtığınızda yerinizi günceller.</string>
 </resources>

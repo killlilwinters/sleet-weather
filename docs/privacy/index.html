@@ -26,7 +26,7 @@
 <body>
 <main>
 <h1>Sleet Weather: Privacy Policy</h1>
-<p class="date">Last changed: December 29, 2026</p>
+<p class="date">Last changed: December 30, 2026</p>
 
 <p>Sleet Weather (“Sleet”) is a free, open-source weather app for Android, made by an independent developer
 (<a href="https://github.com/killlilwinters">killlilwinters</a> on GitHub), who is responsible for this policy.
@@ -47,13 +47,13 @@ The app’s source code is public, so you can check what is written here.</p>
 <p>Sleet can show the weather where you are (“My Location”). It asks Android for your <em>approximate</em>
 location only, which is accurate to about 3 square kilometers. It never asks for your precise location.</p>
 <p>By default, Sleet reads your approximate location only while the app is open. If you place a
-<strong>My Location</strong> widget on your home screen and choose to allow background location (“Allow all the
+<strong>My Location</strong> widget on your home screen, or use Sleet’s live wallpaper with My Location, and choose to allow background location (“Allow all the
 time” in Android’s location settings), Sleet also reads your approximate location in the background—even when the
-app is closed or not in use—so that the widget follows you to other places. Sleet never asks for background
-location for fixed-city widgets, and builds compiled without background location (such as the initial Google Play
+app is closed or not in use—so that the widget or wallpaper follows you to other places. Sleet never asks for background
+location for widgets and wallpapers of a fixed city, and builds compiled without background location (such as the initial Google Play
 release) never request or read your location in the background.</p>
 <p>You can refuse, change the permission back from “Allow all the time” to “While using the app” or remove it in
-Android’s settings, turn location off in Sleet’s Settings, or remove the My Location widget (or switch it to a
+Android’s settings, turn location off in Sleet’s Settings, or remove the My Location widget and wallpaper (or switch them to a
 fixed city). Sleet works without location: add cities by searching for them.</p>
 
 <h2>What leaves your phone</h2>
@@ -64,10 +64,10 @@ that receives it also sees your IP address. Sleet names itself to the weather an
 <h3>Weather: Open-Meteo</h3>
 <ul>
   <li><strong>Coordinates of your cities.</strong> The latitude and longitude of the cities you save or look at,
-      of any fixed city kept by a widget, and of My Location if it is on, to get forecasts, air quality and wave
-      forecasts. This happens when you use the app. While a Sleet widget is on your home screen, it also happens in
-      the background, about every half hour (and when a My Location widget notices a move of several kilometers),
-      for the cities the widgets show. If you allowed background location for a My Location widget, those coordinates
+      of any fixed city kept by a widget or the live wallpaper, and of My Location if it is on, to get forecasts, air quality and wave
+      forecasts. This happens when you use the app. While a Sleet widget is on your home screen or its live wallpaper is in use, it also happens in
+      the background, about every half hour (and when a My Location widget or wallpaper notices a move of several
+      kilometers), for the cities they show. If you allowed background location for My Location, those coordinates
       are the phone’s current approximate location; otherwise they are the coordinates saved when you last used the
       app.</li>
   <li><strong>Past weather.</strong> The coordinates of a city and a range of dates, when the Averages card or a
@@ -84,7 +84,7 @@ address of a tile tells which part of the world is shown.</p>
 
 <h3>The name of the place you are at: your phone’s geocoder</h3>
 <p>To show the name of the town you are in, Sleet hands your approximate coordinates and the language to Android’s
-geocoder. This happens when you use the app, and also in the background when you have a My Location widget and
+geocoder. This happens when you use the app, and also in the background when you have a My Location widget or wallpaper and
 allowed background location. On most phones that is a network service, usually Google’s, so the coordinates are
 sent to it.
 <a href="https://policies.google.com/privacy">Google’s privacy policy</a> applies to Google’s services.</p>
@@ -122,8 +122,8 @@ and receives only the recognized text, which then goes to the city search like t
 </ul>
 
 <h2>What stays on your phone</h2>
-<p>Your saved cities with their coordinates, downloaded forecasts and map tiles, and your settings and widget
-settings are stored on your phone. Motion and compass sensors, if you use the effects that need them, are read on
+<p>Your saved cities with their coordinates, downloaded forecasts and map tiles, and your settings, those of
+widgets and the wallpaper included, are stored on your phone. Motion and compass sensors, if you use the effects that need them, are read on
 the phone and nothing of them is sent.</p>
 <p>If Android backup is on, Android may copy Sleet’s saved cities, forecasts and settings to your own Google
 account, including the last coordinates of My Location. The developer has no access to that backup.</p>

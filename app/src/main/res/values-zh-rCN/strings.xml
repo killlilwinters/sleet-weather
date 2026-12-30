@@ -469,6 +469,7 @@
     <string name="settings_location_phone_off">整部手机的位置信息已关闭。如需开启，请前往 设置 &gt; 位置信息。</string>
     <string name="settings_location_open">打开设置</string>
     <string name="settings_location_widget_background_note">“我的位置”小组件在打开 Sleet 时更新地点。允许后台位置即可自动跟随。</string>
+    <string name="settings_location_wallpaper_background_note">动态壁纸在打开 Sleet 时更新地点。允许后台位置即可自动跟随。</string>
     <string name="settings_location_widget_background_action">允许后台位置</string>
     <string name="settings_easier_text_title">易读文字</string>
     <string name="settings_easier_text_summary">小号文字使用常规字体，标题仍为像素风格。</string>
@@ -480,6 +481,7 @@
     <string name="settings_hdr_intensity">HDR 强度</string>
     <string name="settings_vibrations_title">振动</string>
     <string name="settings_vibrations_summary">应用内的所有触感反馈。</string>
+    <string name="settings_wallpaper_summary">在主屏幕上显示您所在城市的天空或海</string>
     <string name="settings_section_immersive">沉浸效果</string>
     <string name="settings_frozen_glass_title">结冰玻璃</string>
     <string name="settings_frozen_glass_summary">天冷时按钮会结冰。用力拉动按钮，就能把冰拉碎。</string>
@@ -1083,4 +1085,21 @@
     <string name="widget_cd_next_days">未来几天：%1$s。</string>
     <string name="widget_cd_day_range">%1$s %2$s 至 %3$s</string>
 
+
+    <!-- Live wallpaper -->
+    <string name="wallpaper_name">鲜活天空</string>
+    <string name="wallpaper_description">您所在城市的真实天空，或附近的海，与此刻一模一样</string>
+    <string name="wallpaper_setup_title">动态壁纸</string>
+    <string name="wallpaper_setup_preview">壁纸预览</string>
+    <string name="wallpaper_setup_city">城市</string>
+    <string name="wallpaper_scene_sea">海</string>
+    <string name="wallpaper_scene_sky_note">城市上空此刻的天空，无论白天还是夜晚。</string>
+    <string name="wallpaper_scene_sea_note">同一片天空下的海，浪高与预报一致。</string>
+    <string name="wallpaper_scene_no_sea">%1$s附近没有海。壁纸将改为显示天空。</string>
+    <string name="wallpaper_scene_sea_unknown">%1$s附近的浪高尚不清楚。在此之前，壁纸显示天空。</string>
+    <string name="wallpaper_skyline_title">城市天际线</string>
+    <string name="wallpaper_skyline_note">位于屏幕底部，在图标后面</string>
+    <string name="wallpaper_battery_note">仅在您看到时才会动，省电模式下静止。</string>
+    <string name="wallpaper_bg_location_body">即使应用已关闭或未使用，Sleet 也会在后台读取您的大致位置，让动态壁纸始终显示您所在的地方。</string>
+    <string name="wallpaper_bg_location_decline_note">不开启时，每次打开 Sleet 仍会更新壁纸的位置。</string>
 </resources>

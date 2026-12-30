@@ -20,6 +20,9 @@ object WallpaperPace {
     /** As the film of the widget. */
     const val SEA_MS = 100L
 
+    /** A star stands out for a moment. */
+    const val FLARE_MS = 100L
+
     private const val FASTEST_DRIFT_MS = 100L
     private const val SLOWEST_DRIFT_MS = 250L
 
@@ -29,11 +32,15 @@ object WallpaperPace {
     private const val CLOUDS_PER_WIDTH = 2.35f
     private const val CLOUDS_STRETCHED = 0.86f
 
-    /** Until clouds have gone on by a cell in a sky of [rows]: before that, next to nothing is another picture. */
-    fun driftMs(rows: Int, wind: Float): Long {
+    /** Up to here there are only faint wisps, of which nobody sees a single cell move. No sky is quite without them. */
+    private const val CLEAR_COVER = 0.2f
+
+    /** Until clouds have gone on by a cell in a sky of [rows], or by two in a clear one: before that, next to nothing is another picture. */
+    fun driftMs(rows: Int, wind: Float, cover: Float = 1f): Long {
         val cell = CLOUDS_PER_WIDTH * CLOUDS_STRETCHED / rows.coerceAtLeast(1)
         val perSecond = CLOUDS_CALM + CLOUDS_BY_WIND * wind.coerceAtLeast(0f)
-        return (1000f * cell / perSecond).toLong().coerceIn(FASTEST_DRIFT_MS, SLOWEST_DRIFT_MS)
+        val once = (1000f * cell / perSecond).toLong().coerceIn(FASTEST_DRIFT_MS, SLOWEST_DRIFT_MS)
+        return if (cover <= CLEAR_COVER) (once * 2).coerceAtMost(SLOWEST_DRIFT_MS) else once
     }
 
     /**

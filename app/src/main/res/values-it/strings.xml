@@ -471,6 +471,7 @@
     <string name="settings_location_phone_off">La posizione è disattivata per tutto il telefono. Per attivarla, vai a Impostazioni &gt; Posizione.</string>
     <string name="settings_location_open">Apri impostazioni</string>
     <string name="settings_location_widget_background_note">Il widget La mia posizione aggiorna il luogo quando apri Sleet. Consenti la posizione in background per farti seguire.</string>
+    <string name="settings_location_wallpaper_background_note">Il tuo sfondo animato aggiorna il luogo quando apri Sleet. Consenti la posizione in background per farti seguire.</string>
     <string name="settings_location_widget_background_action">Consenti in background</string>
     <string name="settings_easier_text_title">Testo più leggibile</string>
     <string name="settings_easier_text_summary">Usa un carattere normale per i testi piccoli. I titoli restano in pixel.</string>
@@ -482,6 +483,7 @@
     <string name="settings_hdr_intensity">Intensità HDR</string>
     <string name="settings_vibrations_title">Vibrazioni</string>
     <string name="settings_vibrations_summary">Tutto ciò che nell\'app si sente al tatto.</string>
+    <string name="settings_wallpaper_summary">Il cielo o il mare della tua città nella schermata Home</string>
     <string name="settings_section_immersive">Effetti immersivi</string>
     <string name="settings_frozen_glass_title">Vetro ghiacciato</string>
     <string name="settings_frozen_glass_summary">Con il gelo i pulsanti si coprono di ghiaccio. Tirane uno con forza per romperlo.</string>
@@ -1097,4 +1099,21 @@
     <string name="widget_cd_next_days">Prossimi giorni: %1$s.</string>
     <string name="widget_cd_day_range">%1$s da %2$s a %3$s</string>
 
+
+    <!-- Live wallpaper -->
+    <string name="wallpaper_name">Cielo vivo</string>
+    <string name="wallpaper_description">Il vero cielo sopra la tua città, o il mare vicino, così com’è in questo momento</string>
+    <string name="wallpaper_setup_title">Sfondo animato</string>
+    <string name="wallpaper_setup_preview">Anteprima dello sfondo</string>
+    <string name="wallpaper_setup_city">Città</string>
+    <string name="wallpaper_scene_sea">Mare</string>
+    <string name="wallpaper_scene_sky_note">Il cielo sopra la città così com’è adesso, di giorno e di notte.</string>
+    <string name="wallpaper_scene_sea_note">Lo stesso cielo sopra il mare, con onde alte come nelle previsioni.</string>
+    <string name="wallpaper_scene_no_sea">Niente mare vicino a %1$s. Lo sfondo mostra invece il cielo.</string>
+    <string name="wallpaper_scene_sea_unknown">L’altezza delle onde vicino a %1$s non è ancora nota. Fino ad allora lo sfondo mostra il cielo.</string>
+    <string name="wallpaper_skyline_title">Profilo della città</string>
+    <string name="wallpaper_skyline_note">In fondo allo schermo, dietro le tue icone</string>
+    <string name="wallpaper_battery_note">Si muove solo mentre lo vedi e resta fermo con il risparmio energetico.</string>
+    <string name="wallpaper_bg_location_body">Sleet legge la tua posizione approssimativa in background, anche quando l’app è chiusa o non in uso, così il tuo sfondo animato mostra il luogo in cui ti trovi.</string>
+    <string name="wallpaper_bg_location_decline_note">Senza questo consenso, lo sfondo aggiorna comunque il luogo ogni volta che apri Sleet.</string>
 </resources>

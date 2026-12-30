@@ -707,6 +707,7 @@ class WeatherSkyShaderHolder internal constructor(
         set(value) { lightning?.control = value }
     internal val isLit: Boolean get() = lightning?.isLit == true
     internal val hasFallingStar: Boolean get() = preparedFrame.clarity > 0f && !events.fallingStar.isOver
+    internal val hasFlare: Boolean get() = preparedFrame.clarity > 0f && events.flares.any { !it.isOver }
 
     /** Where the page's header stands, which bolts keep away from. */
     internal var header: KeepClear = KeepClear.HEADER

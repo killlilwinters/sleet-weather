@@ -16,6 +16,13 @@ internal data class WallpaperLayout(val width: Int, val height: Int, val density
     /** Where the picture begins on the screen while the home screen is at [page], 0 for its first page and 1 for its last. */
     fun left(page: Float): Int = if (spare == 0) 0 else -(spare * page.coerceIn(0f, 1f)).roundToInt()
 
+    /** The very same picture, cell for cell, on at most [share] of the size: with whole pixels for its cells, so they stay sharp. */
+    fun within(share: Float): WallpaperLayout {
+        val small = (cell * share).toInt().coerceIn(1, cell)
+        fun cells(px: Int) = ceil(px / cell.toFloat()).toInt()
+        return copy(width = cells(width) * small, height = rows * small, density = density * small / cell, cell = small)
+    }
+
     companion object {
         /** From the first page of the home screen to the last. More than that, and the sky would swim behind the icons. */
         const val PARALLAX_DP = 28f

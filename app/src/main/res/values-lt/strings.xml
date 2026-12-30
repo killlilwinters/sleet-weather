@@ -472,6 +472,7 @@
     <string name="settings_location_phone_off">Vietovė išjungta visame telefone. Ją įjungsite čia: Nustatymai &gt; Vietovė.</string>
     <string name="settings_location_open">Atidaryti nustatymus</string>
     <string name="settings_location_widget_background_note">Valdiklis „Mano vieta“ atnaujina vietą atidarius „Sleet“. Leiskite vietovę fone, kad jis sektų paskui jus.</string>
+    <string name="settings_location_wallpaper_background_note">Gyvas fonas atnaujina vietą atidarius „Sleet“. Leiskite vietovę fone, kad jis sektų paskui jus.</string>
     <string name="settings_location_widget_background_action">Leisti vietovę fone</string>
     <string name="settings_easier_text_title">Aiškesnis tekstas</string>
     <string name="settings_easier_text_summary">Smulkus tekstas rašomas įprastu šriftu. Antraštės lieka pikselinės.</string>
@@ -483,6 +484,7 @@
     <string name="settings_hdr_intensity">HDR intensyvumas</string>
     <string name="settings_vibrations_title">Vibracija</string>
     <string name="settings_vibrations_summary">Viskas, ką programoje galite pajusti ranka.</string>
+    <string name="settings_wallpaper_summary">Jūsų miesto dangus arba jūra pagrindiniame ekrane</string>
     <string name="settings_section_immersive">Įtraukiantys efektai</string>
     <string name="settings_frozen_glass_title">Apledėjęs stiklas</string>
     <string name="settings_frozen_glass_summary">Per šalčius mygtukai apledėja. Stipriai patraukite mygtuką, kad ledas skiltų.</string>
@@ -1104,4 +1106,21 @@
     <string name="widget_cd_next_days">Artimiausios dienos: %1$s.</string>
     <string name="widget_cd_day_range">%1$s nuo %2$s iki %3$s</string>
 
+
+    <!-- Live wallpaper -->
+    <string name="wallpaper_name">Gyvas dangus</string>
+    <string name="wallpaper_description">Tikras dangus virš jūsų miesto arba netolima jūra, tokia, kokia yra dabar</string>
+    <string name="wallpaper_setup_title">Gyvas fonas</string>
+    <string name="wallpaper_setup_preview">Fono peržiūra</string>
+    <string name="wallpaper_setup_city">Miestas</string>
+    <string name="wallpaper_scene_sea">Jūra</string>
+    <string name="wallpaper_scene_sky_note">Dangus virš miesto toks, koks yra dabar, dieną ir naktį.</string>
+    <string name="wallpaper_scene_sea_note">Tas pats dangus virš jūros, o bangos tokio aukščio kaip prognozėje.</string>
+    <string name="wallpaper_scene_no_sea">%1$s: jūros netoli nėra. Vietoj jos fonas rodo dangų.</string>
+    <string name="wallpaper_scene_sea_unknown">%1$s: bangų aukštis dar nežinomas. Iki tol fonas rodo dangų.</string>
+    <string name="wallpaper_skyline_title">Miesto panorama</string>
+    <string name="wallpaper_skyline_note">Ekrano apačioje, už jūsų piktogramų</string>
+    <string name="wallpaper_battery_note">Juda tik tada, kai jį matote, ir sustoja, kai tausojama baterija.</string>
+    <string name="wallpaper_bg_location_body">„Sleet“ skaito apytikslę jūsų vietovę fone, net kai programa uždaryta ar nenaudojama, kad gyvas fonas rodytų vietą, kurioje esate.</string>
+    <string name="wallpaper_bg_location_decline_note">Be to fonas vis tiek atnaujins jūsų vietą kaskart atidarius „Sleet“.</string>
 </resources>

@@ -62,7 +62,7 @@ internal class WallpaperWeather(private val context: Context) {
         val wanted = choice ?: WallpaperStore(context).choice(saved)
         // Nothing chosen, or the location was turned off: then the sky of the time zone is all that is known
         val place = wanted.city
-            ?: (if (WallpaperStore(context).hasChoice) null else saved.minByOrNull { it.sortOrder })
+            ?: (if (WallpaperStore(context).hasChoice) null else WallpaperStore.defaultCity(saved))
             ?: DefaultLocations.initialList().first()
         val known = stored?.takeIf { it.place == place } ?: Stored(
             place = place,
@@ -81,7 +81,7 @@ internal class WallpaperWeather(private val context: Context) {
         return WallpaperContent(
             place = place,
             scene = scene,
-            skyline = if (wanted.hasSkyline && !wantsSea) place.skyline() else null,
+            skyline = if ((wanted.hasSkyline ?: known.prefs.cityLandmarks) && !wantsSea) place.skyline() else null,
             sea = if (wantsSea && height != null) SeaReading(height, light(shown, scene, nowMs / 1000)) else null,
             seaProblem = when {
                 height != null -> null

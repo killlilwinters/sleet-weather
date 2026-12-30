@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
  */
 abstract class PixelWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        if (Widgets.idsWithForecast(context).isNotEmpty()) WidgetWork.ensurePeriodic(context)
+        if (Widgets.forecastCityIds(context).isNotEmpty()) WidgetWork.ensurePeriodic(context)
         inBackground {
             BackgroundLocationWatch.sync(context)
             WidgetWork.syncSchedule(context)
@@ -44,7 +44,7 @@ abstract class PixelWidgetProvider : AppWidgetProvider() {
         inBackground {
             BackgroundLocationWatch.sync(context)
             WidgetWork.syncSchedule(context)
-            WeatherCacheDatabase.get(context).pruneWidgetSnapshots(store.activePinnedIds(Widgets.placedIds(context)))
+            WeatherCacheDatabase.get(context).pruneWidgetSnapshots(store.activePinnedIds(Widgets.pinningIds(context)))
         }
     }
 
@@ -55,7 +55,7 @@ abstract class PixelWidgetProvider : AppWidgetProvider() {
         inBackground {
             BackgroundLocationWatch.sync(context)
             WidgetWork.syncSchedule(context)
-            WeatherCacheDatabase.get(context).pruneWidgetSnapshots(store.activePinnedIds(Widgets.placedIds(context)))
+            WeatherCacheDatabase.get(context).pruneWidgetSnapshots(store.activePinnedIds(Widgets.pinningIds(context)))
         }
     }
 

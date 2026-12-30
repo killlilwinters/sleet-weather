@@ -471,6 +471,7 @@
     <string name="settings_location_phone_off">Atrašanās vieta ir izslēgta visā tālrunī. To var ieslēgt šeit: Iestatījumi &gt; Atrašanās vieta.</string>
     <string name="settings_location_open">Atvērt iestatījumus</string>
     <string name="settings_location_widget_background_note">Logrīks “Mana vieta” atjaunina vietu, kad atverat Sleet. Atļaujiet atrašanās vietu fonā, lai tas jums sekotu.</string>
+    <string name="settings_location_wallpaper_background_note">Dzīvais fons atjaunina vietu, kad atverat Sleet. Atļaujiet atrašanās vietu fonā, lai tas jums sekotu.</string>
     <string name="settings_location_widget_background_action">Atļaut atrašanās vietu fonā</string>
     <string name="settings_easier_text_title">Vieglāk lasāms teksts</string>
     <string name="settings_easier_text_summary">Sīkajam tekstam izmanto parastu fontu. Virsraksti paliek pikseļoti.</string>
@@ -482,6 +483,7 @@
     <string name="settings_hdr_intensity">HDR intensitāte</string>
     <string name="settings_vibrations_title">Vibrācijas</string>
     <string name="settings_vibrations_summary">Viss, ko lietotnē var sajust.</string>
+    <string name="settings_wallpaper_summary">Jūsu pilsētas debesis vai jūra sākuma ekrānā</string>
     <string name="settings_section_immersive">Klātbūtnes efekti</string>
     <string name="settings_frozen_glass_title">Apledojis stikls</string>
     <string name="settings_frozen_glass_summary">Aukstumā pogas apledo. Spēcīgi pavelciet pogu, lai salauztu ledu.</string>
@@ -1097,4 +1099,21 @@
     <string name="widget_cd_next_days">Nākamās dienas: %1$s.</string>
     <string name="widget_cd_day_range">%1$s no %2$s līdz %3$s</string>
 
+
+    <!-- Live wallpaper -->
+    <string name="wallpaper_name">Dzīvās debesis</string>
+    <string name="wallpaper_description">Īstās debesis virs jūsu pilsētas vai tuvējā jūra, tāda, kāda tā ir tagad</string>
+    <string name="wallpaper_setup_title">Dzīvais fons</string>
+    <string name="wallpaper_setup_preview">Fona priekšskatījums</string>
+    <string name="wallpaper_setup_city">Pilsēta</string>
+    <string name="wallpaper_scene_sea">Jūra</string>
+    <string name="wallpaper_scene_sky_note">Debesis virs pilsētas tādas, kādas tās ir tagad, dienā un naktī.</string>
+    <string name="wallpaper_scene_sea_note">Tās pašas debesis virs jūras, ar viļņiem tik augstiem kā prognozē.</string>
+    <string name="wallpaper_scene_no_sea">%1$s: jūras tuvumā nav. Tās vietā fons rāda debesis.</string>
+    <string name="wallpaper_scene_sea_unknown">%1$s: viļņu augstums vēl nav zināms. Līdz tam fons rāda debesis.</string>
+    <string name="wallpaper_skyline_title">Pilsētas panorāma</string>
+    <string name="wallpaper_skyline_note">Ekrāna apakšā, aiz jūsu ikonām</string>
+    <string name="wallpaper_battery_note">Kustas tikai tad, kad to redzat, un stāv uz vietas, kad taupāt akumulatoru.</string>
+    <string name="wallpaper_bg_location_body">Sleet nolasa jūsu aptuveno atrašanās vietu fonā arī tad, kad lietotne ir aizvērta vai netiek lietota, lai dzīvais fons rādītu vietu, kur atrodaties.</string>
+    <string name="wallpaper_bg_location_decline_note">Bez tā fons joprojām atjauninās jūsu vietu katru reizi, kad atvērsiet Sleet.</string>
 </resources>

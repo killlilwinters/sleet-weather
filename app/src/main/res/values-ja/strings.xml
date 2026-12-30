@@ -469,6 +469,7 @@
     <string name="settings_location_phone_off">端末全体の位置情報がオフになっています。オンにするには、設定 &gt; 位置情報 を開いてください。</string>
     <string name="settings_location_open">設定を開く</string>
     <string name="settings_location_widget_background_note">現在地ウィジェットはSleetを開いたときに場所を更新します。移動に追従するにはバックグラウンドでの位置情報を許可してください。</string>
+    <string name="settings_location_wallpaper_background_note">ライブ壁紙はSleetを開いたときに場所を更新します。移動に追従するにはバックグラウンドでの位置情報を許可してください。</string>
     <string name="settings_location_widget_background_action">バックグラウンド許可</string>
     <string name="settings_easier_text_title">読みやすい文字</string>
     <string name="settings_easier_text_summary">小さな文字を通常のフォントで表示します。見出しはピクセル文字のままです。</string>
@@ -480,6 +481,7 @@
     <string name="settings_hdr_intensity">HDRの強さ</string>
     <string name="settings_vibrations_title">振動</string>
     <string name="settings_vibrations_summary">アプリ内で手に伝わるすべての振動です。</string>
+    <string name="settings_wallpaper_summary">あなたの街の空や海をホーム画面に</string>
     <string name="settings_section_immersive">臨場感のある効果</string>
     <string name="settings_frozen_glass_title">凍るガラス</string>
     <string name="settings_frozen_glass_summary">寒くなるとボタンが凍ります。強く引っ張ると氷が割れます。</string>
@@ -1083,4 +1085,21 @@
     <string name="widget_cd_next_days">今後数日間: %1$s。</string>
     <string name="widget_cd_day_range">%1$s %2$sから%3$s</string>
 
+
+    <!-- Live wallpaper -->
+    <string name="wallpaper_name">生きている空</string>
+    <string name="wallpaper_description">あなたの街の本物の空、または近くの海を、今のままに</string>
+    <string name="wallpaper_setup_title">ライブ壁紙</string>
+    <string name="wallpaper_setup_preview">壁紙のプレビュー</string>
+    <string name="wallpaper_setup_city">都市</string>
+    <string name="wallpaper_scene_sea">海</string>
+    <string name="wallpaper_scene_sky_note">今この瞬間の街の空を、昼も夜も表示します。</string>
+    <string name="wallpaper_scene_sea_note">同じ空の下に、予報どおりの高さの波が立つ海を表示します。</string>
+    <string name="wallpaper_scene_no_sea">%1$sの近くに海はありません。壁紙には代わりに空を表示します。</string>
+    <string name="wallpaper_scene_sea_unknown">%1$s付近の波の高さはまだわかりません。わかるまで壁紙には空を表示します。</string>
+    <string name="wallpaper_skyline_title">街のスカイライン</string>
+    <string name="wallpaper_skyline_note">画面の下、アイコンの後ろに表示します</string>
+    <string name="wallpaper_battery_note">見えている間だけ動き、バッテリーセーバー中は止まります。</string>
+    <string name="wallpaper_bg_location_body">Sleetは、アプリが閉じているときや使用していないときもバックグラウンドでおおよその位置情報を読み取り、ライブ壁紙に今いる場所の空を表示します。</string>
+    <string name="wallpaper_bg_location_decline_note">許可しない場合でも、Sleetを開くたびに壁紙の場所が更新されます。</string>
 </resources>

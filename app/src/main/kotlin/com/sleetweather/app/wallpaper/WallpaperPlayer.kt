@@ -9,6 +9,7 @@ import android.os.Process
 import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
+import com.sleetweather.core.model.AppPreferences
 import com.sleetweather.core.shaders.WallpaperPace
 import com.sleetweather.core.shaders.WallpaperSky
 import java.util.concurrent.CountDownLatch
@@ -18,8 +19,10 @@ import java.util.concurrent.TimeUnit
  * Draws a wallpaper on a surface, for the service behind the home screen and for the preview in the setup screen
  * alike. All of it happens on a thread of its own, so the app and the launcher never wait for it, and nothing at all
  * happens while it is not [setVisible] or has nothing to show. Everything here is called from the main thread.
+ *
+ * @param share of the screen's size that the surface has at most, see [layoutOf].
  */
-internal class WallpaperPlayer(private val context: Context, private val onSea: (tone: Int) -> Unit = {}) {
+internal class WallpaperPlayer(private val context: Context, private val share: Float = 1f, private val onSea: (tone: Int) -> Unit = {}) {
     private val handler = Handler(thread.looper)
     private val main = Handler(Looper.getMainLooper())
 
@@ -58,6 +61,7 @@ internal class WallpaperPlayer(private val context: Context, private val onSea: 
         plan()
     }
 
+    /** [width] and [height] are those of the screen, also where the surface is smaller. */
     fun attach(surface: Surface, width: Int, height: Int) = onThread {
         this.surface = surface
         this.width = width
@@ -148,7 +152,7 @@ internal class WallpaperPlayer(private val context: Context, private val onSea: 
         val surface = surface?.takeIf { it.isValid } ?: return false
         val content = content ?: return false
         val began = System.nanoTime()
-        val layout = WallpaperLayout(width, height, density, content.prefs.pixelSizePx.toInt().coerceAtLeast(1), moves = !content.prefs.reduceMotion)
+        val layout = layoutOf(width, height, density, content.prefs, share)
         val isSkyDue = isForced || !isSkyThere || nanos >= skyDue - EARLY_NS
         val isFallDue = nanos >= fallDue - EARLY_NS
         val isSeaDue = nanos >= seaDue - EARLY_NS
@@ -231,20 +235,24 @@ internal class WallpaperPlayer(private val context: Context, private val onSea: 
         done.await(LONGEST_WAIT_MS, TimeUnit.MILLISECONDS)
     }
 
-    private companion object {
-        const val TAG = "SleetWallpaper"
-        const val NEVER = Long.MAX_VALUE
-        const val NS_PER_MS = 1_000_000L
+    companion object {
+        fun layoutOf(width: Int, height: Int, density: Float, prefs: AppPreferences, share: Float = 1f): WallpaperLayout =
+            WallpaperLayout(width, height, density, prefs.pixelSizePx.toInt().coerceAtLeast(1), moves = !prefs.reduceMotion)
+                .let { if (share < 1f) it.within(share) else it }
+
+        private const val TAG = "SleetWallpaper"
+        private const val NEVER = Long.MAX_VALUE
+        private const val NS_PER_MS = 1_000_000L
 
         /** A frame comes at the next beat of the display, so it is asked for a little ahead. */
-        const val VSYNC_AHEAD_MS = 6L
-        const val EARLY_NS = 8_000_000L
+        private const val VSYNC_AHEAD_MS = 6L
+        private const val EARLY_NS = 8_000_000L
 
         /** Far more than a picture takes. */
-        const val LONGEST_WAIT_MS = 2_000L
+        private const val LONGEST_WAIT_MS = 2_000L
 
         /** One for all: the wallpaper and its preview are never on the screen together. */
-        val thread: HandlerThread by lazy {
+        private val thread: HandlerThread by lazy {
             HandlerThread("wallpaper", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
         }
     }

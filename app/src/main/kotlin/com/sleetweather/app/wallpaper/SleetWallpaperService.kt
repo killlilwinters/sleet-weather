@@ -9,9 +9,11 @@ import android.os.PowerManager
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import com.sleetweather.app.BuildConfig
+import com.sleetweather.app.widget.BackgroundLocationWatch
 import com.sleetweather.app.widget.WidgetStudio
 import com.sleetweather.app.widget.WidgetWork
 import com.sleetweather.app.widget.Widgets
+import com.sleetweather.core.data.WeatherCacheDatabase
 import com.sleetweather.core.shaders.StarCatalog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,12 +54,13 @@ class SleetWallpaperService : WallpaperService() {
     private inner class SkyEngine : Engine() {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         private val weather = WallpaperWeather(applicationContext)
-        private val player = WallpaperPlayer(applicationContext, ::onSea)
+        private val player = WallpaperPlayer(applicationContext, onSea = ::onSea)
         private var following: Job? = null
         private var shown: WallpaperContent? = null
         private var colors: WallpaperTones? = null
         private var seaTone = 0
         private var isOutdated = true
+        private var isCounted = false
 
         /** Told only while the wallpaper is seen: whoever is not seen asks again when it is. */
         private val onPowerSave = object : BroadcastReceiver() {
@@ -76,8 +79,17 @@ class SleetWallpaperService : WallpaperService() {
                     if (isVisible) read()
                 }
             }
-            if (!isPreview) scope.launch(Dispatchers.Default) {
-                // The same half-hourly look at the weather as for a widget
+            if (isPreview) return
+            isCounted = true
+            Wallpapers.hasBegun()
+            scope.launch(Dispatchers.Default) {
+                val saved = WeatherCacheDatabase.get(applicationContext).getSavedLocations()
+                val store = WallpaperStore(applicationContext)
+                // Set in Android's own list, where nobody has asked for a city
+                if (!store.hasChoice) WallpaperStore.defaultCity(saved)?.let { store.set(WallpaperChoice(it)) }
+                store.settle(saved)
+                // The same half-hourly look at the weather as for a widget, and the same way to follow the phone
+                BackgroundLocationWatch.sync(applicationContext)
                 WidgetWork.syncSchedule(applicationContext)
                 if (Widgets.needsFetch(applicationContext)) WidgetWork.refreshNow(applicationContext)
             }
@@ -128,6 +140,15 @@ class SleetWallpaperService : WallpaperService() {
             scope.cancel()
             runCatching { unregisterReceiver(onPowerSave) }
             player.detach()
+            if (isCounted) {
+                Wallpapers.hasEnded()
+                // Another wallpaper, or only another engine: whoever is left says whether anything is still to be asked for
+                val app = applicationContext
+                CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+                    BackgroundLocationWatch.sync(app)
+                    WidgetWork.syncSchedule(app)
+                }
+            }
             super.onDestroy()
         }
 

@@ -470,6 +470,7 @@
     <string name="settings_location_phone_off">Posisjon er slått av for hele telefonen. Slå den på under Innstillinger &gt; Posisjon.</string>
     <string name="settings_location_open">Åpne innstillinger</string>
     <string name="settings_location_widget_background_note">Widgeten Min posisjon oppdaterer stedet når du åpner Sleet. Tillat posisjon i bakgrunnen så den følger deg.</string>
+    <string name="settings_location_wallpaper_background_note">Den levende bakgrunnen oppdaterer stedet når du åpner Sleet. Tillat posisjon i bakgrunnen så den følger deg.</string>
     <string name="settings_location_widget_background_action">Tillat i bakgrunnen</string>
     <string name="settings_easier_text_title">Mer lesbar tekst</string>
     <string name="settings_easier_text_summary">Bruker en vanlig skrift for liten tekst. Overskriftene er fortsatt pikselerte.</string>
@@ -481,6 +482,7 @@
     <string name="settings_hdr_intensity">HDR-intensitet</string>
     <string name="settings_vibrations_title">Vibrasjoner</string>
     <string name="settings_vibrations_summary">Alt du kan kjenne i appen.</string>
+    <string name="settings_wallpaper_summary">Himmelen eller havet i byen din på startskjermen</string>
     <string name="settings_section_immersive">Levende effekter</string>
     <string name="settings_frozen_glass_title">Frossent glass</string>
     <string name="settings_frozen_glass_summary">Knappene iser til i kulden. Dra hardt i en av dem for å knuse isen.</string>
@@ -1090,4 +1092,21 @@
     <string name="widget_cd_next_days">Neste dager: %1$s.</string>
     <string name="widget_cd_day_range">%1$s %2$s til %3$s</string>
 
+
+    <!-- Live wallpaper -->
+    <string name="wallpaper_name">Levende himmel</string>
+    <string name="wallpaper_description">Den virkelige himmelen over byen din, eller havet i nærheten, slik det er akkurat nå</string>
+    <string name="wallpaper_setup_title">Levende bakgrunn</string>
+    <string name="wallpaper_setup_preview">Forhåndsvisning av bakgrunnen</string>
+    <string name="wallpaper_setup_city">Sted</string>
+    <string name="wallpaper_scene_sea">Hav</string>
+    <string name="wallpaper_scene_sky_note">Himmelen over byen slik den er akkurat nå, dag og natt.</string>
+    <string name="wallpaper_scene_sea_note">Den samme himmelen over havet, med bølger like høye som i varselet.</string>
+    <string name="wallpaper_scene_no_sea">Ikke noe hav nær %1$s. Bakgrunnen viser himmelen i stedet.</string>
+    <string name="wallpaper_scene_sea_unknown">Bølgehøyden nær %1$s er ikke kjent ennå. Inntil videre viser bakgrunnen himmelen.</string>
+    <string name="wallpaper_skyline_title">Byens silhuett</string>
+    <string name="wallpaper_skyline_note">Nederst på skjermen, bak ikonene dine</string>
+    <string name="wallpaper_battery_note">Beveger seg bare når du ser den, og står stille ved batterisparing.</string>
+    <string name="wallpaper_bg_location_body">Sleet leser den omtrentlige posisjonen din i bakgrunnen, også når appen er lukket eller ikke i bruk, slik at den levende bakgrunnen viser stedet der du er.</string>
+    <string name="wallpaper_bg_location_decline_note">Uten dette oppdaterer bakgrunnen likevel stedet hver gang du åpner Sleet.</string>
 </resources>

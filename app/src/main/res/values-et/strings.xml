@@ -470,6 +470,7 @@
     <string name="settings_location_phone_off">Asukoht on kogu telefonis välja lülitatud. Selle saab sisse lülitada siin: Seaded &gt; Asukoht.</string>
     <string name="settings_location_open">Ava seaded</string>
     <string name="settings_location_widget_background_note">Vidin „Minu asukoht“ uuendab kohta, kui avad Sleeti. Luba taustal asukoht, et see sinuga kaasas käiks.</string>
+    <string name="settings_location_wallpaper_background_note">Animeeritud taustapilt uuendab kohta, kui avad Sleeti. Luba taustal asukoht, et see sinuga kaasas käiks.</string>
     <string name="settings_location_widget_background_action">Luba asukoht taustal</string>
     <string name="settings_easier_text_title">Kergemini loetav tekst</string>
     <string name="settings_easier_text_summary">Väike tekst kuvatakse tavalises kirjas. Pealkirjad jäävad piksliliseks.</string>
@@ -481,6 +482,7 @@
     <string name="settings_hdr_intensity">HDR-i intensiivsus</string>
     <string name="settings_vibrations_title">Vibratsioon</string>
     <string name="settings_vibrations_summary">Kõik, mida rakenduses tunda saab.</string>
+    <string name="settings_wallpaper_summary">Sinu linna taevas või meri avakuval</string>
     <string name="settings_section_immersive">Kaasahaaravad efektid</string>
     <string name="settings_frozen_glass_title">Jäätunud klaas</string>
     <string name="settings_frozen_glass_summary">Nupud lähevad külmaga jäässe. Jää murdmiseks tõmba nuppu tugevasti.</string>
@@ -1090,4 +1092,21 @@
     <string name="widget_cd_next_days">Järgmised päevad: %1$s.</string>
     <string name="widget_cd_day_range">%1$s %2$s kuni %3$s</string>
 
+
+    <!-- Live wallpaper -->
+    <string name="wallpaper_name">Elav taevas</string>
+    <string name="wallpaper_description">Päris taevas sinu linna kohal või lähedal olev meri just praegu</string>
+    <string name="wallpaper_setup_title">Animeeritud taustapilt</string>
+    <string name="wallpaper_setup_preview">Taustapildi eelvaade</string>
+    <string name="wallpaper_setup_city">Linn</string>
+    <string name="wallpaper_scene_sea">Meri</string>
+    <string name="wallpaper_scene_sky_note">Taevas linna kohal just praegu, päeval ja öösel.</string>
+    <string name="wallpaper_scene_sea_note">Sama taevas mere kohal, lained nii kõrged kui prognoosis.</string>
+    <string name="wallpaper_scene_no_sea">%1$s: merd lähedal pole. Taustapilt näitab selle asemel taevast.</string>
+    <string name="wallpaper_scene_sea_unknown">%1$s: laine kõrgus pole veel teada. Seni näitab taustapilt taevast.</string>
+    <string name="wallpaper_skyline_title">Linna siluett</string>
+    <string name="wallpaper_skyline_note">Ekraani allservas, sinu ikoonide taga</string>
+    <string name="wallpaper_battery_note">Liigub ainult siis, kui seda näed, ja seisab akusäästja ajal paigal.</string>
+    <string name="wallpaper_bg_location_body">Sleet loeb sinu ligikaudset asukohta taustal ka siis, kui rakendus on suletud või pole kasutuses, et animeeritud taustapilt näitaks kohta, kus oled.</string>
+    <string name="wallpaper_bg_location_decline_note">Ilma selleta uuendab taustapilt sinu kohta alati, kui avad Sleeti.</string>
 </resources>

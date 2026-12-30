@@ -1,5 +1,6 @@
 package com.sleetweather.app.detail
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,7 +37,8 @@ internal fun BackgroundLocationDisclosureCard(
     optionLabel: String,
     onContinue: () -> Unit,
     onDecline: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isForWallpaper: Boolean = false
 ) {
     DetailCard(padding = 16.dp, margin = 12.dp, modifier = modifier) {
         Row(
@@ -52,7 +54,7 @@ internal fun BackgroundLocationDisclosureCard(
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            text = stringResource(R.string.widget_bg_location_body),
+            text = stringResource(bodyOf(isForWallpaper)),
             style = SheetText.note.copy(color = PixelWeatherPalette.TextPrimary)
         )
         Spacer(Modifier.height(6.dp))
@@ -107,7 +109,8 @@ internal fun BackgroundLocationSheet(
     pixelSizePx: Float,
     tintAmount: Float,
     onContinue: () -> Unit,
-    onDecline: () -> Unit
+    onDecline: () -> Unit,
+    isForWallpaper: Boolean = false
 ) {
     PageSheet(
         visible = visible,
@@ -120,7 +123,7 @@ internal fun BackgroundLocationSheet(
         item {
             DetailCard(margin = 12.dp) {
                 Text(
-                    text = stringResource(R.string.widget_bg_location_body),
+                    text = stringResource(bodyOf(isForWallpaper)),
                     style = SheetText.body.copy(color = PixelWeatherPalette.TextPrimary)
                 )
                 Spacer(Modifier.height(10.dp))
@@ -163,7 +166,11 @@ internal fun BackgroundLocationSheet(
             }
         }
         item {
-            Footnote(stringResource(R.string.widget_bg_location_decline_note))
+            Footnote(stringResource(if (isForWallpaper) R.string.wallpaper_bg_location_decline_note else R.string.widget_bg_location_decline_note))
         }
     }
 }
+
+/** It has to name what the location is for: Android and its store ask for that. */
+@StringRes
+private fun bodyOf(isForWallpaper: Boolean): Int = if (isForWallpaper) R.string.wallpaper_bg_location_body else R.string.widget_bg_location_body

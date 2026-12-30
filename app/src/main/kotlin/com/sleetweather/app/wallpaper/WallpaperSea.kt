@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
 /** What a film of the sea shows. The same number in every run of the app, see [FilmStamp.numberOf]. */
 internal object SeaKey {
     fun of(content: WallpaperContent, sea: SeaReading, layout: WallpaperLayout): Int = FilmStamp.numberOf(
-        WidgetFilm.EDITION, EDITION, layout.columns, layout.rows, layout.cell / layout.density, seedOf(content), SeaLoop.steady(sea.heightM), FilmStamp.lightStep(sea.light),
+        WidgetFilm.EDITION, EDITION, layout.columns, layout.rows, (layout.cell / layout.density * 100f).roundToInt(), seedOf(content), SeaLoop.steady(sea.heightM), FilmStamp.lightStep(sea.light),
         // What the water mirrors is the sky, with the clouds and the daylight in coarse steps
         content.scene.condition.name, (content.scene.cloudCover * CLOUD_STEPS).roundToInt(), (content.scene.solarElevationDeg.coerceIn(-DUSK_DEG, DUSK_DEG) / DUSK_STEP_DEG).roundToInt()
     )
@@ -231,7 +231,7 @@ internal class WallpaperSea(private val directory: File, private val onThread: (
     }
 
     private fun fileOf(layout: WallpaperLayout, isWhole: Boolean) =
-        File(directory, "$NAME${layout.columns}x${layout.rows}-${layout.cell}${if (isWhole) "" else ".part"}")
+        File(directory, "$NAME${layout.columns}x${layout.rows}${if (isWhole) "" else ".part"}")
 
     /** Nobody looks: whatever is being made stops after the picture it is at. */
     fun stop() {

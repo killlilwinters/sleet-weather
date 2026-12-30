@@ -472,6 +472,7 @@
     <string name="settings_location_phone_off">Poloha je vypnutá pro celý telefon. Zapnete ji v Nastavení &gt; Poloha.</string>
     <string name="settings_location_open">Otevřít nastavení</string>
     <string name="settings_location_widget_background_note">Widget Moje poloha aktualizuje místo po otevření Sleetu. Povolte polohu na pozadí, aby vás sledoval.</string>
+    <string name="settings_location_wallpaper_background_note">Živá tapeta aktualizuje místo po otevření Sleetu. Povolte polohu na pozadí, aby vás sledovala.</string>
     <string name="settings_location_widget_background_action">Povolit polohu na pozadí</string>
     <string name="settings_easier_text_title">Čitelnější text</string>
     <string name="settings_easier_text_summary">Malý text používá běžné písmo. Nadpisy zůstanou pixelové.</string>
@@ -483,6 +484,7 @@
     <string name="settings_hdr_intensity">Intenzita HDR</string>
     <string name="settings_vibrations_title">Vibrace</string>
     <string name="settings_vibrations_summary">Vše, co v aplikaci ucítíte pod prsty.</string>
+    <string name="settings_wallpaper_summary">Obloha nebo moře vašeho města na ploše</string>
     <string name="settings_section_immersive">Pohlcující efekty</string>
     <string name="settings_frozen_glass_title">Zamrzlé sklo</string>
     <string name="settings_frozen_glass_summary">Tlačítka v mrazu pokryje led. Když za některé silně zatáhnete, led praskne.</string>
@@ -1104,4 +1106,21 @@
     <string name="widget_cd_next_days">Příští dny: %1$s.</string>
     <string name="widget_cd_day_range">%1$s %2$s až %3$s</string>
 
+
+    <!-- Live wallpaper -->
+    <string name="wallpaper_name">Živá obloha</string>
+    <string name="wallpaper_description">Skutečná obloha nad vaším městem nebo moře poblízku, právě teď</string>
+    <string name="wallpaper_setup_title">Živá tapeta</string>
+    <string name="wallpaper_setup_preview">Náhled tapety</string>
+    <string name="wallpaper_setup_city">Město</string>
+    <string name="wallpaper_scene_sea">Moře</string>
+    <string name="wallpaper_scene_sky_note">Obloha nad městem taková, jaká je právě teď, ve dne i v noci.</string>
+    <string name="wallpaper_scene_sea_note">Stejná obloha nad mořem, s vlnami vysokými jako v předpovědi.</string>
+    <string name="wallpaper_scene_no_sea">%1$s: moře není poblízku. Tapeta místo něj ukazuje oblohu.</string>
+    <string name="wallpaper_scene_sea_unknown">%1$s: výška vln zatím není známá. Do té doby tapeta ukazuje oblohu.</string>
+    <string name="wallpaper_skyline_title">Panorama města</string>
+    <string name="wallpaper_skyline_note">Dole na obrazovce, za vašimi ikonami</string>
+    <string name="wallpaper_battery_note">Hýbe se, jen když ji vidíte, a při spořiči baterie stojí.</string>
+    <string name="wallpaper_bg_location_body">Sleet čte vaši přibližnou polohu na pozadí, i když je aplikace zavřená nebo se nepoužívá, aby živá tapeta ukazovala místo, kde právě jste.</string>
+    <string name="wallpaper_bg_location_decline_note">Bez toho bude tapeta aktualizovat vaše místo vždy, když Sleet otevřete.</string>
 </resources>

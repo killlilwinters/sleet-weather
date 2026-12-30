@@ -9,8 +9,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -19,24 +17,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.lifecycleScope
 import com.sleetweather.app.ContextStrings
-import com.sleetweather.app.ObeyVibrations
-import com.sleetweather.app.accessibilityStyle
-import com.sleetweather.app.detail.LocalGlassTint
-import com.sleetweather.app.detail.LocalPixelCell
 import com.sleetweather.app.locationPermission
-import com.sleetweather.app.rememberAnimatorDurationScale
 import com.sleetweather.app.rememberLocationControl
 import com.sleetweather.app.tellShownLanguage
 import com.sleetweather.core.data.PreferencesRepository
 import com.sleetweather.core.data.WeatherCacheDatabase
 import com.sleetweather.core.data.WeatherRepository
-import com.sleetweather.core.designsystem.PixelWeatherTheme
 import com.sleetweather.core.model.AppPreferences
 import com.sleetweather.core.model.DefaultLocations
 import com.sleetweather.core.model.LocationAnswers
-import com.sleetweather.core.model.LocationList
 import com.sleetweather.core.model.SavedLocation
-import com.sleetweather.core.shaders.LocalAccessibilityStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,7 +34,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import java.time.ZoneId
 
 /**
  * Sets one widget up, both when it is added and whenever its owner asks for it again. Its name is stored
@@ -86,7 +75,7 @@ class WidgetConfigActivity : ComponentActivity() {
                 val store = WidgetStore(app)
                 val currentId = store.locationId(widgetId)
                 val currentPinned = store.pinnedPlace(widgetId)
-                val otherPinned = store.pinnedPlaces(Widgets.placedIds(app).filter { it != widgetId }.toIntArray())
+                val otherPinned = store.pinnedPlaces(Widgets.pinningIds(app).filter { it != widgetId }.toIntArray())
                 val choices = widgetCityChoices(
                     saved = saved,
                     currentWidgetLocationId = currentId,
@@ -124,12 +113,12 @@ class WidgetConfigActivity : ComponentActivity() {
                     snapshotFlow { locationControl.access to locationControl.hasBackgroundPermission }
                         .drop(1)
                         .collect { (access, _) ->
-                            if (access.hasPlace) ensureHereInSavedList()
+                            if (access.hasPlace) ensureHereInSavedList(applicationContext)
                             BackgroundLocationWatch.sync(applicationContext)
                             WidgetWork.syncSchedule(applicationContext)
                         }
                 }
-                Styled(data.prefs) {
+                SetupStyle(data.prefs) {
                     WidgetSetupScreen(
                         widgetId = widgetId,
                         draft = draft,
@@ -146,28 +135,6 @@ class WidgetConfigActivity : ComponentActivity() {
                     )
                 }
             }
-        }
-    }
-
-    private suspend fun ensureHereInSavedList() {
-        val repo = WeatherRepository(applicationContext)
-        val saved = repo.getSavedLocations()
-        if (saved.none { it.isCurrentLocation }) {
-            repo.saveLocationList(LocationList.withHere(saved, ZoneId.systemDefault().id))
-        }
-    }
-
-    @Composable
-    private fun Styled(prefs: AppPreferences, content: @Composable () -> Unit) {
-        val accessibility = accessibilityStyle(prefs, rememberAnimatorDurationScale())
-        ObeyVibrations(prefs.vibrations)
-        PixelWeatherTheme(typographyMode = prefs.typographyMode, increaseContrast = accessibility.increaseContrast) {
-            CompositionLocalProvider(
-                LocalAccessibilityStyle provides accessibility,
-                LocalPixelCell provides prefs.pixelSizePx,
-                LocalGlassTint provides prefs.tintAmount,
-                content = content
-            )
         }
     }
 
@@ -196,11 +163,11 @@ class WidgetConfigActivity : ComponentActivity() {
         setResult(RESULT_OK, resultFor(widgetId))
         keeping = lifecycleScope.launch {
             val repo = WeatherRepository(app)
-            if (draft.location.isCurrentLocation && hasLocationPlace) ensureHereInSavedList()
+            if (draft.location.isCurrentLocation && hasLocationPlace) ensureHereInSavedList(applicationContext)
             if (draft.location.isWidgetPlace) {
                 repo.seedWidgetPlaceSnapshot(DefaultLocations.MY_LOCATION_ID, draft.location)
             }
-            repo.pruneWidgetSnapshots(store.activePinnedIds(Widgets.placedIds(app)))
+            repo.pruneWidgetSnapshots(store.activePinnedIds(Widgets.pinningIds(app)))
             BackgroundLocationWatch.sync(app)
             WidgetWork.syncSchedule(app)
             Widgets.update(app, intArrayOf(widgetId), Widgets.UNTIL_READY)

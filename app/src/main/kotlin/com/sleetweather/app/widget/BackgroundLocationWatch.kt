@@ -22,7 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * Passive low-power location watch for placed "My Location" widgets.
+ * Passive low-power location watch for placed "My Location" widgets and a live wallpaper of it.
  *
  * Listens to [LocationManager.PASSIVE_PROVIDER], which hands on what any provider finds for anybody.
  * The fused provider would only tell of fixes that were asked of itself. So Sleet never wakes
@@ -54,7 +54,7 @@ internal object BackgroundLocationWatch {
         val locationProvider = DeviceLocationProvider(app)
         if (!locationProvider.isBackgroundLocationDeclared()) return
         val manager = app.getSystemService(LocationManager::class.java) ?: return
-        val placedIds = Widgets.placedIds(app)
+        val placedIds = Widgets.cityIds(app)
         val hasMyLocationWidget = WidgetStore(app).hasMyLocationWidget(placedIds)
         val isLocationOnInSleet = PreferencesRepository(app).locationAnswers()?.isTurnedOff != true
         val shouldWatch = shouldWatchBackgroundLocation(
@@ -110,7 +110,7 @@ class LocationMoveReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val provider = DeviceLocationProvider(app)
-                val placedIds = Widgets.placedIds(app)
+                val placedIds = Widgets.cityIds(app)
                 val hasMyLocationWidget = WidgetStore(app).hasMyLocationWidget(placedIds)
                 val isLocationOnInSleet = PreferencesRepository(app).locationAnswers()?.isTurnedOff != true
                 val allowed = shouldWatchBackgroundLocation(

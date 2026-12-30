@@ -470,6 +470,7 @@
     <string name="settings_location_phone_off">Locatie staat uit voor de hele telefoon. Zet deze aan via Instellingen &gt; Locatie.</string>
     <string name="settings_location_open">Instellingen openen</string>
     <string name="settings_location_widget_background_note">Je widget Mijn locatie werkt de plaats bij als je Sleet opent. Sta locatie op de achtergrond toe zodat hij je volgt.</string>
+    <string name="settings_location_wallpaper_background_note">Je live achtergrond werkt de plaats bij als je Sleet opent. Sta locatie op de achtergrond toe zodat hij je volgt.</string>
     <string name="settings_location_widget_background_action">Op achtergrond toestaan</string>
     <string name="settings_easier_text_title">Beter leesbare tekst</string>
     <string name="settings_easier_text_summary">Kleine tekst krijgt een gewoon lettertype. Koppen blijven in pixels.</string>
@@ -481,6 +482,7 @@
     <string name="settings_hdr_intensity">HDR-intensiteit</string>
     <string name="settings_vibrations_title">Trillingen</string>
     <string name="settings_vibrations_summary">Alles wat je in de app kunt voelen.</string>
+    <string name="settings_wallpaper_summary">De lucht of zee van je stad op het startscherm</string>
     <string name="settings_section_immersive">Sfeereffecten</string>
     <string name="settings_frozen_glass_title">Bevroren glas</string>
     <string name="settings_frozen_glass_summary">Knoppen bevriezen als het koud is. Trek er hard aan om het ijs te breken.</string>
@@ -1090,4 +1092,21 @@
     <string name="widget_cd_next_days">Komende dagen: %1$s.</string>
     <string name="widget_cd_day_range">%1$s %2$s tot %3$s</string>
 
+
+    <!-- Live wallpaper -->
+    <string name="wallpaper_name">Levende lucht</string>
+    <string name="wallpaper_description">De echte lucht boven je stad, of de zee in de buurt, zoals die nu is</string>
+    <string name="wallpaper_setup_title">Live achtergrond</string>
+    <string name="wallpaper_setup_preview">Voorbeeld van de achtergrond</string>
+    <string name="wallpaper_setup_city">Stad</string>
+    <string name="wallpaper_scene_sea">Zee</string>
+    <string name="wallpaper_scene_sky_note">De lucht boven de stad zoals die nu is, overdag en ’s nachts.</string>
+    <string name="wallpaper_scene_sea_note">Dezelfde lucht boven de zee, met golven zo hoog als in de verwachting.</string>
+    <string name="wallpaper_scene_no_sea">Geen zee bij %1$s. De achtergrond toont in plaats daarvan de lucht.</string>
+    <string name="wallpaper_scene_sea_unknown">De golfhoogte bij %1$s is nog niet bekend. Tot dan toont de achtergrond de lucht.</string>
+    <string name="wallpaper_skyline_title">Skyline van de stad</string>
+    <string name="wallpaper_skyline_note">Onder in het scherm, achter je pictogrammen</string>
+    <string name="wallpaper_battery_note">Beweegt alleen als je hem ziet en staat stil bij batterijbesparing.</string>
+    <string name="wallpaper_bg_location_body">Sleet leest je globale locatie op de achtergrond, ook als de app gesloten of niet in gebruik is, zodat je live achtergrond laat zien waar je bent.</string>
+    <string name="wallpaper_bg_location_decline_note">Zonder dit werkt de achtergrond je plaats nog steeds bij telkens als je Sleet opent.</string>
 </resources>

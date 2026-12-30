@@ -470,6 +470,7 @@
     <string name="settings_location_phone_off">Геолокация бүкіл телефонда өшірілген. Қосу үшін мына жерді ашыңыз: Параметрлер &gt; Локация.</string>
     <string name="settings_location_open">Параметрлерді ашу</string>
     <string name="settings_location_widget_background_note">«Менің орным» виджеті Sleet ашылғанда орынды жаңартады. Артыңыздан еруі үшін фондық геолокацияға рұқсат беріңіз.</string>
+    <string name="settings_location_wallpaper_background_note">Анимациялық тұсқағаз Sleet ашылғанда орынды жаңартады. Артыңыздан еруі үшін фондық геолокацияға рұқсат беріңіз.</string>
     <string name="settings_location_widget_background_action">Фонда рұқсат беру</string>
     <string name="settings_easier_text_title">Оқуға жеңіл мәтін</string>
     <string name="settings_easier_text_summary">Ұсақ мәтін кәдімгі қаріппен жазылады. Тақырыптар пиксельді күйінде қалады.</string>
@@ -481,6 +482,7 @@
     <string name="settings_hdr_intensity">HDR қарқындылығы</string>
     <string name="settings_vibrations_title">Діріл</string>
     <string name="settings_vibrations_summary">Қолданбада қолға білінетін дірілдің бәрі.</string>
+    <string name="settings_wallpaper_summary">Негізгі экранда қалаңыздың аспаны немесе теңізі</string>
     <string name="settings_section_immersive">Әсерлі эффектілер</string>
     <string name="settings_frozen_glass_title">Мұзды шыны</string>
     <string name="settings_frozen_glass_summary">Аязда түймелерге мұз қатады. Мұзды жару үшін түймені қатты тартыңыз.</string>
@@ -1090,4 +1092,21 @@
     <string name="widget_cd_next_days">Келесі күндер: %1$s.</string>
     <string name="widget_cd_day_range">%1$s %2$s және %3$s аралығында</string>
 
+
+    <!-- Live wallpaper -->
+    <string name="wallpaper_name">Тірі аспан</string>
+    <string name="wallpaper_description">Қалаңыздың үстіндегі нағыз аспан немесе жақын маңдағы теңіз, дәл қазіргідей</string>
+    <string name="wallpaper_setup_title">Анимациялық тұсқағаз</string>
+    <string name="wallpaper_setup_preview">Тұсқағаздың алдын ала көрінісі</string>
+    <string name="wallpaper_setup_city">Қала</string>
+    <string name="wallpaper_scene_sea">Теңіз</string>
+    <string name="wallpaper_scene_sky_note">Қала үстіндегі аспан дәл қазіргідей, күндіз де, түнде де.</string>
+    <string name="wallpaper_scene_sea_note">Теңіз үстіндегі сол аспан, толқындары болжамдағыдай биік.</string>
+    <string name="wallpaper_scene_no_sea">%1$s: маңында теңіз жоқ. Оның орнына тұсқағаз аспанды көрсетеді.</string>
+    <string name="wallpaper_scene_sea_unknown">%1$s: толқын биіктігі әзірге белгісіз. Оған дейін тұсқағаз аспанды көрсетеді.</string>
+    <string name="wallpaper_skyline_title">Қала көрінісі</string>
+    <string name="wallpaper_skyline_note">Экранның төменгі жағында, белгішелердің артында</string>
+    <string name="wallpaper_battery_note">Тек көріп тұрғаныңызда қозғалады, батарея үнемделгенде тоқтайды.</string>
+    <string name="wallpaper_bg_location_body">Sleet қолданба жабық немесе пайдаланылмаған кезде де фонда шамамен геолокацияңызды оқиды, сонда анимациялық тұсқағаз сіз тұрған жерді көрсетеді.</string>
+    <string name="wallpaper_bg_location_decline_note">Онсыз да тұсқағаз Sleet қолданбасын ашқан сайын орныңызды жаңартады.</string>
 </resources>

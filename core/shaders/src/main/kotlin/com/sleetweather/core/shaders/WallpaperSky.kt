@@ -52,7 +52,8 @@ class WallpaperSky : AutoCloseable {
             holder.isLit || director.isChanging || holder.hasFallingStar -> WallpaperPace.EVENT_MS
             isFalling -> if (director.frame.isSnowing) WallpaperPace.SNOW_MS else WallpaperPace.RAIN_MS
             director.frame.hasLightning -> WallpaperPace.STORM_MS
-            else -> WallpaperPace.driftMs(rows, director.frame.wind)
+            holder.hasFlare -> WallpaperPace.FLARE_MS
+            else -> WallpaperPace.driftMs(rows, director.frame.wind, director.frame.cloudCover)
         }
 
     /** While this is true every picture needs a new sky, also in the rain. */

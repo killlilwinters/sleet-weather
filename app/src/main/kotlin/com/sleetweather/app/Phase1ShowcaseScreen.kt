@@ -116,6 +116,7 @@ import com.sleetweather.app.map.WeatherMapHost
 import com.sleetweather.app.map.pinSpaces
 import com.sleetweather.app.map.rememberMapMorph
 import com.sleetweather.app.widget.BackgroundLocationWatch
+import com.sleetweather.app.widget.MyLocationOutside
 import com.sleetweather.app.widget.WidgetStore
 import com.sleetweather.app.widget.WidgetSync
 import com.sleetweather.app.widget.WidgetWork
@@ -283,6 +284,8 @@ internal fun Phase1ShowcaseScreen(
     var showSettings by remember { mutableStateOf(false) }
     var showBackgroundLocationSheet by remember { mutableStateOf(false) }
     var hasMyLocationWidget by remember { mutableStateOf(false) }
+    // The same for the live wallpaper, if no widget is there to be named
+    var isMyLocationInWallpaperOnly by remember { mutableStateOf(false) }
     // Only where the phone has no mail app
     var showIssueMail by remember { mutableStateOf(false) }
     val reportIssue = remember(context) { { if (!context.writeIssueMail()) showIssueMail = true } }
@@ -763,8 +766,9 @@ internal fun Phase1ShowcaseScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_RESUME) {
                 scope.launch {
-                    hasMyLocationWidget = withContext(Dispatchers.IO) {
-                        WidgetStore(context).hasMyLocationWidget(Widgets.placedIds(context))
+                    withContext(Dispatchers.IO) { MyLocationOutside.of(context) }.let {
+                        hasMyLocationWidget = it.isAnywhere
+                        isMyLocationInWallpaperOnly = it.isInWallpaperOnly
                     }
                 }
             }
@@ -778,10 +782,10 @@ internal fun Phase1ShowcaseScreen(
     LaunchedEffect(locationControl, screenLifecycle) {
         screenLifecycle.withResumed { }
         repeat(3) { withFrameNanos { } }
-        val placedMyLocation = withContext(Dispatchers.IO) {
-            WidgetStore(context).hasMyLocationWidget(Widgets.placedIds(context))
-        }
+        val outside = withContext(Dispatchers.IO) { MyLocationOutside.of(context) }
+        val placedMyLocation = outside.isAnywhere
         hasMyLocationWidget = placedMyLocation
+        isMyLocationInWallpaperOnly = outside.isInWallpaperOnly
         val alreadyPrompted = prefsRepo.wasBackgroundLocationPrompted()
         if (shouldPromptBackgroundLocationOnOpen(
                 isDeclaredInBuild = locationControl.isBackgroundDeclared,
@@ -1289,6 +1293,7 @@ internal fun Phase1ShowcaseScreen(
                 scene = scene,
                 location = locationControl,
                 hasMyLocationWidget = hasMyLocationWidget,
+                isMyLocationInWallpaperOnly = isMyLocationInWallpaperOnly,
                 onDismiss = { showSettings = false }
             )
 
@@ -1301,7 +1306,8 @@ internal fun Phase1ShowcaseScreen(
                     showBackgroundLocationSheet = false
                     locationControl.askBackground()
                 },
-                onDecline = { showBackgroundLocationSheet = false }
+                onDecline = { showBackgroundLocationSheet = false },
+                isForWallpaper = isMyLocationInWallpaperOnly
             )
 
             IssueMailSheet(

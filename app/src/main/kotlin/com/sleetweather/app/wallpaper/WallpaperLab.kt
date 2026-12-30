@@ -2,24 +2,8 @@ package com.sleetweather.app.wallpaper
 
 import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.sleetweather.app.BuildConfig
-import com.sleetweather.app.LabChip
-import com.sleetweather.core.designsystem.PixelTheme
 import com.sleetweather.core.model.WeatherCondition
 import com.sleetweather.core.shaders.SeaLight
 
@@ -78,34 +62,5 @@ internal class WallpaperLab(context: Context) {
         private const val WAVES = "lab_waves"
         private const val MOON_DEG = 14f
         private const val MOON_LIT = 0.9f
-    }
-}
-
-@Composable
-internal fun LabWallpaperSection() {
-    val context = LocalContext.current
-    val lab = remember { WallpaperLab(context) }
-    var weather by remember { mutableStateOf(lab.weather) }
-    var waves by remember { mutableStateOf(lab.waves) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(text = "Live wallpaper: weather and waves", style = PixelTheme.typography.caption)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            items(listOf<WeatherCondition?>(null) + WeatherCondition.entries, key = { it?.name ?: "live" }) { item ->
-                LabChip(item?.displayName ?: "Forecast", active = weather == item, onClick = {
-                    weather = item
-                    lab.weather = item
-                    Wallpapers.tell()
-                })
-            }
-        }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            items(listOf(-1f, 0.2f, 1f, 2.5f, 5f), key = { it }) { item ->
-                LabChip(if (item < 0f) "Forecast" else "$item m", active = waves == item, onClick = {
-                    waves = item
-                    lab.waves = item
-                    Wallpapers.tell()
-                })
-            }
-        }
     }
 }

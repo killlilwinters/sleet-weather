@@ -44,6 +44,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Android opens it from its own list of wallpapers -->
+        <activity
+            android:name=".wallpaper.WallpaperSetupActivity"
+            android:exported="true"
+            android:screenOrientation="nosensor"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|colorMode|keyboard|keyboardHidden|navigation"
+            android:theme="@style/Theme.Sleet" />
+
         <!-- Android stores this name with the wallpaper: never rename or move it -->
         <service
             android:name=".wallpaper.SleetWallpaperService"

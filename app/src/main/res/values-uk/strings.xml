@@ -460,6 +460,7 @@
     <string name="settings_location_phone_off">Геолокацію вимкнено на всьому телефоні. Щоб увімкнути її, відкрийте Налаштування &gt; Місцезнаходження.</string>
     <string name="settings_location_open">Відкрити налаштування</string>
     <string name="settings_location_widget_background_note">Віджет «Моє місце» оновлює місто, коли ви відкриваєте Sleet. Дозвольте геолокацію у фоні, щоб він слідував за вами.</string>
+    <string name="settings_location_wallpaper_background_note">Живі шпалери оновлюють місто, коли ви відкриваєте Sleet. Дозвольте геолокацію у фоні, щоб вони слідували за вами.</string>
     <string name="settings_location_widget_background_action">Дозволити у фоні</string>
     <string name="settings_easier_text_title">Читабельніший текст</string>
     <string name="settings_easier_text_summary">Звичайний шрифт для дрібного тексту. Заголовки лишаються піксельними.</string>
@@ -471,6 +472,7 @@
     <string name="settings_hdr_intensity">Інтенсивність HDR</string>
     <string name="settings_vibrations_title">Вібрація</string>
     <string name="settings_vibrations_summary">Усі тактильні відгуки в застосунку.</string>
+    <string name="settings_wallpaper_summary">Небо або море вашого міста на головному екрані</string>
     <string name="settings_section_immersive">Ефекти присутності</string>
     <string name="settings_frozen_glass_title">Морозне скло</string>
     <string name="settings_frozen_glass_summary">Кнопки вкриваються льодом на морозі. Сильно потягніть, щоб розбити лід.</string>
@@ -1088,4 +1090,21 @@
     <string name="widget_cd_next_days">Найближчі дні: %1$s.</string>
     <string name="widget_cd_day_range">%1$s від %2$s до %3$s</string>
 
+
+    <!-- Live wallpaper -->
+    <string name="wallpaper_name">Живе небо</string>
+    <string name="wallpaper_description">Справжнє небо над вашим містом або море поруч, такі, як зараз</string>
+    <string name="wallpaper_setup_title">Живі шпалери</string>
+    <string name="wallpaper_setup_preview">Попередній вигляд шпалер</string>
+    <string name="wallpaper_setup_city">Місто</string>
+    <string name="wallpaper_scene_sea">Море</string>
+    <string name="wallpaper_scene_sky_note">Небо над містом таке, яке воно зараз, удень і вночі.</string>
+    <string name="wallpaper_scene_sea_note">Те саме небо над морем, із хвилями такої висоти, як у прогнозі.</string>
+    <string name="wallpaper_scene_no_sea">%1$s: моря поруч немає. Замість нього шпалери показують небо.</string>
+    <string name="wallpaper_scene_sea_unknown">%1$s: висота хвиль поки що невідома. Доти шпалери показують небо.</string>
+    <string name="wallpaper_skyline_title">Панорама міста</string>
+    <string name="wallpaper_skyline_note">Унизу екрана, за вашими значками</string>
+    <string name="wallpaper_battery_note">Рухаються, лише коли ви їх бачите, і стоять у режимі енергозбереження.</string>
+    <string name="wallpaper_bg_location_body">Sleet читає вашу приблизну геолокацію у фоні, навіть коли застосунок закрито або не використовується, щоб живі шпалери показували місто, де ви зараз.</string>
+    <string name="wallpaper_bg_location_decline_note">Без цього шпалери оновлюватимуть місто щоразу, коли ви відкриваєте Sleet.</string>
 </resources>

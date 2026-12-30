@@ -158,6 +158,15 @@ Eight pixel-art widgets, drawn from the forecasts Sleet has already stored:
 
 Touch and hold a widget to edit it: its city, its look (**Sky**, **Glass** or **Tinted** in the colors of your wallpaper), how clear the glass is, and its pixel size. A widget that moves, such as **Waves**, also has a switch **Animated**: turn it off for a still picture that saves battery. When **My Location** is active, setup lets you choose either **My Location (follows you)**—which can follow you to other cities in the background once you grant Android's background location permission—or the city you are currently in as a fixed place that stays put when you travel. Android gives widgets no way to blur or bend the wallpaper, so their glass is a simpler one than the app's. On Android 15 and later the widget picker shows your own city.
 
+### Live Wallpaper
+
+Your city's sky behind the home screen and the lock screen, as it is at that moment. Open it from **Settings → Live Wallpaper**, or from Android's own list of live wallpapers, and choose between two scenes:
+
+- **Sky:** the city's present sky as on its page, with the sun or moon in its place, clouds, rain, snow, thunderstorms and the real stars. If you like, the city's skyline stands at the bottom.
+- **Sea:** the same sky over the sea of the **Waves** widget, with waves as high as in the forecast and the sun going down behind the horizon. A city without a sea nearby shows its sky.
+
+It follows **My Location** or stays with a city of your choice. It is drawn only while you see it, a few pictures a second in calm weather and more in rain and snow, and stands still in Battery Saver, with **Reduce Motion** and with Android's animations off. It uses the forecasts Sleet has stored, renewed every half hour as for a widget, and no permission of its own.
+
 ### Settings & Accessibility
 
 **Languages:** English, Ukrainian, Belarusian, Chinese (Simplified), Czech, Dutch, Estonian, French, German, Italian, Japanese, Kazakh, Korean, Latvian, Lithuanian, Norwegian, Polish, Portuguese, Slovak, Spanish (Spain and Latin America), Swedish and Turkish. Sleet follows the phone's language, or the one chosen for it in Android's app settings. Corrections by native speakers are welcome.
@@ -220,7 +229,7 @@ adb shell cmd package compile -m speed -f com.sleetweather.app
 
 Sleet Weather has **no accounts, no analytics, no ads, and no API keys**. The full [Privacy Policy](https://killlilwinters.github.io/sleet-weather/privacy/) is linked in the app's Settings too, next to **Licenses & Credits**.
 
-- **Location:** Optional approximate location (`ACCESS_COARSE_LOCATION`, never precise location) is asked for at the first start and used only for **My Location**. If you place a **My Location** widget and allow background location (`ACCESS_BACKGROUND_LOCATION`), Sleet also reads your approximate location in the background so that the widget follows you when the app is closed; fixed-city widgets never ask for or use background location. You can refuse it, switch back to while-in-use in Android's settings, or turn location off in Settings. City names come from Android's geocoder, which on most phones sends the coordinates to a network service, usually Google's.
+- **Location:** Optional approximate location (`ACCESS_COARSE_LOCATION`, never precise location) is asked for at the first start and used only for **My Location**. If you place a **My Location** widget, or use it for the live wallpaper, and allow background location (`ACCESS_BACKGROUND_LOCATION`), Sleet also reads your approximate location in the background so that it follows you when the app is closed; widgets and wallpapers of a fixed city never ask for or use background location. You can refuse it, switch back to while-in-use in Android's settings, or turn location off in Settings. City names come from Android's geocoder, which on most phones sends the coordinates to a network service, usually Google's.
 - **Open-Meteo:** Requests send only the coordinates of your saved cities (and map lattice points when you open the map) to `api.open-meteo.com`, `air-quality-api.open-meteo.com`, `marine-api.open-meteo.com` (to check for nearby wave forecasts), and `archive-api.open-meteo.com` (when viewing climate Averages), plus search text to `geocoding-api.open-meteo.com` when searching for a city. Forecasts, detail data, climate history, and map grids are cached locally to keep traffic low. Wave forecasts are asked for again after three hours at the earliest, and after a day where there is no sea nearby.
 - **Voice search:** The microphone in the city search opens your phone's own speech recognition service, often Google's. Sleet receives only the recognized text, which goes to the city search.
 - **OpenFreeMap:** Viewing the map fetches vector tiles by tile coordinates from `tiles.openfreemap.org`, cached locally on disk.

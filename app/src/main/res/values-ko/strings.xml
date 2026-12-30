@@ -469,6 +469,7 @@
     <string name="settings_location_phone_off">휴대전화 전체의 위치가 꺼져 있습니다. 켜려면 설정 &gt; 위치(으)로 이동하세요.</string>
     <string name="settings_location_open">설정 열기</string>
     <string name="settings_location_widget_background_note">나의 위치 위젯은 Sleet을 열 때 위치를 업데이트합니다. 이동을 따라가려면 백그라운드 위치를 허용하세요.</string>
+    <string name="settings_location_wallpaper_background_note">라이브 배경화면은 Sleet을 열 때 위치를 업데이트합니다. 이동을 따라가려면 백그라운드 위치를 허용하세요.</string>
     <string name="settings_location_widget_background_action">백그라운드 위치 허용</string>
     <string name="settings_easier_text_title">읽기 쉬운 텍스트</string>
     <string name="settings_easier_text_summary">작은 글씨에 일반 서체를 사용합니다. 제목은 픽셀 서체로 유지됩니다.</string>
@@ -480,6 +481,7 @@
     <string name="settings_hdr_intensity">HDR 강도</string>
     <string name="settings_vibrations_title">진동</string>
     <string name="settings_vibrations_summary">앱에서 느껴지는 모든 진동입니다.</string>
+    <string name="settings_wallpaper_summary">내 도시의 하늘이나 바다를 홈 화면에</string>
     <string name="settings_section_immersive">몰입형 효과</string>
     <string name="settings_frozen_glass_title">얼어붙는 유리</string>
     <string name="settings_frozen_glass_summary">추울 때 버튼이 얼어붙습니다. 세게 당기면 얼음이 깨집니다.</string>
@@ -1083,4 +1085,21 @@
     <string name="widget_cd_next_days">다음 며칠: %1$s.</string>
     <string name="widget_cd_day_range">%1$s %2$s에서 %3$s까지</string>
 
+
+    <!-- Live wallpaper -->
+    <string name="wallpaper_name">살아 있는 하늘</string>
+    <string name="wallpaper_description">내 도시의 실제 하늘이나 가까운 바다를 지금 모습 그대로</string>
+    <string name="wallpaper_setup_title">라이브 배경화면</string>
+    <string name="wallpaper_setup_preview">배경화면 미리보기</string>
+    <string name="wallpaper_setup_city">도시</string>
+    <string name="wallpaper_scene_sea">바다</string>
+    <string name="wallpaper_scene_sky_note">지금 이 순간 도시의 하늘을 낮에도 밤에도 보여 줍니다.</string>
+    <string name="wallpaper_scene_sea_note">같은 하늘 아래, 예보와 같은 높이로 파도치는 바다를 보여 줍니다.</string>
+    <string name="wallpaper_scene_no_sea">%1$s 근처에 바다가 없습니다. 배경화면에는 대신 하늘이 표시됩니다.</string>
+    <string name="wallpaper_scene_sea_unknown">%1$s 근처의 파도 높이를 아직 알 수 없습니다. 그때까지 배경화면에는 하늘이 표시됩니다.</string>
+    <string name="wallpaper_skyline_title">도시 스카이라인</string>
+    <string name="wallpaper_skyline_note">화면 아래쪽, 아이콘 뒤에 표시됩니다</string>
+    <string name="wallpaper_battery_note">보고 있을 때만 움직이고 절전 모드에서는 멈춥니다.</string>
+    <string name="wallpaper_bg_location_body">Sleet은 앱이 닫혀 있거나 사용 중이 아닐 때도 백그라운드에서 대략적인 위치를 읽어, 라이브 배경화면에 지금 있는 곳의 하늘을 표시합니다.</string>
+    <string name="wallpaper_bg_location_decline_note">허용하지 않아도 Sleet을 열 때마다 배경화면의 위치가 업데이트됩니다.</string>
 </resources>

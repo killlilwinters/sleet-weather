@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.sleetweather.app.wallpaper.LabWallpaperSection
 import com.sleetweather.core.designsystem.PixelTheme
 import com.sleetweather.core.designsystem.PixelWeatherPalette
 import com.sleetweather.core.model.AppPreferences
@@ -57,6 +56,9 @@ import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalContext
+import com.sleetweather.app.wallpaper.WallpaperLab
+import com.sleetweather.app.wallpaper.Wallpapers
 
 /**
  * Developer Display Lab drawer (hidden in release builds unless `-PdisplayLab=true`).
@@ -483,3 +485,32 @@ private const val MOST_WIND_KMH = 100f
 private const val COLDEST_C = -20f
 private const val WARMEST_C = 25f
 private const val FASTEST_WALK = 3f
+
+@Composable
+private fun LabWallpaperSection() {
+    val context = LocalContext.current
+    val lab = remember { WallpaperLab(context) }
+    var weather by remember { mutableStateOf(lab.weather) }
+    var waves by remember { mutableStateOf(lab.waves) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(text = "Live wallpaper: weather and waves", style = PixelTheme.typography.caption)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            items(listOf<WeatherCondition?>(null) + WeatherCondition.entries, key = { it?.name ?: "live" }) { item ->
+                LabChip(item?.displayName ?: "Forecast", active = weather == item, onClick = {
+                    weather = item
+                    lab.weather = item
+                    Wallpapers.tell()
+                })
+            }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            items(listOf(-1f, 0.2f, 1f, 2.5f, 5f), key = { it }) { item ->
+                LabChip(if (item < 0f) "Forecast" else "$item m", active = waves == item, onClick = {
+                    waves = item
+                    lab.waves = item
+                    Wallpapers.tell()
+                })
+            }
+        }
+    }
+}

@@ -13,6 +13,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.sleetweather.app.RequestHold
+import com.sleetweather.app.wallpaper.Wallpapers
 import com.sleetweather.core.data.DeviceLocationProvider
 import com.sleetweather.core.data.LocatedPlace
 import com.sleetweather.core.data.LocationSchedule
@@ -205,12 +206,15 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
         val context = applicationContext
         val allIds = Widgets.placedIds(context)
         val forecastIds = Widgets.idsWithForecast(context)
+        // The live wallpaper asks for its city as a widget does, but draws itself
+        val cityIds = Widgets.cityIds(context)
+        val forecastCityIds = Widgets.forecastCityIds(context)
         val store = WidgetStore(context)
         val provider = DeviceLocationProvider(context)
         val prefsRepo = PreferencesRepository(context)
         val isLocationOnInSleet = prefsRepo.locationAnswers()?.isTurnedOff != true
-        val hasMyLocationWidget = store.hasMyLocationWidget(allIds)
-        val hasMyLocationForecastWidget = store.hasMyLocationWidget(forecastIds)
+        val hasMyLocationWidget = store.hasMyLocationWidget(cityIds)
+        val hasMyLocationForecastWidget = store.hasMyLocationWidget(forecastCityIds)
         val canLocateInBackground = shouldWatchBackgroundLocation(
             isDeclaredInBuild = provider.isBackgroundLocationDeclared(),
             hasMyLocationWidget = hasMyLocationWidget,
@@ -220,7 +224,7 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
             isPhoneLocating = provider.isPhoneLocating()
         )
         BackgroundLocationWatch.sync(context)
-        if (forecastIds.isEmpty() && !canLocateInBackground) {
+        if (forecastCityIds.isEmpty() && !canLocateInBackground) {
             WidgetWork.cancel(context)
             return Result.success()
         }
@@ -230,7 +234,7 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
         val allSaved = cache.getSavedLocations()
         // A run that a move set off may be offline, and is about where the phone is: other cities wait their turn
         val isMoveRun = MoveName in tags
-        val forecastCities = forecastIds.asList()
+        val forecastCities = forecastCityIds.asList()
             .mapNotNull { id -> store.resolveLocation(id, allSaved) }
             .distinctBy { it.id }
             .filter { !isMoveRun || it.isCurrentLocation }
@@ -290,15 +294,19 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
 
         val idsToRedraw = if (outcome.updatedMyLocation || !isForegroundLocationUsable) allIds else forecastIds
         Widgets.update(context, idsToRedraw)
+        Wallpapers.tell()
 
         // Only now, as the weather never waits for the server of the waves
         val gotWaves = outcome.forecastCitiesToRefreshWaves.map { location ->
             val stored = cache.getSnapshot(location.id) ?: return@map false
             repository.refreshWaves(location).let { it != null && it != stored.waves }
         }
-        if (true in gotWaves) Widgets.update(context, forecastIds)
+        if (true in gotWaves) {
+            Widgets.update(context, forecastIds)
+            Wallpapers.tell()
+        }
 
-        repository.pruneWidgetSnapshots(store.activePinnedIds(allIds))
+        repository.pruneWidgetSnapshots(store.activePinnedIds(Widgets.pinningIds(context)))
 
         if (outcome.needsConnectedFollowUp && isMoveRun) {
             WidgetWork.refreshNow(context)
@@ -341,7 +349,7 @@ class WidgetFilmWorker(context: Context, params: WorkerParameters) : CoroutineWo
     }
 }
 
-/** Scheduled only while a widget is placed. WorkManager restores it after a reboot. */
+/** Scheduled only while a widget is placed or the live wallpaper is in use. WorkManager restores it after a reboot. */
 internal object WidgetWork {
     private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
@@ -353,11 +361,11 @@ internal object WidgetWork {
             .enqueueUniquePeriodicWork(PeriodicName, ExistingPeriodicWorkPolicy.KEEP, request)
     }
 
-    /** Keeps periodic work scheduled only when a forecast widget or a following My Location widget is placed. */
+    /** Keeps periodic work scheduled only while a forecast widget, a following My Location widget or the live wallpaper is there. */
     suspend fun syncSchedule(context: Context) {
         val app = context.applicationContext
-        val hasForecast = Widgets.idsWithForecast(app).isNotEmpty()
-        val hasFollowingMyLocation = WidgetStore(app).hasMyLocationWidget(Widgets.placedIds(app)) &&
+        val hasForecast = Widgets.forecastCityIds(app).isNotEmpty()
+        val hasFollowingMyLocation = WidgetStore(app).hasMyLocationWidget(Widgets.cityIds(app)) &&
             DeviceLocationProvider(app).hasBackgroundLocationPermission() &&
             PreferencesRepository(app).locationAnswers()?.isTurnedOff != true
         if (hasForecast || hasFollowingMyLocation) ensurePeriodic(app) else cancel(app)

@@ -25,6 +25,12 @@ class WallpaperPaceTest {
     }
 
     @Test
+    fun `a clear sky is drawn half as often`() {
+        assertEquals(200L, WallpaperPace.driftMs(640, wind = 1f, cover = 0.1f))
+        assertEquals(100L, WallpaperPace.driftMs(640, wind = 1f, cover = 0.5f))
+    }
+
+    @Test
     fun `a storm is looked at often enough for its strikes`() {
         // Lightning starts anew after a pause of 400 ms
         assertTrue(WallpaperPace.STORM_MS < 400L)

@@ -472,6 +472,7 @@
     <string name="settings_location_phone_off">Геолокация выключена на всём телефоне. Чтобы включить её, откройте Настройки &gt; Геолокация.</string>
     <string name="settings_location_open">Открыть настройки</string>
     <string name="settings_location_widget_background_note">Виджет «Моё место» обновляет город, когда вы открываете Sleet. Разрешите геолокацию в фоне, чтобы он следовал за вами.</string>
+    <string name="settings_location_wallpaper_background_note">Живые обои обновляют город, когда вы открываете Sleet. Разрешите геолокацию в фоне, чтобы они следовали за вами.</string>
     <string name="settings_location_widget_background_action">Разрешить в фоне</string>
     <string name="settings_easier_text_title">Удобочитаемый текст</string>
     <string name="settings_easier_text_summary">Обычный шрифт для мелкого текста. Заголовки остаются пиксельными.</string>
@@ -483,6 +484,7 @@
     <string name="settings_hdr_intensity">Интенсивность HDR</string>
     <string name="settings_vibrations_title">Вибрация</string>
     <string name="settings_vibrations_summary">Все отклики в приложении, которые можно почувствовать.</string>
+    <string name="settings_wallpaper_summary">Небо или море вашего города на главном экране</string>
     <string name="settings_section_immersive">Эффекты погружения</string>
     <string name="settings_frozen_glass_title">Замёрзшее стекло</string>
     <string name="settings_frozen_glass_summary">На морозе кнопки покрываются льдом. Потяните кнопку посильнее, чтобы его разбить.</string>
@@ -1104,4 +1106,21 @@
     <string name="widget_cd_next_days">Ближайшие дни: %1$s.</string>
     <string name="widget_cd_day_range">%1$s от %2$s до %3$s</string>
 
+
+    <!-- Live wallpaper -->
+    <string name="wallpaper_name">Живое небо</string>
+    <string name="wallpaper_description">Настоящее небо над вашим городом или море рядом с ним, какие они сейчас</string>
+    <string name="wallpaper_setup_title">Живые обои</string>
+    <string name="wallpaper_setup_preview">Предпросмотр обоев</string>
+    <string name="wallpaper_setup_city">Город</string>
+    <string name="wallpaper_scene_sea">Море</string>
+    <string name="wallpaper_scene_sky_note">Небо над городом, какое оно сейчас, днём и ночью.</string>
+    <string name="wallpaper_scene_sea_note">То же небо над морем, с волнами такой высоты, как в прогнозе.</string>
+    <string name="wallpaper_scene_no_sea">%1$s: моря рядом нет. Вместо него обои показывают небо.</string>
+    <string name="wallpaper_scene_sea_unknown">%1$s: высота волн пока неизвестна. До тех пор обои показывают небо.</string>
+    <string name="wallpaper_skyline_title">Панорама города</string>
+    <string name="wallpaper_skyline_note">Внизу экрана, за вашими значками</string>
+    <string name="wallpaper_battery_note">Движутся, только пока вы их видите, и стоят в режиме энергосбережения.</string>
+    <string name="wallpaper_bg_location_body">Sleet считывает вашу примерную геолокацию в фоне, даже когда приложение закрыто или не используется, чтобы живые обои показывали город, где вы сейчас.</string>
+    <string name="wallpaper_bg_location_decline_note">Без этого обои всё равно обновляют город каждый раз, когда вы открываете Sleet.</string>
 </resources>

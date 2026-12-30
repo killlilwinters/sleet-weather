@@ -67,6 +67,8 @@ import com.sleetweather.app.R
 import com.sleetweather.app.hdrIntensityEnd
 import com.sleetweather.app.isHdrLightSupported
 import com.sleetweather.app.openLink
+import com.sleetweather.app.wallpaper.WallpaperSetupActivity
+import com.sleetweather.app.wallpaper.Wallpapers
 import com.sleetweather.core.data.PreferencesRepository
 import com.sleetweather.core.designsystem.PixelTheme
 import com.sleetweather.core.designsystem.PixelTinyIcon
@@ -104,6 +106,7 @@ internal fun AppSettingsSheet(
     scene: WeatherSceneState,
     location: LocationControl,
     hasMyLocationWidget: Boolean,
+    isMyLocationInWallpaperOnly: Boolean,
     onDismiss: () -> Unit
 ) {
     BackHandler(enabled = visible, onBack = onDismiss)
@@ -177,6 +180,7 @@ internal fun AppSettingsSheet(
             scene = scene,
             location = location,
             hasMyLocationWidget = hasMyLocationWidget,
+            isMyLocationInWallpaperOnly = isMyLocationInWallpaperOnly,
             onEasierText = { on -> scope.launch { prefsRepository.setTypographyMode(typographyFor(on)) } },
             onStore = { change -> scope.launch { prefsRepository.change() } },
             onTintChange = draft::drag,
@@ -221,7 +225,8 @@ internal fun AppSettingsSheet(
             scope.launch { prefsRepository.markBackgroundLocationPrompted() }
             location.askBackground()
         },
-        onDecline = { showBackgroundDisclosure = false }
+        onDecline = { showBackgroundDisclosure = false },
+        isForWallpaper = isMyLocationInWallpaperOnly
     )
 }
 
@@ -318,6 +323,7 @@ private fun AppSettingsContent(
     scene: WeatherSceneState,
     location: LocationControl,
     hasMyLocationWidget: Boolean,
+    isMyLocationInWallpaperOnly: Boolean,
     onEasierText: (Boolean) -> Unit,
     onStore: (suspend PreferencesRepository.() -> Unit) -> Unit,
     onTintChange: (Float) -> Unit,
@@ -357,7 +363,7 @@ private fun AppSettingsContent(
             }
 
             DetailCard(padding = 0.dp, margin = 12.dp) {
-                LocationRow(location, hasMyLocationWidget, onOpenBackgroundLocation, prefs.pixelSizePx, tint)
+                LocationRow(location, hasMyLocationWidget, isMyLocationInWallpaperOnly, onOpenBackgroundLocation, prefs.pixelSizePx, tint)
                 SwitchRow(
                     title = stringResource(R.string.settings_easier_text_title),
                     caption = stringResource(R.string.settings_easier_text_summary),
@@ -375,6 +381,8 @@ private fun AppSettingsContent(
                     tint = tint
                 )
             }
+
+            WallpaperRow()
 
             Text(
                 text = stringResource(R.string.settings_section_immersive),
@@ -459,6 +467,32 @@ private fun AppSettingsContent(
     }
 }
 
+/** Leads to the setup of the live wallpaper, on phones that can have one. */
+@Composable
+private fun WallpaperRow() {
+    val context = LocalContext.current
+    val canHaveOne = remember(context) { Wallpapers.isSupported(context) }
+    if (!canHaveOne) return
+    Spacer(Modifier.height(14.dp))
+    DetailCard(padding = 0.dp, margin = 12.dp) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(interactionSource = null, indication = null, role = Role.Button) { WallpaperSetupActivity.open(context) }
+                .heightIn(min = 52.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(text = stringResource(R.string.wallpaper_setup_title), style = PixelTheme.typography.metricValue)
+                Text(text = stringResource(R.string.settings_wallpaper_summary), style = PixelTheme.typography.caption)
+            }
+            Spacer(Modifier.width(10.dp))
+            Chevron()
+        }
+    }
+}
+
 /** The privacy policy on the web and the licenses in the app. Google Play asks for the first one in the app. */
 @Composable
 private fun LegalRows(onOpenLicenses: () -> Unit) {
@@ -512,6 +546,7 @@ internal const val PRIVACY_URL = "https://killlilwinters.github.io/sleet-weather
 private fun LocationRow(
     location: LocationControl,
     hasMyLocationWidget: Boolean,
+    isMyLocationInWallpaperOnly: Boolean,
     onOpenBackgroundLocation: () -> Unit,
     pixelSizePx: Float,
     tint: Float
@@ -557,7 +592,7 @@ private fun LocationRow(
         )
     ) {
         Text(
-            text = stringResource(R.string.settings_location_widget_background_note),
+            text = stringResource(if (isMyLocationInWallpaperOnly) R.string.settings_location_wallpaper_background_note else R.string.settings_location_widget_background_note),
             style = typo.caption,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = if (isPhoneOff) 4.dp else 0.dp)
         )

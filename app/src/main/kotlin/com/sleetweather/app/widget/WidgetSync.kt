@@ -3,12 +3,13 @@ package com.sleetweather.app.widget
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
+import com.sleetweather.app.wallpaper.Wallpapers
 import com.sleetweather.core.model.AppPreferences
 import com.sleetweather.core.model.SavedLocation
 import com.sleetweather.core.model.WeatherSnapshot
 import kotlinx.coroutines.delay
 
-/** Redraws placed widgets when the app's data, cities or units change. */
+/** Redraws placed widgets and the live wallpaper when the app's data, cities or units change. */
 @Composable
 fun WidgetSync(prefs: AppPreferences, locations: List<SavedLocation>, snapshots: Map<String, WeatherSnapshot>) {
     val context = LocalContext.current.applicationContext
@@ -17,11 +18,12 @@ fun WidgetSync(prefs: AppPreferences, locations: List<SavedLocation>, snapshots:
     // Whatever the user can see change on a widget
     val shown = listOf(
         prefs.useFahrenheit, prefs.windUnit, prefs.precipUnit, prefs.pressureUnit, prefs.distanceUnit,
-        prefs.pixelSizePx, prefs.typographyMode, prefs.increaseContrast, prefs.reduceTransparency, prefs.reduceMotion
+        prefs.pixelSizePx, prefs.typographyMode, prefs.increaseContrast, prefs.reduceTransparency, prefs.reduceMotion, prefs.cityLandmarks
     )
     LaunchedEffect(shown, locations, fetched) {
         // Cities refresh one after another, and a deletion reaches the database just after the list.
         delay(700)
+        Wallpapers.follow(context, locations)
         Widgets.updateAll(context)
         WidgetPickerPreviews.renew(context)
     }
