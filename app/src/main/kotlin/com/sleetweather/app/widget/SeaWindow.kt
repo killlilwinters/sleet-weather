@@ -2,10 +2,7 @@ package com.sleetweather.app.widget
 
 import com.sleetweather.core.model.WeatherSceneState
 import com.sleetweather.core.shaders.SeaLight
-import com.sleetweather.core.shaders.SeaSurface
 import com.sleetweather.core.shaders.SeaView
-import com.sleetweather.core.shaders.StillSea
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -66,42 +63,7 @@ internal class SeaWindow(
     fun still(sky: IntArray): IntArray = open(sky).next(1).copyOf()
 
     /** The water in motion: the same first moment, then on through a loop. [from] a later moment, it is as if all before had been painted. */
-    fun open(sky: IntArray, from: Int = 0): Water = Water(sky, from)
-
-    inner class Water(private val sky: IntArray, from: Int) {
-        // Waves that differ by less than this look the same, and the picture need not be made again
-        private val surface = SeaSurface((heightM * 10f).roundToInt().coerceAtLeast(1) / 10f, seed, LOOP_S)
-        private val painting = ArrayList<StillSea>()
-        private val nextColumn = AtomicInteger()
-        private val out = IntArray(columns * rows)
-        private var frame = from
-
-        init {
-            // Foam that is already there when the loop begins
-            for (i in FRAMES - WARM_UP until FRAMES + from) surface.passBy(i % FRAMES / FRAMES.toFloat(), LOOP_S / FRAMES)
-        }
-
-        /** Painted by this many [painters] at once. Overwritten by the next one. */
-        fun next(painters: Int): IntArray {
-            surface.moveTo(frame++ % FRAMES / FRAMES.toFloat(), atOnce = painters > 1)
-            surface.foamAfter(LOOP_S / FRAMES)
-            while (painting.size < painters) painting += StillSea(surface, view, scene, sky)
-            if (painters == 1) return painting[0].paint(out).also(::cutAbove)
-            // A few columns at a time: a phone has fast and slow cores, and nobody is to wait for the slow ones
-            nextColumn.set(0)
-            painting.take(painters).parallelStream().forEach { painter ->
-                while (true) {
-                    val from = nextColumn.getAndAdd(COLUMNS_AT_ONCE)
-                    if (from >= columns) break
-                    painter.paint(out, from until min(columns, from + COLUMNS_AT_ONCE))
-                }
-            }
-            cutAbove(out)
-            return out
-        }
-
-        private fun cutAbove(water: IntArray) = water.fill(0, 0, top * columns)
-    }
+    fun open(sky: IntArray, from: Int = 0): SeaLoop = SeaLoop(view, heightM, seed, scene, sky, top, from)
 
     companion object {
         /** Long enough for the largest waves to pass once, and to forget where it began. */
@@ -110,8 +72,6 @@ internal class SeaWindow(
         /** Ten pictures a second. */
         const val FRAMES = 80
         const val FRAME_MS = 100
-        private const val WARM_UP = 30
-        private const val COLUMNS_AT_ONCE = 8
 
         /** Like a photo taken with a normal lens. */
         private const val FOCAL_DP = 324f

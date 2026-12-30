@@ -1,8 +1,10 @@
 package com.sleetweather.app.wallpaper
 
+import android.content.Context
 import android.graphics.Canvas
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.os.Process
 import android.util.Log
 import android.view.Choreographer
@@ -17,15 +19,23 @@ import java.util.concurrent.TimeUnit
  * alike. All of it happens on a thread of its own, so the app and the launcher never wait for it, and nothing at all
  * happens while it is not [setVisible] or has nothing to show. Everything here is called from the main thread.
  */
-internal class WallpaperPlayer(private val density: Float) {
+internal class WallpaperPlayer(private val context: Context, private val onSea: (tone: Int) -> Unit = {}) {
     private val handler = Handler(thread.looper)
+    private val main = Handler(Looper.getMainLooper())
 
     // From here on everything belongs to that thread
     private val sky = WallpaperSky()
     private val city = WallpaperCity()
+    private val sea = WallpaperSea(WallpaperSea.directory(context.cacheDir), ::onThread) {
+        isMoved = true
+        seaDue = 0L
+        plan()
+        tellOfSea()
+    }
     private var surface: Surface? = null
     private var width = 0
     private var height = 0
+    private var density = 1f
     private var content: WallpaperContent? = null
     private var isVisible = false
     private var mayMove = true
@@ -35,9 +45,10 @@ internal class WallpaperPlayer(private val density: Float) {
     private var isAwaited = false
     private var isMoved = false
 
-    /** When the sky and the rain before it are due again. */
+    /** When the sky, the rain before it and the sea under it are due again. */
     private var skyDue = 0L
     private var fallDue = 0L
+    private var seaDue = 0L
     private var isSkyThere = false
     private val costs = WallpaperCosts()
 
@@ -51,6 +62,8 @@ internal class WallpaperPlayer(private val density: Float) {
         this.surface = surface
         this.width = width
         this.height = height
+        // Another one after the user has changed the display's size, while the service goes on
+        density = context.resources.displayMetrics.density
         startAnew()
         plan()
     }
@@ -60,6 +73,7 @@ internal class WallpaperPlayer(private val density: Float) {
         surface = null
         stop()
         sky.close()
+        sea.close()
         isSkyThere = false
     }
 
@@ -104,10 +118,17 @@ internal class WallpaperPlayer(private val density: Float) {
     private fun startAnew() {
         skyDue = 0L
         fallDue = 0L
+        seaDue = 0L
+    }
+
+    private fun tellOfSea() {
+        val tone = sea.tone
+        main.post { onSea(tone) }
     }
 
     private fun stop() {
         isAwaited = false
+        sea.stop()
         choreographer?.removeFrameCallback(onFrame)
     }
 
@@ -115,7 +136,7 @@ internal class WallpaperPlayer(private val density: Float) {
     private fun plan() {
         if (!isVisible || surface == null || content == null) return
         val choreographer = choreographer ?: Choreographer.getInstance().also { choreographer = it }
-        val due = if (isMoved) 0L else minOf(skyDue, fallDue)
+        val due = if (isMoved) 0L else minOf(skyDue, fallDue, seaDue)
         if (due == NEVER) return
         if (isAwaited) choreographer.removeFrameCallback(onFrame)
         isAwaited = true
@@ -130,9 +151,14 @@ internal class WallpaperPlayer(private val density: Float) {
         val layout = WallpaperLayout(width, height, density, content.prefs.pixelSizePx.toInt().coerceAtLeast(1), moves = !content.prefs.reduceMotion)
         val isSkyDue = isForced || !isSkyThere || nanos >= skyDue - EARLY_NS
         val isFallDue = nanos >= fallDue - EARLY_NS
-        if (!isSkyDue && !isFallDue && !isMoved) return false
+        val isSeaDue = nanos >= seaDue - EARLY_NS
+        if (!isSkyDue && !isFallDue && !isSeaDue && !isMoved) return false
+        if (isSeaDue && mayMove) sea.step(WallpaperPace.SEA_MS)
         if (isSkyDue) {
-            isSkyThere = sky.paint(content.scene, layout.columns, layout.rows, layout.cell, nanos, isStill = !mayMove) || isSkyThere
+            val hadSea = sea.isThere
+            sea.prepare(content, layout, isStill = !mayMove, isSeen = isVisible)
+            if (sea.isThere != hadSea) tellOfSea()
+            isSkyThere = sky.paint(content.scene, layout.columns, layout.rows, layout.cell, nanos, isStill = !mayMove, spot = sea.disc) || isSkyThere
             city.prepare(content, layout)
             costs.countSky()
         }
@@ -149,7 +175,7 @@ internal class WallpaperPlayer(private val density: Float) {
             runCatching { surface.unlockCanvasAndPost(canvas) }
         }
         isMoved = false
-        next(nanos, isSkyDue, isFallDue)
+        next(nanos, isSkyDue, isFallDue, isSeaDue)
         costs.countFrame(System.nanoTime() - began)
         return true
     }
@@ -158,6 +184,7 @@ internal class WallpaperPlayer(private val density: Float) {
         val left = layout.left(page)
         sky.draw(canvas, left, 0)
         city.draw(canvas, layout, left)
+        sea.draw(canvas, left)
         if (!mayMove) return
         canvas.save()
         canvas.translate(left.toFloat(), 0f)
@@ -165,20 +192,26 @@ internal class WallpaperPlayer(private val density: Float) {
         canvas.restore()
     }
 
-    private fun next(nanos: Long, wasSkyDue: Boolean, wasFallDue: Boolean) {
+    private fun next(nanos: Long, wasSkyDue: Boolean, wasFallDue: Boolean, wasSeaDue: Boolean) {
         if (!mayMove) {
             skyDue = NEVER
             fallDue = NEVER
+            seaDue = NEVER
             return
         }
-        val pause = sky.pauseMs * 1_000_000L
+        val pause = sky.pauseMs * NS_PER_MS
+        val seaPause = WallpaperPace.SEA_MS * NS_PER_MS
+        if (!sea.isMoving) seaDue = NEVER else if (wasSeaDue || seaDue == NEVER) seaDue = nanos + seaPause
         if (sky.isFalling && !sky.isEvent) {
             // It may have begun to rain just now
             if (wasFallDue || fallDue == NEVER) fallDue = nanos + pause
             if (wasSkyDue) skyDue = nanos + pause * WallpaperPace.FALLS_PER_SKY
         } else {
             fallDue = NEVER
-            if (wasSkyDue) skyDue = nanos + pause
+            if (!wasSkyDue) return
+            skyDue = nanos + pause
+            // With one of the sea's pictures, and not between two of them
+            if (sea.isMoving && !sky.isEvent) skyDue = seaDue + (pause - 1) / seaPause * seaPause
         }
     }
 
@@ -201,6 +234,7 @@ internal class WallpaperPlayer(private val density: Float) {
     private companion object {
         const val TAG = "SleetWallpaper"
         const val NEVER = Long.MAX_VALUE
+        const val NS_PER_MS = 1_000_000L
 
         /** A frame comes at the next beat of the display, so it is asked for a little ahead. */
         const val VSYNC_AHEAD_MS = 6L

@@ -52,10 +52,11 @@ class SleetWallpaperService : WallpaperService() {
     private inner class SkyEngine : Engine() {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         private val weather = WallpaperWeather(applicationContext)
-        private val player = WallpaperPlayer(resources.displayMetrics.density)
+        private val player = WallpaperPlayer(applicationContext, ::onSea)
         private var following: Job? = null
         private var shown: WallpaperContent? = null
         private var colors: WallpaperTones? = null
+        private var seaTone = 0
         private var isOutdated = true
 
         /** Told only while the wallpaper is seen: whoever is not seen asks again when it is. */
@@ -143,8 +144,17 @@ class SleetWallpaperService : WallpaperService() {
         private fun show(content: WallpaperContent) {
             shown = content
             player.show(content, mayMove = WidgetStudio.mayMove(applicationContext, content.prefs))
-            // The phone takes its own colors from these, so they change with the kind of sky and not with every cloud
-            val tones = WallpaperTones.of(content)
+            tellColors(content)
+        }
+
+        private fun onSea(tone: Int) {
+            seaTone = tone
+            shown?.let(::tellColors)
+        }
+
+        /** The phone takes its own colors from these, so they change with the kind of sky and not with every cloud. */
+        private fun tellColors(content: WallpaperContent) {
+            val tones = WallpaperTones.of(content, seaTone)
             if (tones.kind == colors?.kind) return
             colors = tones
             notifyColorsChanged()
