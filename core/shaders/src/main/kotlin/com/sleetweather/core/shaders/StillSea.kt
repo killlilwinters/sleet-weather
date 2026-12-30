@@ -120,6 +120,9 @@ class StillSea(private val surface: SeaSurface, private val view: SeaView, scene
         palette = Palette(body, thin, far, lamp, mirror, lit)
     }
 
+    /** The colors of the glints, the strong one and the soft one, and that of the same water without a sun or moon. */
+    val glints: IntArray get() = intArrayOf(palette.glow, palette.glowSoft, palette.unlit)
+
     private fun set(to: FloatArray, r: Float, g: Float, b: Float) {
         to[0] = r
         to[1] = g
@@ -446,8 +449,11 @@ class StillSea(private val surface: SeaSurface, private val view: SeaView, scene
         private val green = pack(thin[0] * 0.8f + body[0] * 0.4f, thin[1] * 0.8f + body[1] * 0.4f, thin[2] * 0.8f + body[2] * 0.4f)
         private val foam: Int
         private val foamShade: Int
-        private val glow: Int
-        private val glowSoft: Int
+        val glow: Int
+        val glowSoft: Int
+
+        /** What a spot has in place of its glint once nothing shines on it. */
+        val unlit: Int get() = tones[TONES - 2]
 
         init {
             val end = FloatArray(3) { max(far[it], mirror.brightest[it]) }

@@ -5,9 +5,6 @@ import android.graphics.Paint
 import android.graphics.Rect
 import com.sleetweather.core.model.WeatherSceneState
 
-/** Where the sun or moon stands in a sky that is not that of a page, as shares of the picture. */
-class DiscSpot(val x: Float, val y: Float, val isSun: Boolean, val isSeen: Boolean, val light: Float = 1f)
-
 /**
  * The living sky of a city for a surface without Compose, as behind the home screen: the same shader, the same
  * changes of weather and the same rain and snow as on the city's page. It draws only when it is told to, and says
@@ -18,6 +15,8 @@ class WallpaperSky : AutoCloseable {
     private val director = SkyDirector()
     private val aim = SkyAim()
     private val frame = SkyFrame()
+    private val atRest = SkyFrame()
+    private val between = WaterBetween()
     private val picture = CellPicture()
     private val fall = PrecipitationSimulation(WeatherCardBoundsRegistry())
     private val batch = PixelQuadBatch()
@@ -42,6 +41,22 @@ class WallpaperSky : AutoCloseable {
         lastNanos = 0L
     }
 
+    /** After a [pause], or never seen yet: whatever is asked for next is simply there. */
+    val isPaused: Boolean get() = lastNanos == 0L
+
+    /** The weather is on its way from one to another. */
+    val isChanging: Boolean get() = director.isChanging
+
+    /** How much of the light and the clouds is the new weather's, see [SkyStage]. */
+    val look: Float get() = if (director.isChanging) director.stage.look else 1f
+
+    /** How much of the light of its sun, or of its moon, the sky has just now, compared with what it has in [scene]. */
+    fun discLight(isSun: Boolean, scene: WeatherSceneState): Float {
+        val now = director.frame.run { if (discIsSun == isSun) discLight * discShown else 0f }
+        val whole = atRest.apply { set(scene) }.run { discLight * discShown }
+        return if (whole <= 0f) 0f else (now / whole).coerceIn(0f, 1f)
+    }
+
     /** Rain or snow is in the air near by, and [drawFall] has something to draw. */
     val isFalling: Boolean get() = isWet || fall.isActive && fall.isFalling
     private val isWet get() = director.frame.precip > SkyDirector.PRECIP_SEEN
@@ -59,20 +74,34 @@ class WallpaperSky : AutoCloseable {
     /** While this is true every picture needs a new sky, also in the rain. */
     val isEvent: Boolean get() = holder.isLit || director.isChanging || holder.hasFallingStar
 
-    /**
-     * Paints the sky of [scene] in [columns] by [rows] cells of [cell] pixels. [isStill] is one moment of it, with
-     * nothing on its way. [spot] puts the sun or moon somewhere else than on a page.
-     */
-    fun paint(scene: WeatherSceneState, columns: Int, rows: Int, cell: Int, frameNanos: Long, isStill: Boolean, spot: DiscSpot? = null): Boolean {
-        this.columns = columns
-        this.rows = rows
-        this.cell = cell
+    /** See [WaterBetween.light]: for the sky as it is now, on its way from [from] to [to]. */
+    fun lightOnWater(from: WeatherSceneState, to: WeatherSceneState, share: Float, out: FloatArray) = between.light(director.frame, from, to, share, out)
+
+    /** Goes on to the moment [frameNanos] with the sky of [scene]. [isStill] is one moment of it, with nothing on its way. */
+    fun advance(scene: WeatherSceneState, frameNanos: Long, isStill: Boolean) {
         val isGoingOn = lastNanos != 0L && !isStill
         if (isGoingOn) time += ((frameNanos - lastNanos) / 1e9f).coerceIn(0f, LONGEST_STEP_S)
         lastNanos = if (isStill) 0L else frameNanos
         aim.rest(scene, place = this)
         if (isGoingOn) director.advance(aim, time) else if (!director.isAt(scene)) director.snapTo(scene, place = this)
         if (isWet && !isStill) fall.wake()
+    }
+
+    /** Where the sun or moon is between the places [from] and [to] have for it; null is where a page has it. */
+    fun spotBetween(from: DiscSpot?, to: DiscSpot?, share: Float): DiscSpot? {
+        if (from == null && to == null) return null
+        val page = director.frame.run { DiscSpot(discX, discY, discIsSun, isSeen = true, elevationDeg = solarElevationDeg) }
+        return DiscSpot.between(from ?: page, to ?: page, share, page.isSun, director.frame.solarElevationDeg)
+    }
+
+    /**
+     * Paints the sky as it is after [advance], in [columns] by [rows] cells of [cell] pixels. [spot] puts the sun or
+     * moon somewhere else than on a page.
+     */
+    fun paint(columns: Int, rows: Int, cell: Int, isStill: Boolean, spot: DiscSpot? = null): Boolean {
+        this.columns = columns
+        this.rows = rows
+        this.cell = cell
         frame.copyFrom(director.frame)
         if (spot != null) {
             frame.discX = spot.x

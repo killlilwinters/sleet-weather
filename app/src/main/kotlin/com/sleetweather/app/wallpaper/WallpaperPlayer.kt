@@ -6,9 +6,11 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
+import com.sleetweather.app.BuildConfig
 import com.sleetweather.core.model.AppPreferences
 import com.sleetweather.core.shaders.WallpaperPace
 import com.sleetweather.core.shaders.WallpaperSky
@@ -21,8 +23,12 @@ import java.util.concurrent.TimeUnit
  * happens while it is not [setVisible] or has nothing to show. Everything here is called from the main thread.
  *
  * @param share of the screen's size that the surface has at most, see [layoutOf].
+ * @param onLook tells on the main thread what is on the screen now, or on its way there, and the color of its sea or 0.
+ * What was asked for with [show] may have to wait for that, see [WallpaperTurns].
  */
-internal class WallpaperPlayer(private val context: Context, private val share: Float = 1f, private val onSea: (tone: Int) -> Unit = {}) {
+internal class WallpaperPlayer(
+    private val context: Context, private val share: Float = 1f, private val onLook: (WallpaperContent, seaTone: Int) -> Unit = { _, _ -> }
+) {
     private val handler = Handler(thread.looper)
     private val main = Handler(Looper.getMainLooper())
 
@@ -31,10 +37,18 @@ internal class WallpaperPlayer(private val context: Context, private val share: 
     private val city = WallpaperCity()
     private val sea = WallpaperSea(WallpaperSea.directory(context.cacheDir), ::onThread) {
         isMoved = true
-        seaDue = 0L
+        startAnew()
         plan()
-        tellOfSea()
     }
+    private val turns = WallpaperTurns()
+
+    /** The look before the one that is shown, while that is on its way, and since when it is. */
+    private var before: WallpaperLook? = null
+    private var turnedAt = 0L
+    private var askedAt = 0L
+    private var turned = 1f
+    private var tone = 0
+    private val waterLight = floatArrayOf(1f, 1f, 1f)
     private var surface: Surface? = null
     private var width = 0
     private var height = 0
@@ -79,11 +93,12 @@ internal class WallpaperPlayer(private val context: Context, private val share: 
         sky.close()
         sea.close()
         isSkyThere = false
+        turns.forget()
+        before = null
     }
 
     fun show(content: WallpaperContent, mayMove: Boolean) = onThread {
         this.content = content
-        if (this.mayMove != mayMove) sky.pause()
         this.mayMove = mayMove
         startAnew()
         plan()
@@ -125,14 +140,18 @@ internal class WallpaperPlayer(private val context: Context, private val share: 
         seaDue = 0L
     }
 
-    private fun tellOfSea() {
-        val tone = sea.tone
-        main.post { onSea(tone) }
+    private fun tell() {
+        val content = turns.shown?.content ?: return
+        tone = sea.tone
+        val tone = tone
+        main.post { onLook(content, tone) }
     }
 
+    /** A change that nobody sees is over, and one that waits for its sea goes on waiting. */
     private fun stop() {
         isAwaited = false
         sea.stop()
+        endTurn()
         choreographer?.removeFrameCallback(onFrame)
     }
 
@@ -152,18 +171,22 @@ internal class WallpaperPlayer(private val context: Context, private val share: 
         val surface = surface?.takeIf { it.isValid } ?: return false
         val content = content ?: return false
         val began = System.nanoTime()
-        val layout = layoutOf(width, height, density, content.prefs, share)
         val isSkyDue = isForced || !isSkyThere || nanos >= skyDue - EARLY_NS
         val isFallDue = nanos >= fallDue - EARLY_NS
         val isSeaDue = nanos >= seaDue - EARLY_NS
         if (!isSkyDue && !isFallDue && !isSeaDue && !isMoved) return false
-        if (isSeaDue && mayMove) sea.step(WallpaperPace.SEA_MS)
+        if (isSkyDue) ask(content)
+        val look = turns.shown ?: return false
+        val isStill = look.isStill
+        // A sea that comes after a still sky has no frames to come up in
+        if (isStill) sea.settle() else if (isSeaDue) sea.step(WallpaperPace.SEA_MS)
+        if (isSkyDue) sky.advance(look.content.scene, nanos, isStill)
+        turn(look, nanos)
         if (isSkyDue) {
-            val hadSea = sea.isThere
-            sea.prepare(content, layout, isStill = !mayMove, isSeen = isVisible)
-            if (sea.isThere != hadSea) tellOfSea()
-            isSkyThere = sky.paint(content.scene, layout.columns, layout.rows, layout.cell, nanos, isStill = !mayMove, spot = sea.disc) || isSkyThere
-            city.prepare(content, layout)
+            val layout = look.layout
+            val spot = sky.spotBetween((before ?: look).disc, look.disc, turned)
+            isSkyThere = sky.paint(layout.columns, layout.rows, layout.cell, isStill, spot) || isSkyThere
+            city.prepare(look.content, layout)
             costs.countSky()
         }
         val canvas = try {
@@ -174,7 +197,7 @@ internal class WallpaperPlayer(private val context: Context, private val share: 
             return false
         }
         try {
-            compose(canvas, layout, nanos)
+            compose(canvas, look, nanos)
         } finally {
             runCatching { surface.unlockCanvasAndPost(canvas) }
         }
@@ -184,20 +207,78 @@ internal class WallpaperPlayer(private val context: Context, private val share: 
         return true
     }
 
-    private fun compose(canvas: Canvas, layout: WallpaperLayout, nanos: Long) {
+    /** Notes what is asked for now, has its sea made, and begins to change to it once it may. */
+    private fun ask(content: WallpaperContent) {
+        val layout = layoutOf(width, height, density, content.prefs, share)
+        val last = turns.wanted
+        if (last == null || last.content !== content || last.layout != layout || last.isStill == mayMove) {
+            turns.ask(WallpaperLook(content, layout, isStill = !mayMove))
+            askedAt = SystemClock.elapsedRealtime()
+        }
+        val wanted = turns.wanted ?: return
+        sea.provide(wanted, isSeen = isVisible)
+        val from = turns.shown
+        if (from === wanted) {
+            // Its sea has come after it
+            if (tone != sea.tone) tell()
+            return
+        }
+        if (turns.begin(sea)) {
+            sea.turnTo(wanted)
+            before = from
+            turned = 0f
+            turnedAt = 0L
+            // Nothing to see of a change to or from a still picture, to another size, or to the very first one
+            if (from == null || from.layout != wanted.layout || from.isStill || wanted.isStill) sky.pause()
+            if (sky.isPaused) endTurn()
+            if (BuildConfig.HAS_DISPLAY_LAB) Log.i(TAG, "${wanted.content.scene.condition} after ${SystemClock.elapsedRealtime() - askedAt} ms, sea ${sea.stockOf(wanted)}")
+        }
+        if (turns.shown === wanted) tell()
+    }
+
+    /** Brings a change as far as the sky has come with it, or on a clock of its own if the sky is the same. */
+    private fun turn(look: WallpaperLook, nanos: Long) {
+        if (!turns.isTurning) return
+        val isSameSky = before?.content?.scene == look.content.scene
+        if (turnedAt == 0L) turnedAt = nanos
+        turned = if (isSameSky) ((nanos - turnedAt) / TURNS_IN_NS).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) } else sky.look
+        if (sea.isTurning) {
+            before?.let { sky.lightOnWater(it.content.scene, look.content.scene, turned, waterLight) }
+            sea.turn(turned, waterLight)
+        }
+        if (if (isSameSky) turned >= 1f else !sky.isChanging) endTurn()
+    }
+
+    private fun endTurn() {
+        turned = 1f
+        before = null
+        sea.settle()
+        turns.end()
+    }
+
+    private fun compose(canvas: Canvas, look: WallpaperLook, nanos: Long) {
+        val layout = look.layout
         val left = layout.left(page)
         sky.draw(canvas, left, 0)
         city.draw(canvas, layout, left)
-        sea.draw(canvas, left)
-        if (!mayMove) return
+        val old = before
+        sea.draw(canvas, left, oldLight = if (old == null) 0f else lightOver(old), light = lightOver(look))
+        if (look.isStill) return
         canvas.save()
         canvas.translate(left.toFloat(), 0f)
         sky.drawFall(canvas, (layout.width + layout.spare).toFloat(), layout.height.toFloat(), density, nanos)
         canvas.restore()
     }
 
+    /** No glint without its sun or moon: how much of that is left, or there already. */
+    private fun lightOver(look: WallpaperLook): Float {
+        if (!turns.isTurning) return 1f
+        val disc = look.disc ?: return 1f
+        return sky.discLight(disc.isSun, look.content.scene)
+    }
+
     private fun next(nanos: Long, wasSkyDue: Boolean, wasFallDue: Boolean, wasSeaDue: Boolean) {
-        if (!mayMove) {
+        if (turns.shown?.isStill == true) {
             skyDue = NEVER
             fallDue = NEVER
             seaDue = NEVER
@@ -242,6 +323,9 @@ internal class WallpaperPlayer(private val context: Context, private val share: 
         private const val TAG = "SleetWallpaper"
         private const val NEVER = Long.MAX_VALUE
         private const val NS_PER_MS = 1_000_000L
+
+        /** One sea turns into another one under the same sky. */
+        private const val TURNS_IN_NS = 900_000_000f
 
         /** A frame comes at the next beat of the display, so it is asked for a little ahead. */
         private const val VSYNC_AHEAD_MS = 6L

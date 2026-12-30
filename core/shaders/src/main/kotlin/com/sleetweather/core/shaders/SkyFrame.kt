@@ -5,6 +5,7 @@ import com.sleetweather.core.model.WeatherSceneState
 import com.sleetweather.core.shaders.SkyMath.mix
 import com.sleetweather.core.shaders.SkyMath.smoothstep
 import kotlin.math.abs
+import kotlin.math.pow
 
 /**
  * Everything the sky is drawn from, as numbers: one moment of the weather. A scene at rest fills it
@@ -116,6 +117,17 @@ internal class SkyFrame {
         for (i in 0 until SkyRamp.SIZE) {
             ramp[i] = SkyRamp.tone(kind, i, clarity)
             plainRamp[i] = SkyRamp.tone(kind, i, 0f)
+        }
+    }
+
+    /** The color of the empty sky as a whole, red, green and blue, into [out]. */
+    fun meanTone(out: FloatArray) {
+        out.fill(0f)
+        for (look in 0 until TONE_LOOKS) {
+            val height = look / (TONE_LOOKS - 1f)
+            val light = mix(glowTop, glowBottom, height.pow(glowCurve)).coerceIn(0f, 1f) * (SkyRamp.TONES - 1)
+            val i = light.toInt().coerceAtMost(SkyRamp.TONES - 2)
+            for (k in 0..2) out[k] += mix(ramp[i * 3 + k], ramp[i * 3 + 3 + k], light - i) / TONE_LOOKS
         }
     }
 
@@ -261,6 +273,9 @@ internal class SkyFrame {
     }
 
     private companion object {
+        /** From the top of the sky down to its foot. */
+        const val TONE_LOOKS = 5
+
         /** Closer than this, a disc is moved; further, it fades out and in. Fractions of the window. */
         const val SAME_PLACE = 0.03f
 

@@ -40,7 +40,9 @@ internal class SeaScape(layout: WallpaperLayout, private val reading: SeaReading
             y = y / rows,
             isSun = !light.isMoon,
             isSeen = if (light.isMoon) light.elevationDeg > MOON_GONE_DEG else y > -DISC_DP * perDp,
-            light = if (light.isMoon) ((light.elevationDeg - MOON_GONE_DEG) / -MOON_GONE_DEG).coerceIn(0f, 1f) else 1f
+            light = if (light.isMoon) ((light.elevationDeg - MOON_GONE_DEG) / -MOON_GONE_DEG).coerceIn(0f, 1f) else 1f,
+            elevationDeg = light.elevationDeg,
+            horizon = HORIZON
         )
     }
 

@@ -33,6 +33,9 @@ internal class SeaLoop(
         for (i in SeaWindow.FRAMES - WARM_UP until SeaWindow.FRAMES + from) surface.passBy(i % SeaWindow.FRAMES / SeaWindow.FRAMES.toFloat(), SeaWindow.LOOP_S / SeaWindow.FRAMES)
     }
 
+    /** See [StillSea.glints]. Known once there is a picture. */
+    val glints: IntArray get() = painting.first().glints
+
     /** Painted by this many [painters] at once; 0 where the sky is seen. Overwritten by the next one. */
     fun next(painters: Int): IntArray {
         surface.moveTo(frame++ % SeaWindow.FRAMES / SeaWindow.FRAMES.toFloat(), atOnce = painters > 1)

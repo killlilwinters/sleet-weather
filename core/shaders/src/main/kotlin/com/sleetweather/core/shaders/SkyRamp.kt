@@ -73,7 +73,8 @@ internal object SkyRamp {
     private val byKind = arrayOf(overcast, sunny, sunset, snow, mist, night)
 
     /** Three numbers for each of the six tones. */
-    const val SIZE = 18
+    const val TONES = 6
+    const val SIZE = TONES * 3
 
     fun kindOf(condition: WeatherCondition): Int = when (condition) {
         WeatherCondition.HEAVY_RAIN, WeatherCondition.THUNDERSTORM -> OVERCAST

@@ -1,7 +1,10 @@
 package com.sleetweather.app.wallpaper
 
 import android.graphics.Bitmap
+import android.graphics.BlendMode
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Process
@@ -10,9 +13,10 @@ import com.sleetweather.app.widget.FilmStamp
 import com.sleetweather.app.widget.SeaLoop
 import com.sleetweather.app.widget.SeaWindow
 import com.sleetweather.app.widget.WidgetFilm
-import com.sleetweather.core.shaders.DiscSpot
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.Executors
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** What a film of the sea shows. The same number in every run of the app, see [FilmStamp.numberOf]. */
@@ -35,29 +39,35 @@ internal object SeaKey {
 
 /**
  * The widget's sea behind the home screen: the same loop of eight seconds, painted once into a [SeaReel] and then only
- * read. While a new one is made, because the waves or the light have changed, the old one goes on, and then turns into
- * it. It is made only while the wallpaper is seen, and goes on from where it was stopped.
+ * read. A new one is made because the waves or the light have changed, and while it is, the old one goes on:
+ * [WallpaperTurns] says when it gives way. It is made only while the wallpaper is seen, and goes on from where it was
+ * stopped.
  *
- * Everything here belongs to the player's thread, which [onThread] leads back to.
+ * Everything here belongs to the player's thread, which [onThread] leads back to. [onNews] tells of a sea that can be
+ * shown now.
  */
-internal class WallpaperSea(private val directory: File, private val onThread: (() -> Unit) -> Unit, private val onNews: () -> Unit) {
+internal class WallpaperSea(private val directory: File, private val onThread: (() -> Unit) -> Unit, private val onNews: () -> Unit) : SeaShelf {
     /** One picture on the screen, made of one film. */
-    private class Showing(val reel: SeaReel, val layout: WallpaperLayout) {
-        private val cells = IntArray(reel.columns * reel.rows)
-        private val bitmap = Bitmap.createBitmap(reel.columns, reel.rows, Bitmap.Config.ARGB_8888)
+    private class Showing(val film: SeaPictures, val layout: WallpaperLayout) {
+        private val cells = IntArray(film.columns * film.rows)
+        private val bitmap = Bitmap.createBitmap(film.columns, film.rows, Bitmap.Config.ARGB_8888)
         private var picture = -1
+        private var shine = 0
 
-        fun bitmapOf(i: Int): Bitmap {
-            val wanted = i.mod(reel.pictures)
-            if (wanted != picture) {
+        val isWhole get() = film.pictures >= SeaWindow.FRAMES
+
+        /** Picture [i], or the only one. [light] is how much of its sun or moon is there. */
+        fun bitmapOf(i: Int, light: Float = 1f): Bitmap {
+            val wanted = if (isWhole) i.mod(film.pictures) else 0
+            val steps = (light * SHINE_STEPS).roundToInt()
+            if (wanted != picture || steps != shine) {
                 picture = wanted
-                reel.read(wanted, cells)
-                bitmap.setPixels(cells, 0, reel.columns, 0, 0, reel.columns, reel.rows)
+                shine = steps
+                film.read(wanted, cells, steps / SHINE_STEPS)
+                bitmap.setPixels(cells, 0, film.columns, 0, 0, film.columns, film.rows)
             }
             return bitmap
         }
-
-        val isWhole get() = reel.pictures >= SeaWindow.FRAMES
 
         fun tone(): Int {
             bitmapOf(0)
@@ -76,109 +86,178 @@ internal class WallpaperSea(private val directory: File, private val onThread: (
         var isWanted = true
     }
 
+    /** What is on the screen, what gives way to it, and what waits for its turn. */
     private var now: Showing? = null
     private var before: Showing? = null
+    private var next: Showing? = null
 
-    /** 1 once [now] has taken over from what was there before. */
+    /** The sea that belongs to the look on the screen, also while it is not painted yet. */
+    private var key: Int? = null
+
+    /** 1 once [now] has taken over from what was there before, and how much there is of one that came after its sky. */
     private var share = 1f
+    private var rise = 1f
+    private var filter: ColorMatrixColorFilter? = null
     private var picture = 0
     private var making: Making? = null
+
+    /** This one cannot be made, and is not tried again before the wallpaper is seen anew. */
+    private var failed: Int? = null
 
     private val to = Rect()
     private val paint = Paint().apply {
         isFilterBitmap = false
         isAntiAlias = false
     }
-
-    /** Where the sun or moon stands over this sea; null without one, and then it stands where the page has it. */
-    var disc: DiscSpot? = null
-        private set
+    private val adding = Paint(paint).apply { blendMode = BlendMode.PLUS }
 
     /** The color of all the water together, or 0. */
     var tone = 0
         private set
 
-    val isThere: Boolean get() = now != null
-    val isMoving: Boolean get() = now?.isWhole == true || share < 1f
+    override val isFlowing: Boolean get() = now?.isWhole == true
 
-    /** Has the sea of [content] shown, now or as soon as it is painted. [isStill] is its first picture, and needs no film. */
-    fun prepare(content: WallpaperContent, layout: WallpaperLayout, isStill: Boolean, isSeen: Boolean) {
-        val sea = content.sea
-        if (sea == null) {
-            clear()
-            return
+    /** It needs a frame of its own time and again. */
+    val isMoving: Boolean get() = isFlowing || before?.isWhole == true || isTurning || rise < 1f
+    val isTurning: Boolean get() = share < 1f
+
+    override fun stockOf(look: WallpaperLook): SeaStock {
+        val there = filmOf(look)
+        return when {
+            there?.isWhole == true -> SeaStock.FILM
+            failed != null && failed == look.key -> SeaStock.NO_MORE
+            there != null -> SeaStock.PICTURE
+            else -> SeaStock.NONE
         }
-        val scape = SeaScape(layout, sea, content.scene)
-        disc = scape.disc
-        val key = SeaKey.of(content, sea, layout)
-        if (now?.layout?.let { it != layout } == true) drop()
-        val shown = now
-        if (shown?.reel?.key == key && (shown.isWhole || isStill)) {
-            stop()
-            return
-        }
-        val whole = fileOf(layout, isWhole = true)
-        if (shown == null || shown.reel.key != key) {
-            val kept = SeaReel.open(whole)?.takeIfFor(layout)
-            // An older sea is better than none, and better than one that stands still
-            if (kept != null && (kept.key == key || shown == null)) show(kept, layout, isSeen) else kept?.close()
-        }
-        if (now?.let { it.reel.key == key && (it.isWhole || isStill) } == true) {
-            stop()
-            return
-        }
-        if (isSeen) make(key, isStill, scape, SeaKey.seedOf(content), layout)
     }
 
-    private fun SeaReel.takeIfFor(layout: WallpaperLayout): SeaReel? = if (columns == layout.columns && rows <= layout.rows) this else null.also { close() }
+    private fun filmOf(look: WallpaperLook): Showing? = listOf(now, next).firstOrNull { it != null && it.film.key == look.key && it.layout == look.layout }
 
-    private fun show(reel: SeaReel, layout: WallpaperLayout, isSeen: Boolean) {
+    /** Has the sea of [look] made, if there is not enough of it. Only this one: whatever else was in the making is given up. */
+    fun provide(look: WallpaperLook, isSeen: Boolean) {
+        if (next?.let { it.film.key != look.key || it.layout != look.layout } == true) dropNext()
+        val key = look.key
+        val scape = look.scape
+        if (key == null || scape == null || isEnough(look)) {
+            giveUp()
+            return
+        }
+        if (making?.let { it.key == key && it.isStill == look.isStill } == true) return
+        SeaReel.open(fileOf(look.layout, isWhole = true))?.let { kept ->
+            if (kept.key == key && kept.columns == look.layout.columns && kept.rows <= look.layout.rows) take(kept, look.layout) else kept.close()
+        }
+        if (isEnough(look)) giveUp() else if (isSeen) make(key, look.isStill, scape, SeaKey.seedOf(look.content), look.layout)
+    }
+
+    private fun isEnough(look: WallpaperLook): Boolean = when (stockOf(look)) {
+        SeaStock.FILM, SeaStock.NO_MORE -> true
+        SeaStock.PICTURE -> look.isStill
+        SeaStock.NONE -> false
+    }
+
+    /** The same water that has only got its film goes on at once. Another one waits in [next]. */
+    private fun take(film: SeaPictures, layout: WallpaperLayout) {
+        val showing = Showing(film, layout)
+        val shown = now
+        when {
+            film.key != key -> {
+                dropNext()
+                next = showing
+            }
+            shown != null && shown.isWhole -> film.close()
+            else -> {
+                if (shown == null) rise = 0f
+                shown?.film?.close()
+                now = showing
+                picture = 0
+                tone = showing.tone()
+            }
+        }
+    }
+
+    /** Begins to change to the sea of [look], as far as it is there, or to none. [turn] says how far that has come. */
+    fun turnTo(look: WallpaperLook) {
+        dropBefore()
+        key = look.key
         val last = now
-        before?.reel?.close()
-        before = last
-        now = Showing(reel, layout)
-        // The same water that has only got its film does not have to turn into itself
-        share = if (!isSeen || last?.reel?.key == reel.key) 1f else 0f
-        if (share == 1f) dropBefore()
+        rise = 1f
+        if (last != null && last.film.key == look.key && last.layout == look.layout) {
+            dropNext()
+            return
+        }
+        if (last?.layout == look.layout) before = last else last?.film?.close()
+        now = next?.takeIf { it.film.key == look.key && it.layout == look.layout }
+        if (now == null) dropNext() else next = null
+        // Two films go on in step, so the same waves only change their light
+        if (before?.isWhole != true) picture = 0
+        share = if (before == null && now == null) 1f else 0f
         tone = now?.tone() ?: 0
+    }
+
+    /** [share] of the change is over. [light] is that of the sky on its way, as factors for red, green and blue. */
+    fun turn(share: Float, light: FloatArray) {
+        if (!isTurning) return
+        this.share = share.coerceIn(0f, 1f)
+        filter = if (this.share == 1f || light.all { abs(it - 1f) < 0.01f }) null
+        else ColorMatrixColorFilter(ColorMatrix().apply { setScale(light[0], light[1], light[2], 1f) })
+        if (this.share == 1f) dropBefore()
+    }
+
+    /** There at once, with nothing to see of its coming. */
+    fun settle() {
+        share = 1f
+        filter = null
+        dropBefore()
+        rise = 1f
     }
 
     /** The next moment of the loop, [ms] after the last one. */
     fun step(ms: Long) {
-        if (now?.isWhole == true) picture = (picture + 1) % SeaWindow.FRAMES
-        if (share < 1f) {
-            share = (share + ms / TURNS_IN_MS).coerceAtMost(1f)
-            if (share == 1f) dropBefore()
+        if (isFlowing || before?.isWhole == true) picture = (picture + 1) % SeaWindow.FRAMES
+        if (rise < 1f && now != null) rise = (rise + ms / RISES_IN_MS).coerceAtMost(1f)
+    }
+
+    /** [oldLight] and [light] are how much of the sun or moon of the sea before and of this one is in the sky. */
+    fun draw(canvas: Canvas, left: Int, oldLight: Float, light: Float) {
+        val now = now
+        val before = before
+        val alpha = share * rise * rise * (3f - 2f * rise)
+        if (before == null) {
+            if (now != null) draw(canvas, now, left, alpha, if (isTurning) light else 1f, paint)
+            return
         }
+        // Each cell is so much of the one and so much of the other, also where only one of them has a wave
+        val cell = before.layout.cell
+        val top = (before.layout.rows - maxOf(before.film.rows, now?.film?.rows ?: 0)) * cell
+        val layer = canvas.saveLayer(left.toFloat(), top.toFloat(), (left + before.film.columns * cell).toFloat(), (before.layout.rows * cell).toFloat(), null)
+        draw(canvas, before, left, 1f - share, oldLight, paint)
+        if (now != null) draw(canvas, now, left, alpha, light, adding)
+        canvas.restoreToCount(layer)
     }
 
-    fun draw(canvas: Canvas, left: Int) {
-        val now = now ?: return
-        before?.let { draw(canvas, it, left, 1f) }
-        draw(canvas, now, left, share * share * (3f - 2f * share))
-    }
-
-    private fun draw(canvas: Canvas, sea: Showing, left: Int, alpha: Float) {
+    private fun draw(canvas: Canvas, sea: Showing, left: Int, alpha: Float, light: Float, paint: Paint) {
         val cell = sea.layout.cell
-        val top = (sea.layout.rows - sea.reel.rows) * cell
-        to.set(left, top, left + sea.reel.columns * cell, sea.layout.rows * cell)
+        val top = (sea.layout.rows - sea.film.rows) * cell
+        to.set(left, top, left + sea.film.columns * cell, sea.layout.rows * cell)
         paint.alpha = (alpha * 255f).roundToInt()
-        canvas.drawBitmap(sea.bitmapOf(picture), null, to, paint)
+        paint.colorFilter = filter
+        canvas.drawBitmap(sea.bitmapOf(picture, light), null, to, paint)
     }
 
     private fun make(key: Int, isStill: Boolean, scape: SeaScape, seed: Int, layout: WallpaperLayout) {
-        if (making?.let { it.key == key && it.isStill == isStill && it.isWanted } == true) return
-        stop()
+        giveUp()
         val job = Making(key, isStill)
         making = job
         val part = fileOf(layout, isWhole = false)
         val whole = fileOf(layout, isWhole = true)
         workshop.execute {
+            if (!job.isWanted) return@execute
             try {
-                if (job.isWanted) make(job, part, whole, scape, seed, layout)
+                make(job, part, whole, scape, seed, layout)
             } catch (e: Exception) {
-                // No room on the disk, or the cache was emptied meanwhile: the sea stands still or goes on as it was
+                // No room on the disk, or the cache was emptied meanwhile. The sky cannot wait for it for ever
                 Log.w(TAG, "No film of the sea", e)
+                if (job.isWanted) tellOfFailure(job, scape, seed, layout)
             }
         }
     }
@@ -188,36 +267,56 @@ internal class WallpaperSea(private val directory: File, private val onThread: (
         val isMade = SeaReel.open(whole)?.use { it.key == job.key } == true
         if (!isMade) {
             val began = System.nanoTime()
-            var from: Int
             val isDone = SeaReel.Maker.open(part, job.key, scape.columns, scape.rows - scape.top).use { film ->
-                from = film.pictures
+                val from = film.pictures
+                if (from > 0) tell(job, part, layout)
                 val loop = scape.open(seed, from)
                 while (film.pictures < (if (job.isStill) 1 else SeaWindow.FRAMES) && job.isWanted) {
-                    film.add(loop.next(painters = 1), scape.top)
+                    val water = loop.next(painters = 1)
+                    film.add(water, scape.top, loop.glints)
                     if (film.pictures == 1) tell(job, part, layout)
                 }
-                if (from > 0) tell(job, part, layout)
                 Log.i(TAG, "sea ${scape.columns}x${scape.rows - scape.top}, pictures $from to ${film.pictures} in ${(System.nanoTime() - began) / 1_000_000} ms")
                 film.pictures >= SeaWindow.FRAMES
             }
-            if (!isDone || !part.renameTo(whole)) return
+            if (!isDone) return
+            if (!part.renameTo(whole)) throw IOException("The film was not to be moved")
             tidy(whole)
         }
         tell(job, whole, layout)
     }
 
-    /** Shows what is in [file], if it is still wanted. A single picture gives way to a whole film and never takes its place. */
-    private fun tell(job: Making, file: File, layout: WallpaperLayout) = onThread {
-        if (making !== job) return@onThread
-        val reel = SeaReel.open(file) ?: return@onThread
-        val isWhole = reel.pictures >= SeaWindow.FRAMES
-        val shown = now
-        if (reel.key != job.key || shown != null && !isWhole && (shown.reel.key == job.key || shown.isWhole && !job.isStill)) {
-            reel.close()
+    /** Hands over what is in [file], if it is still wanted. */
+    private fun tell(job: Making, file: File, layout: WallpaperLayout) {
+        val film = SeaReel.open(file)
+        if (film?.key != job.key) {
+            film?.close()
+            throw IOException("The film is gone")
+        }
+        hand(job, film, layout)
+    }
+
+    private fun hand(job: Making, film: SeaPictures?, layout: WallpaperLayout, isLast: Boolean = false) = onThread {
+        if (making !== job) {
+            film?.close()
             return@onThread
         }
-        show(reel, layout, isSeen = true)
+        if (isLast) failed = job.key
+        if (film != null) take(film, layout)
         onNews()
+    }
+
+    /** One picture of the right sea does without a disk, and if not even that is to be had, the sky comes alone. */
+    private fun tellOfFailure(job: Making, scape: SeaScape, seed: Int, layout: WallpaperLayout) {
+        val picture = try {
+            val loop = scape.open(seed, from = 0)
+            val water = loop.next(painters = 1)
+            SeaPicture(job.key, scape.columns, water.copyOfRange(scape.top * scape.columns, water.size), loop.glints)
+        } catch (e: Exception) {
+            Log.w(TAG, "No picture of the sea", e)
+            null
+        }
+        hand(job, picture, layout, isLast = true)
     }
 
     /** Each size of the screen has a film of its own; those that were not used for longest go first. */
@@ -233,34 +332,35 @@ internal class WallpaperSea(private val directory: File, private val onThread: (
     private fun fileOf(layout: WallpaperLayout, isWhole: Boolean) =
         File(directory, "$NAME${layout.columns}x${layout.rows}${if (isWhole) "" else ".part"}")
 
-    /** Nobody looks: whatever is being made stops after the picture it is at. */
-    fun stop() {
+    private fun giveUp() {
         making?.isWanted = false
         making = null
     }
 
-    private fun clear() {
-        stop()
-        drop()
-        disc = null
-        tone = 0
-    }
-
-    private fun drop() {
-        dropBefore()
-        now?.reel?.close()
-        now = null
-        share = 1f
+    /** Nobody looks: whatever is being made stops after the picture it is at, and what failed may be tried again. */
+    fun stop() {
+        giveUp()
+        failed = null
+        settle()
     }
 
     private fun dropBefore() {
-        before?.reel?.close()
+        before?.film?.close()
         before = null
+    }
+
+    private fun dropNext() {
+        next?.film?.close()
+        next = null
     }
 
     fun close() {
         stop()
-        drop()
+        dropNext()
+        now?.film?.close()
+        now = null
+        key = null
+        tone = 0
     }
 
     companion object {
@@ -271,8 +371,11 @@ internal class WallpaperSea(private val directory: File, private val onThread: (
         private const val MOST_FILMS = 4
         private const val MOST_BYTES = 48L * 1024 * 1024
 
-        /** One sea turns into another one. */
-        private const val TURNS_IN_MS = 900f
+        /** A sea that comes after its sky, as at the very first start. */
+        private const val RISES_IN_MS = 900f
+
+        /** The light of glints goes in steps, like all light here. */
+        private const val SHINE_STEPS = 12f
 
         fun directory(cache: File) = File(cache, "wallpaper")
 

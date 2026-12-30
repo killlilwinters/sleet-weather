@@ -6,6 +6,52 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
+import kotlin.math.roundToInt
+
+/** The pictures of a sea, wherever they are. */
+internal interface SeaPictures : Closeable {
+    /** What they show, see [SeaKey]. */
+    val key: Int
+    val columns: Int
+
+    /** From the highest wave down to the foot of the screen. */
+    val rows: Int
+    val pictures: Int
+
+    /** See [com.sleetweather.core.shaders.StillSea.glints]. */
+    val glints: IntArray
+
+    /** Writes picture [i] into [to], one ARGB color for each cell and 0 where the sky is seen. Its glints have [shine] of their light. */
+    fun read(i: Int, to: IntArray, shine: Float = 1f)
+}
+
+/** A single one that needs no file, for a phone that has no room for a film. */
+internal class SeaPicture(override val key: Int, override val columns: Int, private val cells: IntArray, override val glints: IntArray) : SeaPictures {
+    override val rows = cells.size / columns
+    override val pictures = 1
+
+    override fun read(i: Int, to: IntArray, shine: Float) {
+        cells.copyInto(to)
+        if (shine >= 1f) return
+        val strong = dimmed(glints[0], glints, shine)
+        val soft = dimmed(glints[1], glints, shine)
+        for (k in to.indices) if (to[k] == glints[0]) to[k] = strong else if (to[k] == glints[1]) to[k] = soft
+    }
+
+    override fun close() = Unit
+}
+
+/** [color] with [shine] of its light if it is one of the [glints], and otherwise as it is. */
+private fun dimmed(color: Int, glints: IntArray, shine: Float): Int {
+    if (shine >= 1f || color != glints[0] && color != glints[1]) return color
+    var out = 0xFF shl 24
+    for (shift in intArrayOf(0, 8, 16)) {
+        val dark = glints[2] ushr shift and 0xFF
+        val bright = color ushr shift and 0xFF
+        out = out or ((dark + (bright - dark) * shine.coerceAtLeast(0f)).roundToInt() shl shift)
+    }
+    return out
+}
 
 /**
  * The pictures of a sea in a file: half a byte for each cell, since a sea has some twelve colors and one more for the
@@ -14,19 +60,16 @@ import java.nio.channels.FileChannel
  *
  * It is written picture by picture and says how many there are, so whoever was stopped goes on from there.
  */
-internal class SeaReel private constructor(private val file: RandomAccessFile, private val pages: ByteBuffer) : Closeable {
-    /** What it shows, see [SeaKey]. */
-    val key: Int = pages.getInt(KEY_AT)
-    val columns: Int = pages.getInt(COLUMNS_AT)
-
-    /** From the highest wave down to the foot of the screen. */
-    val rows: Int = pages.getInt(ROWS_AT)
-    val pictures: Int = pages.getInt(PICTURES_AT)
+internal class SeaReel private constructor(private val file: RandomAccessFile, private val pages: ByteBuffer) : SeaPictures {
+    override val key: Int = pages.getInt(KEY_AT)
+    override val columns: Int = pages.getInt(COLUMNS_AT)
+    override val rows: Int = pages.getInt(ROWS_AT)
+    override val pictures: Int = pages.getInt(PICTURES_AT)
+    override val glints = IntArray(GLINTS) { pages.getInt(GLINTS_AT + it * 4) }
     private val colors = IntArray(COLORS)
 
-    /** Writes picture [i] into [to], one ARGB color for each cell and 0 where the sky is seen. */
-    fun read(i: Int, to: IntArray) {
-        for (k in colors.indices) colors[k] = pages.getInt(COLORS_AT + k * 4)
+    override fun read(i: Int, to: IntArray, shine: Float) {
+        for (k in colors.indices) colors[k] = dimmed(pages.getInt(COLORS_AT + k * 4), glints, shine)
         var at = HEAD + i.mod(pictures) * bytesOf(columns, rows)
         val cells = columns * rows
         var k = 0
@@ -47,8 +90,8 @@ internal class SeaReel private constructor(private val file: RandomAccessFile, p
         var pictures = 0
             private set
 
-        /** The [cells] of [row] and all below it. */
-        fun add(cells: IntArray, row: Int) {
+        /** The [cells] of [row] and all below it, with the [glints] that all pictures share. */
+        fun add(cells: IntArray, row: Int, glints: IntArray) {
             val from = row * columns
             val count = columns * rows
             packed.fill(0)
@@ -58,8 +101,8 @@ internal class SeaReel private constructor(private val file: RandomAccessFile, p
             }
             file.seek(HEAD + pictures.toLong() * packed.size)
             file.write(packed)
-            file.seek(COLORS_AT.toLong())
-            file.write(ByteBuffer.allocate(COLORS * 4).apply { colors.forEach(::putInt) }.array())
+            file.seek(GLINTS_AT.toLong())
+            file.write(ByteBuffer.allocate((GLINTS + COLORS) * 4).apply { glints.forEach(::putInt); colors.forEach(::putInt) }.array())
             // Last of all, so that a picture counts only once it is there
             file.seek(PICTURES_AT.toLong())
             file.writeInt(++pictures)
@@ -88,7 +131,7 @@ internal class SeaReel private constructor(private val file: RandomAccessFile, p
                 file.parentFile?.mkdirs()
                 val access = RandomAccessFile(file, "rw")
                 val maker = Maker(access, columns, rows)
-                if (goesOn && begun != null) {
+                if (goesOn) {
                     maker.pictures = begun.pictures
                     for (k in 1 until COLORS) begun.pages.getInt(COLORS_AT + k * 4).takeIf { it != 0 }?.let { maker.colors[maker.known++] = it }
                 } else {
@@ -100,12 +143,14 @@ internal class SeaReel private constructor(private val file: RandomAccessFile, p
     }
 
     companion object {
-        private const val MAGIC = 0x53454131
+        private const val MAGIC = 0x53454132
         private const val KEY_AT = 4
         private const val COLUMNS_AT = 8
         private const val ROWS_AT = 12
         private const val PICTURES_AT = 16
-        private const val COLORS_AT = 20
+        private const val GLINTS_AT = 20
+        private const val GLINTS = 3
+        private const val COLORS_AT = GLINTS_AT + GLINTS * 4
         private const val COLORS = 16
         private const val HEAD = COLORS_AT + COLORS * 4
         private val CHANNELS = intArrayOf(0, 8, 16)
