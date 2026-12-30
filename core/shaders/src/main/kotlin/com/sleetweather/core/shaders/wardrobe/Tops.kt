@@ -148,7 +148,7 @@ internal class Top3D(val cut: TopCut, look: TopLook, finer: Int, hasScarf: Boole
         }
 
         val scarf = if (hasScarf) Scarf(maker, cut) else null
-        maker.cover(arms.flatMap { (f, b, _) -> (across * 3 until across * along).flatMap { listOf(f.node[it], b.node[it]) } }, front, cut.fabric.thickness + 0.004f, scarf?.over.orEmpty(), 0.012f + cut.swell)
+        maker.cover(arms.flatMap { (f, b, _) -> (across * 3 until across * along).flatMap { listOf(f.node[it], b.node[it]) } }, front, cut.fabric.thickness + 0.004f, scarf?.over.orEmpty(), 0.022f + cut.swell)
 
         // From each point to the shoulder above it, along the cloth
         for (panel in listOf(front, back)) for (r in 2 until rows) for (c in 0 until columns) {
@@ -190,6 +190,9 @@ internal class Top3D(val cut: TopCut, look: TopLook, finer: Int, hasScarf: Boole
 
     private fun gap(c: Int, r: Int, across: Int) = max(0.002f, cut.arm * sin(c / (across - 1f) * PI.toFloat()) * ramp(0f, 3f, r.toFloat()))
 
+    /** A point of the front, [c] columns from its middle and [r] rows below its neck. */
+    fun front(c: Int, r: Int): Int = front[front.columns / 2 + c, r]
+
     /** Hangs it on a peg. */
     fun hang(x: Float, y: Float, z: Float) = cloth.carry(x - cloth.x[hanger.hook], y - cloth.y[hanger.hook], z - cloth.z[hanger.hook])
 
@@ -198,8 +201,10 @@ internal class Top3D(val cut: TopCut, look: TopLook, finer: Int, hasScarf: Boole
         for (trim in trims) trim.follow(cloth, hanger)
     }
 
+    fun drawHanger(on: LifeCanvas) = form.draw(cloth, on)
+
     fun draw(on: LifeCanvas, withHanger: Boolean = true) {
-        if (withHanger) form.draw(cloth, on)
+        if (withHanger) drawHanger(on)
         for (sheet in sheets) sheet.draw(on)
         for (trim in trims) trim.draw(on)
     }
@@ -234,7 +239,7 @@ internal object TShirtLook : TopLook() {
                 height = 0.0016f
                 tone = -0.02f + if (((x * 400f).toInt() and 1) == 0) 0.02f else -0.02f
             }
-            if (to in 0.02f..0.0245f) tone = -0.16f
+            if (to in 0.019f..0.026f) tone = -0.26f
             // Two rows of stitches above the hem
             val up = cut.length - y
             if (up in 0.022f..0.0265f) tone = -0.10f

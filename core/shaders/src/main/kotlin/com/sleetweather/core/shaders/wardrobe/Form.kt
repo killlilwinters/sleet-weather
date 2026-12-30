@@ -126,7 +126,7 @@ internal class Solid(val forms: List<Form>) {
         }
     }
 
-    fun draw(on: LifeCanvas) {
-        for (k in forms.indices) on.draw(placed[k], forms[k].art, forms[k].inside)
+    fun draw(on: LifeCanvas, lift: Float = 0f) {
+        for (k in forms.indices) on.draw(placed[k], forms[k].art, forms[k].inside, lift)
     }
 }

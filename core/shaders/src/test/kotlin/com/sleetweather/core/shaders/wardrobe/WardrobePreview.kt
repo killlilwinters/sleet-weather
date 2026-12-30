@@ -44,56 +44,128 @@ class WardrobePreview {
         }
     }
 
-    private fun wardrobe(cut: TopCut, look: TopLook, width: Float, height: Float): Wardrobe {
-        val top = Top3D(cut, look, 3)
-        val pants = Pants3D(Pants3D.CHINOS, 3, 0.10f)
-        top.hang(width / 2f, 0.47f, 0.15f)
-        pants.hang(width / 2f, 0.47f, 0.045f)
-        val shoes = listOf(Shoes.looseSneaker(1), Shoes.looseSneaker(-1))
-        shoes[0].place(width * 0.30f, height - 0.047f, 0.25f, Shoes.turned(0.25f, 0f))
-        shoes[1].place(width * 0.70f, height - 0.047f, 0.24f, Shoes.turned(0.4f, 0f))
-        return Wardrobe(top, pants, shoes).apply { walls(width, height) }
+    private val outfits = linkedMapOf(
+        "hot" to Outfit(WornTop.TSHIRT, isShort = true, hasSunHat = true, hasSunglasses = true),
+        "mild" to Outfit(WornTop.SWEATER),
+        "windy" to Outfit(WornTop.JACKET),
+        "rain" to Outfit(WornTop.RAIN_JACKET, shoes = WornShoes.RAIN_BOOTS, hasUmbrella = true),
+        "snow" to Outfit(WornTop.COAT, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true),
+        "frost" to Outfit(WornTop.COAT, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true),
+        "change" to Outfit(WornTop.JACKET, later = WornTop.TSHIRT),
+        "later" to Outfit(WornTop.SWEATER, hasUmbrella = true)
+    )
+
+    /** Pictures side by side, [zoom] pixels to a cell. */
+    private class Strip(count: Int, private val columns: Int, private val rows: Int, private val zoom: Int) {
+        val image = BufferedImage((columns + 3) * zoom * count, rows * zoom, BufferedImage.TYPE_INT_RGB)
+        fun put(at: Int, cells: IntArray, over: (Int, Int) -> Int) {
+            for (y in 0 until rows * zoom) for (x in 0 until columns * zoom) image.setRGB(at * (columns + 3) * zoom + x, y, over(0x3E71A3, cells[y / zoom * columns + x / zoom]))
+        }
+    }
+
+    @Test
+    fun rest() {
+        for ((name, cut, look) in listOf(Triple("tee", Cuts.TSHIRT, TShirtLook as TopLook), Triple("jacket", Cuts.JACKET, JacketLook), Triple("sweater", Cuts.SWEATER, SweaterLook))) {
+            val top = Top3D(cut, look, 3)
+            val c = top.cloth
+            c.back = 0.075f - 0.155f
+            c.front = 0.27f - 0.155f
+            val log = StringBuilder()
+            val was = FloatArray(c.count * 3)
+            for (s in 0 until 8) {
+                repeat(119) { c.step() }
+                for (i in 0 until c.count) { was[i * 3] = c.x[i]; was[i * 3 + 1] = c.y[i]; was[i * 3 + 2] = c.z[i] }
+                c.step()
+                log.append(" %.3f/%.2f".format(c.liveliness, c.fastest))
+            }
+            println("$name$log")
+            val worst = (0 until c.count).sortedByDescending { i -> square(c.x[i] - was[i * 3]) + square(c.y[i] - was[i * 3 + 1]) + square(c.z[i] - was[i * 3 + 2]) }.take(12)
+            println(worst.joinToString { i -> "$i(%.2f %.2f %.3f by %.1f %.1f %.1f${if (i in c.layers.over) " over" else ""}${if (i in c.tubes.a || i in c.tubes.b) " tube" else ""}${if (i in c.nearHanger) " near" else ""})".format(c.flatX[i], c.flatY[i], c.z[i], (c.x[i] - was[i * 3]) * 1e3, (c.y[i] - was[i * 3 + 1]) * 1e3, (c.z[i] - was[i * 3 + 2]) * 1e3) })
+        }
+    }
+
+    @Test
+    fun smallCoarse() = cards(5, "small", CELL)
+
+    @Test
+    fun smallFine() = cards(2, "small", CELL)
+
+    @Test
+    fun tallCoarse() = cards(5, "tall", WIDE)
+
+    @Test
+    fun tallFine() = cards(2, "tall", WIDE)
+
+    private fun cards(px: Int, name: String, high: Float) {
+        assumeTrue(out != null)
+        run {
+            val columns = (CELL * 2.75f / px).toInt()
+            val rows = (high * 2.75f / px).toInt()
+            val strip = Strip(outfits.size, columns, rows, if (px == 5) 3 else 1)
+            val cells = IntArray(columns * rows)
+            outfits.values.forEachIndexed { i, outfit ->
+                val t0 = System.nanoTime()
+                val clothes = Clothes(outfit)
+                val t1 = System.nanoTime()
+                clothes.shape(CELL, CELL, high)
+                clothes.settle()
+                val rested = clothes.seconds
+                val t2 = System.nanoTime()
+                clothes.picture(columns, rows, 2.75f / px, if (px == 5) 3 else 1)
+                clothes.paint(RoomLight(1f, 1f, 1f, 1f), cells)
+                println("$name $px ${outfits.keys.elementAt(i)}: made ${(t1 - t0) / 1000000} ms, settled ${(t2 - t1) / 1000000} ms, asleep ${clothes.isAsleep} after ${rested} s ${clothes.liveliness()}, painted ${(System.nanoTime() - t2) / 1000} us")
+                strip.put(i, cells, ::over)
+            }
+            ImageIO.write(strip.image, "png", File(checkNotNull(out), "cards-$name-$px.png"))
+        }
+    }
+
+    /** From folded to hanging, as the card is pulled taller and back. */
+    @Test
+    fun unfolding() {
+        assumeTrue(out != null)
+        val columns = (CELL * 2.75f / 5).toInt()
+        val rows = (WIDE * 2.75f / 5).toInt()
+        val cells = IntArray(columns * rows)
+        for (name in listOf("windy", "rain", "hot")) {
+            val clothes = Clothes(outfits.getValue(name))
+            clothes.shape(CELL, CELL, CELL)
+            clothes.picture(columns, rows, 2.75f / 5, 3)
+            val strip = Strip(12, columns, rows, 3)
+            for (f in 0 until 12 * 8) {
+                val t = f / (12 * 8f)
+                val h = CELL + (WIDE - CELL) * ramp(0f, 0.45f, t) * (1f - ramp(0.7f, 1f, t))
+                clothes.shape(CELL, CELL, h)
+                clothes.advance(2, 0f, 1f, 0f)
+                if (f % 8 == 7) { clothes.paint(RoomLight(1f, 1f, 1f, 1f), cells); strip.put(f / 8, cells, ::over) }
+            }
+            ImageIO.write(strip.image, "png", File(checkNotNull(out), "unfolding-$name.png"))
+        }
     }
 
     @Test
     fun films() {
         assumeTrue(out != null)
-        val dp = 0.0046f
-        val width = 171f * dp
-        val height = 352f * dp
-        val px = 5
-        val columns = 470 / px
-        val rows = 968 / px
-        val canvas = LifeCanvas()
-        canvas.size(columns, rows, 3)
+        val columns = (CELL * 2.75f / 5).toInt()
+        val rows = (WIDE * 2.75f / 5).toInt()
         val cells = IntArray(columns * rows)
-        for ((name, cut, look) in listOf(Triple("tee", Cuts.TSHIRT, TShirtLook as TopLook), Triple("jacket", Cuts.JACKET, JacketLook))) {
-            val w = wardrobe(cut, look, width, height)
-            w.advance(240, 0f, 1f, 0f)
-            w.wake()
-            val sheet = BufferedImage(columns * 3 * 9, rows * 3, BufferedImage.TYPE_INT_RGB)
-            var bumps = 0
-            w.tumble.bumped = Bumped { _, _, _ -> bumps++ }
+        for (name in listOf("windy", "later")) {
+            val clothes = Clothes(outfits.getValue(name))
+            clothes.shape(CELL, CELL, WIDE)
+            clothes.settle()
+            clothes.picture(columns, rows, 2.75f / 5, 3)
+            val strip = Strip(12, columns, rows, 3)
             val log = StringBuilder()
-            for (f in 0 until 9 * 12) {
+            clothes.onBump { push, speed -> if (speed > 0.25f) log.append(" %.2f@%.2f".format(push, speed)) }
+            for (f in 0 until 12 * 12) {
                 val t = f / 60f
                 // 30 degrees to the right, then to the left, then upright
-                val lean = when { t < 0.7f -> 30f; t < 1.3f -> -30f; else -> 0f } * (PI / 180.0).toFloat()
-                w.advance(2, kotlin.math.sin(lean), kotlin.math.cos(lean), 0f)
-                if (f % 12 == 0) {
-                    canvas.begin(2.75f / px / dp, 0f, 0f, 0.1f)
-                    w.draw(canvas)
-                    canvas.finish(LifeLight(), cells)
-                    val g = sheet.createGraphics()
-                    for (y in 0 until rows) for (x in 0 until columns) {
-                        g.color = java.awt.Color(over(0x3E71A3, cells[y * columns + x]))
-                        g.fillRect((f / 12 * columns + x) * 3, y * 3, 3, 3)
-                    }
-                    log.append(" %.2f/%.2f".format(w.top.cloth.mostStretched(), kotlin.math.sqrt(w.top.cloth.fastest)))
-                }
+                val lean = when { t < 0.9f -> 35f; t < 1.7f -> -35f; else -> 0f } * (PI / 180.0).toFloat()
+                clothes.advance(2, kotlin.math.sin(lean), kotlin.math.cos(lean), 0f)
+                if (f % 12 == 11) { clothes.paint(RoomLight(1f, 1f, 1f, 1f), cells); strip.put(f / 12, cells, ::over) }
             }
-            println("$name bumps $bumps, stretch/speed$log")
-            ImageIO.write(sheet, "png", File(checkNotNull(out), "film-$name.png"))
+            println("$name bumps$log")
+            ImageIO.write(strip.image, "png", File(checkNotNull(out), "film-$name.png"))
         }
     }
 
@@ -191,5 +263,10 @@ class WardrobePreview {
             println("picture ${(System.nanoTime() - t) / 1000} us")
             save(cells, columns, px * 2, 0x3E71A3, "$name-$size")
         }
+    }
+
+    private companion object {
+        const val CELL = 171.35f
+        const val WIDE = 352.7f
     }
 }

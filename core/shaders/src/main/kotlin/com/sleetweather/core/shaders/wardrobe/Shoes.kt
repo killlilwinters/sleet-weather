@@ -131,7 +131,7 @@ internal object Shoes {
         val insole = Form(24, 4, 0.4f, 0.04f, null, { a, b, to ->
             val t = a * 2f * PI.toFloat()
             to.set(-0.075f - cos(t) * 0.062f * b, -0.042f, sin(t) * 0.034f * b)
-        }, isInsideOut = true) { _, _, _ -> dye = Dyes.SUEDE }
+        }, isInsideOut = false) { _, _, _ -> dye = Dyes.SUEDE }
         return Solid(listOf(body, wall, welt, tread, tongue, insole).onEach { center(it, -0.045f) })
     }
 

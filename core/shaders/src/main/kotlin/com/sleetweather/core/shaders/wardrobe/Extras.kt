@@ -194,6 +194,20 @@ internal object Extras {
         return Solid(one(0.012f, 0.012f, -0.012f) + one(-0.006f, -0.004f, 0.010f))
     }
 
+    /** The same pair on a clip of wood, its toes to the right. */
+    fun socksOnClip(): Solid {
+        val pair = socks()
+        for (form in pair.forms) for (i in form.mesh.y.indices) form.mesh.y[i] += 0.165f
+        val clip = Form(10, 4, 0.05f, 0.05f, null, { a, b, to ->
+            val w = a * TAU
+            to.set(cos(w) * 0.008f, 0.006f + b * 0.052f, sin(w) * 0.016f)
+        }) { _, b, _ ->
+            dye = Dyes.WOOD
+            if (b in 0.45f..0.6f) dye = Dyes.STEEL
+        }
+        return Solid(pair.forms + clip)
+    }
+
     private fun tube(steps: Int, long: Float, dye: Dye, radius: Float, path: (Float, Place) -> Unit): Form {
         val p = Place()
         val q = Place()
@@ -271,4 +285,36 @@ internal object Extras {
         forms += tube(4, 0.03f, Dyes.AMBER, 0.0038f) { t, to -> to.set((t - 0.5f) * 0.026f, -0.007f - 0.003f * sin(t * PI.toFloat()), 0.003f) }
         return Solid(forms)
     }
+
+    /** A [solid] whose peg is at 0, 0, 0, as something that swings from it. [middle] is its center of mass and [half] its half width there. */
+    fun hanging(solid: Solid, kg: Float, middle: FloatArray, size: FloatArray, balls: FloatArray, bounce: Float): Loose {
+        for (form in solid.forms) for (i in form.mesh.x.indices) {
+            form.mesh.x[i] -= middle[0]
+            form.mesh.y[i] -= middle[1]
+            form.mesh.z[i] -= middle[2]
+        }
+        val around = FloatArray(balls.size) { if (it % 4 == 3) balls[it] else balls[it] - middle[it % 4] }
+        return Loose(solid, around, kg, size, bounce, 0.4f, floatArrayOf(-middle[0], -middle[1], -middle[2]))
+    }
+
+    /** The pole of the wardrobe from [left] to [right] at [y], [z]: wood, with a holder of steel at each end. */
+    fun rod(left: Float, right: Float, y: Float, z: Float): Solid {
+        val pole = Form(12, 24, 0.07f, right - left, null, { a, b, to ->
+            val w = a * TAU
+            to.set(mixed(left, right, b), y + cos(w) * ROD, z + sin(w) * ROD)
+        }) { a, b, _ ->
+            dye = Dyes.WOOD
+            tone = 0.05f * sin(a * 40f + sin(b * 14f) * 2.5f)
+        }
+        val ends = floatArrayOf(left, right).map { x ->
+            Form(14, 5, 0.09f, 0.03f, null, { a, b, to ->
+                val w = a * TAU
+                val r = (ROD + 0.006f) * sqrt(max(0f, 1f - square(square(b * 2f - 1f))))
+                to.set(x + (b - 0.5f) * 0.030f, y + cos(w) * r, z + sin(w) * r)
+            }) { _, _, _ -> dye = Dyes.STEEL }
+        }
+        return Solid(listOf(pole) + ends)
+    }
+
+    const val ROD = 0.0105f
 }

@@ -1,0 +1,359 @@
+package com.sleetweather.core.shaders.wardrobe
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/**
+ * The wardrobe of a card, from the clothes folded in a pile and seen from above to the clothes on their
+ * hangers and the shoes on the floor. It is one and the same thing: how high the card is says how far they
+ * are folded, and its sides are the walls. Meters, with 0, 0 in the upper left corner of the card, z = 0 at
+ * the back wall and [DEEP] at the glass.
+ *
+ * One thread at a time. Nothing is allocated once it is made.
+ */
+internal class Room(val outfit: Outfit, finer: Int) {
+    private val garments = ArrayList<Garment>()
+    private val stiffs = ArrayList<Stiff>()
+    private val pile = ArrayList<Piece>()
+    private val shoes = ArrayList<Stiff>()
+    private var glasses: Solid? = null
+    private var topFront: IntArray? = null
+    val tumble: Tumble
+    private var rod: Solid? = null
+    private var rodRight = 0f
+
+    /** How far the clothes are folded, 0 hanging to 1. */
+    var folded = -1f
+        private set
+
+    /** The middle of the arrow between what is worn now and later, m, or NaN. */
+    var arrowX = Float.NaN
+        private set
+    var isAsleep = false
+        private set
+    var seconds = 0f
+        private set
+    private var quietFor = 0f
+
+    /** How long nobody has moved the phone or the card. */
+    private var aloneFor = 0f
+    private var column = 0f
+    private var width = 0f
+    private var height = 0f
+    private var lastX = 0f
+    private var lastY = 1f
+    private var lastZ = 0f
+    val cloths: List<Cloth> get() = garments.map { it.cloth }
+
+    init {
+        val hasLater = outfit.later != null
+        // Boots, or more than one thing for the cold, say more than pants
+        val beside = listOf(outfit.hasWarmHat, outfit.hasGloves, outfit.hasSunHat).count { it }
+        val isBare = outfit.shoes == WornShoes.SNEAKERS && beside < 2
+        val main = outfit.top?.let { garment(it, if (hasLater) TOP_X - 0.045f else if (outfit.hasSunHat) TOP_X + 0.045f else TOP_X, finer, outfit.hasScarf, HANG_Z, BETWEEN, FRONT) }
+        main?.let { pile += it }
+        if (outfit.later != null) pile += garment(outfit.later, LATER_X, finer, false, PANTS_Z, 0f, BETWEEN + 0.01f)
+        else if (outfit.top != null) {
+            val cut = if (outfit.isShort) Pants3D.SHORTS else Pants3D.CHINOS
+            // Shorts on longer clips, or they would hide behind the shirt
+            val pants = Pants3D(cut, finer, if (outfit.isShort) 0.36f else 0.125f)
+            pile += Garment(
+                pants.cloth, Folding.pants(cut, FOLDED_HIGH), FOLDED_HIGH, 0.255f, TOP_X, ROD_Y, PANTS_Z, pants.hanger.hook, 0.1275f, 0f, pants::follow,
+                { on, hanger -> on.share = hanger; if (hanger > 0f) pants.drawHanger(on); on.share = 1f; pants.draw(on, withHanger = false) }
+            ).also { add(it, 0f, BETWEEN + 0.01f); if (!isBare) pile.remove(it) }
+        }
+        dress()
+        tumble = Tumble(stiffs.map { it.body })
+        tumble.back = SHOES_BACK
+        tumble.front = DEEP
+    }
+
+    private fun garment(what: WornTop, x: Float, finer: Int, hasScarf: Boolean, z: Float, back: Float, front: Float): Garment {
+        val (cut, look) = when (what) {
+            WornTop.TSHIRT -> Cuts.TSHIRT to TShirtLook
+            WornTop.SWEATER -> Cuts.SWEATER to SweaterLook
+            WornTop.JACKET -> Cuts.JACKET to JacketLook
+            WornTop.RAIN_JACKET -> Cuts.RAIN to RainLook
+            WornTop.COAT -> Cuts.COAT to CoatLook
+        }
+        val top = Top3D(cut, look, finer, hasScarf)
+        if (what == WornTop.TSHIRT && outfit.hasSunglasses && outfit.top == what) {
+            glasses = Extras.sunglasses()
+            topFront = intArrayOf(top.front(-2, 1), top.front(2, 1), top.front(0, 0), top.front(0, 3))
+        }
+        val made = Garment(
+            top.cloth, Folding.top(cut, FOLDED_HALF, FOLDED_HIGH), FOLDED_HIGH, 2f * FOLDED_HALF, x, ROD_Y, z, top.hanger.hook, 0f, back, top::follow,
+            { on, hanger -> on.share = hanger; if (hanger > 0f) top.drawHanger(on); on.share = 1f; top.draw(on, withHanger = false) }
+        )
+        add(made, back, front)
+        return made
+    }
+
+    private fun add(garment: Garment, back: Float, front: Float) {
+        garment.cloth.back = back
+        garment.cloth.front = front
+        garment.cloth.bottom = 10f
+        garments += garment
+    }
+
+    /** Shoes on the floor, and what hangs beside the clothes. */
+    private fun dress() {
+        if (outfit.top == null) return
+        val flat = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
+        val isPair = outfit.later == null
+        val fromAbove = Shoes.turned(-PI.toFloat() / 2f, 0f, -1.35f)
+        val onSide = Shoes.times(floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f), Shoes.turned(0.12f, 0.06f, 0f))
+        fun hang(body: Loose, x: Float, wide: Float, lying: FloatArray, up: Float, isInPile: Boolean) {
+            body.pegX = x
+            body.pegY = ROD_Y
+            body.pegZ = SIDE_Z
+            val hold = body.hold!!
+            stiffs += Stiff(body, wide, lying, up).also {
+                it.stand(x - hold[0], ROD_Y - hold[1], SIDE_Z - hold[2], flat)
+                if (isInPile) pile += it
+            }
+        }
+        val left = ArrayList<(Float) -> Unit>()
+        val right = ArrayList<(Float) -> Unit>()
+        if (outfit.hasSunHat) left += { x -> hang(Extras.hanging(Extras.sunHat(), 0.10f, floatArrayOf(0f, 0.05f, 0.02f), floatArrayOf(0.32f, 0.32f, 0.10f), floatArrayOf(-0.12f, 0.05f, 0.02f, 0.03f, 0.12f, 0.05f, 0.02f, 0.03f, 0f, 0.17f, 0.02f, 0.03f), 0f), x + 0.115f, 0.300f, flat, 0.02f, true) }
+        if (outfit.hasWarmHat) left += { x -> hang(Extras.hanging(Extras.warmHat(), 0.12f, floatArrayOf(0f, 0.15f, 0f), floatArrayOf(0.20f, 0.20f, 0.16f), floatArrayOf(-0.055f, 0.19f, 0f, 0.05f, 0.055f, 0.19f, 0f, 0.05f), 0f), x, 0.205f, Shoes.turned(0f, 0.10f), 0.07f, true) }
+        if (outfit.hasUmbrella) right += { x -> hang(Extras.hanging(Extras.umbrella(isShort = true), 0.38f, floatArrayOf(0.022f, 0.19f, 0f), floatArrayOf(0.07f, 0.34f, 0.07f), floatArrayOf(0.022f, 0.12f, 0f, 0.034f, 0.022f, 0.24f, 0f, 0.022f), 0.2f), x, 0.085f, Shoes.turned(0f, 0.05f), 0.04f, true) }
+        if (outfit.hasGloves) right += { x -> hang(Extras.hanging(Extras.gloves(), 0.10f, floatArrayOf(0f, 0.15f, 0f), floatArrayOf(0.17f, 0.20f, 0.05f), floatArrayOf(-0.045f, 0.18f, 0f, 0.035f, 0.045f, 0.18f, 0f, 0.035f), 0f), x, 0.170f, flat, 0.05f, true) }
+        if (isPair && !outfit.hasSunHat && !outfit.hasWarmHat && outfit.shoes == WornShoes.SNEAKERS) left += { x -> hang(Extras.hanging(Extras.socksOnClip(), 0.07f, floatArrayOf(0.02f, 0.16f, 0f), floatArrayOf(0.15f, 0.24f, 0.04f), floatArrayOf(0f, 0.10f, 0f, 0.03f, 0.05f, 0.22f, 0f, 0.03f), 0f), x, 0.140f, flat, 0f, false) }
+        left.forEachIndexed { i, put -> put(LEFT_X + 0.13f * i) }
+        right.forEachIndexed { i, put -> put((if (outfit.hasUmbrella) RIGHT_X else RIGHT_X - 0.025f) - 0.12f * i) }
+
+        val isBoot = outfit.shoes != WornShoes.SNEAKERS
+        for (side in intArrayOf(-1, 1)) {
+            val shoe = if (isBoot) Shoes.looseBoot(side, outfit.shoes == WornShoes.SNOW_BOOTS) else Shoes.looseSneaker(side)
+            stiffs += Stiff(shoe, if (isBoot) 0.27f else 0.115f, if (isBoot) onSide else fromAbove, if (isBoot) 0.05f else 0.03f).also {
+                // Not quite straight, as somebody puts them down
+                it.stand(if (side < 0) 0.235f else 0.555f, 0f, if (side < 0) 0.27f else 0.24f, Shoes.turned(if (side < 0) 0.30f else 0.16f, 0f))
+                shoes += it
+            }
+        }
+        // There is room for them in the pile only without much else
+        if (isPair && pile.size < 3) if (isBoot) pile.add(1, shoes[1]) else pile += shoes
+    }
+
+    /**
+     * The inside of the card. [column] is how wide the part with the clothes is, which stays the same when the
+     * card gets wider; the floor goes on to [width].
+     */
+    fun shape(column: Float, width: Float, height: Float, pileY: Float) {
+        if (column == this.column && width == this.width && height == this.height) return
+        val isFirst = folded < 0f
+        val now = 1f - ramp(FOLDS_BELOW, HANGS_FROM, height)
+        this.height = height
+        this.width = width
+        wake()
+        if (column != this.column) {
+            this.column = column
+            lay(column, pileY)
+        }
+        tumble.bottom = floorOf(height)
+        tumble.left = CORNER
+        tumble.right = width - CORNER
+        for (g in garments) g.cloth.right = column + 0.02f
+        for (g in garments) g.cloth.left = 0f
+        if (rodRight != column) {
+            rodRight = column
+            rod = Extras.rod(0.050f, column - 0.050f, ROD_Y + 0.001f, 0.10f).also { it.turn(floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f), 0f, 0f, 0f) }
+        }
+        folded = now
+        if (isFirst) {
+            for (s in shoes) s.body.let { s.stand(it.x, tumble.bottom - standing(it), it.z, it.turn.copyOf()) }
+            for (g in garments) g.hang()
+        }
+        for (s in stiffs) s.fold(now, if (s.body.hold == null) tumble.bottom else 0f)
+        for (g in garments) {
+            g.fold(now)
+            if (isFirst) g.put()
+        }
+        if (isFirst && now >= 1f) isAsleep = true
+    }
+
+    private fun standing(body: Loose): Float {
+        body.settle()
+        var low = 0f
+        for (k in 0 until body.at.size / 4) low = max(low, body.at[k * 4 + 1] + body.at[k * 4 + 3])
+        return low
+    }
+
+    /** Side by side with equal gaps, or as much over each other as they have to. The first lies highest. */
+    private fun lay(column: Float, y: Float) {
+        val hasArrow = outfit.later != null
+        val sum = pile.sumOf { it.wide.toDouble() }.toFloat()
+        val room = column - 2f * SIDE
+        val arrow = if (hasArrow) max(0.09f, room - sum) else 0f
+        val gap = if (pile.size < 2) 0f else if (hasArrow) arrow else min(MOST_GAP, (room - sum) / (pile.size - 1))
+        var x = SIDE
+        pile.forEachIndexed { i, piece ->
+            piece.lieX = x + piece.wide / 2f
+            piece.lieY = y
+            piece.lieZ = if (gap < 0f) 0.035f * (pile.size - 1 - i) else 0f
+            x += piece.wide + gap
+        }
+        for (piece in pile) if (piece is Garment) piece.lieZ += PILE_Z
+        arrowX = if (hasArrow) (pile[0].lieX + pile[1].lieX) / 2f else Float.NaN
+        // What is not in the pile waits beside the picture
+        for (s in stiffs) if (s !in pile) { s.lieX = if (s in shoes) column / 2f else s.body.x; s.lieY = if (s in shoes) y + 0.4f else s.body.y; if (s !in shoes) s.lieZ = s.body.z }
+    }
+
+    fun wake() {
+        isAsleep = false
+        quietFor = 0f
+        aloneFor = 0f
+    }
+
+    /** [x], [y] and [z] are what pulls, in g: to the right, down and to the viewer. */
+    fun advance(steps: Int, x: Float, y: Float, z: Float) {
+        if (abs(x - lastX) + abs(y - lastY) + abs(z - lastZ) > STIRS) {
+            lastX = x
+            lastY = y
+            lastZ = z
+            // A pile that lies on a shelf has nowhere to go
+            if (folded < 1f) wake()
+        }
+        if (isAsleep) return
+        aloneFor += steps * Cloth.STEP_S
+        val free = 1f - folded
+        val calm = CALM * ramp(CALMS_FROM_S, CALMS_TO_S, aloneFor)
+        for (g in garments) {
+            val c = g.cloth
+            c.calm = calm
+            c.pullX = x * G * free
+            c.pullY = y * G * free
+            c.pullZ = z * G * free
+        }
+        tumble.pullX = x * G
+        tumble.pullY = y * G
+        tumble.pullZ = z * G
+        seconds += steps * Cloth.STEP_S
+        repeat(steps) {
+            if (folded >= 1f) for (i in garments.indices) garments[i].put() else for (i in garments.indices) garments[i].cloth.step()
+            tumble.step()
+        }
+        var fast = 0f
+        for (i in garments.indices) fast = max(fast, garments[i].cloth.liveliness)
+        // Folded it is where it should be, and only has to get there
+        val isQuiet = folded >= 1f || fast < STILL && tumble.fastest < STILL_THINGS
+        quietFor = if (isQuiet) quietFor + steps * Cloth.STEP_S else 0f
+        if (quietFor > SLEEPS_S) {
+            isAsleep = true
+            for (i in garments.indices) garments[i].cloth.rest()
+            tumble.rest()
+        }
+    }
+
+    private val frame = FloatArray(9)
+
+    /** The speed of all the clothes and of the fastest other thing, m/s: for tests. */
+    fun liveliness(): Pair<List<Float>, Float> = garments.map { it.cloth.liveliness } to tumble.fastest
+
+    fun draw(on: LifeCanvas) {
+        // The pole and the hangers come out of the grid of the picture as the clothes rise to them
+        val there = 1f - ramp(0.30f, 0.70f, folded)
+        on.share = there
+        if (there > 0f) rod?.draw(on)
+        on.share = 1f
+        for (i in garments.indices) {
+            val g = garments[i]
+            g.follow()
+            g.draw(on, there)
+        }
+        for (i in stiffs.indices) {
+            val s = stiffs[i]
+            val b = s.body
+            if (folded >= 1f && s !in pile) continue
+            if (s !in pile) on.share = 1f - ramp(0.2f, 0.7f, folded)
+            b.solid.turn(b.turn, b.x, b.y, b.z)
+            b.solid.draw(on)
+            on.share = 1f
+        }
+        hook(on)
+    }
+
+    /** The sunglasses hang in the neck of the shirt and go wherever it goes. */
+    private fun hook(on: LifeCanvas) {
+        val glasses = glasses ?: return
+        val at = topFront ?: return
+        val c = garments[0].cloth
+        var ax = c.x[at[1]] - c.x[at[0]]
+        var ay = c.y[at[1]] - c.y[at[0]]
+        var az = c.z[at[1]] - c.z[at[0]]
+        val a = sqrt(ax * ax + ay * ay + az * az)
+        ax /= a; ay /= a; az /= a
+        var bx = c.x[at[3]] - c.x[at[2]]
+        var by = c.y[at[3]] - c.y[at[2]]
+        var bz = c.z[at[3]] - c.z[at[2]]
+        val d = ax * bx + ay * by + az * bz
+        bx -= ax * d; by -= ay * d; bz -= az * d
+        val b = sqrt(bx * bx + by * by + bz * bz)
+        bx /= b; by /= b; bz /= b
+        val m = frame
+        m[0] = ax; m[3] = ay; m[6] = az
+        m[1] = bx; m[4] = by; m[7] = bz
+        m[2] = ay * bz - az * by; m[5] = az * bx - ax * bz; m[8] = ax * by - ay * bx
+        glasses.turn(m, c.x[at[2]] + bx * 0.018f + m[2] * 0.012f, c.y[at[2]] + by * 0.018f + m[5] * 0.012f, c.z[at[2]] + bz * 0.018f + m[8] * 0.012f)
+        glasses.draw(on)
+    }
+
+    companion object {
+        const val G = 9.81f
+
+        /** How deep the wardrobe is, m: pants at the back, then the top, then what hangs beside it. */
+        const val DEEP = 0.40f
+        private const val BETWEEN = 0.075f
+        private const val FRONT = 0.27f
+        private const val PANTS_Z = 0.045f
+        private const val HANG_Z = 0.155f
+        private const val SIDE_Z = 0.305f
+        private const val SHOES_BACK = 0.09f
+
+        /** The pole, and what hangs where on it, m. */
+        const val ROD_Y = 0.500f
+        private const val TOP_X = 0.394f
+        private const val LATER_X = 0.560f
+        private const val LEFT_X = 0.105f
+        private const val RIGHT_X = 0.680f
+
+        /** A folded garment, as shops fold them. */
+        private const val FOLDED_HALF = 0.13f
+        private const val FOLDED_HIGH = 0.29f
+        private const val PILE_Z = 0.05f
+
+        /** The margins of every card, 16 dp. */
+        private const val SIDE = 16f * Clothes.M_PER_DP
+        private const val MOST_GAP = 0.05f
+
+        /** The heights of a card at which its clothes are folded and at which they hang, m. */
+        private const val FOLDS_BELOW = 190f * Clothes.M_PER_DP
+        private const val HANGS_FROM = 325f * Clothes.M_PER_DP
+
+        /** From how far above one looks at the floor, and at the shelf, in radians. */
+        const val PITCH = 0.10f
+        const val PITCH_FOLDED = -0.22f
+
+        fun pitchOf(folded: Float) = mixed(PITCH, PITCH_FOLDED, folded)
+
+        /** Where the floor is, so that its front edge is that of the card. */
+        fun floorOf(height: Float) = (height - RIM - DEEP * kotlin.math.sin(PITCH)) / kotlin.math.cos(PITCH)
+
+        /** The round corners of the card begin below it. */
+        private const val RIM = 0.030f
+        private const val CORNER = 0.020f
+
+        private const val STIRS = 0.004f
+        /** After this time under the same pull the last of a swing dies away. */
+        private const val CALMS_FROM_S = 2.5f
+        private const val CALMS_TO_S = 6f
+        private const val CALM = 12f
+        private const val STILL = 0.004f
+        private const val STILL_THINGS = 0.04f
+        private const val SLEEPS_S = 0.6f
+    }
+}

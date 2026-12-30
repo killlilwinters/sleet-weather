@@ -1,0 +1,80 @@
+package com.sleetweather.core.shaders.wardrobe
+
+/** Hears what bumps: [push] is the momentum in kg m/s, [speed] how fast the two met in m/s. */
+fun interface ClothesBumped {
+    fun bumped(push: Float, speed: Float)
+}
+
+/**
+ * The clothes of a card as its card sees them: it says how large it is, how the phone is held and how much
+ * time has passed, and gets a picture with one pixel for each cell. All of it belongs to one thread.
+ */
+class Clothes(val outfit: Outfit, finer: Int = 3) {
+    private val room = Room(outfit, finer)
+    private val canvas = LifeCanvas()
+    private var perDp = 1f
+    private var height = 0f
+
+    /** Nothing moves, and the last picture stays true until something wakes it. */
+    val isAsleep: Boolean get() = room.isAsleep
+
+    /** 1 when the clothes lie folded, 0 when they hang. */
+    val folded: Float get() = room.folded
+
+    /** Between what is worn now and later there is room for an arrow, at this dp. NaN if there is none. */
+    val arrowDp: Float get() = room.arrowX / M_PER_DP
+
+    fun onBump(listener: ClothesBumped?) {
+        room.tumble.bumped = listener?.let { l -> Bumped { _, push, speed -> l.bumped(push, speed) } }
+    }
+
+    /**
+     * The card in dp. [column] is the part with the clothes, one column of cards wide, [pileY] the middle of
+     * the folded clothes. Whatever has changed moves them.
+     */
+    fun shape(column: Float, width: Float, height: Float, pileY: Float = PILE_DP) {
+        this.height = height * M_PER_DP
+        room.shape(column * M_PER_DP, width * M_PER_DP, this.height, pileY * M_PER_DP)
+    }
+
+    /** How large the picture is: [cellsPerDp] cells to a dp, each looked at [fine] x [fine] times. */
+    fun picture(columns: Int, rows: Int, cellsPerDp: Float, fine: Int) {
+        canvas.size(columns, rows, fine)
+        perDp = cellsPerDp
+    }
+
+    /** Lets [steps] times [STEP_S] pass, under a pull of [x], [y] and [z] g to the right, down and to the viewer. */
+    fun advance(steps: Int, x: Float, y: Float, z: Float) = room.advance(steps, x, y, z)
+
+    /** How much time has passed for them, s. */
+    val seconds: Float get() = room.seconds
+
+    internal fun liveliness() = room.liveliness()
+
+    /** Lets them hang until they rest, for a picture that stands still. */
+    fun settle() {
+        var n = 0
+        while (!room.isAsleep && n < MOST_SETTLING) {
+            room.advance(4, 0f, 1f, 0f)
+            n += 4
+        }
+    }
+
+    fun paint(light: RoomLight, out: IntArray) {
+        val pitch = Room.pitchOf(room.folded)
+        canvas.begin(perDp / M_PER_DP, 0f, 0f, pitch, if (room.folded < 1f) Room.floorOf(height) else 1e6f)
+        room.draw(canvas)
+        canvas.finish(LifeLight(light.red, light.green, light.blue, light.key), out)
+    }
+
+    companion object {
+        const val STEP_S = Cloth.STEP_S
+
+        /** The scale of the wardrobe: a card of 171 dp is 79 cm wide. */
+        const val M_PER_DP = 0.0046f
+
+        /** Where folded clothes lie on a square card, between the headline and the sentence. */
+        const val PILE_DP = 94f
+        private const val MOST_SETTLING = 1200
+    }
+}

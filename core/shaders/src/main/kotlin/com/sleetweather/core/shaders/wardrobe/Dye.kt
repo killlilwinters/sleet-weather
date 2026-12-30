@@ -23,8 +23,14 @@ internal class Dye(
         if (t < MID) mix(dark, mid, t / MID) else mix(mid, light, (t - MID) / (1f - MID))
     }
 
+    private val glints = FloatArray(GLINTS + 1) { gloss * (it / GLINTS.toFloat()).pow(glossPower) }
+
+    /** The glint for a surface whose normal is this near to half way between the light and the eye, 0 to 1. */
+    fun glint(near: Float): Float = glints[(near * GLINTS).toInt().coerceAtMost(GLINTS)]
+
     companion object {
         const val TONES = 9
+        private const val GLINTS = 255
         private const val MID = 0.55f
 
         /** Mixes light and not numbers, or the tones between are too dark. */

@@ -17,8 +17,17 @@ internal class Loose(
     size: FloatArray,
     /** How much of its speed it keeps when it hits something: rubber some, wool nothing. */
     val bounce: Float,
-    val grip: Float
+    val grip: Float,
+    /** Where it hangs from a peg, x, y and z from its center of mass, or null if it stands or lies free. */
+    val hold: FloatArray? = null
 ) {
+    /** The peg. */
+    var pegX = 0f
+    var pegY = 0f
+    var pegZ = 0f
+
+    /** Something else moves it now: it has no weight of its own. */
+    var isCarried = false
     var x = 0f
     var y = 0f
     var z = 0f
@@ -71,6 +80,8 @@ internal class Loose(
         settle()
     }
 
+    val isFree get() = hold == null && !isCarried
+
     val energy get() = 0.5f * kg * (vx * vx + vy * vy + vz * vz)
 }
 
@@ -106,6 +117,7 @@ internal class Tumble(val things: List<Loose>) {
 
     private fun substep(dt: Float) {
         for (b in things) {
+            if (b.isCarried) continue
             b.vx += pullX * dt
             b.vy += pullY * dt
             b.vz += pullZ * dt
@@ -120,7 +132,9 @@ internal class Tumble(val things: List<Loose>) {
         }
         for (n in things.indices) {
             val b = things[n]
+            if (b.isCarried) continue
             repeat(PASSES) { pass ->
+                if (b.hold != null) hang(b, b.hold)
                 var k = 0
                 while (k < b.at.size) {
                     val r = b.at[k + 3]
@@ -134,7 +148,32 @@ internal class Tumble(val things: List<Loose>) {
                 }
             }
         }
-        for (i in things.indices) for (j in i + 1 until things.size) meet(i, j)
+        for (i in things.indices) for (j in i + 1 until things.size) if (things[i].isFree && things[j].isFree) meet(i, j)
+    }
+
+    /** Keeps what hangs on its peg: a joint that turns with a little friction, and rather swings than spins. */
+    private fun hang(b: Loose, hold: FloatArray) {
+        val m = b.turn
+        val rx = m[0] * hold[0] + m[1] * hold[1] + m[2] * hold[2]
+        val ry = m[3] * hold[0] + m[4] * hold[1] + m[5] * hold[2]
+        val rz = m[6] * hold[0] + m[7] * hold[1] + m[8] * hold[2]
+        b.wx *= PEG
+        b.wz *= PEG
+        // The loop is a band and wants to face the viewer
+        b.wy = b.wy * PEG_SPIN - m[2] * FACES
+        for (axis in 0..2) {
+            val nx = if (axis == 0) 1f else 0f
+            val ny = if (axis == 1) 1f else 0f
+            val nz = if (axis == 2) 1f else 0f
+            val u = when (axis) {
+                0 -> b.vx + b.wy * rz - b.wz * ry
+                1 -> b.vy + b.wz * rx - b.wx * rz
+                else -> b.vz + b.wx * ry - b.wy * rx
+            }
+            val off = when (axis) { 0 -> b.pegX - b.x - rx; 1 -> b.pegY - b.y - ry; else -> b.pegZ - b.z - rz }
+            val j = (off * PEG_PULL - u) / (b.lightness + spin(b, rx, ry, rz, nx, ny, nz))
+            push(b, rx, ry, rz, nx * j, ny * j, nz * j)
+        }
     }
 
     private fun wall(b: Loose, n: Int, k: Int, room: Float, nx: Float, ny: Float, nz: Float, speedX: Float, speedY: Float, pass: Int) {
@@ -288,7 +327,7 @@ internal class Tumble(val things: List<Loose>) {
     val fastest: Float
         get() {
             var most = 0f
-            for (b in things) most = max(most, sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) + 0.1f * (abs(b.wx) + abs(b.wy) + abs(b.wz)))
+            for (b in things) if (!b.isCarried) most = max(most, sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) + 0.1f * (abs(b.wx) + abs(b.wy) + abs(b.wz)))
             return most
         }
 
@@ -302,6 +341,14 @@ internal class Tumble(val things: List<Loose>) {
     companion object {
         private const val PASSES = 2
         private const val SPIN = 0.9985f
+
+        /** Of its turning, what hangs keeps this much in each pass. */
+        private const val PEG = 0.9985f
+        private const val PEG_SPIN = 0.99f
+        private const val FACES = 0.010f
+
+        /** 1/s: how fast it is drawn back to its peg. */
+        private const val PEG_PULL = 60f
         private const val OUT = 0.3f
 
         /** m/s: slower than this it is laid down and does not hit. */

@@ -88,6 +88,9 @@ internal class Cloth(
     var pullY = 9.81f
     var pullZ = 0f
 
+    /** 1/s: more air for a cloth that is left alone, so that it comes to rest. */
+    var calm = 0f
+
     var hanger: Hanger? = null
 
     /** The first and last point that a hanger can touch. */
@@ -96,8 +99,15 @@ internal class Cloth(
     /** Points tied softly to places on the hanger. */
     var held: Held? = null
 
+    /** Whether the hanger has it, or it is on its way. */
+    var isHeld = true
+
     /** The fastest point of the last step, m/s. */
     var fastest = 0f
+        private set
+
+    /** And the speed of all of it, as the root of the mean square. */
+    var liveliness = 0f
         private set
 
     class Held(val point: IntArray, val arm: IntArray, val along: FloatArray, val slack: FloatArray)
@@ -115,7 +125,7 @@ internal class Cloth(
     private fun fold() {
         val goal = goal ?: return
         if (folding <= 0f) return
-        val by = folding * folding * FOLDS
+        val by = mixed(folding * folding * FOLDS, 0.5f, ramp(LAYS_ITSELF - 0.2f, 1f, folding))
         for (i in 0 until count) {
             x[i] += (goal.x[i] - x[i]) * by
             y[i] += (goal.y[i] - y[i]) * by
@@ -123,11 +133,36 @@ internal class Cloth(
         }
     }
 
+    private val wasX = FloatArray(count)
+    private val wasY = FloatArray(count)
+    private val wasZ = FloatArray(count)
+
     fun step() {
-        fastest = 0f
+        val goal = goal
+        if (goal != null && folding >= 1f) {
+            // Held at every point
+            System.arraycopy(goal.x, 0, x, 0, count)
+            System.arraycopy(goal.y, 0, y, 0, count)
+            System.arraycopy(goal.z, 0, z, 0, count)
+            rest()
+            return
+        }
+        System.arraycopy(x, 0, wasX, 0, count)
+        System.arraycopy(y, 0, wasY, 0, count)
+        System.arraycopy(z, 0, wasZ, 0, count)
         turnPairs()
         lay()
         repeat(SUBSTEPS) { substep(SUB_S) }
+        // By how far it gets in all of the step: what only trembles in place stands still
+        var most = 0f
+        var sum = 0f
+        for (i in 0 until count) {
+            val s = square(x[i] - wasX[i]) + square(y[i] - wasY[i]) + square(z[i] - wasZ[i])
+            sum += s
+            if (s > most) most = s
+        }
+        fastest = sqrt(most) / STEP_S
+        liveliness = sqrt(sum / count) / STEP_S
     }
 
     private fun substep(dt: Float) {
@@ -144,7 +179,7 @@ internal class Cloth(
             var c = vz[i] + gz
             val v2 = a * a + b * b + c * c
             // Air: a thin cloth is held back by it, a heavy one hardly
-            var slow = 1f / (1f + AIR * sqrt(v2) * dt)
+            var slow = 1f / (1f + (AIR * sqrt(v2) + STILL_AIR + calm) * dt)
             if (v2 > MOST_SPEED * MOST_SPEED) slow *= MOST_SPEED / sqrt(v2)
             a *= slow
             b *= slow
@@ -157,23 +192,22 @@ internal class Cloth(
         hold()
         link(1f / (dt * dt))
         bend(1f / (dt * dt))
-        part()
-        tube()
-        cover()
+        // What is drawn into its folded form has its layers from there
+        if (folding < LAYS_ITSELF) {
+            part()
+            tube()
+            cover()
+        }
         tie()
-        hanger?.push(this)
+        if (isHeld) hanger?.push(this)
         fold()
         wall()
         val per = 1f / dt
-        var most = fastest
         for (i in 0 until all) {
             vx[i] = (x[i] - qx[i]) * per
             vy[i] = (y[i] - qy[i]) * per
             vz[i] = (z[i] - qz[i]) * per
-            val s = vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]
-            if (s > most) most = s
         }
-        fastest = most
         soothe()
     }
 
@@ -279,6 +313,12 @@ internal class Cloth(
             x[j] -= nx * wj
             y[j] -= ny * wj
             z[j] -= nz * wj
+            qx[i] += nx * wi * LAID
+            qy[i] += ny * wi * LAID
+            qz[i] += nz * wi * LAID
+            qx[j] -= nx * wj * LAID
+            qy[j] -= ny * wj * LAID
+            qz[j] -= nz * wj * LAID
         }
     }
 
@@ -303,6 +343,12 @@ internal class Cloth(
             x[j] += dx * wj
             y[j] += dy * wj
             z[j] += dz * wj
+            qx[i] -= dx * wi * LAID
+            qy[i] -= dy * wi * LAID
+            qz[i] -= dz * wi * LAID
+            qx[j] += dx * wj * LAID
+            qy[j] += dy * wj * LAID
+            qz[j] += dz * wj * LAID
         }
     }
 
@@ -351,13 +397,32 @@ internal class Cloth(
             val fx = x[i] - gridX
             val fy = y[i] - gridY
             if (fx < 0f || fy < 0f) continue
-            val c = (fx * PER_CELL).toInt()
-            val r = (fy * PER_CELL).toInt()
-            if (c >= GRID_W || r >= GRID_H) continue
-            val off = l.near[r * GRID_W + c] + l.room[k] - z[i]
-            if (off > 0f && l.near[r * GRID_W + c] > -1f) {
+            // Between the middles of four cells, or it would jump from one to the next
+            val u = fx * PER_CELL + 0.5f
+            val v = fy * PER_CELL + 0.5f
+            val c = u.toInt()
+            val r = v.toInt()
+            if (c > GRID_W || r > GRID_H) continue
+            val s = u - c
+            val t = v - r
+            var sum = 0f
+            var share = 0f
+            for (n in 0..3) {
+                val cc = c - 1 + (n and 1)
+                val rr = r - 1 + (n shr 1)
+                if (cc < 0 || rr < 0 || cc >= GRID_W || rr >= GRID_H) continue
+                val near = l.near[rr * GRID_W + cc]
+                if (near <= -1f) continue
+                val w = (if (n and 1 == 0) 1f - s else s) * (if (n shr 1 == 0) 1f - t else t)
+                sum += near * w
+                share += w
+            }
+            if (share < 0.05f) continue
+            val off = sum / share + l.room[k] - z[i]
+            if (off > 0f) {
                 val by = min(off * COVERS, MOST_PART)
                 z[i] += by
+                qz[i] += by * LAID
                 // The cloth under it holds it back a little
                 x[i] -= (x[i] - qx[i]) * CLINGS
                 y[i] -= (y[i] - qy[i]) * CLINGS
@@ -384,6 +449,7 @@ internal class Cloth(
 
     private fun hold() {
         val held = held ?: return
+        if (!isHeld) return
         val hanger = hanger ?: return
         for (k in held.point.indices) hanger.tether(this, held.point[k], held.arm[k], held.along[k], held.slack[k])
     }
@@ -505,9 +571,16 @@ internal class Cloth(
         /** Less than a shoulder of the hanger is thick in one small step, so nothing jumps through it. */
         const val MOST_SPEED = 5f
         private const val AIR = 0.9f
+
+        /** 1/s: the friction of the peg, and of air that goes through the cloth. It ends a swing. */
+        private const val STILL_AIR = 0.35f
         private const val PUSHED = 6f
         private const val PARTS = 0.6f
+
+        /** Layers that are kept apart are laid where they belong and not thrown: this much of it gives no speed. */
+        private const val LAID = 0.7f
         private const val FOLDS = 0.12f
+        private const val LAYS_ITSELF = 0.85f
         private const val TUBES = 0.25f
         private const val COVERS = 0.3f
         private const val CLINGS = 0.03f
@@ -562,6 +635,10 @@ internal class Hanger(private val first: Int, val radius: Float, private val hal
         val turn = (c.z[tipL] - c.z[tipR]) * TURNS_BACK
         c.z[tipL] -= turn
         c.z[tipR] += turn
+        // And it rubs there: by a part of how far it has turned in this step
+        val spin = (c.movedZ(tipL) - c.movedZ(tipR)) * PEG_RUBS
+        c.z[tipL] -= spin
+        c.z[tipR] += spin
     }
 
     private fun keep(c: Cloth, i: Int, j: Int, length: Float) {
@@ -653,6 +730,7 @@ internal class Hanger(private val first: Int, val radius: Float, private val hal
         private const val STEM_KG = 0.08f
         private const val TIP_KG = 0.05f
         private const val TURNS_BACK = 0.002f
+        private const val PEG_RUBS = 0.006f
         private const val TETHER = 0.5f
     }
 }

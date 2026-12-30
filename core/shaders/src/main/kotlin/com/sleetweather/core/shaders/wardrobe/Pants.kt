@@ -125,8 +125,10 @@ internal class Pants3D(val cut: PantsCut, finer: Int, neck: Float) {
         for (sheet in sheets) sheet.follow(cloth.x, cloth.y, cloth.z)
     }
 
+    fun drawHanger(on: LifeCanvas) = form.draw(cloth, on)
+
     fun draw(on: LifeCanvas, withHanger: Boolean = true) {
-        if (withHanger) form.draw(cloth, on)
+        if (withHanger) drawHanger(on)
         for (sheet in sheets) sheet.draw(on)
     }
 
@@ -134,7 +136,7 @@ internal class Pants3D(val cut: PantsCut, finer: Int, neck: Float) {
         const val SPACING = 0.033f
         private const val INNER = 0.022f
         private const val CLIP_COLUMN = 5
-        val CHINOS = PantsCut(waist = 0.205f, hip = 0.255f, crotch = 0.27f, length = 0.97f, hem = 0.185f, fabric = Fabric.CHINO, dye = Dyes.CHINO, inside = Dyes.CHINO_IN, isPressed = true)
+        val CHINOS = PantsCut(waist = 0.205f, hip = 0.255f, crotch = 0.27f, length = 0.92f, hem = 0.185f, fabric = Fabric.CHINO, dye = Dyes.CHINO, inside = Dyes.CHINO_IN, isPressed = true)
         val SHORTS = PantsCut(waist = 0.205f, hip = 0.26f, crotch = 0.27f, length = 0.47f, hem = 0.27f, fabric = Fabric.CHINO, dye = Dyes.SAND, inside = Dyes.SAND_IN, isPressed = false)
     }
 }

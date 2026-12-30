@@ -90,8 +90,11 @@ internal class LifeCanvas {
         }
     }
 
-    /** [cellsPerMeter] cells to a meter, with the origin at a cell. Seen from [pitch] above, in radians. */
-    fun begin(cellsPerMeter: Float, originColumn: Float, originRow: Float, pitch: Float) {
+    /**
+     * [cellsPerMeter] cells to a meter, with the origin at a cell. Seen from [pitch] above, in radians. The
+     * wall behind it is at z = 0 and the floor at y = [floor]: they are not drawn, and take the shade of what is.
+     */
+    fun begin(cellsPerMeter: Float, originColumn: Float, originRow: Float, pitch: Float, floor: Float = 1e6f) {
         depth.fill(NOTHING, 0, w * h)
         dye.fill(null, 0, w * h)
         scale = cellsPerMeter * fine
@@ -99,7 +102,30 @@ internal class LifeCanvas {
         originY = originRow * fine
         sinPitch = kotlin.math.sin(pitch)
         cosPitch = kotlin.math.cos(pitch)
+        share = 1f
+        fromX = w
+        fromY = h
+        toX = -1
+        toY = -1
+        if (ground.size < h) ground = FloatArray(h)
+        val edge = floor * cosPitch
+        for (i in 0 until h) {
+            val y = (i + 0.5f - originY) / scale
+            ground[i] = if (y <= edge || sinPitch < 0.01f) -y * sinPitch / cosPitch else (y - edge) / sinPitch * cosPitch - floor * sinPitch
+        }
     }
+
+    /** How near the wall behind everything is in each row, and the floor below it, as [depth] has it. */
+    private var ground = FloatArray(0)
+
+    /** The samples that something has been drawn into. */
+    private var fromX = 0
+    private var toX = 0
+    private var fromY = 0
+    private var toY = 0
+
+    /** 0..1: how much of the next things is there, as cells of the Bayer matrix. */
+    var share = 1f
 
     private var isSame = false
 
@@ -141,6 +167,10 @@ internal class LifeCanvas {
         if (right >= w) right = w - 1
         if (bottom >= h) bottom = h - 1
         if (left > right || top > bottom) return
+        if (left < fromX) fromX = left
+        if (top < fromY) fromY = top
+        if (right > toX) toX = right
+        if (bottom > toY) toY = bottom
         val z0 = m.z[a] * cp - m.y[a] * sp + lift
         val z1 = m.z[b] * cp - m.y[b] * sp + lift
         val z2 = m.z[c] * cp - m.y[c] * sp + lift
@@ -178,7 +208,7 @@ internal class LifeCanvas {
                 val wc = 1f - wa - wb
                 if (wa >= -EDGE && wb >= -EDGE && wc >= -EDGE) {
                     val z = wa * z0 + wb * z1 + wc * z2
-                    if (z > depth[i]) {
+                    if (z > depth[i] && (share >= 1f || GRAINS[(py / fine and 7) * 8 + (px / fine and 7)] < share)) {
                         depth[i] = z
                         val at = art.at(wa * m.u[a] + wb * m.u[b] + wc * m.u[c], wa * m.v[a] + wb * m.v[b] + wc * m.v[c])
                         val gx = art.slopeX[at]
@@ -209,74 +239,107 @@ internal class LifeCanvas {
         }
     }
 
-    /** Lets light fall on what has been drawn and writes the cells to [out], 0 where there is nothing. */
+    /**
+     * Lets light fall on what has been drawn and writes the cells to [out], 0 where there is nothing. Only
+     * what is near something is looked at, so an empty place costs nothing.
+     */
     fun finish(room: LifeLight, out: IntArray) {
-        val n = w * h
-        // How much nearer everything around is: what lies deeper than that is in the dim
+        out.fill(0, 0, columns * rows)
+        if (toX < fromX) return
         val near = max(1, (CREASE_M * scale).toInt())
         val wide = max(2, (LAYER_M * scale).toInt())
-        blur(near, blurA)
-        blur(wide, blurB)
         val lx = LIGHT_X
         val ly = LIGHT_Y
         val lz = LIGHT_Z
         val flat = sqrt(lx * lx + ly * ly)
         // Towards the light, in samples and meters
         val stepS = max(1f, SHADOW_STEP_M * scale)
-        val dx = lx / flat * stepS
-        val dy = ly / flat * stepS
         val rise = stepS / scale * lz / flat
-        val key = room.key
-        for (i in 0 until n) {
-            val stuff = dye[i]
-            val z = if (stuff == null) 0f else depth[i]
-            // The shade of what stands between here and the light
-            val x0 = i % w
-            val y0 = i / w
-            var lit = 1f
-            for (k in 1..SHADOW_STEPS) {
-                val sx = (x0 + dx * k).toInt()
-                val sy = (y0 + dy * k).toInt()
-                if (sx < 0 || sy < 0 || sx >= w || sy >= h) break
-                val over = depth[sy * w + sx] - (z + rise * k)
-                if (over > 0f) {
-                    val soft = 1f - min(1f, over / (SOFT_M * (0.6f + 0.5f * k)))
-                    if (soft < lit) lit = soft
-                }
-            }
-            if (stuff == null) {
-                light[i] = lit
-                continue
-            }
-            val crease = ((blurA[i] - z) * CREASES).coerceIn(0f, 0.65f)
-            val layer = ((blurB[i] - z) * LAYERS).coerceIn(0f, 0.6f)
-            val open = (1f - crease) * (1f - layer)
-            val nl = nx[i] * lx + ny[i] * ly + nz[i] * lz
-            val wrapped = max(0f, (nl + stuff.wrap) / (1f + stuff.wrap))
-            val sky = 0.62f - 0.38f * ny[i]
-            val away = 1f - max(0f, nz[i])
-            var l = AMBIENT * sky * open * (1.25f - 0.25f * key) +
-                KEY * wrapped * (0.25f + 0.75f * lit) * (0.4f + 0.6f * open) * (0.75f + 0.25f * key)
-            l += stuff.sheen * away * away * open * (0.4f + 0.6f * lit)
-            if (stuff.gloss > 0f) {
-                val hn = max(0f, nx[i] * HALF_X + ny[i] * HALF_Y + nz[i] * HALF_Z)
-                l += stuff.gloss * power(hn, stuff.glossPower) * lit
-            }
-            light[i] = l + tone[i] * (0.35f + 0.65f * open)
+        var steps = 0
+        for (k in 1..SHADOW_STEPS) {
+            shiftX[k - 1] = (lx / flat * stepS * k).toInt()
+            shiftY[k - 1] = (ly / flat * stepS * k).toInt()
+            higher[k - 1] = rise * k
+            softer[k - 1] = 1f / (SOFT_M * (0.6f + 0.5f * k))
+            steps = k
         }
-        resolve(room, out)
+        // Whole cells, with room for the shade that is thrown to the lower right
+        val x0 = max(0, fromX - 1) / fine * fine
+        val y0 = max(0, fromY - 1) / fine * fine
+        val x1 = min(w, (min(w - 1, toX - shiftX[steps - 1] + 1) / fine + 1) * fine)
+        val y1 = min(h, (min(h - 1, toY - shiftY[steps - 1] + 1) / fine + 1) * fine)
+        // How much nearer everything around is: what lies deeper than that is in the dim
+        fillWall(x0, y0, x1, y1)
+        blur(near, blurA, x0, y0, x1, y1)
+        blur(wide, blurB, x0, y0, x1, y1)
+        val key = room.key
+        val ambient = AMBIENT * (1.25f - 0.25f * key)
+        val lamp = KEY * (0.75f + 0.25f * key)
+        for (y in y0 until y1) {
+            var i = y * w + x0
+            for (x in x0 until x1) {
+                val stuff = dye[i]
+                val z = depth[i]
+                // The shade of what stands between here and the light
+                var lit = 1f
+                for (k in 0 until steps) {
+                    val sx = x + shiftX[k]
+                    val sy = y + shiftY[k]
+                    if (sx < x0 || sy < y0) break
+                    val over = depth[sy * w + sx] - z - higher[k]
+                    if (over > 0f) {
+                        val soft = 1f - over * softer[k]
+                        if (soft < lit) {
+                            lit = soft
+                            if (lit <= 0f) { lit = 0f; break }
+                        }
+                    }
+                }
+                if (stuff == null) {
+                    light[i++] = lit
+                    continue
+                }
+                var crease = (blurA[i] - z) * CREASES
+                if (crease < 0f) crease = 0f else if (crease > 0.65f) crease = 0.65f
+                var layer = (blurB[i] - z) * LAYERS
+                if (layer < 0f) layer = 0f else if (layer > 0.6f) layer = 0.6f
+                val open = (1f - crease) * (1f - layer)
+                val nl = nx[i] * lx + ny[i] * ly + nz[i] * lz
+                val wrapped = max(0f, (nl + stuff.wrap) / (1f + stuff.wrap))
+                val sky = 0.62f - 0.38f * ny[i]
+                val away = 1f - max(0f, nz[i])
+                var l = ambient * sky * open + lamp * wrapped * (0.25f + 0.75f * lit) * (0.4f + 0.6f * open)
+                l += stuff.sheen * away * away * open * (0.4f + 0.6f * lit)
+                if (stuff.gloss > 0f && lit > 0f) {
+                    val hn = nx[i] * HALF_X + ny[i] * HALF_Y + nz[i] * HALF_Z
+                    if (hn > 0f) l += stuff.glint(hn) * lit
+                }
+                light[i++] = l + tone[i - 1] * (0.35f + 0.65f * open)
+            }
+        }
+        resolve(room, out, x0 / fine, y0 / fine, x1 / fine, y1 / fine)
     }
 
-    private fun power(x: Float, p: Float): Float = kotlin.math.exp(p * kotlin.math.ln(x + 1e-6f))
+    private val shiftX = IntArray(SHADOW_STEPS)
+    private val shiftY = IntArray(SHADOW_STEPS)
+    private val higher = FloatArray(SHADOW_STEPS)
+    private val softer = FloatArray(SHADOW_STEPS)
+
+    private fun fillWall(x0: Int, y0: Int, x1: Int, y1: Int) {
+        for (y in y0 until y1) {
+            val wall = ground[y]
+            for (i in y * w + x0 until y * w + x1) if (depth[i] == NOTHING) depth[i] = wall
+        }
+    }
 
     private val counted = arrayOfNulls<Dye>(16)
     private val counts = IntArray(16)
     private val sums = FloatArray(16)
 
-    private fun resolve(room: LifeLight, out: IntArray) {
+    private fun resolve(room: LifeLight, out: IntArray, x0: Int, y0: Int, x1: Int, y1: Int) {
         val f = fine
         val all = f * f
-        for (cy in 0 until rows) for (cx in 0 until columns) {
+        for (cy in y0 until y1) for (cx in x0 until x1) {
             var kinds = 0
             var covered = 0
             var shade = 0f
@@ -328,29 +391,39 @@ internal class LifeCanvas {
         return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
     }
 
-    /** The mean depth around each sample. Where there is nothing the wall behind counts. */
-    private fun blur(radius: Int, to: FloatArray) {
+    private var sums2 = FloatArray(0)
+
+    /** The mean depth around each sample. Row by row in both directions, as memory likes it. */
+    private fun blur(radius: Int, to: FloatArray, x0: Int, y0: Int, x1: Int, y1: Int) {
         val per = 1f / (2 * radius + 1)
-        for (y in 0 until h) {
+        val left = x0
+        val right = x1 - 1
+        for (y in y0 until y1) {
             val row = y * w
-            var sum = 0f
-            for (k in -radius..radius) sum += deep(row + k.coerceIn(0, w - 1))
-            for (x in 0 until w) {
+            var sum = depth[row + left] * radius
+            for (k in 0..radius) sum += depth[row + min(right, left + k)]
+            for (x in left..right) {
                 spare[row + x] = sum * per
-                sum += deep(row + min(w - 1, x + radius + 1)) - deep(row + max(0, x - radius))
+                sum += depth[row + min(right, x + radius + 1)] - depth[row + max(left, x - radius)]
             }
         }
-        for (x in 0 until w) {
-            var sum = 0f
-            for (k in -radius..radius) sum += spare[k.coerceIn(0, h - 1) * w + x]
-            for (y in 0 until h) {
-                to[y * w + x] = sum * per
-                sum += spare[min(h - 1, y + radius + 1) * w + x] - spare[max(0, y - radius) * w + x]
+        if (sums2.size < w) sums2 = FloatArray(w)
+        val sum = sums2
+        for (x in left..right) sum[x] = spare[y0 * w + x] * radius
+        for (k in 0..radius) {
+            val row = min(y1 - 1, y0 + k) * w
+            for (x in left..right) sum[x] += spare[row + x]
+        }
+        for (y in y0 until y1) {
+            val row = y * w
+            val more = min(y1 - 1, y + radius + 1) * w
+            val less = max(y0, y - radius) * w
+            for (x in left..right) {
+                to[row + x] = sum[x] * per
+                sum[x] += spare[more + x] - spare[less + x]
             }
         }
     }
-
-    private fun deep(i: Int): Float = depth[i].let { if (it == NOTHING) 0f else it }
 
     companion object {
         private const val NOTHING = -1e9f
