@@ -2,6 +2,7 @@ package com.sleetweather.core.shaders
 
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
+import android.graphics.Paint
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import androidx.compose.runtime.Stable
@@ -461,7 +462,7 @@ half4 main(float2 fragCoord) {
 internal val SDR_SKY_AGSL = WEATHER_SKY_AGSL.replace(EMIT_AGSL, "float3 emit(float3 c, float gain) { return c; }\n")
 
 /** For a sky that has not needed any yet: the shader wants something to be bound. */
-private val NoStars by lazy(LazyThreadSafetyMode.NONE) {
+private val NoStars by lazy {
     BitmapShader(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF000000.toInt()) }, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
 }
 
@@ -476,6 +477,9 @@ const val FALL_UNIT_PX = 5f
 internal class SkyProgram(agsl: String, val hasStrikes: Boolean = false, val isCard: Boolean = false) {
     val shader = hdrAwareShader(agsl, rawInputs = setOf("uStars", "uStrikeLight", "uBoltCells"))
     val brush = ShaderBrush(shader)
+
+    /** For whoever draws without Compose. */
+    val paint by lazy(LazyThreadSafetyMode.NONE) { Paint().also { it.shader = shader } }
     private var stars: BitmapShader? = null
 
     /** What of a strike is bound here, so that nothing is set twice. */
@@ -702,6 +706,7 @@ class WeatherSkyShaderHolder internal constructor(
         get() = lightning?.control
         set(value) { lightning?.control = value }
     internal val isLit: Boolean get() = lightning?.isLit == true
+    internal val hasFallingStar: Boolean get() = preparedFrame.clarity > 0f && !events.fallingStar.isOver
 
     /** Where the page's header stands, which bolts keep away from. */
     internal var header: KeepClear = KeepClear.HEADER
@@ -769,6 +774,16 @@ class WeatherSkyShaderHolder internal constructor(
             drawScope.drawRect(brush = it.brush, topLeft = topLeft, size = size)
         }
         drawScope.drawRect(brush = sky.brush, topLeft = topLeft, size = size)
+    }
+
+    /** The same on a canvas of Android, for the wallpaper. */
+    internal fun drawPrepared(canvas: android.graphics.Canvas, width: Float, height: Float) {
+        val sky = prepared ?: return
+        toWarm?.let {
+            toWarm = null
+            canvas.drawRect(0f, 0f, width, height, it.paint)
+        }
+        canvas.drawRect(0f, 0f, width, height, sky.paint)
     }
 
     /** Lets the glass know of the lights in the sky as last [prepare]d. Call it as that sky is shown. */

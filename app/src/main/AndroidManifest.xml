@@ -44,6 +44,20 @@
             </intent-filter>
         </activity>
 
+        <!-- Android stores this name with the wallpaper: never rename or move it -->
+        <service
+            android:name=".wallpaper.SleetWallpaperService"
+            android:exported="true"
+            android:label="@string/wallpaper_name"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/wallpaper_info" />
+        </service>
+
         <!-- Widgets on home screens belong to these three by name: never rename, move or remove them -->
         <receiver
             android:name=".widget.SmallWidgetProvider"

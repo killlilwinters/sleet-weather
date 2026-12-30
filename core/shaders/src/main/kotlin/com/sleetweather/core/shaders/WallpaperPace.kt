@@ -1,0 +1,44 @@
+package com.sleetweather.core.shaders
+
+/**
+ * How often a wallpaper is drawn. It is on the screen all day, so each sky is drawn only as often as
+ * something in it really changes. All in milliseconds from one picture to the next.
+ */
+object WallpaperPace {
+    /** Drops cross the screen in half a second: with fewer pictures a streak is seen in single places only. */
+    const val RAIN_MS = 33L
+
+    /** Flakes sink slowly. */
+    const val SNOW_MS = 50L
+
+    /** As the app's own sky, while a bolt is lit, a star falls or the weather changes: all of that is over in a second or two. */
+    const val EVENT_MS = SKY_TICK_MS
+
+    /** Between two strikes. After a longer pause a strike that has been made ready is given up. */
+    const val STORM_MS = 100L
+
+    /** As the film of the widget. */
+    const val SEA_MS = 100L
+
+    private const val FASTEST_DRIFT_MS = 100L
+    private const val SLOWEST_DRIFT_MS = 250L
+
+    /** The shader's clouds: how far they go in a second, and how far a cell is in a sky of one row. */
+    private const val CLOUDS_CALM = 0.025f
+    private const val CLOUDS_BY_WIND = 0.048f
+    private const val CLOUDS_PER_WIDTH = 2.35f
+    private const val CLOUDS_STRETCHED = 0.86f
+
+    /** Until clouds have gone on by a cell in a sky of [rows]: before that, next to nothing is another picture. */
+    fun driftMs(rows: Int, wind: Float): Long {
+        val cell = CLOUDS_PER_WIDTH * CLOUDS_STRETCHED / rows.coerceAtLeast(1)
+        val perSecond = CLOUDS_CALM + CLOUDS_BY_WIND * wind.coerceAtLeast(0f)
+        return (1000f * cell / perSecond).toLong().coerceIn(FASTEST_DRIFT_MS, SLOWEST_DRIFT_MS)
+    }
+
+    /**
+     * Of how many pictures with rain or snow the sky behind them is painted in one. What falls near by is drawn
+     * over it and moves farther from one picture to the next than the clouds and the far rain.
+     */
+    const val FALLS_PER_SKY = 2
+}

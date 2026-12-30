@@ -52,6 +52,9 @@ object SceneSky {
     /** The moon's sky and not the sun's. */
     fun isNight(scene: WeatherSceneState): Boolean = SkyDisc.isMoon(scene)
 
+    /** Which of the few sets of tones it is drawn in. While that is the same, it is the same kind of picture. */
+    fun kindOf(scene: WeatherSceneState): Int = SkyRamp.kindOf(scene.condition)
+
     /**
      * The mean color of the sky between two heights, 0 at the top of the window and 1 at its foot,
      * without sun, stars and whatever falls. For a window with [aspect] = width / height.

@@ -1112,4 +1112,10 @@
     <string name="widget_cd_next_days">Next days: %1$s.</string>
     <string name="widget_cd_day_range">%1$s %2$s to %3$s</string>
 
+    <!-- =================================================================== -->
+    <!-- Live wallpaper                                                      -->
+    <!-- =================================================================== -->
+    <!-- In Android's list of live wallpapers -->
+    <string name="wallpaper_name">Living Sky</string>
+    <string name="wallpaper_description">The real sky over your city, or the sea near it, as it is right now</string>
 </resources>

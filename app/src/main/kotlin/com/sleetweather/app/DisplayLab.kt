@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.sleetweather.app.wallpaper.LabWallpaperSection
 import com.sleetweather.core.designsystem.PixelTheme
 import com.sleetweather.core.designsystem.PixelWeatherPalette
 import com.sleetweather.core.model.AppPreferences
@@ -150,6 +151,7 @@ internal fun ShaderTuningSheet(
 
             LabFallSection(fall, onFall, prefs.compassEffects, onCompass, gravity, pose, onPoseChange)
             LabWaterSection(waves, onWaves, gravity)
+            LabWallpaperSection()
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(text = "Lightning (under a thunderstorm sky)", style = typo.caption)
