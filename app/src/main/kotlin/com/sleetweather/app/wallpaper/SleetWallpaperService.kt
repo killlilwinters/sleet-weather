@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.os.PowerManager
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
+import com.sleetweather.app.BuildConfig
 import com.sleetweather.app.widget.WidgetStudio
 import com.sleetweather.app.widget.WidgetWork
 import com.sleetweather.app.widget.Widgets
@@ -32,6 +33,20 @@ import kotlinx.coroutines.withTimeoutOrNull
  * where to put it. Each has everything of its own, and only the one that is seen does anything.
  */
 class SleetWallpaperService : WallpaperService() {
+    private val onLab = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = WallpaperLab(context).obey(intent)
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        if (BuildConfig.HAS_DISPLAY_LAB) registerReceiver(onLab, IntentFilter(WallpaperLab.ACTION), RECEIVER_EXPORTED)
+    }
+
+    override fun onDestroy() {
+        if (BuildConfig.HAS_DISPLAY_LAB) unregisterReceiver(onLab)
+        super.onDestroy()
+    }
+
     override fun onCreateEngine(): Engine = SkyEngine()
 
     private inner class SkyEngine : Engine() {

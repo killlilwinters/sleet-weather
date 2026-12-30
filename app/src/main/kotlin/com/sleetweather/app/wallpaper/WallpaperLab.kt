@@ -1,6 +1,7 @@
 package com.sleetweather.app.wallpaper
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,7 +57,23 @@ internal class WallpaperLab(context: Context) {
         )
     }
 
+    /**
+     * The same from a computer, for films of one scene after another:
+     * `adb shell am broadcast -a com.sleetweather.app.LAB_WALLPAPER -p com.sleetweather.app --es weather SNOW --ef waves 2.5 --es scenery SEA --ez skyline true`
+     */
+    fun obey(intent: Intent) {
+        weather = intent.getStringExtra("weather")?.let { name -> WeatherCondition.entries.firstOrNull { it.name == name } }
+        waves = intent.getFloatExtra("waves", -1f)
+        prefs.edit {
+            intent.getStringExtra("scenery")?.let { putString("scenery", it) }
+            if (intent.hasExtra("skyline")) putBoolean("skyline", intent.getBooleanExtra("skyline", false))
+        }
+        Wallpapers.tell()
+    }
+
     companion object {
+        /** Only builds with the Display Lab listen to it. */
+        const val ACTION = "com.sleetweather.app.LAB_WALLPAPER"
         private const val WEATHER = "lab_weather"
         private const val WAVES = "lab_waves"
         private const val MOON_DEG = 14f

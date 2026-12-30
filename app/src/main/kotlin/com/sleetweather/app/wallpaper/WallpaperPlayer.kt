@@ -39,7 +39,6 @@ internal class WallpaperPlayer(private val density: Float) {
     private var skyDue = 0L
     private var fallDue = 0L
     private var isSkyThere = false
-    private var falls = 0
     private val costs = WallpaperCosts()
 
     private val onFrame = Choreographer.FrameCallback { nanos ->
@@ -174,10 +173,8 @@ internal class WallpaperPlayer(private val density: Float) {
         }
         val pause = sky.pauseMs * 1_000_000L
         if (sky.isFalling && !sky.isEvent) {
-            if (wasFallDue) {
-                fallDue = nanos + pause
-                falls++
-            }
+            // It may have begun to rain just now
+            if (wasFallDue || fallDue == NEVER) fallDue = nanos + pause
             if (wasSkyDue) skyDue = nanos + pause * WallpaperPace.FALLS_PER_SKY
         } else {
             fallDue = NEVER
