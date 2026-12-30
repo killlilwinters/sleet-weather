@@ -33,7 +33,7 @@ object WallpaperPace {
     private const val CLOUDS_STRETCHED = 0.86f
 
     /** Up to here there are only faint wisps, of which nobody sees a single cell move. No sky is quite without them. */
-    private const val CLEAR_COVER = 0.2f
+    private const val CLEAR_COVER = 0.25f
 
     /** Until clouds have gone on by a cell in a sky of [rows], or by two in a clear one: before that, next to nothing is another picture. */
     fun driftMs(rows: Int, wind: Float, cover: Float = 1f): Long {
@@ -42,6 +42,13 @@ object WallpaperPace {
         val once = (1000f * cell / perSecond).toLong().coerceIn(FASTEST_DRIFT_MS, SLOWEST_DRIFT_MS)
         return if (cover <= CLEAR_COVER) (once * 2).coerceAtMost(SLOWEST_DRIFT_MS) else once
     }
+
+    /**
+     * When something is due that comes about [every], but only together with a beat of [beat]s whose next one is at
+     * [nextBeat]. Two clocks beside each other would drift apart, and each would have pictures of its own.
+     */
+    fun onBeat(nextBeat: Long, beat: Long, every: Long): Long =
+        nextBeat + ((every + beat / 2) / beat - 1).coerceAtLeast(0L) * beat
 
     /**
      * Of how many pictures with rain or snow the sky behind them is painted in one. What falls near by is drawn

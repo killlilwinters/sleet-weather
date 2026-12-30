@@ -36,4 +36,13 @@ class WallpaperPaceTest {
         assertTrue(WallpaperPace.STORM_MS < 400L)
         assertTrue(WallpaperPace.EVENT_MS <= WallpaperPace.STORM_MS)
     }
+
+    @Test
+    fun `sky and sea share the pictures of the rain`() {
+        val rain = WallpaperPace.RAIN_MS
+        assertEquals(1000L + rain, WallpaperPace.onBeat(1000L, rain, rain * WallpaperPace.FALLS_PER_SKY))
+        assertEquals(1000L + 2 * rain, WallpaperPace.onBeat(1000L, rain, WallpaperPace.SEA_MS))
+        assertEquals(1000L + WallpaperPace.SNOW_MS, WallpaperPace.onBeat(1000L, WallpaperPace.SNOW_MS, WallpaperPace.SEA_MS))
+        assertEquals("as often as the beat at most", 1000L, WallpaperPace.onBeat(1000L, 100L, 33L))
+    }
 }

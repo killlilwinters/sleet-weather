@@ -205,17 +205,16 @@ internal class WallpaperPlayer(private val context: Context, private val share: 
         }
         val pause = sky.pauseMs * NS_PER_MS
         val seaPause = WallpaperPace.SEA_MS * NS_PER_MS
-        if (!sea.isMoving) seaDue = NEVER else if (wasSeaDue || seaDue == NEVER) seaDue = nanos + seaPause
         if (sky.isFalling && !sky.isEvent) {
-            // It may have begun to rain just now
+            // It may have begun to rain just now. The sky and the sea come with one of its pictures, never between two
             if (wasFallDue || fallDue == NEVER) fallDue = nanos + pause
-            if (wasSkyDue) skyDue = nanos + pause * WallpaperPace.FALLS_PER_SKY
+            if (wasSkyDue) skyDue = WallpaperPace.onBeat(fallDue, pause, pause * WallpaperPace.FALLS_PER_SKY)
+            if (!sea.isMoving) seaDue = NEVER else if (wasSeaDue || seaDue == NEVER) seaDue = WallpaperPace.onBeat(fallDue, pause, seaPause)
         } else {
             fallDue = NEVER
+            if (!sea.isMoving) seaDue = NEVER else if (wasSeaDue || seaDue == NEVER) seaDue = nanos + seaPause
             if (!wasSkyDue) return
-            skyDue = nanos + pause
-            // With one of the sea's pictures, and not between two of them
-            if (sea.isMoving && !sky.isEvent) skyDue = seaDue + (pause - 1) / seaPause * seaPause
+            skyDue = if (sea.isMoving && !sky.isEvent) WallpaperPace.onBeat(seaDue, seaPause, pause) else nanos + pause
         }
     }
 

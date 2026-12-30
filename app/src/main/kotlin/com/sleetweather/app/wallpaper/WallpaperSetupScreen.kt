@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -151,7 +152,6 @@ private fun SceneOptions(draft: WallpaperDraft, prefs: AppPreferences, mayMove: 
  * The real wallpaper with the cells of the whole screen, each a few pixels smaller. So the film of its sea is the very
  * one that the home screen will show, and is ready by then.
  */
-@SuppressLint("Recycle") // The surface is given back in onSurfaceTextureDestroyed
 @Composable
 private fun WallpaperPreview(draft: WallpaperDraft, prefs: AppPreferences, mayMove: Boolean) {
     val context = LocalContext.current
@@ -206,35 +206,43 @@ private fun WallpaperPreview(draft: WallpaperDraft, prefs: AppPreferences, mayMo
                 }
             }
     ) {
-        AndroidView(
-            factory = { TextureView(it).apply { isOpaque = false } },
-            update = { view ->
-                view.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                    private var surface: Surface? = null
-
-                    override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) = begin(texture)
-
-                    override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = begin(texture)
-
-                    private fun begin(texture: SurfaceTexture) {
-                        texture.setDefaultBufferSize(layout.width, layout.height)
-                        val next = surface ?: Surface(texture).also { surface = it }
-                        player.attach(next, screen.width(), screen.height())
-                    }
-
-                    override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
-                        player.detach()
-                        surface?.release()
-                        surface = null
-                        return true
-                    }
-
-                    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
-                }
-            },
-            modifier = Modifier.fillMaxSize()
-        )
+        // Another view for another size: a texture never has two surfaces
+        key(layout) {
+            AndroidView(
+                factory = { TextureView(it).apply { isOpaque = false; surfaceTextureListener = SurfaceOf(player, layout, screen.width(), screen.height()) } },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
     }
+}
+
+/** Lends the player the surface of a view for as long as there is one. */
+@SuppressLint("Recycle") // The surface is given back in onSurfaceTextureDestroyed
+private class SurfaceOf(
+    private val player: WallpaperPlayer,
+    private val layout: WallpaperLayout,
+    private val screenWidth: Int,
+    private val screenHeight: Int
+) : TextureView.SurfaceTextureListener {
+    private var surface: Surface? = null
+
+    override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) = begin(texture)
+
+    override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = begin(texture)
+
+    private fun begin(texture: SurfaceTexture) {
+        texture.setDefaultBufferSize(layout.width, layout.height)
+        player.attach(surface ?: Surface(texture).also { surface = it }, screenWidth, screenHeight)
+    }
+
+    override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+        player.detach()
+        surface?.release()
+        surface = null
+        return true
+    }
+
+    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
 }
 
 /** So much of the screen's width and height at most, or there is no room for what can be chosen. */
