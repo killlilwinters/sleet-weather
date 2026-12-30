@@ -14,13 +14,14 @@ import kotlin.math.sqrt
  *
  * One thread at a time. Nothing is allocated once it is made.
  */
-internal class Room(val outfit: Outfit) {
+internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
     private val garments = ArrayList<Garment>()
     private val stiffs = ArrayList<Stiff>()
     private val pile = ArrayList<Piece>()
     private val shoes = ArrayList<Stiff>()
     private var glasses: Solid? = null
     private var topFront: IntArray? = null
+    private val follows = ArrayList<() -> Unit>()
     val tumble: Tumble
     private var rod: Solid? = null
     private var rodRight = 0f
@@ -61,7 +62,7 @@ internal class Room(val outfit: Outfit) {
             // Shorts on longer clips, or they would hide behind the shirt
             val pants = Pants3D(cut, FINER, if (outfit.isShort) 0.36f else 0.125f)
             pile += Garment(
-                pants.cloth, Folding.pants(cut, PANTS_HIGH), PANTS_HIGH, 0.255f, TOP_X, ROD_Y, PANTS_Z, pants.hanger.hook, 0.1275f, 0f, pants::follow,
+                pants.cloth, Folding.pants(cut, PANTS_HIGH), PANTS_HIGH, 0.255f, TOP_X, ROD_Y, PANTS_Z, pants.hanger.hook, 0.1275f, 0f, pants.follows,
                 { on, hanger -> on.share = hanger; if (hanger > 0f) pants.drawHanger(on); on.share = 1f; pants.draw(on, withHanger = false) }
             ).also { add(it, 0f, BETWEEN + 0.01f); if (!isBare) pile.remove(it) }
         }
@@ -69,6 +70,9 @@ internal class Room(val outfit: Outfit) {
         tumble = Tumble(stiffs.map { it.body })
         tumble.back = SHOES_BACK
         tumble.front = DEEP
+        for (g in garments) follows += g.follows
+        for (s in stiffs) follows += s.body::follow
+        if (glasses != null) follows += ::hook
     }
 
     private fun garment(what: WornTop, x: Float, hasScarf: Boolean, z: Float, back: Float, front: Float): Garment {
@@ -101,7 +105,7 @@ internal class Room(val outfit: Outfit) {
             topFront = intArrayOf(top.front(-2, 1), top.front(2, 1), top.front(0, 0), top.front(0, 3))
         }
         val made = Garment(
-            top.cloth, Folding.top(cut, FOLDED_HALF, high), high + edge - collar, 2f * FOLDED_HALF, x, ROD_Y, z, top.hanger.hook, 0f, back, top::follow,
+            top.cloth, Folding.top(cut, FOLDED_HALF, high), high + edge - collar, 2f * FOLDED_HALF, x, ROD_Y, z, top.hanger.hook, 0f, back, top.follows,
             { on, hanger -> on.share = hanger; if (hanger > 0f) top.drawHanger(on); on.share = 1f; top.draw(on, withHanger = false) }
         )
         add(made, back, front)
@@ -255,10 +259,9 @@ internal class Room(val outfit: Outfit) {
         tumble.pullZ = z * G
         tumble.calm = calm
         seconds += steps * Cloth.STEP_S
-        repeat(steps) {
-            if (folded >= 1f) for (i in garments.indices) garments[i].put() else for (i in garments.indices) garments[i].cloth.step()
-            tumble.step()
-        }
+        // They hang behind each other and never touch, so each can go its way by itself
+        this.steps = steps
+        crew.each(garments.size + 1, movePart)
         var fast = 0f
         for (i in garments.indices) fast = max(fast, garments[i].cloth.liveliness)
         // Folded it is where it should be, and only has to get there
@@ -271,16 +274,24 @@ internal class Room(val outfit: Outfit) {
         }
     }
 
+    private var steps = 0
+    private val movePart: (Int) -> Unit = { n ->
+        if (n == garments.size) repeat(steps) { tumble.step() }
+        else if (folded >= 1f) garments[n].put()
+        else repeat(steps) { garments[n].cloth.step() }
+    }
+
     private val frame = FloatArray(9)
 
     /** The speed of all the clothes and of the fastest other thing, m/s: for tests. */
     fun liveliness(): Pair<List<Float>, Float> = garments.map { it.cloth.liveliness } to tumble.fastest
 
-    /** Lays what is drawn over the points that are moved. */
-    fun follow() {
-        for (i in garments.indices) garments[i].follow()
-    }
+    private val followPart: (Int) -> Unit = { follows[it]() }
 
+    /** Lays what is drawn over what is moved. */
+    fun follow() = crew.each(follows.size, followPart)
+
+    /** Hands in all of it. Nothing may change until the picture is finished. */
     fun draw(on: LifeCanvas) {
         // The pole and the hangers come out of the grid of the picture as the clothes rise to them
         val there = 1f - ramp(0.30f, 0.70f, folded)
@@ -295,15 +306,14 @@ internal class Room(val outfit: Outfit) {
             val b = s.body
             if (folded >= 1f && s !in pile) continue
             if (s !in pile) on.share = 1f - ramp(0.2f, 0.7f, folded)
-            b.solid.turn(b.turn, b.x, b.y, b.z)
             b.solid.draw(on)
             on.share = 1f
         }
-        hook(on)
+        glasses?.draw(on)
     }
 
     /** The sunglasses hang in the neck of the shirt and go wherever it goes. */
-    private fun hook(on: LifeCanvas) {
+    private fun hook() {
         val glasses = glasses ?: return
         val at = topFront ?: return
         val c = garments[0].cloth
@@ -324,7 +334,6 @@ internal class Room(val outfit: Outfit) {
         m[1] = bx; m[4] = by; m[7] = bz
         m[2] = ay * bz - az * by; m[5] = az * bx - ax * bz; m[8] = ax * by - ay * bx
         glasses.turn(m, c.x[at[2]] + bx * 0.018f + m[2] * 0.012f, c.y[at[2]] + by * 0.018f + m[5] * 0.012f, c.z[at[2]] + bz * 0.018f + m[8] * 0.012f)
-        glasses.draw(on)
     }
 
     companion object {

@@ -61,7 +61,9 @@ internal class HangerForm(private val hanger: Hanger, halfWidth: Float, drop: Fl
         }, isInsideOut = true) { _, _, _ -> this.dye = dye }
     }
 
-    fun draw(c: Cloth, on: LifeCanvas) {
+    fun draw(on: LifeCanvas) = solid.draw(on)
+
+    fun follow(c: Cloth) {
         val h = hanger
         var ax = c.x[h.tipR] - c.x[h.tipL]
         var ay = c.y[h.tipR] - c.y[h.tipL]
@@ -79,7 +81,6 @@ internal class HangerForm(private val hanger: Hanger, halfWidth: Float, drop: Fl
         turn[1] = bx; turn[4] = by; turn[7] = bz
         turn[2] = ay * bz - az * by; turn[5] = az * bx - ax * bz; turn[8] = ax * by - ay * bx
         solid.turn(turn, c.x[h.hook], c.y[h.hook], c.z[h.hook])
-        solid.draw(on)
     }
 
     companion object {

@@ -8,11 +8,11 @@ fun interface ClothesBumped {
 /**
  * The clothes of a card as its card sees them: it says how large it is, how the phone is held and how much
  * time has passed, and gets a picture with one pixel for each cell. All of it belongs to one thread, which
- * [helpers] others help to paint; they end with [close].
+ * [helpers] others help to move and to paint; they end with [close].
  */
 class Clothes(val outfit: Outfit, helpers: Int = 0) {
-    private val room = Room(outfit)
-    private val crew = if (helpers > 0) Crew(helpers + 1) else null
+    private val crew = if (helpers > 0) Crew(helpers) else null
+    private val room = Room(outfit, crew)
     private val canvas = LifeCanvas(crew)
     private var perDp = 1f
     private var height = 0f
@@ -63,8 +63,8 @@ class Clothes(val outfit: Outfit, helpers: Int = 0) {
     }
 
     fun paint(light: RoomLight, out: IntArray) {
-        val pitch = Room.pitchOf(room.folded)
-        canvas.begin(perDp / M_PER_DP, 0f, 0f, pitch, if (room.folded < 1f) Room.floorOf(height) else 1e6f)
+        val folded = room.folded
+        canvas.begin(perDp / M_PER_DP, 0f, 0f, Room.pitchOf(folded), if (folded < 1f) Room.floorOf(height) else 1e6f)
         room.follow()
         room.draw(canvas)
         canvas.finish(LifeLight(light.red, light.green, light.blue, light.key), out)

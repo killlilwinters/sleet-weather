@@ -50,10 +50,19 @@ internal class Cloth(
     private val qz = FloatArray(all)
 
     /** Points kept near each other: from, to, length, and how much they give, m/N. Those that carry all the others, at the shoulders and under the arms, are looked at twice. */
-    class Links(val a: IntArray, val b: IntArray, val length: FloatArray, val gives: FloatArray, val carries: IntArray)
+    class Links(val a: IntArray, val b: IntArray, val length: FloatArray, val gives: FloatArray, val carries: IntArray) {
+        // What stays the same in every small step, worked out once the weights are known
+        val heavy = FloatArray(a.size)
+        val heavyPushed = FloatArray(a.size)
+        val soothes = FloatArray(a.size)
+    }
 
     /** Three points in a row that want to be straight, the middle one [share] of the way from a to c. */
-    class Bends(val a: IntArray, val b: IntArray, val c: IntArray, val share: FloatArray, val gives: FloatArray)
+    class Bends(val a: IntArray, val b: IntArray, val c: IntArray, val share: FloatArray, val gives: FloatArray) {
+        val ofA = FloatArray(a.size)
+        val ofC = FloatArray(a.size)
+        val per = FloatArray(a.size)
+    }
 
     /** The front and the back of a garment: at least [gap] apart, so that they never pass through each other. */
     class Pairs(val front: IntArray, val back: IntArray, val gap: FloatArray, val right: IntArray, val left: IntArray, val down: IntArray, val up: IntArray) {
@@ -165,6 +174,32 @@ internal class Cloth(
         }
     }
 
+    private var isWeighed = false
+
+    /** Works out what depends on nothing but the weights and [SUB_S]. */
+    private fun weigh() {
+        isWeighed = true
+        val dt = SUB_S
+        val perDt2 = 1f / (dt * dt)
+        for (k in links.a.indices) {
+            val wi = lightness[links.a[k]]
+            val wj = lightness[links.b[k]]
+            links.heavy[k] = wi + wj + links.gives[k] * 1f * perDt2
+            // Cloth that is pushed together folds between two points long before it resists
+            links.heavyPushed[k] = wi + wj + links.gives[k] * PUSHED * perDt2
+            links.soothes[k] = if (wi + wj == 0f) 0f else damping * 2f / (wi + wj)
+        }
+        for (k in bends.a.indices) {
+            val t = bends.share[k]
+            val s = 1f - t
+            val wi = lightness[bends.a[k]] * s
+            val wj = lightness[bends.c[k]] * t
+            bends.ofA[k] = wi
+            bends.ofC[k] = wj
+            bends.per[k] = 1f / (wi * s + wj * t + lightness[bends.b[k]] + bends.gives[k] * perDt2)
+        }
+    }
+
     private val wasX = FloatArray(count)
     private val wasY = FloatArray(count)
     private val wasZ = FloatArray(count)
@@ -182,6 +217,7 @@ internal class Cloth(
         System.arraycopy(x, 0, wasX, 0, count)
         System.arraycopy(y, 0, wasY, 0, count)
         System.arraycopy(z, 0, wasZ, 0, count)
+        if (!isWeighed) weigh()
         turnPairs()
         turnRings()
         lay()
@@ -202,6 +238,12 @@ internal class Cloth(
         val gx = pullX * dt
         val gy = pullY * dt
         val gz = pullZ * dt
+        val x = x; val y = y; val z = z
+        val vx = vx; val vy = vy; val vz = vz
+        val qx = qx; val qy = qy; val qz = qz
+        val lightness = lightness
+        val tires = tires
+        val calm = calm
         for (i in 0 until all) {
             qx[i] = x[i]
             qy[i] = y[i]
@@ -223,8 +265,8 @@ internal class Cloth(
         }
         hanger?.hold(this)
         hold()
-        link(1f / (dt * dt))
-        bend(1f / (dt * dt))
+        link()
+        bend()
         fill(1f / (dt * dt))
         // What is drawn into its folded form has its layers from there
         if (folding < LAYS_ITSELF) {
@@ -245,63 +287,83 @@ internal class Cloth(
         soothe()
     }
 
-    private fun link(perDt2: Float) {
+    private fun link() {
+        val x = x; val y = y; val z = z
+        val lightness = lightness
         val a = links.a
         val b = links.b
         val length = links.length
-        val gives = links.gives
+        val heavy = links.heavy
+        val pushed = links.heavyPushed
         val carries = links.carries
         for (n in 0 until a.size + carries.size) {
             val k = if (n < a.size) n else carries[n - a.size]
             val i = a[k]
             val j = b[k]
-            val dx = x[j] - x[i]
-            val dy = y[j] - y[i]
-            val dz = z[j] - z[i]
+            val xi = x[i]
+            val yi = y[i]
+            val zi = z[i]
+            val xj = x[j]
+            val yj = y[j]
+            val zj = z[j]
+            val dx = xj - xi
+            val dy = yj - yi
+            val dz = zj - zi
             val d = sqrt(dx * dx + dy * dy + dz * dz)
             val off = d - length[k]
-            // Cloth that is pushed together folds between two points long before it resists
-            val soft = if (off < 0f) PUSHED else 1f
-            val s = off / (d * (lightness[i] + lightness[j] + gives[k] * soft * perDt2) + 1e-9f)
+            val s = off / (d * (if (off < 0f) pushed[k] else heavy[k]) + 1e-9f)
             val wi = lightness[i] * s
             val wj = lightness[j] * s
-            x[i] += dx * wi
-            y[i] += dy * wi
-            z[i] += dz * wi
-            x[j] -= dx * wj
-            y[j] -= dy * wj
-            z[j] -= dz * wj
+            x[i] = xi + dx * wi
+            y[i] = yi + dy * wi
+            z[i] = zi + dz * wi
+            x[j] = xj - dx * wj
+            y[j] = yj - dy * wj
+            z[j] = zj - dz * wj
         }
     }
 
-    private fun bend(perDt2: Float) {
+    private fun bend() {
+        val x = x; val y = y; val z = z
+        val lightness = lightness
         val a = bends.a
         val b = bends.b
         val c = bends.c
         val share = bends.share
-        val gives = bends.gives
+        val ofA = bends.ofA
+        val ofC = bends.ofC
+        val pers = bends.per
         for (k in a.indices) {
             val i = a[k]
             val m = b[k]
             val j = c[k]
             val t = share[k]
             val s = 1f - t
-            val wi = lightness[i] * s
-            val wj = lightness[j] * t
+            val wi = ofA[k]
+            val wj = ofC[k]
             val wm = lightness[m]
-            val per = 1f / (wi * s + wj * t + wm + gives[k] * perDt2)
-            val cx = (x[i] * s + x[j] * t - x[m]) * per
-            val cy = (y[i] * s + y[j] * t - y[m]) * per
-            val cz = (z[i] * s + z[j] * t - z[m]) * per
-            x[i] -= cx * wi
-            y[i] -= cy * wi
-            z[i] -= cz * wi
-            x[j] -= cx * wj
-            y[j] -= cy * wj
-            z[j] -= cz * wj
-            x[m] += cx * wm
-            y[m] += cy * wm
-            z[m] += cz * wm
+            val per = pers[k]
+            val xi = x[i]
+            val yi = y[i]
+            val zi = z[i]
+            val xj = x[j]
+            val yj = y[j]
+            val zj = z[j]
+            val xm = x[m]
+            val ym = y[m]
+            val zm = z[m]
+            val cx = (xi * s + xj * t - xm) * per
+            val cy = (yi * s + yj * t - ym) * per
+            val cz = (zi * s + zj * t - zm) * per
+            x[i] = xi - cx * wi
+            y[i] = yi - cy * wi
+            z[i] = zi - cz * wi
+            x[j] = xj - cx * wj
+            y[j] = yj - cy * wj
+            z[j] = zj - cz * wj
+            x[m] = xm + cx * wm
+            y[m] = ym + cy * wm
+            z[m] = zm + cz * wm
         }
     }
 
@@ -372,6 +434,10 @@ internal class Cloth(
         val there = 1f - folding
         if (g.count == 0 || there <= 0f) return
         val node = g.node
+        val x = x; val y = y; val z = z
+        val qx = qx; val qy = qy; val qz = qz
+        val lightness = lightness
+        val outX = g.outX; val outY = g.outY; val outZ = g.outZ
         for (r in 0 until g.count) {
             val from = g.from[r]
             val n = g.from[r + 1] - from
@@ -427,9 +493,9 @@ internal class Cloth(
                 val ox = (dy * az - dz * ay) * 0.5f
                 val oy = (dz * ax - dx * az) * 0.5f
                 val oz = (dx * ay - dy * ax) * 0.5f
-                g.outX[k] = ox
-                g.outY[k] = oy
-                g.outZ[k] = oz
+                outX[k] = ox
+                outY[k] = oy
+                outZ[k] = oz
                 sum += lightness[i] * (ox * ox + oy * oy + oz * oz)
                 h = i
                 i = j
@@ -438,9 +504,9 @@ internal class Cloth(
             for (k in 0 until n) {
                 val p = node[from + k]
                 val w = lightness[p] * s
-                val ox = g.outX[k] * w
-                val oy = g.outY[k] * w
-                val oz = g.outZ[k] * w
+                val ox = outX[k] * w
+                val oy = outY[k] * w
+                val oz = outZ[k] * w
                 x[p] += ox
                 y[p] += oy
                 z[p] += oz
@@ -454,6 +520,9 @@ internal class Cloth(
 
     private fun part() {
         val p = pairs
+        val x = x; val y = y; val z = z
+        val qx = qx; val qy = qy; val qz = qz
+        val lightness = lightness
         for (k in p.front.indices) {
             val i = p.front[k]
             val j = p.back[k]
@@ -481,6 +550,9 @@ internal class Cloth(
     }
 
     private fun tube() {
+        val x = x; val y = y; val z = z
+        val qx = qx; val qy = qy; val qz = qz
+        val lightness = lightness
         val a = tubes.a
         for (k in a.indices) {
             val i = a[k]
@@ -603,6 +675,8 @@ internal class Cloth(
     }
 
     private fun tie() {
+        val x = x; val y = y; val z = z
+        val ties = ties
         for (k in ties.point.indices) {
             val i = ties.point[k]
             val j = ties.to[k]
@@ -627,6 +701,7 @@ internal class Cloth(
     }
 
     private fun wall() {
+        val x = x; val y = y; val z = z
         val t = padding
         val grip = friction
         for (i in 0 until count) {
@@ -686,25 +761,33 @@ internal class Cloth(
 
     /** Friction inside the cloth: neighbors share their speed. It slows ripples and leaves the swing alone. */
     private fun soothe() {
+        val vx = vx; val vy = vy; val vz = vz
+        val lightness = lightness
         val a = links.a
         val b = links.b
-        val part = damping
+        val soothes = links.soothes
         for (k in a.indices) {
+            val s = soothes[k]
+            if (s == 0f) continue
             val i = a[k]
             val j = b[k]
             val wi = lightness[i]
             val wj = lightness[j]
-            if (wi + wj == 0f) continue
-            val s = part * 2f / (wi + wj)
-            val dx = (vx[j] - vx[i]) * s
-            val dy = (vy[j] - vy[i]) * s
-            val dz = (vz[j] - vz[i]) * s
-            vx[i] += dx * wi
-            vy[i] += dy * wi
-            vz[i] += dz * wi
-            vx[j] -= dx * wj
-            vy[j] -= dy * wj
-            vz[j] -= dz * wj
+            val ax = vx[i]
+            val ay = vy[i]
+            val az = vz[i]
+            val bx = vx[j]
+            val by = vy[j]
+            val bz = vz[j]
+            val dx = (bx - ax) * s
+            val dy = (by - ay) * s
+            val dz = (bz - az) * s
+            vx[i] = ax + dx * wi
+            vy[i] = ay + dy * wi
+            vz[i] = az + dz * wi
+            vx[j] = bx - dx * wj
+            vy[j] = by - dy * wj
+            vz[j] = bz - dz * wj
         }
     }
 

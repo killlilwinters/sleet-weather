@@ -33,7 +33,7 @@ internal class Garment(
     /** Where the middle of it is once it is folded. */
     private val middle: Float,
     private val back: Float,
-    val follow: () -> Unit,
+    val follows: List<() -> Unit>,
     val draw: (LifeCanvas, Float) -> Unit
 ) : Piece() {
     /** From the hook to where the pattern has its 0, 0. */

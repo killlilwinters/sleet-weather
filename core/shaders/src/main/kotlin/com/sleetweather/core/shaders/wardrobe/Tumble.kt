@@ -43,6 +43,9 @@ internal class Loose(
     /** Its rotation, row by row. */
     val turn = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
     val lightness = 1f / kg
+
+    /** Puts what is drawn where it is now. */
+    fun follow() = solid.turn(turn, x, y, z)
     private val ix = 12f / (kg * (size[1] * size[1] + size[2] * size[2]))
     private val iy = 12f / (kg * (size[0] * size[0] + size[2] * size[2]))
     private val iz = 12f / (kg * (size[0] * size[0] + size[1] * size[1]))

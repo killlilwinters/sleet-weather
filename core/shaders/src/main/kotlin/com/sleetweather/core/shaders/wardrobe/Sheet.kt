@@ -69,15 +69,10 @@ internal class Sheet(
         with.closedFrom = from
     }
 
-    /** Takes the places of the points of [cloth]. Those sewn to another go one part of the way after the other with it, see [followAll]. */
-    fun follow(x: FloatArray, y: FloatArray, z: FloatArray) {
-        spread(x, acrossX, mesh.x)
-        spread(y, acrossY, mesh.y)
-        spread(z, acrossZ, mesh.z)
-        normals()
-        if (swells == null) return
-        swell()
-        normals()
+    private fun spread(from: Cloth) {
+        spread(from.x, acrossX, mesh.x)
+        spread(from.y, acrossY, mesh.y)
+        spread(from.z, acrossZ, mesh.z)
     }
 
     private fun swell() {
@@ -176,20 +171,29 @@ internal class Sheet(
     fun draw(on: LifeCanvas) = on.draw(mesh, art, inside, lift, isSame = inside == null)
 
     companion object {
-        /** All sheets of a garment: each looks at what it is sewn to, so none is ahead of the others. */
-        fun followAll(sheets: List<Sheet>, x: FloatArray, y: FloatArray, z: FloatArray) {
-            for (i in sheets.indices) with(sheets[i]) {
-                spread(x, acrossX, mesh.x)
-                spread(y, acrossY, mesh.y)
-                spread(z, acrossZ, mesh.z)
+        /**
+         * Lays [sheets] over the points that are moved, in jobs that can be done at the same time. Two that are
+         * sewn together look at each other, so none may be ahead of the other and both are one job.
+         */
+        fun follow(sheets: List<Sheet>, cloth: Cloth): List<() -> Unit> {
+            val jobs = ArrayList<() -> Unit>()
+            for ((i, sheet) in sheets.withIndex()) {
+                val with = sheet.other
+                if (with != null && sheets.indexOf(with) < i) continue
+                jobs += {
+                    sheet.spread(cloth)
+                    with?.spread(cloth)
+                    sheet.normals()
+                    with?.normals()
+                    if (sheet.swells != null || with?.swells != null) {
+                        sheet.swell()
+                        with?.swell()
+                        sheet.normals()
+                        with?.normals()
+                    }
+                }
             }
-            for (i in sheets.indices) sheets[i].normals()
-            var isSwollen = false
-            for (i in sheets.indices) if (sheets[i].swells != null) {
-                sheets[i].swell()
-                isSwollen = true
-            }
-            if (isSwollen) for (i in sheets.indices) sheets[i].normals()
+            return jobs
         }
     }
 }

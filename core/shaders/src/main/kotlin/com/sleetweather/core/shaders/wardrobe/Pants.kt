@@ -121,11 +121,13 @@ internal class Pants3D(val cut: PantsCut, finer: Int, neck: Float) {
 
     fun hang(x: Float, y: Float, z: Float) = cloth.carry(x - cloth.x[hanger.hook], y - cloth.y[hanger.hook], z - cloth.z[hanger.hook])
 
+    val follows: List<() -> Unit> by lazy { Sheet.follow(sheets, cloth) + { form.follow(cloth) } }
+
     fun follow() {
-        for (sheet in sheets) sheet.follow(cloth.x, cloth.y, cloth.z)
+        for (job in follows) job()
     }
 
-    fun drawHanger(on: LifeCanvas) = form.draw(cloth, on)
+    fun drawHanger(on: LifeCanvas) = form.draw(on)
 
     fun draw(on: LifeCanvas, withHanger: Boolean = true) {
         if (withHanger) drawHanger(on)

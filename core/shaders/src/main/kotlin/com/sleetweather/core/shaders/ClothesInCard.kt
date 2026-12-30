@@ -159,6 +159,8 @@ internal class ClothesView(private val frame: GlassCardFrame?) {
     private val gate = BumpGate()
     private var clock = 0L
     private var frameAt = 0L
+    private var orderedAt = 0L
+    private val pace = ClothesPace()
     private val maker = ClothesMaker()
     private val order = ClothesOrder()
 
@@ -240,17 +242,24 @@ internal class ClothesView(private val frame: GlassCardFrame?) {
     private fun frame(nanos: Long, gravity: ScreenGravity) {
         val dt = if (frameAt == 0L) 0f else ((nanos - frameAt) / 1e9f).coerceIn(0f, LONGEST_FRAME_S)
         frameAt = nanos
+        pace.frame(dt * 1000f)
         pull.advance(dt, gravity.read(nanos), gravity.readPush(nanos))
-        take()
+        if (picture == null || (maker.made?.dueAt ?: 0L) <= nanos) take()
         val bump = maker.takeBump()
         if (gate.allows(nanos / 1_000_000L, bump)) onBump(bump)
-        // A phone that is too slow for every frame shows every other one, and the clothes keep their pace
+        // A phone that is too slow for every frame shows every other one, and the clothes keep their speed
         if (isBusy) return
+        if (maker.isTimed) pace.worked(maker.steps, maker.motionMs, maker.paintMs)
+        maker.isTimed = false
+        val lasts = ((pace.each - 0.5f) * pace.frameMs * 1e6f).toLong()
+        if (nanos < orderedAt + lasts) return
         if (clock == 0L) clock = nanos
         val steps = ((nanos - clock) / STEP_NS).toFloat().roundToInt()
         clock += (steps * STEP_NS).roundToLong()
         if (steps <= 0 && picture != null) return
-        ask(steps.coerceIn(0, MOST_STEPS), FIRST_STEPS)
+        // It is shown when the next one is begun, also if it is done sooner, so that all of them last as long
+        order.dueAt = nanos + lasts
+        if (ask(steps.coerceIn(0, MOST_STEPS), FIRST_STEPS)) orderedAt = nanos
     }
 
     private suspend fun standStill(steps: Int) {
@@ -362,6 +371,9 @@ internal class ClothesOrder {
     var stillFor = 0
     var isStill = false
 
+    /** Not before this frame it is to be seen, ns. */
+    var dueAt = 0L
+
     /** Hung up anew, and not left as crooked as a swing has ended. */
     var isFresh = false
     var pullX = 0f
@@ -378,9 +390,10 @@ internal class ClothesPicture(val image: ImageBitmap, val bitmap: Bitmap) {
     var cellPx = 1f
     var arrowDp = Float.NaN
     var folded = 0f
+    var dueAt = 0L
 
     fun copyOf() = ClothesPicture(image, bitmap).also {
-        it.outfit = outfit; it.card = card; it.columns = columns; it.rows = rows; it.cellPx = cellPx; it.arrowDp = arrowDp; it.folded = folded
+        it.outfit = outfit; it.card = card; it.columns = columns; it.rows = rows; it.cellPx = cellPx; it.arrowDp = arrowDp; it.folded = folded; it.dueAt = dueAt
     }
 }
 
@@ -403,6 +416,15 @@ internal class ClothesMaker {
 
     @Volatile
     var isAsleep = false
+        private set
+
+    /** What the last picture took, for whoever sees that it is done. */
+    var isTimed = false
+    var steps = 0
+        private set
+    var motionMs = 0f
+        private set
+    var paintMs = 0f
         private set
 
     @Volatile
@@ -441,6 +463,10 @@ internal class ClothesMaker {
         made = paint(clothes, order)
         if (isNew || order.steps == 0) return
         val done = System.nanoTime()
+        steps = order.steps
+        motionMs = (moved - began) / 1e6f
+        paintMs = (done - moved) / 1e6f
+        isTimed = true
         val frames = order.steps / 2f
         with(ClothesTimes) {
             motionMs += ((moved - began) / 1e6f / frames - motionMs) * AVERAGED
@@ -479,6 +505,7 @@ internal class ClothesMaker {
             it.cellPx = cell
             it.arrowDp = clothes.arrowDp
             it.folded = clothes.folded
+            it.dueAt = order.dueAt
         }
     }
 
