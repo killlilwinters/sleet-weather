@@ -1,6 +1,7 @@
 package com.sleetweather.core.shaders
 
 import android.graphics.Bitmap
+import android.os.Debug
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
@@ -103,12 +104,27 @@ private const val CHANGES_MS = 240
 
 /** How long the last pictures took, ms, for the Display Lab: a phone tells it best itself. */
 object ClothesTimes {
+    /** For a sixtieth of a second of motion. */
     @Volatile
     var motionMs = 0f
         internal set
 
     @Volatile
     var paintMs = 0f
+        internal set
+
+    /** The same without the time in which the thread waited for a core. */
+    @Volatile
+    var motionWorkMs = 0f
+        internal set
+
+    @Volatile
+    var paintWorkMs = 0f
+        internal set
+
+    /** How many sixtieths of a second went by from one picture to the next. */
+    @Volatile
+    var framesEach = 0f
         internal set
 
     @Volatile
@@ -131,6 +147,9 @@ internal class ClothesView(private val frame: GlassCardFrame?) {
     /** The picture is of these clothes, and with Reduce Motion of a card this large. */
     val isUpToDate: Boolean get() = picture?.let { it.outfit == outfit && (!isStill || it.card == shape) } == true
     private var isStill by mutableStateOf(false)
+
+    /** The still picture has been asked for. Without it Reduce Motion would keep the swing it was turned on in. */
+    private var isAtRest = false
     private var isSeen by mutableStateOf(false)
     private var isBeside by mutableStateOf(false)
     private var shape by mutableStateOf(Size.Zero)
@@ -169,6 +188,7 @@ internal class ClothesView(private val frame: GlassCardFrame?) {
 
     suspend fun run(stage: WaterStage) {
         isStill = false
+        isAtRest = false
         snapshotFlow {
             when {
                 isSeen && stage.mayMove() -> MOVES
@@ -236,11 +256,13 @@ internal class ClothesView(private val frame: GlassCardFrame?) {
     private suspend fun standStill(steps: Int) {
         awaitDone()
         take()
-        if (isUpToDate && order.isLike(this)) return
+        if (isUpToDate && order.isLike(this) && (!isStill || isAtRest)) return
         order.stillFor = steps
+        order.isFresh = isStill && !isAtRest
         if (!ask(0, steps)) return
         awaitDone()
         take()
+        isAtRest = isStill
     }
 
     private suspend fun awaitDone() {
@@ -251,6 +273,7 @@ internal class ClothesView(private val frame: GlassCardFrame?) {
         if (!order.takes(this)) return false
         order.steps = steps
         order.first = first
+        if (steps > 0) order.isFresh = false
         order.isStill = isStill
         order.pullX = pull.x
         order.pullY = pull.y
@@ -338,6 +361,9 @@ internal class ClothesOrder {
     var first = 0
     var stillFor = 0
     var isStill = false
+
+    /** Hung up anew, and not left as crooked as a swing has ended. */
+    var isFresh = false
     var pullX = 0f
     var pullY = 1f
     var pullZ = 0f
@@ -388,8 +414,9 @@ internal class ClothesMaker {
     fun make(order: ClothesOrder) {
         val outfit = order.outfit ?: return
         val began = System.nanoTime()
+        val beganWork = Debug.threadCpuTimeNanos()
         var clothes = clothes
-        val isNew = clothes?.outfit != outfit
+        val isNew = clothes?.outfit != outfit || order.isFresh
         if (clothes == null || isNew) {
             clothes?.close()
             clothes = Clothes(outfit, helpers = HELPERS).also { this.clothes = it }
@@ -397,12 +424,14 @@ internal class ClothesMaker {
         }
         val density = order.density
         clothes.shape(order.column / density, order.card.width / density, order.card.height / density)
-        isHeard = false
-        if (isNew) clothes.settle(order.first) else if (order.isStill) clothes.settle(order.stillFor)
-        isHeard = !order.isStill
+        // Before they settle: a swing that ends unseen has to be painted too
         val wasAsleep = clothes.isAsleep
+        isHeard = false
+        if (isNew) clothes.settle(if (order.isStill) order.stillFor else order.first) else if (order.isStill) clothes.settle(order.stillFor)
+        isHeard = !order.isStill
         if (order.steps > 0) clothes.advance(order.steps, order.pullX, order.pullY, order.pullZ)
         val moved = System.nanoTime()
+        val movedWork = Debug.threadCpuTimeNanos()
         isAsleep = clothes.isAsleep
         ClothesTimes.isAsleep = isAsleep
         if (!isNew && wasAsleep && clothes.isAsleep && light == order.light && card == order.card && cellPx == order.cellPx) return
@@ -412,8 +441,14 @@ internal class ClothesMaker {
         made = paint(clothes, order)
         if (isNew || order.steps == 0) return
         val done = System.nanoTime()
-        ClothesTimes.motionMs += ((moved - began) / 1e6f - ClothesTimes.motionMs) * AVERAGED
-        ClothesTimes.paintMs += ((done - moved) / 1e6f - ClothesTimes.paintMs) * AVERAGED
+        val frames = order.steps / 2f
+        with(ClothesTimes) {
+            motionMs += ((moved - began) / 1e6f / frames - motionMs) * AVERAGED
+            paintMs += ((done - moved) / 1e6f - paintMs) * AVERAGED
+            motionWorkMs += ((movedWork - beganWork) / 1e6f / frames - motionWorkMs) * AVERAGED
+            paintWorkMs += ((Debug.threadCpuTimeNanos() - movedWork) / 1e6f - paintWorkMs) * AVERAGED
+            framesEach += (frames - framesEach) * AVERAGED
+        }
     }
 
     private fun paint(clothes: Clothes, order: ClothesOrder): ClothesPicture {

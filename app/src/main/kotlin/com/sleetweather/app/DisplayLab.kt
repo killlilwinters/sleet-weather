@@ -450,7 +450,9 @@ private fun ClothesTimesLine() {
     var text by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         while (true) {
-            text = "Clothes: ${tenths(ClothesTimes.motionMs)} ms to move, ${tenths(ClothesTimes.paintMs)} ms to paint" + if (ClothesTimes.isAsleep) ", asleep" else ""
+            text = with(ClothesTimes) {
+                "Clothes: move ${tenths(motionMs)} ms (work ${tenths(motionWorkMs)}), paint ${tenths(paintMs)} ms (work ${tenths(paintWorkMs)}), a picture every ${tenths(framesEach)} frames" + if (isAsleep) ", asleep" else ""
+            }
             delay(300)
         }
     }
