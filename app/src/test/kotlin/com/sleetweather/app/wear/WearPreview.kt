@@ -190,6 +190,14 @@ class WearPreview {
         save(WearSheets.overview(checkNotNull(out)), "overview")
     }
 
+    /** The same for the wardrobe: `WEAR_PREVIEW_A` names a folder with version A's small cards, and `frames` has moments of the films. */
+    @Test
+    fun wardrobeOverview() {
+        val versionA = System.getenv("WEAR_PREVIEW_A")?.let(::File)
+        assumeTrue(out != null && versionA != null && File(out, "wardrobe/frames/resize-5.png").isFile)
+        save(WearSheets.wardrobe(File(checkNotNull(out), "wardrobe"), checkNotNull(versionA)), "wardrobe/overview")
+    }
+
     @Test
     fun gridsAreEven() {
         for (grid in Top.entries.map { it.grid } + Extra.entries.map { it.grid }) assertTrue(grid.all { it.length == grid[0].length })
