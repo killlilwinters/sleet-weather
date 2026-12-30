@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.semantics.semantics
@@ -107,12 +108,15 @@ internal fun NoChart(text: String) {
     }
 }
 
+/** Stands at the right edge of a chart in the middle of the values it is for, if it fits between them. */
+internal class ChartArt(val from: Float, val to: Float, val image: ImageBitmap, val dotDp: Float)
+
 /**
  * The charts of the detail sheets on a card: the same raster and colours, with fewer labels, and
  * nothing in it can be touched. Made once for its size; the card may then stretch around it.
  */
 @Composable
-internal fun CardChart(spec: ChartSpec, modifier: Modifier = Modifier) {
+internal fun CardChart(spec: ChartSpec, modifier: Modifier = Modifier, scale: List<ChartArt> = emptyList()) {
     val cell = LocalGlassBackdrop.current?.pixelSizePx ?: 2f
     val measurer = rememberTextMeasurer(cacheSize = 16)
     val typo = PixelTheme.typography
@@ -159,7 +163,20 @@ internal fun CardChart(spec: ChartSpec, modifier: Modifier = Modifier) {
                 }
             }
 
+            val arts = scale.mapNotNull { art ->
+                val dot = (art.dotDp * density).roundToInt().coerceAtLeast(1)
+                val high = art.image.height * dot
+                val upper = raster.rowOf(art.to) * cell
+                val lower = raster.rowOf(art.from) * cell
+                if (lower - upper < high) null else Triple(
+                    art.image,
+                    IntOffset((plotWidth + 8.dp.toPx()).roundToInt(), (stripPx + (upper + lower - high) / 2f).roundToInt()),
+                    IntSize(art.image.width * dot, high)
+                )
+            }
+
             onDrawBehind {
+                for ((art, at, large) in arts) drawImage(art, dstOffset = at, dstSize = large, filterQuality = FilterQuality.None)
                 drawImage(image, dstOffset = offset, dstSize = shown, filterQuality = FilterQuality.None)
                 drawRect(RuleColor, Offset(0f, plotBottom), Size(size.width, cell))
                 if (spec.axisWidth > 0.dp) drawRect(RuleColor, Offset(plotWidth, stripPx), Size(cell, size.height - stripPx))

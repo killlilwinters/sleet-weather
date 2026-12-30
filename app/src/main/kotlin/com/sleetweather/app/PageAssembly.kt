@@ -19,9 +19,10 @@ import androidx.compose.runtime.withFrameNanos
 import com.sleetweather.app.cards.CardRow
 import com.sleetweather.app.cards.GridSizes
 import com.sleetweather.app.cards.inRows
-import com.sleetweather.app.cards.isLastAlone
 import com.sleetweather.app.cards.shape
+import com.sleetweather.app.cards.smallCards
 import com.sleetweather.app.cards.spots
+import com.sleetweather.app.wear.LabWear
 import com.sleetweather.core.model.CardLayout
 import com.sleetweather.core.model.CardSize
 import com.sleetweather.core.model.ForecastTab
@@ -60,10 +61,10 @@ internal class PagePlan(private val rows: List<CardRow>, windowHeightDp: Float, 
 
     /** Dp from the first card's upper edge to that of each row, rather too low than too high. */
     private val tops: List<Float> = if (page.columns == 2) {
-        rows.runningFold(0f) { top, row -> top + CardHeights.of(row.left) }
+        rows.runningFold(0f) { top, row -> top + CardHeights.of(row.form.big ?: row.left) }
     } else {
         val sizes = GridSizes(page.cell, WindowLayout.GAP, page.columns) { CardHeights.own(it) }
-        rows.shape().spots(sizes, rows.isLastAlone).map { it.top }
+        rows.shape().spots(sizes, rows.smallCards).map { it.top }
     }
 
     init {
@@ -110,7 +111,7 @@ internal val PHONE_PAGE = WindowLayout.of(width = 393f, height = 852f).page
 private object CardHeights {
     private const val SQUARE = 150f
 
-    fun of(card: SizedCard): Float = own(card.card) ?: if (card.size == CardSize.LARGE) SQUARE * 2 else SQUARE
+    fun of(card: SizedCard): Float = own(card.card) ?: if (card.size.rows == 2) SQUARE * 2 else SQUARE
 
     /** Of the cards that always have the same height. */
     fun own(card: PageCard): Float? = when (card) {
@@ -134,7 +135,9 @@ internal data class PageContent(
     /** The sky over it. */
     val scene: WeatherSceneState = snapshot.toSceneState(),
     /** See [HeaderSkyline.place]. */
-    val skylineOf: SavedLocation = location
+    val skylineOf: SavedLocation = location,
+    /** What the study of what to wear shows, or null without it, which is everywhere but in the Display Lab. */
+    val wear: LabWear? = null
 ) {
     /** False until the city's first forecast: there are no figures to show then, only its sky. */
     val hasWeather: Boolean get() = demoOverride != null || snapshot.isLive
@@ -167,6 +170,7 @@ internal data class PageContent(
     fun shows(card: PageCard): Boolean = when (card) {
         PageCard.WAVES -> hasWaveCard
         PageCard.AIR_QUALITY -> snapshot.airQuality != null
+        PageCard.WEAR -> wear != null
         else -> true
     }
 

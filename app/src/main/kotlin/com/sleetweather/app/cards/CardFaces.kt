@@ -74,6 +74,7 @@ internal object CardFaces {
         // One comes while the other goes, or a card held half way would be empty
         CardSize.WIDE -> rise(wide, 0.35f, 0.9f) * (1f - rise(tall, 0.1f, 0.6f))
         CardSize.LARGE -> rise(wide, 0.35f, 0.9f) * rise(tall, 0.2f, 0.75f)
+        CardSize.TALL -> rise(tall, 0.35f, 0.9f) * (1f - rise(wide, 0.1f, 0.6f))
     }
 
     fun rise(value: Float, from: Float, to: Float): Float {

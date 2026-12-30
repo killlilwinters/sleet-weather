@@ -291,6 +291,7 @@
     <string name="cards_size_small">Kleine Größe</string>
     <string name="cards_size_wide">Breite Größe</string>
     <string name="cards_size_large">Große Größe</string>
+    <string name="cards_size_tall">Hohe Größe</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d von %3$d</string>
     <string name="dock_pages_no_location_cd">Stadt %1$d von %2$d, %3$s. Erste Stadt und Aktualisieren</string>
@@ -416,6 +417,7 @@
     <string name="card_pressure_trend_cd">Luftdruck %1$s, %2$s</string>
 
     <string name="card_wave_height">WELLENHÖHE</string>
+    <string name="card_wear">WAS ANZIEHEN</string>
     <string name="waves_switch">Diese Karte in jeder Stadt anzeigen, auch ohne Wellendaten.</string>
     <string name="waves_none">Keine Wellendaten für diese Stadt.</string>
     <string name="waves_place_no_reading">Zurzeit keine Wellenhöhe. Die Karte kommt von selbst wieder.</string>

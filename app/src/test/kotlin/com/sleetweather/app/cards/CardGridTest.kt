@@ -65,21 +65,22 @@ private fun assertFits(rows: List<CardRow>, cards: Collection<SizedCard>) {
     }
     // A gap only beside the last small card, and only for an odd number of them
     val small = rows.filter { !it.isFull }
-    assertTrue(small.dropLast(1).all { it.right != null })
-    assertEquals(cards.count { it.size == CardSize.SMALL } % 2 == 1, small.isNotEmpty() && small.last().right == null)
+    assertTrue(small.dropLast(1).none { it.hasGap })
+    if (cards.none { it.size == CardSize.TALL }) assertEquals(cards.count { it.size == CardSize.SMALL } % 2 == 1, small.isNotEmpty() && small.last().hasGap)
 }
 
 class CardGridTest {
     @Test
     fun theStandardPageIsTodays() {
-        val rows = CardLayout.Standard.inRows()
+        // The study of what to wear is on no page but that of the Display Lab
+        val rows = (CardLayout.Standard - SizedCard(PageCard.WEAR)).inRows()
         assertEquals(5, rows.count { it.isFull })
         assertEquals(
             listOf(PageCard.FEELS_LIKE to PageCard.WIND, PageCard.MOON to PageCard.SUN, PageCard.UV to PageCard.AVERAGES,
                 PageCard.PRECIPITATION to PageCard.VISIBILITY, PageCard.HUMIDITY to PageCard.PRESSURE),
             rows.filter { !it.isFull }.map { it.left.card to it.right?.card }
         )
-        assertFits(rows, CardLayout.Standard)
+        assertFits(rows, CardLayout.Standard - SizedCard(PageCard.WEAR))
     }
 
     @Test
@@ -121,6 +122,111 @@ class CardGridTest {
         }
         assertNull(CardLayout.Standard.stepped(PageCard.HOURS, -1))
     }
+}
+
+/** A tall card among all others: it stands in one column, with two small ones in the other. */
+class TallCardTest {
+    private val wear = SizedCard(PageCard.WEAR, CardSize.TALL)
+
+    /** Every page of up to five other cards with the tall one at every place. */
+    private val pages = (0..5).asSequence().flatMap { count -> everyPage(count) }.flatMap { page -> (0..page.size).map { page.toMutableList().apply { add(it, wear) } } }
+
+    @Test
+    fun itStandsBesideTwoSmallCards() {
+        fun small(card: PageCard) = SizedCard(card, CardSize.SMALL)
+        val a = small(PageCard.MOON)
+        val b = small(PageCard.SUN)
+        val c = small(PageCard.UV)
+        assertEquals(listOf(CardRow(wear, a, b), CardRow(c)), listOf(wear, a, b, c).inRows())
+        assertEquals(listOf(CardRow(a, wear, b), CardRow(c)), listOf(a, wear, b, c).inRows())
+        assertEquals(listOf(CardRow(a, b), CardRow(wear, c)), listOf(a, b, wear, c).inRows())
+        val places = listOf(a, wear, b).inRows().places(SIZES)
+        assertEquals(CardPlace(0f, 0f, SIZES.cell, SIZES.cell), places[PageCard.MOON])
+        assertEquals(CardPlace(SIZES.pitch, 0f, SIZES.cell, SIZES.width), places[PageCard.WEAR])
+        assertEquals(CardPlace(0f, SIZES.pitch, SIZES.cell, SIZES.cell), places[PageCard.SUN])
+        assertEquals(SIZES.width, listOf(a, wear, b).inRows().height(SIZES), 0.01f)
+    }
+
+    @Test
+    fun everyPageFitsAndIsReadAsItLies() {
+        for (page in pages) {
+            val rows = page.inRows()
+            assertFits(rows, page)
+            assertEquals(rows, rows.inOrder().inRows())
+            assertEquals(rows.places(SIZES).values.maxOf { it.bottom }, rows.height(SIZES), 0.01f)
+        }
+    }
+
+    @Test
+    fun noOtherWayWouldMoveTheCardsLess() {
+        for (page in pages.filter { it.size == 4 || it.size == 5 }.filterIndexed { i, _ -> i % 4 == 0 }) for (held in page.filter { it.size.columns == 1 }) {
+            val move = CardMove(page.inRows(), held.card, SIZES)
+            val from = move.start.places
+            // Wide cards never change places with each other for a card in hand
+            val wide = page.filter { it.size.columns == 2 }
+            val all = orders(page).filter { order -> order.filter { it.size.columns == 2 } == wide }.map { it.inRows() }.distinct().map { it.places(SIZES) }.groupBy { it.getValue(held.card) }
+            val small = page.filter { it.size == CardSize.SMALL }.map { from.getValue(it.card) }
+            for ((place, ways) in all) {
+                // To the places of small cards, and with the tall one to every place that any order gives it
+                if (held.size == CardSize.SMALL && place !in small) continue
+                val proposal = move.near(place.centerX, place.centerY, move.start)
+                val reached = proposal.places.getValue(held.card)
+                // Rows are not all as high, so another place can be right beside this one, and then the shorter way counts
+                assertTrue("$held to $place on $page and not to $reached", hypot(place.centerX - reached.centerX, place.centerY - reached.centerY) < SIZES.pitch * 0.4f)
+                val least = ways.minOf { way(from, it, held.card) }
+                assertTrue("$held to $place on $page: ${proposal.effort} is not $least", reached != place || proposal.effort < least + 0.02f)
+            }
+        }
+    }
+
+    @Test
+    fun itComesBackAndATremblingFingerChangesNothing() {
+        for (page in pages.filter { it.size == 6 }.filterIndexed { i, _ -> i % 9 == 0 }) for (held in page) {
+            val rows = page.inRows()
+            val move = CardMove(rows, held.card, SIZES)
+            val home = rows.places(SIZES).getValue(held.card)
+            var now = move.start
+            for (step in 0..40) {
+                now = move.near(home.centerX + sin(step * 0.4f) * 200f, home.centerY + step * 25f, now)
+                assertFits(now.rows, page)
+            }
+            assertEquals("$held", rows, move.near(home.centerX, home.centerY, now).rows)
+            for (step in 0..20) assertTrue(move.start === move.near(home.centerX + cos(step * 2f) * 8f, home.centerY + sin(step * 2.6f) * 8f, move.start))
+        }
+    }
+
+    @Test
+    fun everySizeOfEveryCardFitsAndKeepsTheTopEdge() {
+        for (page in pages.filterIndexed { i, _ -> i % 5 == 0 }) for (held in page) for (size in held.card.sizes) {
+            val rows = page.inRows()
+            val was = rows.places(SIZES).getValue(held.card)
+            val proposal = rows.resized(held.card, size, SIZES)
+            assertFits(proposal.rows, page.map { if (it.card == held.card) it.copy(size = size) else it })
+            if (size == held.size) assertEquals(rows, proposal.rows)
+            assertTrue("$held to $size on $page", proposal.places.getValue(held.card).top <= was.top + 0.01f)
+        }
+    }
+
+    @Test
+    fun aSmallCardGrowsDownInItsOwnColumn() {
+        for (page in everyPage(5)) for (at in 0..5) {
+            val with = page.toMutableList().apply { add(at, wear.copy(size = CardSize.SMALL)) }
+            val rows = with.inRows()
+            if (rows.any { it.hasGap }) continue
+            val was = rows.places(SIZES).getValue(PageCard.WEAR)
+            val now = rows.resized(PageCard.WEAR, CardSize.TALL, SIZES).places.getValue(PageCard.WEAR)
+            assertEquals("$with", was.copy(height = SIZES.width), now)
+        }
+    }
+
+    private fun way(from: Map<PageCard, CardPlace>, to: Map<PageCard, CardPlace>, held: PageCard): Float =
+        kotlin.math.sqrt(to.entries.filter { it.key != held }.sumOf { (card, b) ->
+            val a = from.getValue(card)
+            (hypot(a.left - b.left, a.top - b.top) / SIZES.pitch).let { d -> (d * d).toDouble() }
+        }).toFloat()
+
+    private fun orders(cards: List<SizedCard>): List<List<SizedCard>> =
+        if (cards.size <= 1) listOf(cards) else cards.flatMap { first -> orders(cards - first).map { listOf(first) + it } }
 }
 
 class CardProposalsTest {
@@ -230,14 +336,14 @@ class CardProposalsTest {
         for (page in everyPage(6).filterIndexed { i, _ -> i % 2 == 0 } + mixedPages(100)) for (held in page.filter { it.card.isResizable }) {
             val rows = page.inRows()
             val top = rows.places(SIZES).getValue(held.card).top
-            for (size in CardSize.entries) {
+            for (size in held.card.sizes) {
                 val proposal = rows.resized(held.card, size, SIZES)
                 assertFits(proposal.rows, page.map { if (it.card == held.card) it.copy(size = size) else it })
                 if (size == held.size) assertEquals(rows, proposal.rows)
                 val now = proposal.places.getValue(held.card).top
                 // Only a row above that has lost its card can pull it up
-                assertTrue("$held to $size went from $top to $now", now <= top + 0.01f)
-                if (size.columns == 2 || rows.none { !it.isFull && it.right == null }) assertEquals(top, now, 0.01f)
+                assertTrue("$held to $size went from $top to $now", now <= top + 0.01f || page.any { it.size == CardSize.TALL } || size == CardSize.TALL)
+                if (page.none { it.card == PageCard.WEAR } && (size.columns == 2 || rows.none { !it.isFull && it.right == null })) assertEquals(top, now, 0.01f)
                 assertEquals(rows.inOrder().filter { it.size.columns == 2 && it.card != held.card },
                     proposal.rows.inOrder().filter { it.size.columns == 2 && it.card != held.card })
             }

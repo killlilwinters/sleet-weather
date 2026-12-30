@@ -292,6 +292,7 @@
     <string name="cards_size_small">Mazs izmērs</string>
     <string name="cards_size_wide">Plats izmērs</string>
     <string name="cards_size_large">Liels izmērs</string>
+    <string name="cards_size_tall">Augsts izmērs</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d no %3$d</string>
     <string name="dock_pages_no_location_cd">%1$d. pilsēta no %2$d, %3$s. Pirmā pilsēta un atjaunināšana</string>
@@ -417,6 +418,7 @@
     <string name="card_pressure_trend_cd">Spiediens %1$s, %2$s</string>
 
     <string name="card_wave_height">VIĻŅU AUGSTUMS</string>
+    <string name="card_wear">KO VILKT MUGURĀ</string>
     <string name="waves_switch">Rādīt šo karti visās pilsētās, arī ja nav datu par viļņiem.</string>
     <string name="waves_none">Šai pilsētai nav viļņu datu.</string>
     <string name="waves_place_no_reading">Pašlaik nav viļņu augstuma. Kartīte atgriezīsies pati.</string>

@@ -158,7 +158,7 @@ class CardLanesTest {
     fun aCardOfAnotherSizeKeepsAllOthersOnThePage() {
         for (page in mixedPages(60)) for (sizes in listOf(FOUR, THREE)) {
             val rows = page.inRows()
-            for (card in page.filter { it.card.isResizable }) for (size in CardSize.entries) {
+            for (card in page.filter { it.card.isResizable }) for (size in card.card.sizes) {
                 val new = rows.resized(card.card, size, sizes)
                 assertFits(new.rows, sizes)
                 assertEquals(size, new.rows.inOrder().first { it.card == card.card }.size)

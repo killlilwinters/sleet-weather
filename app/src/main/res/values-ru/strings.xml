@@ -293,6 +293,7 @@
     <string name="cards_size_small">Маленький размер</string>
     <string name="cards_size_wide">Широкий размер</string>
     <string name="cards_size_large">Большой размер</string>
+    <string name="cards_size_tall">Высокий размер</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d из %3$d</string>
     <string name="dock_pages_no_location_cd">Город %1$d из %2$d, %3$s. Первый город и обновление</string>
@@ -418,6 +419,7 @@
     <string name="card_pressure_trend_cd">Давление %1$s, %2$s</string>
 
     <string name="card_wave_height">ВЫСОТА ВОЛН</string>
+    <string name="card_wear">ЧТО НАДЕТЬ</string>
     <string name="waves_switch">Показывать эту карточку во всех городах, даже если данных о волнах нет.</string>
     <string name="waves_none">Для этого города нет данных о волнах.</string>
     <string name="waves_place_no_reading">Сейчас нет высоты волн. Карточка вернётся сама.</string>

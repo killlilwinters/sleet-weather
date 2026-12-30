@@ -290,6 +290,7 @@
     <string name="cards_size_small">작은 크기</string>
     <string name="cards_size_wide">넓은 크기</string>
     <string name="cards_size_large">큰 크기</string>
+    <string name="cards_size_tall">세로로 긴 크기</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d / %3$d</string>
     <string name="dock_pages_no_location_cd">도시 %2$d곳 중 %1$d번째, %3$s. 첫 번째 도시 및 새로고침</string>
@@ -415,6 +416,7 @@
     <string name="card_pressure_trend_cd">기압 %1$s, %2$s</string>
 
     <string name="card_wave_height">파고</string>
+    <string name="card_wear">오늘의 옷차림</string>
     <string name="waves_switch">파도 데이터가 없는 도시에서도 이 카드를 표시합니다.</string>
     <string name="waves_none">이 도시의 파도 데이터가 없습니다.</string>
     <string name="waves_place_no_reading">지금은 파도 높이가 없습니다. 카드는 저절로 돌아옵니다.</string>

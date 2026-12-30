@@ -47,7 +47,7 @@ class WaveHeightCardTest {
 
     @Test
     fun `switched on, the card lies in every city as it does by the sea`() {
-        for (size in CardSize.entries) {
+        for (size in PageCard.WAVES.sizes) {
             val sea = page(size, keepsWaves = true)
             val inland = page(size, metres = emptyList(), keepsWaves = true)
             assertTrue(inland.hasWaveCard)
@@ -79,7 +79,7 @@ class WaveHeightCardTest {
 
     @Test
     fun `the card has the size that is stored and its empty place has one of its own`() {
-        for (size in CardSize.entries) {
+        for (size in PageCard.WAVES.sizes) {
             val sea = page(size)
             assertTrue(sea.hasWaveCard)
             assertEquals(size, sea.waves().size)

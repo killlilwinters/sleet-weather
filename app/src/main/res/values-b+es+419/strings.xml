@@ -292,6 +292,7 @@
     <string name="cards_size_small">Tamaño pequeño</string>
     <string name="cards_size_wide">Tamaño ancho</string>
     <string name="cards_size_large">Tamaño grande</string>
+    <string name="cards_size_tall">Tamaño alto</string>
     <string name="cards_spoken_size">%1$s: %2$s</string>
     <string name="cards_spoken_place">%1$s: %2$d de %3$d</string>
     <string name="dock_pages_no_location_cd">Ciudad %1$d de %2$d, %3$s. Primera ciudad y actualizar</string>
@@ -417,6 +418,7 @@
     <string name="card_pressure_trend_cd">Presión %1$s, %2$s</string>
 
     <string name="card_wave_height">ALTURA DE LAS OLAS</string>
+    <string name="card_wear">QUÉ PONERSE</string>
     <string name="waves_switch">Mostrar esta tarjeta en todas las ciudades, aunque no haya datos de olas.</string>
     <string name="waves_none">No hay datos de olas para esta ciudad.</string>
     <string name="waves_place_no_reading">Ahora no hay altura de olas. La tarjeta volverá sola.</string>

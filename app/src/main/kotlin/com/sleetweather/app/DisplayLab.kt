@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.sleetweather.app.wear.LabWear
 import com.sleetweather.core.designsystem.PixelTheme
 import com.sleetweather.core.designsystem.PixelWeatherPalette
 import com.sleetweather.core.model.AppPreferences
@@ -43,6 +44,7 @@ import com.sleetweather.core.model.WaveForecast
 import com.sleetweather.core.model.WeatherCondition
 import com.sleetweather.core.model.WeatherSceneState
 import com.sleetweather.core.model.WindUnit
+import com.sleetweather.core.shaders.ClothesTimes
 import com.sleetweather.core.shaders.GlassTouchState
 import com.sleetweather.core.shaders.PixelLiquidGlassControl
 import com.sleetweather.core.shaders.PixelLiquidGlassPanel
@@ -86,6 +88,8 @@ internal fun ShaderTuningSheet(
     onPoseChange: (ScreenGravity.Pose?) -> Unit,
     waves: Float?,
     onWaves: (Float?) -> Unit,
+    wear: LabWear?,
+    onWear: (LabWear?) -> Unit,
     onStrikeBolt: () -> Unit,
     onFlashCloud: () -> Unit,
     motionReducedBySystem: Boolean,
@@ -151,6 +155,7 @@ internal fun ShaderTuningSheet(
                 }
             }
 
+            LabWearSection(wear, onWear, gravity)
             LabFallSection(fall, onFall, prefs.compassEffects, onCompass, gravity, pose, onPoseChange)
             LabWaterSection(waves, onWaves, gravity)
             LabWallpaperSection()
@@ -426,6 +431,36 @@ private fun LabWaterSection(waves: Float?, onWaves: (Float?) -> Unit, gravity: S
             for ((name, jolt) in LabJolts) LabChip(name, active = false, onClick = { gravity.jolt(jolt) })
         }
     }
+}
+
+/** The study of what to wear: which day it is for, and how much of a frame it takes on this phone. */
+@Composable
+private fun LabWearSection(wear: LabWear?, onWear: (LabWear?) -> Unit, gravity: ScreenGravity) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(text = "WHAT TO WEAR (DESIGN STUDY)", style = PixelTheme.typography.cardHeader, modifier = Modifier.semantics { heading() })
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            item(key = "off") { LabChip("Off", active = wear == null, onClick = { onWear(null) }) }
+            items(LabWear.entries, key = { it.name }) { LabChip(it.label, active = wear == it, onClick = { onWear(it) }) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for ((name, jolt) in LabJolts) LabChip(name, active = false, onClick = { gravity.jolt(jolt) })
+        }
+        if (wear != null) ClothesTimesLine()
+    }
+}
+
+@Composable
+private fun ClothesTimesLine() {
+    var text by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        while (true) {
+            text = with(ClothesTimes) {
+                "Clothes: move ${tenths(motionMs)} ms (work ${tenths(motionWorkMs)}), paint ${tenths(paintMs)} ms (work ${tenths(paintWorkMs)}), a picture every ${tenths(framesEach)} frames" + if (isAsleep) ", asleep" else ""
+            }
+            delay(300)
+        }
+    }
+    Text(text = text, style = PixelTheme.typography.caption)
 }
 
 private val LabSeas = listOf(null, 0.2f, 1f, 2.5f, 5f)

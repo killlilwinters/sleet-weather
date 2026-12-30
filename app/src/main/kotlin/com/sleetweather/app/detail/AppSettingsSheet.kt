@@ -69,6 +69,7 @@ import com.sleetweather.app.isHdrLightSupported
 import com.sleetweather.app.openLink
 import com.sleetweather.app.wallpaper.WallpaperSetupActivity
 import com.sleetweather.app.wallpaper.Wallpapers
+import com.sleetweather.app.wear.WearWords
 import com.sleetweather.core.data.PreferencesRepository
 import com.sleetweather.core.designsystem.PixelTheme
 import com.sleetweather.core.designsystem.PixelTinyIcon
@@ -78,6 +79,7 @@ import com.sleetweather.core.model.LocationAccess
 import com.sleetweather.core.model.PixelScale
 import com.sleetweather.core.model.TypographyMode
 import com.sleetweather.core.model.WaveForm
+import com.sleetweather.core.model.WearForm
 import com.sleetweather.core.model.WeatherSceneState
 import com.sleetweather.core.model.shouldShowBackgroundLocationInSettings
 import com.sleetweather.core.shaders.LiquidGlassBackdropState
@@ -107,6 +109,7 @@ internal fun AppSettingsSheet(
     location: LocationControl,
     hasMyLocationWidget: Boolean,
     isMyLocationInWallpaperOnly: Boolean,
+    hasWearCard: Boolean,
     onDismiss: () -> Unit
 ) {
     BackHandler(enabled = visible, onBack = onDismiss)
@@ -181,6 +184,7 @@ internal fun AppSettingsSheet(
             location = location,
             hasMyLocationWidget = hasMyLocationWidget,
             isMyLocationInWallpaperOnly = isMyLocationInWallpaperOnly,
+            hasWearCard = hasWearCard,
             onEasierText = { on -> scope.launch { prefsRepository.setTypographyMode(typographyFor(on)) } },
             onStore = { change -> scope.launch { prefsRepository.change() } },
             onTintChange = draft::drag,
@@ -202,6 +206,7 @@ internal fun AppSettingsSheet(
                     prefsRepository.setCityLandmarks(defaults.cityLandmarks)
                     prefsRepository.setCompassEffects(defaults.compassEffects)
                     prefsRepository.setWaveForm(defaults.waveForm)
+                    prefsRepository.setWearForm(defaults.wearForm)
                     prefsRepository.setHdrEnabled(defaults.hdrEnabled)
                     prefsRepository.setVibrations(defaults.vibrations)
                 }
@@ -324,6 +329,7 @@ private fun AppSettingsContent(
     location: LocationControl,
     hasMyLocationWidget: Boolean,
     isMyLocationInWallpaperOnly: Boolean,
+    hasWearCard: Boolean,
     onEasierText: (Boolean) -> Unit,
     onStore: (suspend PreferencesRepository.() -> Unit) -> Unit,
     onTintChange: (Float) -> Unit,
@@ -389,7 +395,7 @@ private fun AppSettingsContent(
                 style = typo.heading,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 9.dp)
             )
-            ImmersiveEffects(prefs, tint, hdr, hdrEnd, onStore, onHdrIntensityChange, onCommit)
+            ImmersiveEffects(prefs, hasWearCard, tint, hdr, hdrEnd, onStore, onHdrIntensityChange, onCommit)
 
             Text(
                 text = stringResource(R.string.settings_section_appearance),
@@ -636,6 +642,7 @@ private const val SWITCH_RESTS_MS = 500L
 @Composable
 private fun ImmersiveEffects(
     prefs: AppPreferences,
+    hasWearCard: Boolean,
     tint: Float,
     hdrIntensity: Float,
     hdrEnd: Float,
@@ -687,6 +694,15 @@ private fun ImmersiveEffects(
             )
             WaterGetsReady(hasWater)
         }
+        // Only while the study of what to wear is on the page
+        if (hasWearCard) SwitchRow(
+            title = WearWords.SWITCH,
+            caption = WearWords.SWITCH_NOTE,
+            checked = prefs.wearForm == WearForm.CLOTHES,
+            onCheckedChange = { on -> onStore { setWearForm(if (on) WearForm.CLOTHES else WearForm.ICONS) } },
+            pixelSizePx = prefs.pixelSizePx,
+            tint = tint
+        )
         SwitchRow(
             title = stringResource(R.string.settings_landmarks_title),
             caption = stringResource(R.string.settings_landmarks_summary),

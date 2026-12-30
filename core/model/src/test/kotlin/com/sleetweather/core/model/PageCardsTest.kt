@@ -25,6 +25,9 @@ class PageCardsTest {
         for (form in WaveForm.entries) assertEquals(form, WaveForm.of(form.id))
         // Stored by builds that let one choose it on the card
         assertEquals(WaveForm.WATER, WaveForm.of("water"))
+        assertEquals(WearForm.ICONS, WearForm.of(null))
+        assertEquals(WearForm.ICONS, AppPreferences().wearForm)
+        for (form in WearForm.entries) assertEquals(form, WearForm.of(form.id))
     }
 
     @Test
@@ -85,7 +88,7 @@ class PageCardsTest {
         assertEquals(CardSize.WIDE, CardLayout.of("hours,days,map,waves,uv:large").sizeOf(PageCard.WAVES))
         assertEquals(CardSize.WIDE, CardLayout.of(null).sizeOf(PageCard.WAVES))
         assertEquals(CardSize.WIDE, CardLayout.of("waves:huge").sizeOf(PageCard.WAVES))
-        for (size in CardSize.entries) {
+        for (size in PageCard.WAVES.sizes) {
             val stored = CardLayout(CardLayout.Standard.map { if (it.card == PageCard.WAVES) it.copy(size = size) else it })
             val read = CardLayout.of(stored.text())
             assertEquals(stored, read)

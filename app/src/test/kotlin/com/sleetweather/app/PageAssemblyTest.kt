@@ -125,7 +125,9 @@ class PageAssemblyTest {
 
     @Test
     fun theStandardPageIsBuiltAsItAlwaysWas() {
-        val plan = plan(CardLayout.Standard)
+        // Without the study of what to wear, which only the Display Lab puts on a page
+        val standard = CardLayout.Standard.filter { it.card != PageCard.WEAR }
+        val plan = plan(standard)
         // The header, the hours and the days at once, what these leave out, and then one row after another
         assertEquals(3, plan.fillsScreen)
         assertEquals(
@@ -135,7 +137,7 @@ class PageAssemblyTest {
                 listOf(PageCard.FEELS_LIKE, PageCard.WIND), listOf(PageCard.MOON, PageCard.SUN), listOf(PageCard.UV, PageCard.AVERAGES),
                 listOf(PageCard.PRECIPITATION, PageCard.VISIBILITY), listOf(PageCard.HUMIDITY, PageCard.PRESSURE), emptyList()
             ),
-            order(plan, CardLayout.Standard)
+            order(plan, standard)
         )
         assertFalse(plan.isWhole(PageCard.HOURS, 3))
         assertTrue(plan.isWhole(PageCard.HOURS, 4))
@@ -157,8 +159,8 @@ class PageAssemblyTest {
             // Everything is there in the end, and nothing twice
             assertEquals(cards.map { it.card }, order(plan, cards).flatten())
             assertTrue(plan.isWhole(PageCard.DAYS, plan.size) && plan.isWhole(PageCard.HOURS, plan.size))
-            // Two cards with charts never in one part
-            assertTrue(order(plan, cards).all { it.size <= 2 })
+            // Two cards with charts never in one part, and beside a tall card two small ones
+            assertTrue(order(plan, cards).all { it.size <= if (PageCard.WEAR in it) 3 else 2 })
         }
     }
 
