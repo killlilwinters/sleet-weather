@@ -40,7 +40,7 @@ class MarineForecastTest {
         assertFalse(waves.reusableAt(origin.copy(latitude = 34.02), 2000L)) // still nearby but >30 km from sea
         assertFalse(waves.reusableAt(origin.copy(latitude = 33.9), 2000L))
         assertFalse(waves.reusableAt(origin, 1000L + 3 * 3_600_000L))
-        val empty = sea.near(34.02, origin.longitude, 1000L)
+        val empty = sea.near(34.02, origin.longitude, 1000L, INLAND_COAST_MODEL)
         assertTrue(empty.reusableAt(origin.copy(latitude = 34.021), 23 * 3_600_000L))
         assertFalse(empty.reusableAt(origin, 2000L))
         assertFalse(empty.reusableAt(origin.copy(latitude = 34.02), 1000L + 24 * 3_600_000L))
@@ -152,6 +152,100 @@ class MarineForecastTest {
         assertEquals(old, weather(beach, old).withNewestWaves(null).waves)
         // The weather is of the new place already, the stored waves are not
         assertNull(weather(farBeach, null).withNewestWaves(old).waves)
+    }
+
+    /** A sea cell and whether it has heights, as the service answers. */
+    private fun answer(lat: Double, lon: Double, height: Float?) =
+        MarineForecast(lat, lon, MarineForecast.Hours(List(168) { now / 1000 + it * 3600L }, List(168) { height }))
+
+    private val downtown = DefaultLocations.losAngeles
+    private val noValues = answer(34.0833, -118.25, null)
+    private val santaMonicaBay = answer(34.0, -118.5, 0.64f)
+
+    /** Which models were asked, in order. */
+    private val asked = mutableListOf<String?>()
+
+    private suspend fun lookUp(
+        place: SavedLocation,
+        stored: WaveForecast? = null,
+        first: MarineForecast,
+        second: MarineForecast = noValues
+    ) = lookUpWaves(place, stored, clock = { now }) { model ->
+        asked += model
+        if (model == null) first else second
+    }
+
+    @Test fun aSeaFoundAtOnceNeedsNoSecondRequest() = runBlocking {
+        assertTrue(lookUp(beach, first = answer(33.92, -118.5, 1f)).isCoastal)
+        assertEquals(listOf<String?>(null), asked)
+    }
+
+    @Test fun aCityInlandOfItsCoastGetsTheWavesOfTheOtherModel() = runBlocking {
+        val waves = lookUp(downtown, first = noValues, second = santaMonicaBay)
+        assertEquals(0.64f, waves.heightAt(now / 1000))
+        assertEquals(listOf(null, INLAND_COAST_MODEL), asked)
+        // From now on one request is enough
+        asked.clear()
+        assertTrue(lookUp(downtown, stored = waves, first = noValues, second = santaMonicaBay).isCoastal)
+        assertEquals(listOf<String?>(INLAND_COAST_MODEL), asked)
+    }
+
+    @Test fun aRememberedModelWithoutASeaStillMakesTwoRequestsAtMost() = runBlocking {
+        val stored = lookUp(downtown, first = noValues, second = santaMonicaBay)
+        asked.clear()
+        assertFalse(lookUp(downtown, stored = stored, first = noValues).isCoastal)
+        assertEquals(listOf(INLAND_COAST_MODEL, null), asked)
+        // Nor is it remembered for a place that has moved away
+        asked.clear()
+        lookUp(farBeach, stored = stored, first = answer(36.6, -122.0, 1f))
+        assertEquals(listOf<String?>(null), asked)
+    }
+
+    @Test fun noSeaWhereTheSecondCellIsTooFarOrHasNoValues() = runBlocking {
+        val pasadena = downtown.copy(latitude = 34.14778, longitude = -118.14452)
+        assertFalse(lookUp(pasadena, first = noValues, second = santaMonicaBay).isCoastal)
+        val lasVegas = downtown.copy(latitude = 36.17497, longitude = -115.13722)
+        val none = lookUp(lasVegas, first = answer(36.17, -115.17, null), second = answer(36.25, -115.25, null))
+        assertFalse(none.isCoastal)
+        assertTrue(none.reusableAt(lasVegas, now + 23 * hour))
+        assertFalse(none.reusableAt(lasVegas, now + 24 * hour))
+    }
+
+    @Test fun noSeaStoredBeforeTheSecondModelIsAskedAgainOnce() = runBlocking {
+        // As version 1.9.1 wrote it, without a model
+        val old = marineJson.decodeFromString(
+            WaveForecast.serializer(),
+            """{"checkedAtMs":$now,"startEpochSec":0,"metres":[],"site":{"latitude":34.0522,
+                "longitude":-118.2437,"seaLatitude":34.0833,"seaLongitude":-118.25}}"""
+        )
+        assertNull(old.model)
+        val requests = MarineRequests(clock = { now })
+        val fresh = requests.wavesFor(downtown, old, isAsked = false) { lookUp(downtown, old, noValues, santaMonicaBay) }
+        assertTrue(fresh!!.isCoastal)
+        val stillNone = lookUp(downtown, old, noValues)
+        assertEquals(stillNone, requests.wavesFor(downtown, stillNone, isAsked = true) { error("asked") })
+    }
+
+    @Test fun aFailedSecondRequestGivesNoAnswerAndHoldsBack() = runBlocking {
+        val requests = MarineRequests(clock = { now })
+        suspend fun refused(stored: WaveForecast?) = requests.wavesFor(downtown, stored, isAsked = false) {
+            lookUpWaves(downtown, stored, clock = { now }) { model ->
+                asked += model
+                if (model == null) noValues else throw OpenMeteoHttpException(429, "no")
+            }
+        }
+        // Nothing to store, not even "no sea"
+        assertNull(refused(null))
+        assertNull(refused(null))
+        assertEquals(listOf(null, INLAND_COAST_MODEL), asked)
+    }
+
+    @Test fun aFailedRequestLosesNoStoredSea() = runBlocking {
+        val stored = lookUp(downtown, first = noValues, second = santaMonicaBay).copy(checkedAtMs = now - 5 * hour)
+        val kept = MarineRequests(clock = { now }).wavesFor(downtown, stored, isAsked = false) {
+            lookUpWaves(downtown, stored, clock = { now }) { throw IOException("timeout") }
+        }
+        assertEquals(stored, kept)
     }
 
     @Test fun rejectDistantOrMissingSeaCells() {

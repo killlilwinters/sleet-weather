@@ -535,6 +535,7 @@
     <string name="licenses_section_libraries">Knihovny</string>
     <string name="licenses_section_texts">Texty licencí</string>
     <string name="licenses_data_open_meteo">Počasí, vlny, kvalita ovzduší, minulé klima a hledání měst · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ecmwf">Předpovědi vln z modelu ECMWF WAM · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_openfreemap">Mapové dlaždice</string>
     <string name="licenses_data_openmaptiles">Schéma mapových dlaždic · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_osm">Mapová data · © přispěvatelé OpenStreetMap, ODbL</string>

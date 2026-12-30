@@ -533,6 +533,7 @@
     <string name="licenses_section_libraries">Kütüphaneler</string>
     <string name="licenses_section_texts">Lisans metinleri</string>
     <string name="licenses_data_open_meteo">Hava durumu, dalgalar, hava kalitesi, geçmiş iklim ve şehir araması · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ecmwf">ECMWF WAM modelinin dalga tahminleri · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_openfreemap">Harita karoları</string>
     <string name="licenses_data_openmaptiles">Harita karolarının şeması · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_osm">Harita verileri · © OpenStreetMap katkıcıları, ODbL</string>

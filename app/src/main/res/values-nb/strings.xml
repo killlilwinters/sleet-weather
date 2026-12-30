@@ -533,6 +533,7 @@
     <string name="licenses_section_libraries">Biblioteker</string>
     <string name="licenses_section_texts">Lisenstekster</string>
     <string name="licenses_data_open_meteo">Vær, bølger, luftkvalitet, tidligere klima og bysøk · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ecmwf">Bølgevarsler fra modellen ECMWF WAM · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_openfreemap">Kartfliser</string>
     <string name="licenses_data_openmaptiles">Skjema for kartflisene · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_osm">Kartdata · © bidragsyterne til OpenStreetMap, ODbL</string>

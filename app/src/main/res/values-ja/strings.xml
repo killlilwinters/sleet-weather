@@ -532,6 +532,7 @@
     <string name="licenses_section_libraries">ライブラリ</string>
     <string name="licenses_section_texts">ライセンス全文</string>
     <string name="licenses_data_open_meteo">天気、波、大気質、過去の気候、都市検索 · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ecmwf">ECMWF WAM モデルの波浪予報 · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_openfreemap">地図タイル</string>
     <string name="licenses_data_openmaptiles">地図タイルのスキーマ · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_osm">地図データ · © OpenStreetMap協力者, ODbL</string>

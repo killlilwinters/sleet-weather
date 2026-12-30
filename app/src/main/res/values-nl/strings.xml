@@ -533,6 +533,7 @@
     <string name="licenses_section_libraries">Bibliotheken</string>
     <string name="licenses_section_texts">Licentieteksten</string>
     <string name="licenses_data_open_meteo">Weer, golven, luchtkwaliteit, klimaat van vroeger en steden zoeken · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ecmwf">Golfverwachtingen van het ECMWF WAM-model · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_openfreemap">Kaarttegels</string>
     <string name="licenses_data_openmaptiles">Schema van de kaarttegels · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_osm">Kaartgegevens · © bijdragers van OpenStreetMap, ODbL</string>

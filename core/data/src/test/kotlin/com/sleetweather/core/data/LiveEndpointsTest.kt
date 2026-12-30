@@ -2,9 +2,11 @@ package com.sleetweather.core.data
 
 import com.sleetweather.core.model.DefaultLocations
 import com.sleetweather.core.model.SavedLocation
+import com.sleetweather.core.model.distanceKm
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl
+import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
@@ -56,6 +58,32 @@ class LiveEndpointsTest {
             places.forEachIndexed { i, place ->
                 if (i > 0) delay(61_000)
                 report(place, Recording(directory))
+            }
+        }
+    }
+
+    @Test
+    fun wavesByTheCoastAndInlandOfIt() {
+        assumeTrue(System.getenv("LIVE_OPEN_METEO") != null)
+        val client = OpenMeteoClient()
+        val places = listOf(
+            DefaultLocations.losAngeles,
+            DefaultLocations.losAngeles.copy(name = "Santa Monica", latitude = 34.01949, longitude = -118.49138),
+            kyiv
+        )
+        runBlocking {
+            for (place in places) {
+                val waves = lookUpWaves(place, stored = null) { model ->
+                    client.fetchMarine(place.latitude, place.longitude, model)
+                }
+                val cell = waves.site!!
+                val km = distanceKm(cell.latitude, cell.longitude, cell.seaLatitude, cell.seaLongitude)
+                println(
+                    "waves ${place.name}: model=${waves.model ?: "default"} cell=${cell.seaLatitude},${cell.seaLongitude} " +
+                        "km=$km hours=${waves.metres.count { it != null }}/${waves.metres.size} " +
+                        "now=${waves.heightAt(System.currentTimeMillis() / 1000)}"
+                )
+                assertEquals(place.name != kyiv.name, waves.isCoastal)
             }
         }
     }

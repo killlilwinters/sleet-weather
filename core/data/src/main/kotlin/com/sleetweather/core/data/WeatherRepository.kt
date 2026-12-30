@@ -103,8 +103,9 @@ class WeatherRepository(
                 location, stored, isAsked,
                 onFailure = { Log.w(TAG, "Marine forecast unavailable", it) }
             ) {
-                client.fetchMarine(location.latitude, location.longitude)
-                    .near(location.latitude, location.longitude, System.currentTimeMillis())
+                lookUpWaves(location, stored) { model ->
+                    client.fetchMarine(location.latitude, location.longitude, model)
+                }
             }
             if (waves != null && waves != stored) cache.saveWaves(location.id, waves)
             waves

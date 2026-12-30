@@ -560,6 +560,7 @@
     <string name="licenses_section_libraries">Libraries</string>
     <string name="licenses_section_texts">License texts</string>
     <string name="licenses_data_open_meteo">Weather, waves, air quality, past climate and city search · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ecmwf">Wave forecasts from the ECMWF WAM model · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_openfreemap">Map tiles</string>
     <string name="licenses_data_openmaptiles">Schema of the map tiles · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_osm">Map data · © OpenStreetMap contributors, ODbL</string>

@@ -216,7 +216,9 @@ data class WaveForecast(
     val checkedAtMs: Long,
     val startEpochSec: Long,
     val metres: List<Float?>,
-    val site: MarineSite? = null
+    val site: MarineSite? = null,
+    /** The wave model that was asked for by name, null for the default one. */
+    val model: String? = null
 ) {
     /** Whether there is a sea near enough at all, whatever the hour. */
     val isCoastal: Boolean get() = metres.isNotEmpty()

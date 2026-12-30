@@ -532,6 +532,7 @@
     <string name="licenses_section_libraries">程序库</string>
     <string name="licenses_section_texts">许可证全文</string>
     <string name="licenses_data_open_meteo">天气、海浪、空气质量、历史气候和城市搜索 · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ecmwf">ECMWF WAM 模型的海浪预报 · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_openfreemap">地图瓦片</string>
     <string name="licenses_data_openmaptiles">地图瓦片结构 · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_osm">地图数据 · © OpenStreetMap 贡献者, ODbL</string>

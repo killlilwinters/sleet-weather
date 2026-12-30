@@ -535,6 +535,7 @@
     <string name="licenses_section_libraries">Бібліятэкі</string>
     <string name="licenses_section_texts">Тэксты ліцэнзій</string>
     <string name="licenses_data_open_meteo">Надвор’е, хвалі, якасць паветра, клімат мінулых гадоў і пошук гарадоў · CC\u00a0BY\u00a04.0</string>
+    <string name="licenses_data_ecmwf">Прагнозы хваль мадэлі ECMWF WAM · CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_openfreemap">Пліткі карты</string>
     <string name="licenses_data_openmaptiles">Схема плітак карты · © OpenMapTiles, CC\u00a0BY\u00a04.0</string>
     <string name="licenses_data_osm">Даныя карты · © удзельнікі OpenStreetMap, ODbL</string>
