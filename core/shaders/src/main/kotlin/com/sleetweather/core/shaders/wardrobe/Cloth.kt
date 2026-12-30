@@ -1,0 +1,634 @@
+package com.sleetweather.core.shaders.wardrobe
+
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/**
+ * Cloth as points that are held together, moved with extended position based dynamics (Macklin and others,
+ * "XPBD", 2016) in small steps with one pass each ("Small Steps in Physics Simulation", 2019). So how stiff
+ * it is follows from the numbers of its [Fabric] and neither from the number of passes nor from the frame rate.
+ *
+ * Meters, seconds and kilograms; x to the right, y down, z to the viewer. Arrays only, and nothing is
+ * allocated once it is made. Built by [ClothMaker].
+ */
+internal class Cloth(
+    val count: Int,
+    /** Points of the hanger come after those of the cloth. */
+    val all: Int,
+    val links: Links,
+    val bends: Bends,
+    val pairs: Pairs,
+    val ties: Ties,
+    val tubes: Tubes,
+    val layers: Layers,
+    private val damping: Float,
+    private val friction: Float,
+    private val thickness: Float
+) {
+    val x = FloatArray(all)
+    val y = FloatArray(all)
+    val z = FloatArray(all)
+    val vx = FloatArray(all)
+    val vy = FloatArray(all)
+    val vz = FloatArray(all)
+
+    /** 1/kg, 0 for what cannot be moved. */
+    val lightness = FloatArray(all)
+    private val qx = FloatArray(all)
+    private val qy = FloatArray(all)
+    private val qz = FloatArray(all)
+
+    /** Points kept near each other: from, to, length, and how much they give, m/N. */
+    class Links(val a: IntArray, val b: IntArray, val length: FloatArray, val gives: FloatArray)
+
+    /** Three points in a row that want to be straight, the middle one [share] of the way from a to c. */
+    class Bends(val a: IntArray, val b: IntArray, val c: IntArray, val share: FloatArray, val gives: FloatArray)
+
+    /** The front and the back of a garment: at least [gap] apart, so that they never pass through each other. */
+    class Pairs(val front: IntArray, val back: IntArray, val gap: FloatArray, val right: IntArray, val left: IntArray, val down: IntArray, val up: IntArray) {
+        val nx = FloatArray(front.size)
+        val ny = FloatArray(front.size)
+        val nz = FloatArray(front.size)
+    }
+
+    /** Opposite points of a sleeve or a leg, never closer than [gap]: so it stays a tube, however it is turned. */
+    class Tubes(val a: IntArray, val b: IntArray, val gap: FloatArray)
+
+    /**
+     * Which cloth lies in front of which, once and for all: the points [over] stay before the surface of the
+     * [columns] wide panel [under]. That surface is looked up on a coarse grid of the picture.
+     */
+    class Layers(val over: IntArray, val under: IntArray, val columns: Int, val room: Float) {
+        val near = FloatArray(GRID_W * GRID_H)
+    }
+
+    /**
+     * Points that are never further from another than along the cloth: a long range attachment (Kim,
+     * Chentanez and Müller, 2012). Without them a hanging garment would stretch by its own weight.
+     */
+    class Ties(val point: IntArray, val to: IntArray, val length: FloatArray)
+
+    /** Where the walls are. The floor and the ceiling count for cloth too. */
+    var left = -10f
+    var right = 10f
+    var top = -10f
+    var bottom = 10f
+    var back = -10f
+    var front = 10f
+
+    /** m/s² on everything. */
+    var pullX = 0f
+    var pullY = 9.81f
+    var pullZ = 0f
+
+    var hanger: Hanger? = null
+
+    /** The first and last point that a hanger can touch. */
+    var nearHanger = IntArray(0)
+
+    /** Points tied softly to places on the hanger. */
+    var held: Held? = null
+
+    /** The fastest point of the last step, m/s. */
+    var fastest = 0f
+        private set
+
+    class Held(val point: IntArray, val arm: IntArray, val along: FloatArray, val slack: FloatArray)
+
+    fun step() {
+        fastest = 0f
+        turnPairs()
+        lay()
+        repeat(SUBSTEPS) { substep(SUB_S) }
+    }
+
+    private fun substep(dt: Float) {
+        val gx = pullX * dt
+        val gy = pullY * dt
+        val gz = pullZ * dt
+        for (i in 0 until all) {
+            qx[i] = x[i]
+            qy[i] = y[i]
+            qz[i] = z[i]
+            if (lightness[i] == 0f) continue
+            var a = vx[i] + gx
+            var b = vy[i] + gy
+            var c = vz[i] + gz
+            val v2 = a * a + b * b + c * c
+            // Air: a thin cloth is held back by it, a heavy one hardly
+            var slow = 1f / (1f + AIR * sqrt(v2) * dt)
+            if (v2 > MOST_SPEED * MOST_SPEED) slow *= MOST_SPEED / sqrt(v2)
+            a *= slow
+            b *= slow
+            c *= slow
+            x[i] += a * dt
+            y[i] += b * dt
+            z[i] += c * dt
+        }
+        hanger?.hold(this)
+        hold()
+        link(1f / (dt * dt))
+        bend(1f / (dt * dt))
+        part()
+        tube()
+        cover()
+        tie()
+        hanger?.push(this)
+        wall()
+        val per = 1f / dt
+        var most = fastest
+        for (i in 0 until all) {
+            vx[i] = (x[i] - qx[i]) * per
+            vy[i] = (y[i] - qy[i]) * per
+            vz[i] = (z[i] - qz[i]) * per
+            val s = vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]
+            if (s > most) most = s
+        }
+        fastest = most
+        soothe()
+    }
+
+    private fun link(perDt2: Float) {
+        val a = links.a
+        val b = links.b
+        val length = links.length
+        val gives = links.gives
+        for (k in a.indices) {
+            val i = a[k]
+            val j = b[k]
+            val dx = x[j] - x[i]
+            val dy = y[j] - y[i]
+            val dz = z[j] - z[i]
+            val d = sqrt(dx * dx + dy * dy + dz * dz)
+            val off = d - length[k]
+            // Cloth that is pushed together folds between two points long before it resists
+            val soft = if (off < 0f) PUSHED else 1f
+            val s = off / (d * (lightness[i] + lightness[j] + gives[k] * soft * perDt2) + 1e-9f)
+            val wi = lightness[i] * s
+            val wj = lightness[j] * s
+            x[i] += dx * wi
+            y[i] += dy * wi
+            z[i] += dz * wi
+            x[j] -= dx * wj
+            y[j] -= dy * wj
+            z[j] -= dz * wj
+        }
+    }
+
+    private fun bend(perDt2: Float) {
+        val a = bends.a
+        val b = bends.b
+        val c = bends.c
+        val share = bends.share
+        val gives = bends.gives
+        for (k in a.indices) {
+            val i = a[k]
+            val m = b[k]
+            val j = c[k]
+            val t = share[k]
+            val s = 1f - t
+            val wi = lightness[i] * s
+            val wj = lightness[j] * t
+            val wm = lightness[m]
+            val per = 1f / (wi * s + wj * t + wm + gives[k] * perDt2)
+            val cx = (x[i] * s + x[j] * t - x[m]) * per
+            val cy = (y[i] * s + y[j] * t - y[m]) * per
+            val cz = (z[i] * s + z[j] * t - z[m]) * per
+            x[i] -= cx * wi
+            y[i] -= cy * wi
+            z[i] -= cz * wi
+            x[j] -= cx * wj
+            y[j] -= cy * wj
+            z[j] -= cz * wj
+            x[m] += cx * wm
+            y[m] += cy * wm
+            z[m] += cz * wm
+        }
+    }
+
+    /** Which way the front looks, once a step: it does not turn far in one. */
+    private fun turnPairs() {
+        val p = pairs
+        for (k in p.front.indices) {
+            val r = p.right[k]
+            val l = p.left[k]
+            val d = p.down[k]
+            val u = p.up[k]
+            val ax = x[r] - x[l]
+            val ay = y[r] - y[l]
+            val az = z[r] - z[l]
+            val bx = x[d] - x[u]
+            val by = y[d] - y[u]
+            val bz = z[d] - z[u]
+            val nx = ay * bz - az * by
+            val ny = az * bx - ax * bz
+            val nz = ax * by - ay * bx
+            val n = sqrt(nx * nx + ny * ny + nz * nz)
+            if (n < 1e-9f) continue
+            p.nx[k] = nx / n
+            p.ny[k] = ny / n
+            p.nz[k] = nz / n
+        }
+    }
+
+    private fun part() {
+        val p = pairs
+        for (k in p.front.indices) {
+            val i = p.front[k]
+            val j = p.back[k]
+            val nx = p.nx[k]
+            val ny = p.ny[k]
+            val nz = p.nz[k]
+            val off = p.gap[k] - ((x[i] - x[j]) * nx + (y[i] - y[j]) * ny + (z[i] - z[j]) * nz)
+            if (off <= 0f) continue
+            val s = min(off * PARTS, MOST_PART) / (lightness[i] + lightness[j] + 1e-9f)
+            val wi = lightness[i] * s
+            val wj = lightness[j] * s
+            x[i] += nx * wi
+            y[i] += ny * wi
+            z[i] += nz * wi
+            x[j] -= nx * wj
+            y[j] -= ny * wj
+            z[j] -= nz * wj
+        }
+    }
+
+    private fun tube() {
+        val a = tubes.a
+        for (k in a.indices) {
+            val i = a[k]
+            val j = tubes.b[k]
+            val dx = x[j] - x[i]
+            val dy = y[j] - y[i]
+            val dz = z[j] - z[i]
+            val d2 = dx * dx + dy * dy + dz * dz
+            val gap = tubes.gap[k]
+            if (d2 >= gap * gap) continue
+            val d = sqrt(d2) + 1e-6f
+            val s = min((gap - d) * TUBES, MOST_PART) / (d * (lightness[i] + lightness[j]))
+            val wi = lightness[i] * s
+            val wj = lightness[j] * s
+            x[i] -= dx * wi
+            y[i] -= dy * wi
+            z[i] -= dz * wi
+            x[j] += dx * wj
+            y[j] += dy * wj
+            z[j] += dz * wj
+        }
+    }
+
+    // Where the corner of the grid of [Layers] is now
+    private var gridX = 0f
+    private var gridY = 0f
+
+    /** Writes down how near the surface of the panel below is, once a step. */
+    private fun lay() {
+        val l = layers
+        if (l.over.isEmpty()) return
+        val near = l.near
+        near.fill(-1f)
+        var minX = 1e9f
+        var minY = 1e9f
+        for (i in l.under) {
+            if (x[i] < minX) minX = x[i]
+            if (y[i] < minY) minY = y[i]
+        }
+        gridX = minX
+        gridY = minY
+        val w = l.columns
+        val rows = l.under.size / w
+        for (r in 0 until rows - 1) for (c in 0 until w - 1) {
+            val a = l.under[r * w + c]
+            val b = l.under[r * w + c + 1]
+            val d = l.under[(r + 1) * w + c]
+            val e = l.under[(r + 1) * w + c + 1]
+            put(near, (x[a] + x[b] + x[d] + x[e]) * 0.25f, (y[a] + y[b] + y[d] + y[e]) * 0.25f, max(max(z[a], z[b]), max(z[d], z[e])))
+            put(near, x[a], y[a], z[a])
+        }
+    }
+
+    private fun put(near: FloatArray, px: Float, py: Float, pz: Float) {
+        val c = ((px - gridX) * PER_CELL).toInt()
+        val r = ((py - gridY) * PER_CELL).toInt()
+        if (c < 0 || r < 0 || c >= GRID_W || r >= GRID_H) return
+        val i = r * GRID_W + c
+        if (pz > near[i]) near[i] = pz
+    }
+
+    private fun cover() {
+        val l = layers
+        for (i in l.over) {
+            val fx = x[i] - gridX
+            val fy = y[i] - gridY
+            if (fx < 0f || fy < 0f) continue
+            val c = (fx * PER_CELL).toInt()
+            val r = (fy * PER_CELL).toInt()
+            if (c >= GRID_W || r >= GRID_H) continue
+            val off = l.near[r * GRID_W + c] + l.room - z[i]
+            if (off > 0f && l.near[r * GRID_W + c] > -1f) {
+                val by = min(off * COVERS, MOST_PART)
+                z[i] += by
+                // The cloth under it holds it back a little
+                x[i] -= (x[i] - qx[i]) * CLINGS
+                y[i] -= (y[i] - qy[i]) * CLINGS
+            }
+        }
+    }
+
+    private fun tie() {
+        for (k in ties.point.indices) {
+            val i = ties.point[k]
+            val j = ties.to[k]
+            val dx = x[i] - x[j]
+            val dy = y[i] - y[j]
+            val dz = z[i] - z[j]
+            val d2 = dx * dx + dy * dy + dz * dz
+            val most = ties.length[k]
+            if (d2 <= most * most) continue
+            val s = 1f - most / sqrt(d2)
+            x[i] -= dx * s
+            y[i] -= dy * s
+            z[i] -= dz * s
+        }
+    }
+
+    private fun hold() {
+        val held = held ?: return
+        val hanger = hanger ?: return
+        for (k in held.point.indices) hanger.tether(this, held.point[k], held.arm[k], held.along[k], held.slack[k])
+    }
+
+    private fun wall() {
+        val t = thickness
+        val grip = friction
+        for (i in 0 until count) {
+            var off = left + t - x[i]
+            if (off > 0f) { x[i] += off; rub(i, off * grip, 0) } else {
+                off = x[i] - (right - t)
+                if (off > 0f) { x[i] -= off; rub(i, off * grip, 0) }
+            }
+            off = back + t - z[i]
+            if (off > 0f) { z[i] += off; rub(i, off * grip, 2) } else {
+                off = z[i] - (front - t)
+                if (off > 0f) { z[i] -= off; rub(i, off * grip, 2) }
+            }
+            off = y[i] - (bottom - t)
+            if (off > 0f) { y[i] -= off; rub(i, off * grip, 1) } else {
+                off = top + t - y[i]
+                if (off > 0f) { y[i] += off; rub(i, off * grip, 1) }
+            }
+        }
+    }
+
+    /** Coulomb: what presses with [most] keeps a point back by no more than that. */
+    private fun rub(i: Int, most: Float, axis: Int) {
+        val dx = if (axis == 0) 0f else x[i] - qx[i]
+        val dy = if (axis == 1) 0f else y[i] - qy[i]
+        val dz = if (axis == 2) 0f else z[i] - qz[i]
+        val d = sqrt(dx * dx + dy * dy + dz * dz)
+        if (d < 1e-9f) return
+        val s = min(1f, most / d)
+        x[i] -= dx * s
+        y[i] -= dy * s
+        z[i] -= dz * s
+    }
+
+    /** As [rub], against something that has itself moved by [mx], [my], [mz], along the surface with the normal n. */
+    fun rubAlong(i: Int, most: Float, nx: Float, ny: Float, nz: Float, mx: Float, my: Float, mz: Float) {
+        var dx = x[i] - qx[i] - mx
+        var dy = y[i] - qy[i] - my
+        var dz = z[i] - qz[i] - mz
+        val n = dx * nx + dy * ny + dz * nz
+        dx -= n * nx
+        dy -= n * ny
+        dz -= n * nz
+        val d = sqrt(dx * dx + dy * dy + dz * dz)
+        if (d < 1e-9f) return
+        val s = min(1f, most * friction / d)
+        x[i] -= dx * s
+        y[i] -= dy * s
+        z[i] -= dz * s
+    }
+
+    fun movedX(i: Int) = x[i] - qx[i]
+    fun movedY(i: Int) = y[i] - qy[i]
+    fun movedZ(i: Int) = z[i] - qz[i]
+
+    val thick get() = thickness
+
+    /** Friction inside the cloth: neighbors share their speed. It slows ripples and leaves the swing alone. */
+    private fun soothe() {
+        val a = links.a
+        val b = links.b
+        val part = damping
+        for (k in a.indices) {
+            val i = a[k]
+            val j = b[k]
+            val wi = lightness[i]
+            val wj = lightness[j]
+            if (wi + wj == 0f) continue
+            val s = part * 2f / (wi + wj)
+            val dx = (vx[j] - vx[i]) * s
+            val dy = (vy[j] - vy[i]) * s
+            val dz = (vz[j] - vz[i]) * s
+            vx[i] += dx * wi
+            vy[i] += dy * wi
+            vz[i] += dz * wi
+            vx[j] -= dx * wj
+            vy[j] -= dy * wj
+            vz[j] -= dz * wj
+        }
+    }
+
+    /** The most any thread is longer than it is, as a share: for tests. */
+    fun mostStretched(): Float {
+        var most = 0f
+        for (k in links.a.indices) {
+            val i = links.a[k]
+            val j = links.b[k]
+            val d = sqrt((x[i] - x[j]) * (x[i] - x[j]) + (y[i] - y[j]) * (y[i] - y[j]) + (z[i] - z[j]) * (z[i] - z[j]))
+            most = max(most, d / links.length[k] - 1f)
+        }
+        return most
+    }
+
+    /** Moves all of it, with its hanger. */
+    fun carry(dx: Float, dy: Float, dz: Float) {
+        for (i in 0 until all) {
+            x[i] += dx
+            y[i] += dy
+            z[i] += dz
+        }
+    }
+
+    fun rest() {
+        vx.fill(0f)
+        vy.fill(0f)
+        vz.fill(0f)
+    }
+
+    companion object {
+        const val STEP_S = 1f / 120f
+        const val SUBSTEPS = 4
+        const val SUB_S = STEP_S / SUBSTEPS
+
+        /** Less than a shoulder of the hanger is thick in one small step, so nothing jumps through it. */
+        const val MOST_SPEED = 5f
+        private const val AIR = 0.9f
+        private const val PUSHED = 6f
+        private const val PARTS = 0.6f
+        private const val TUBES = 0.25f
+        private const val COVERS = 0.3f
+        private const val CLINGS = 0.03f
+
+        /** What is on the wrong side comes back slowly and is not thrown out, m in one small step. */
+        private const val MOST_PART = 0.0015f
+
+        /** The grid of [Layers]: cells of 2.6 cm. */
+        private const val PER_CELL = 1f / 0.026f
+        const val GRID_W = 40
+        const val GRID_H = 60
+    }
+}
+
+/**
+ * A hanger on a peg: four points that keep their distances, so it swings and turns as one piece, and
+ * whatever hangs on it pulls at it. Its two arms are round bars from the neck to the tips.
+ */
+internal class Hanger(private val first: Int, val radius: Float, private val halfWidth: Float, private val drop: Float, private val neck: Float) {
+    val hook = first
+    val stem = first + 1
+    val tipL = first + 2
+    val tipR = first + 3
+    private val side = sqrt(halfWidth * halfWidth + drop * drop)
+    private val far = sqrt(halfWidth * halfWidth + (drop + neck) * (drop + neck))
+
+    fun place(cloth: Cloth, x: Float, y: Float, z: Float) {
+        set(cloth, hook, x, y, z, 0f)
+        set(cloth, stem, x, y + neck, z, 1f / STEM_KG)
+        set(cloth, tipL, x - halfWidth, y + neck + drop, z, 1f / TIP_KG)
+        set(cloth, tipR, x + halfWidth, y + neck + drop, z, 1f / TIP_KG)
+    }
+
+    private fun set(c: Cloth, i: Int, x: Float, y: Float, z: Float, lightness: Float) {
+        c.x[i] = x
+        c.y[i] = y
+        c.z[i] = z
+        c.lightness[i] = lightness
+    }
+
+    /** Keeps its form. */
+    fun hold(c: Cloth) {
+        repeat(3) {
+            keep(c, hook, stem, neck)
+            keep(c, hook, tipL, far)
+            keep(c, hook, tipR, far)
+            keep(c, stem, tipL, side)
+            keep(c, stem, tipR, side)
+            keep(c, tipL, tipR, 2f * halfWidth)
+        }
+        // The hook sits on its peg and does not like to turn: the shoulders face the viewer
+        val turn = (c.z[tipL] - c.z[tipR]) * TURNS_BACK
+        c.z[tipL] -= turn
+        c.z[tipR] += turn
+    }
+
+    private fun keep(c: Cloth, i: Int, j: Int, length: Float) {
+        val dx = c.x[j] - c.x[i]
+        val dy = c.y[j] - c.y[i]
+        val dz = c.z[j] - c.z[i]
+        val d = sqrt(dx * dx + dy * dy + dz * dz)
+        val s = (d - length) / (d * (c.lightness[i] + c.lightness[j]) + 1e-9f)
+        val wi = c.lightness[i] * s
+        val wj = c.lightness[j] * s
+        c.x[i] += dx * wi
+        c.y[i] += dy * wi
+        c.z[i] += dz * wi
+        c.x[j] -= dx * wj
+        c.y[j] -= dy * wj
+        c.z[j] -= dz * wj
+    }
+
+    /** Keeps the cloth out of the arms, and is pushed by it as much. */
+    fun push(c: Cloth) {
+        val near = c.nearHanger
+        val most = radius + c.thick
+        for (k in near.indices) {
+            val i = near[k]
+            val tip = if (c.x[i] < c.x[stem]) tipL else tipR
+            val ax = c.x[stem]
+            val ay = c.y[stem]
+            val az = c.z[stem]
+            val dx = c.x[tip] - ax
+            val dy = c.y[tip] - ay
+            val dz = c.z[tip] - az
+            val px = c.x[i] - ax
+            val py = c.y[i] - ay
+            val pz = c.z[i] - az
+            var t = (px * dx + py * dy + pz * dz) / (side * side)
+            if (t < 0f) t = 0f else if (t > 1f) t = 1f
+            val ex = px - dx * t
+            val ey = py - dy * t
+            val ez = pz - dz * t
+            val d2 = ex * ex + ey * ey + ez * ez
+            if (d2 >= most * most || d2 < 1e-12f) continue
+            val d = sqrt(d2)
+            val nx = ex / d
+            val ny = ey / d
+            val nz = ez / d
+            shift(c, i, tip, t, nx, ny, nz, most - d)
+            val s = 1f - t
+            c.rubAlong(
+                i, most - d, nx, ny, nz,
+                c.movedX(stem) * s + c.movedX(tip) * t, c.movedY(stem) * s + c.movedY(tip) * t, c.movedZ(stem) * s + c.movedZ(tip) * t
+            )
+        }
+    }
+
+    /** Moves a point and the bar at t apart by [by] along n, each by its share of the weight. */
+    private fun shift(c: Cloth, i: Int, tip: Int, t: Float, nx: Float, ny: Float, nz: Float, by: Float) {
+        val s = 1f - t
+        val wi = c.lightness[i]
+        val ws = c.lightness[stem] * s
+        val wt = c.lightness[tip] * t
+        val f = by / (wi + ws * s + wt * t)
+        c.x[i] += nx * wi * f
+        c.y[i] += ny * wi * f
+        c.z[i] += nz * wi * f
+        c.x[stem] -= nx * ws * f
+        c.y[stem] -= ny * ws * f
+        c.z[stem] -= nz * ws * f
+        c.x[tip] -= nx * wt * f
+        c.y[tip] -= ny * wt * f
+        c.z[tip] -= nz * wt * f
+    }
+
+    /** A point of the collar may slide by [slack] from its place on an arm, and no further: nothing ever falls off. */
+    fun tether(c: Cloth, i: Int, arm: Int, along: Float, slack: Float) {
+        val tip = if (arm < 0) tipL else tipR
+        val ax = c.x[stem] + (c.x[tip] - c.x[stem]) * along
+        val ay = c.y[stem] + (c.y[tip] - c.y[stem]) * along - radius
+        val az = c.z[stem] + (c.z[tip] - c.z[stem]) * along
+        val dx = ax - c.x[i]
+        val dy = ay - c.y[i]
+        val dz = az - c.z[i]
+        val d = sqrt(dx * dx + dy * dy + dz * dz)
+        if (d <= slack || d < 1e-9f) return
+        shift(c, i, tip, along, dx / d, dy / d, dz / d, (d - slack) * TETHER)
+    }
+
+    companion object {
+        const val POINTS = 4
+        private const val STEM_KG = 0.08f
+        private const val TIP_KG = 0.05f
+        private const val TURNS_BACK = 0.002f
+        private const val TETHER = 0.5f
+    }
+}
+
+internal fun square(x: Float) = x * x
+internal fun mixed(a: Float, b: Float, t: Float) = a + (b - a) * t
+internal fun ramp(from: Float, to: Float, x: Float): Float = ((x - from) / (to - from)).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+internal fun ridge(x: Float, half: Float): Float = max(0f, 1f - abs(x) / half)

@@ -1,0 +1,310 @@
+package com.sleetweather.core.shaders.wardrobe
+
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/**
+ * A thing that keeps its form and lies loose in the wardrobe. Where it can touch something it is made of
+ * balls: [balls] has x, y, z and radius of each, in meters around the center of mass.
+ */
+internal class Loose(
+    val solid: Solid,
+    val balls: FloatArray,
+    val kg: Float,
+    /** Its length, height and width, for how hard it is to turn. */
+    size: FloatArray,
+    /** How much of its speed it keeps when it hits something: rubber some, wool nothing. */
+    val bounce: Float,
+    val grip: Float
+) {
+    var x = 0f
+    var y = 0f
+    var z = 0f
+    var vx = 0f
+    var vy = 0f
+    var vz = 0f
+
+    /** How fast it turns, rad/s around the axes of the picture. */
+    var wx = 0f
+    var wy = 0f
+    var wz = 0f
+
+    /** Its rotation, row by row. */
+    val turn = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
+    val lightness = 1f / kg
+    private val ix = 12f / (kg * (size[1] * size[1] + size[2] * size[2]))
+    private val iy = 12f / (kg * (size[0] * size[0] + size[2] * size[2]))
+    private val iz = 12f / (kg * (size[0] * size[0] + size[1] * size[1]))
+
+    /** The inverse of its inertia in the picture, xx xy xz yy yz zz. */
+    val inertia = FloatArray(6)
+    val at = FloatArray(balls.size)
+
+    fun settle() {
+        val m = turn
+        inertia[0] = m[0] * m[0] * ix + m[1] * m[1] * iy + m[2] * m[2] * iz
+        inertia[1] = m[0] * m[3] * ix + m[1] * m[4] * iy + m[2] * m[5] * iz
+        inertia[2] = m[0] * m[6] * ix + m[1] * m[7] * iy + m[2] * m[8] * iz
+        inertia[3] = m[3] * m[3] * ix + m[4] * m[4] * iy + m[5] * m[5] * iz
+        inertia[4] = m[3] * m[6] * ix + m[4] * m[7] * iy + m[5] * m[8] * iz
+        inertia[5] = m[6] * m[6] * ix + m[7] * m[7] * iy + m[8] * m[8] * iz
+        var k = 0
+        while (k < balls.size) {
+            val a = balls[k]
+            val b = balls[k + 1]
+            val c = balls[k + 2]
+            at[k] = m[0] * a + m[1] * b + m[2] * c
+            at[k + 1] = m[3] * a + m[4] * b + m[5] * c
+            at[k + 2] = m[6] * a + m[7] * b + m[8] * c
+            at[k + 3] = balls[k + 3]
+            k += 4
+        }
+    }
+
+    fun place(x: Float, y: Float, z: Float, how: FloatArray) {
+        this.x = x
+        this.y = y
+        this.z = z
+        how.copyInto(turn)
+        settle()
+    }
+
+    val energy get() = 0.5f * kg * (vx * vx + vy * vy + vz * vz)
+}
+
+/** Somebody who wants to know when things bump. [push] is the momentum, kg m/s, [speed] how fast they met, m/s. */
+internal fun interface Bumped {
+    fun bump(thing: Int, push: Float, speed: Float)
+}
+
+/**
+ * Moves what lies loose between the walls: bodies with weight and inertia that slide, tip over, roll and
+ * bump, solved contact by contact with impulses. In steps as short as those of the [Cloth].
+ */
+internal class Tumble(val things: List<Loose>) {
+    var left = 0f
+    var right = 1f
+    var top = 0f
+    var bottom = 1f
+    var back = 0f
+    var front = 0.3f
+
+    /** m/s of the walls, for those that a finger moves. */
+    var leftSpeed = 0f
+    var rightSpeed = 0f
+    var bottomSpeed = 0f
+    var pullX = 0f
+    var pullY = 9.81f
+    var pullZ = 0f
+    var bumped: Bumped? = null
+
+    fun step() {
+        repeat(Cloth.SUBSTEPS) { substep(Cloth.SUB_S) }
+    }
+
+    private fun substep(dt: Float) {
+        for (b in things) {
+            b.vx += pullX * dt
+            b.vy += pullY * dt
+            b.vz += pullZ * dt
+            b.wx *= SPIN
+            b.wy *= SPIN
+            b.wz *= SPIN
+            b.x += b.vx * dt
+            b.y += b.vy * dt
+            b.z += b.vz * dt
+            rotate(b, dt)
+            b.settle()
+        }
+        for (n in things.indices) {
+            val b = things[n]
+            repeat(PASSES) { pass ->
+                var k = 0
+                while (k < b.at.size) {
+                    val r = b.at[k + 3]
+                    wall(b, n, k, bottom - (b.y + b.at[k + 1] + r), 0f, -1f, 0f, 0f, bottomSpeed, pass)
+                    wall(b, n, k, b.x + b.at[k] - r - left, 1f, 0f, 0f, leftSpeed, 0f, pass)
+                    wall(b, n, k, right - (b.x + b.at[k] + r), -1f, 0f, 0f, rightSpeed, 0f, pass)
+                    wall(b, n, k, b.z + b.at[k + 2] - r - back, 0f, 0f, 1f, 0f, 0f, pass)
+                    wall(b, n, k, front - (b.z + b.at[k + 2] + r), 0f, 0f, -1f, 0f, 0f, pass)
+                    wall(b, n, k, b.y + b.at[k + 1] - r - top, 0f, 1f, 0f, 0f, 0f, pass)
+                    k += 4
+                }
+            }
+        }
+        for (i in things.indices) for (j in i + 1 until things.size) meet(i, j)
+    }
+
+    private fun wall(b: Loose, n: Int, k: Int, room: Float, nx: Float, ny: Float, nz: Float, speedX: Float, speedY: Float, pass: Int) {
+        if (room > 0f) return
+        val r = b.at[k + 3]
+        val rx = b.at[k] - nx * r
+        val ry = b.at[k + 1] - ny * r
+        val rz = b.at[k + 2] - nz * r
+        val ux = b.vx + b.wy * rz - b.wz * ry - speedX
+        val uy = b.vy + b.wz * rx - b.wx * rz - speedY
+        val uz = b.vz + b.wx * ry - b.wy * rx
+        val un = ux * nx + uy * ny + uz * nz
+        if (un < 0f) {
+            val hits = if (un < -QUIET) b.bounce else 0f
+            val j = -(1f + hits) * un / (b.lightness + spin(b, rx, ry, rz, nx, ny, nz))
+            push(b, rx, ry, rz, nx * j, ny * j, nz * j)
+            if (pass == 0 && un < -QUIET) bumped?.bump(n, j, -un)
+            // Along the wall it is held back by no more than its grip times what presses
+            var tx = ux - un * nx
+            var ty = uy - un * ny
+            var tz = uz - un * nz
+            val t = sqrt(tx * tx + ty * ty + tz * tz)
+            if (t > 1e-5f) {
+                tx /= t; ty /= t; tz /= t
+                val f = -min(t / (b.lightness + spin(b, rx, ry, rz, tx, ty, tz)), b.grip * j)
+                push(b, rx, ry, rz, tx * f, ty * f, tz * f)
+            }
+        }
+        // Out of the wall again, gently
+        val by = min(-room, 0.004f) * OUT
+        b.x += nx * by
+        b.y += ny * by
+        b.z += nz * by
+    }
+
+    private fun meet(i: Int, j: Int) {
+        val a = things[i]
+        val b = things[j]
+        var k = 0
+        while (k < a.at.size) {
+            val ax = a.x + a.at[k]
+            val ay = a.y + a.at[k + 1]
+            val az = a.z + a.at[k + 2]
+            var l = 0
+            while (l < b.at.size) {
+                val dx = b.x + b.at[l] - ax
+                val dy = b.y + b.at[l + 1] - ay
+                val dz = b.z + b.at[l + 2] - az
+                val most = a.at[k + 3] + b.at[l + 3]
+                val d2 = dx * dx + dy * dy + dz * dz
+                if (d2 < most * most && d2 > 1e-10f) {
+                    val d = sqrt(d2)
+                    contact(a, b, i, k, l, dx / d, dy / d, dz / d, most - d)
+                }
+                l += 4
+            }
+            k += 4
+        }
+    }
+
+    private fun contact(a: Loose, b: Loose, i: Int, k: Int, l: Int, nx: Float, ny: Float, nz: Float, deep: Float) {
+        val ra = a.at[k + 3]
+        val rb = b.at[l + 3]
+        val ax = a.at[k] + nx * ra
+        val ay = a.at[k + 1] + ny * ra
+        val az = a.at[k + 2] + nz * ra
+        val bx = b.at[l] - nx * rb
+        val by = b.at[l + 1] - ny * rb
+        val bz = b.at[l + 2] - nz * rb
+        val ux = b.vx + b.wy * bz - b.wz * by - (a.vx + a.wy * az - a.wz * ay)
+        val uy = b.vy + b.wz * bx - b.wx * bz - (a.vy + a.wz * ax - a.wx * az)
+        val uz = b.vz + b.wx * by - b.wy * bx - (a.vz + a.wx * ay - a.wy * ax)
+        val un = ux * nx + uy * ny + uz * nz
+        if (un < 0f) {
+            val hits = if (un < -QUIET) (a.bounce + b.bounce) / 2f else 0f
+            val j = -(1f + hits) * un / (a.lightness + b.lightness + spin(a, ax, ay, az, nx, ny, nz) + spin(b, bx, by, bz, nx, ny, nz))
+            push(b, bx, by, bz, nx * j, ny * j, nz * j)
+            push(a, ax, ay, az, -nx * j, -ny * j, -nz * j)
+            if (un < -QUIET) bumped?.bump(i, j, -un)
+            var tx = ux - un * nx
+            var ty = uy - un * ny
+            var tz = uz - un * nz
+            val t = sqrt(tx * tx + ty * ty + tz * tz)
+            if (t > 1e-5f) {
+                tx /= t; ty /= t; tz /= t
+                val f = -min(t / (a.lightness + b.lightness + spin(a, ax, ay, az, tx, ty, tz) + spin(b, bx, by, bz, tx, ty, tz)), min(a.grip, b.grip) * j)
+                push(b, bx, by, bz, tx * f, ty * f, tz * f)
+                push(a, ax, ay, az, -tx * f, -ty * f, -tz * f)
+            }
+        }
+        val out = min(deep, 0.004f) * OUT / (a.lightness + b.lightness)
+        a.x -= nx * out * a.lightness
+        a.y -= ny * out * a.lightness
+        a.z -= nz * out * a.lightness
+        b.x += nx * out * b.lightness
+        b.y += ny * out * b.lightness
+        b.z += nz * out * b.lightness
+    }
+
+    /** How much of a push along n at r goes into turning. */
+    private fun spin(b: Loose, rx: Float, ry: Float, rz: Float, nx: Float, ny: Float, nz: Float): Float {
+        val cx = ry * nz - rz * ny
+        val cy = rz * nx - rx * nz
+        val cz = rx * ny - ry * nx
+        val i = b.inertia
+        val dx = i[0] * cx + i[1] * cy + i[2] * cz
+        val dy = i[1] * cx + i[3] * cy + i[4] * cz
+        val dz = i[2] * cx + i[4] * cy + i[5] * cz
+        return dx * cx + dy * cy + dz * cz
+    }
+
+    private fun push(b: Loose, rx: Float, ry: Float, rz: Float, jx: Float, jy: Float, jz: Float) {
+        b.vx += jx * b.lightness
+        b.vy += jy * b.lightness
+        b.vz += jz * b.lightness
+        val cx = ry * jz - rz * jy
+        val cy = rz * jx - rx * jz
+        val cz = rx * jy - ry * jx
+        val i = b.inertia
+        b.wx += i[0] * cx + i[1] * cy + i[2] * cz
+        b.wy += i[1] * cx + i[3] * cy + i[4] * cz
+        b.wz += i[2] * cx + i[4] * cy + i[5] * cz
+    }
+
+    private fun rotate(b: Loose, dt: Float) {
+        val x = b.wx * dt
+        val y = b.wy * dt
+        val z = b.wz * dt
+        val m = b.turn
+        for (c in 0..2) {
+            val p = m[c]
+            val q = m[c + 3]
+            val r = m[c + 6]
+            m[c] = p + y * r - z * q
+            m[c + 3] = q + z * p - x * r
+            m[c + 6] = r + x * q - y * p
+        }
+        // Square again: many small turns bend it a little
+        var l = 1f / sqrt(m[0] * m[0] + m[3] * m[3] + m[6] * m[6])
+        m[0] *= l; m[3] *= l; m[6] *= l
+        val d = m[0] * m[1] + m[3] * m[4] + m[6] * m[7]
+        m[1] -= d * m[0]; m[4] -= d * m[3]; m[7] -= d * m[6]
+        l = 1f / sqrt(m[1] * m[1] + m[4] * m[4] + m[7] * m[7])
+        m[1] *= l; m[4] *= l; m[7] *= l
+        m[2] = m[3] * m[7] - m[6] * m[4]
+        m[5] = m[6] * m[1] - m[0] * m[7]
+        m[8] = m[0] * m[4] - m[3] * m[1]
+    }
+
+    /** The speed of the fastest thing, turning included, m/s. */
+    val fastest: Float
+        get() {
+            var most = 0f
+            for (b in things) most = max(most, sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) + 0.1f * (abs(b.wx) + abs(b.wy) + abs(b.wz)))
+            return most
+        }
+
+    fun rest() {
+        for (b in things) {
+            b.vx = 0f; b.vy = 0f; b.vz = 0f
+            b.wx = 0f; b.wy = 0f; b.wz = 0f
+        }
+    }
+
+    companion object {
+        private const val PASSES = 2
+        private const val SPIN = 0.9985f
+        private const val OUT = 0.3f
+
+        /** m/s: slower than this it is laid down and does not hit. */
+        const val QUIET = 0.12f
+    }
+}
