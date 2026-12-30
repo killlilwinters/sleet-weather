@@ -82,12 +82,17 @@ internal object WearArt {
     /** Three things say what to wear. More of them would be a list. */
     const val MOST = 3
 
-    /** The middle of the icons on a low card, and on a high one, where the sentence is above them. */
+    /** The middle of the icons where the sentence is below them, and on a tall card, where it is above. */
     const val MIDDLE = 92f
     const val MIDDLE_BELOW = 130f
 
-    /** The hours of a wide card, the rows beside the clothes of a large one, and the hours of a tall one. */
-    const val HOURS_FROM = 35f
+    /** Where the hours have their parts, in dp from the upper edge of the card or of the space below: the lines that words stand on and the middles of icons. */
+    class HourPlaces(val dot: Float, val time: Float, val top: Float, val degrees: Float, val besides: Float)
+
+    val WideHours = HourPlaces(STRIP_DOT_DP, time = 50f, top = 78f, degrees = 118f, besides = 143f)
+    val LowHours = HourPlaces(LOW_DOT_DP, time = 14f, top = 41f, degrees = 78.5f, besides = 104f)
+
+    /** The rows beside the small card of a large one, and the hours of a tall one. */
     const val LINES_FROM = 28f
     const val LINES = 3
     const val ROWS_FROM = 163f

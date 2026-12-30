@@ -38,6 +38,7 @@ internal class Scarf(maker: ClothMaker, cut: TopCut) {
                     val flat = square(square(cos(a)))
                     val x = -cos(a) * (SIDE + 0.010f * sin(a)) + across * 0.8f * flat * -arm
                     maker.point(x, 0.03f - 0.085f * sin(a) + across * 0.55f * (1f - flat), lid * flat - 0.060f * sin(a) + 0.045f * (1f - flat) * abs(cos(a))).also {
+                        if (cos(a) > IN_FRONT || cos(a) < -IN_FRONT) front += it
                         around += Around(it, arm, (abs(cos(a)) * SIDE / cut.hangerWidth).coerceIn(0.05f, 1f), 0f)
                     }
                 }
@@ -45,6 +46,8 @@ internal class Scarf(maker: ClothMaker, cut: TopCut) {
         }
         panel = maker.panel(COLUMNS, rows, false, px, py, node, Fabric.SCARF)
         over = front
+        val end = (LEFT / STEP).toInt()
+        maker.cross(panel, 0..end, ((LEFT + LOOP) / STEP).toInt() + 1 until rows, APART)
         // As far from the hanger as it was laid, and not much further
         val slope = cut.shoulderDrop / (cut.shoulder - cut.neck)
         for (i in around.indices) {
@@ -74,13 +77,24 @@ internal class Scarf(maker: ClothMaker, cut: TopCut) {
         }, null)
     }
 
-    private companion object {
-        const val COLUMNS = 6
-        const val STEP = 0.027f
-        const val WIDE = 0.15f
-        const val LEFT = 0.50f
-        const val RIGHT = 0.40f
-        const val LOOP = 0.30f
-        const val SIDE = 0.085f
+    companion object {
+        const val NAME = "scarf"
+        private const val COLUMNS = 6
+        private const val STEP = 0.027f
+        private const val WIDE = 0.15f
+        private const val LEFT = 0.50f
+        private const val RIGHT = 0.40f
+        private const val LOOP = 0.30f
+        private const val SIDE = 0.085f
+
+        /** Its wool with the ribs of both sides, m: so far one end is from the other, and from what it lies on. */
+        const val APART = 0.012f
+
+        /** So far around the neck it still lies on the front of the coat, as a cosine. */
+        private const val IN_FRONT = 0.5f
+
+        /** Up to here along it is one end, and from there on the other, m. */
+        const val ONE_END = LEFT
+        const val OTHER_END = LEFT + LOOP
     }
 }

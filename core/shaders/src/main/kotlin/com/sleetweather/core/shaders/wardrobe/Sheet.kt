@@ -1,5 +1,6 @@
 package com.sleetweather.core.shaders.wardrobe
 
+import kotlin.math.max
 import kotlin.math.sqrt
 
 /**
@@ -19,6 +20,12 @@ internal class Sheet(
     /** What it is sewn to at both sides from the row [closedFrom] of the panel on: they go on into each other as one round thing. */
     private var other: Sheet? = null
     private var closedFrom = Int.MAX_VALUE
+
+    /**
+     * Where it touches another sheet of the same garment they are sewn together, and no distance says which of
+     * them is seen. Then it is the one that gives way less, m.
+     */
+    var yields = 0f
 
     val columns = (panel.columns - 1) * finer + 1
     val rows = (panel.rows - 1) * finer + 1
@@ -67,6 +74,16 @@ internal class Sheet(
         with.other = this
         closedFrom = from
         with.closedFrom = from
+    }
+
+    /** How far it stands off around each point of its panel, to [to]: a quilt is highest between two of them. */
+    fun standsOff(to: FloatArray) {
+        val swell = swell ?: return
+        for (i in to.indices) {
+            var most = 0f
+            for (r in -1..1) for (c in -1..1) most = max(most, swell(panel.px[i] + c * AROUND_M, panel.py[i] + r * AROUND_M))
+            to[i] = most
+        }
     }
 
     private fun spread(from: Cloth) {
@@ -168,9 +185,18 @@ internal class Sheet(
         }
     }
 
-    fun draw(on: LifeCanvas) = on.draw(mesh, art, inside, lift, isSame = inside == null)
+    fun draw(on: LifeCanvas) = on.draw(mesh, art, inside, lift, isSame = inside == null, yields = yields, insideYields = if (inside == null) yields else yields + INSIDE_M)
 
     companion object {
+        /**
+         * Through its outside nobody sees the inside of a cloth, however close the two lie: so much further away the
+         * inside counts where only one of them can be seen, m.
+         */
+        private const val INSIDE_M = 0.015f
+
+        /** Half the way from a point to the next one, m. */
+        private const val AROUND_M = 0.013f
+
         /**
          * Lays [sheets] over the points that are moved, in jobs that can be done at the same time. Two that are
          * sewn together look at each other, so none may be ahead of the other and both are one job.

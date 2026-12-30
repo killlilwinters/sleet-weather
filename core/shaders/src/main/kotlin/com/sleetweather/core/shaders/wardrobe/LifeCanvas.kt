@@ -20,6 +20,9 @@ internal class LifeMesh(vertices: Int, triangles: Int) {
     val corner = IntArray(triangles * 3)
     val triangles = triangles
 
+    /** What it belongs to, for whoever wants to know which thing is seen where: tests. */
+    var name = ""
+
     /** Where each corner is in the picture, in samples, and how near. */
     val sx = FloatArray(vertices)
     val sy = FloatArray(vertices)
@@ -149,15 +152,18 @@ internal class LifeCanvas(private val crew: Crew? = null) {
     private val insides = arrayOfNulls<Dye>(MOST_MESHES)
     private val sames = BooleanArray(MOST_MESHES)
     private val lifts = FloatArray(MOST_MESHES)
+    private val yields = FloatArray(MOST_MESHES)
+    private val insideYields = FloatArray(MOST_MESHES)
     private val shares = FloatArray(MOST_MESHES)
     private var handedIn = 0
     private var shows = IntArray(0)
 
     /**
      * Draws [mesh]. With [inside], what looks away from the viewer shows that and not [art]; without, it is left
-     * out. With [isSame] both sides are alike. It is only noted here, and must stay as it is until [finish].
+     * out. With [isSame] both sides are alike. It gives way to
+     * whatever is no more than [yields] deeper, m, and its inside to more: only which of two is seen goes by that. It is only noted here, and must stay as it is until [finish].
      */
-    fun draw(mesh: LifeMesh, art: Art, inside: Dye? = null, lift: Float = 0f, isSame: Boolean = false) {
+    fun draw(mesh: LifeMesh, art: Art, inside: Dye? = null, lift: Float = 0f, isSame: Boolean = false, yields: Float = 0f, insideYields: Float = yields) {
         if (handedIn == MOST_MESHES || share <= 0f) return
         val n = handedIn++
         meshes[n] = mesh
@@ -165,7 +171,14 @@ internal class LifeCanvas(private val crew: Crew? = null) {
         insides[n] = inside
         sames[n] = isSame
         lifts[n] = lift
+        this.yields[n] = yields
+        this.insideYields[n] = insideYields
         shares[n] = share
+    }
+
+    /** All that has been handed in for this picture, and whether it is seen from behind too: for tests. */
+    fun forEachDrawn(look: (mesh: LifeMesh, isTwoSided: Boolean, yields: Float, insideYields: Float) -> Unit) {
+        for (n in 0 until handedIn) look(meshes[n]!!, insides[n] != null || sames[n], yields[n], insideYields[n])
     }
 
     private val placePart: (Int) -> Unit = { n -> place(meshes[n]!!, lifts[n]) }
@@ -227,6 +240,8 @@ internal class LifeCanvas(private val crew: Crew? = null) {
             val corner = mesh.corner
             val isTwoSided = insides[n] != null || sames[n]
             val share = shares[n]
+            val outside = yields[n]
+            val inside = insideYields[n]
             for (block in mesh.blockTop.indices) {
                 if (mesh.blockBottom[block] < from || mesh.blockTop[block] > until) continue
                 for (t in block * LifeMesh.BLOCK until min((block + 1) * LifeMesh.BLOCK, mesh.triangles)) {
@@ -262,9 +277,10 @@ internal class LifeCanvas(private val crew: Crew? = null) {
                     val day = (x2 - x1) * inv
                     val dbx = (y2 - y0) * inv
                     val dby = (x0 - x2) * inv
-                    val z2 = sz[c]
-                    val za = sz[a] - z2
-                    val zb = sz[b] - z2
+                    // What it gives way by says only who is seen, and is no part of how near it is
+                    val z2 = sz[c] - if (area < 0f) inside else outside
+                    val za = sz[a] - sz[c]
+                    val zb = sz[b] - sz[c]
                     val dz = dax * za + dbx * zb
                     val fx = left + 0.5f - x2
                     for (py in top..bottom) {
@@ -298,6 +314,7 @@ internal class LifeCanvas(private val crew: Crew? = null) {
         var art: Art? = null
         var isInside = false
         var isTurned = false
+        var gaveWay = 0f
         var side = 1f
         var a = 0
         var b = 0
@@ -334,8 +351,10 @@ internal class LifeCanvas(private val crew: Crew? = null) {
                     val isBack = area < 0f
                     side = if (isBack) -1f else 1f
                     isInside = isBack && !sames[n]
+                    gaveWay = if (isBack) insideYields[n] else yields[n]
                     isTurned = false
                 }
+                depth[i] += gaveWay
                 val mesh = m!!
                 val fx = x + 0.5f - mesh.sx[c]
                 val fy = y + 0.5f - mesh.sy[c]
@@ -660,6 +679,7 @@ internal class LifeCanvas(private val crew: Crew? = null) {
 
     companion object {
         private const val NOTHING = -1e9f
+
         private val GRAINS = FloatArray(64) { BoltRaster.bayer8(it and 7, it shr 3) }
         private const val EDGE = 1e-4f
         private const val MOST_MESHES = 256

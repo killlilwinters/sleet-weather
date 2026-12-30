@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.paddingFromBaseline
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -95,8 +97,8 @@ internal fun WearCard(form: WearForm, plan: WearPlan, scene: WeatherSceneState) 
                 Text(plan.headline, style = MetricText.second.fittedTo(plan.headline, maxWidth), maxLines = 1, softWrap = false)
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
-                Sentence(plan.note, item, isAbove = true, Modifier.align(Alignment.TopStart))
-                Sentence(plan.note, item, isAbove = false, Modifier.align(Alignment.BottomStart))
+                Sentence(plan.note, isAbove = true, share = { sentenceAbove(form, item, density) }, Modifier.align(Alignment.TopStart))
+                Sentence(plan.note, isAbove = false, share = { sentenceAbove(form, item, density) }, Modifier.align(Alignment.BottomStart))
             }
         }
     }
@@ -122,8 +124,19 @@ private fun Wardrobe(plan: WearPlan, scene: WeatherSceneState, item: BoardCard?,
 }
 
 /**
- * Up to three things side by side, or the two tops of a day that changes with an arrow between them. On a
- * high card the sentence is above them, so they lie lower there and slide as the card is pulled.
+ * 0 to 1: how much the sentence stands right below the headline, and not at the foot of the small card. Clothes
+ * that hang take the room below it on every high card. Icons lie above it, and only on a card that is high and
+ * narrow they give it their place. Read it only where something is drawn.
+ */
+private fun sentenceAbove(form: WearForm, item: BoardCard?, density: Float): Float {
+    if (item == null) return 0f
+    val high = 1f - Clothes.foldedAt(item.heightNow / density)
+    return if (form == WearForm.CLOTHES) high else high * (1f - CardFaces.rise(item.wideness, 0f, 0.4f))
+}
+
+/**
+ * Up to three things side by side, or the two tops of a day that changes with an arrow between them. Where the
+ * sentence is above them they lie lower, and slide there as the card is pulled.
  */
 @Composable
 private fun IconsInCard(plan: WearPlan, item: BoardCard?, modifier: Modifier) {
@@ -132,8 +145,7 @@ private fun IconsInCard(plan: WearPlan, item: BoardCard?, modifier: Modifier) {
     val faint = PixelWeatherPalette.TextFaint
     Spacer(modifier.drawBehind {
         val dot = (WearArt.HERO_DOT_DP * density).roundToInt().coerceAtLeast(1)
-        val folded = if (item == null) 1f else Clothes.foldedAt(item.heightNow / density)
-        val middle = (WearArt.MIDDLE + (WearArt.MIDDLE_BELOW - WearArt.MIDDLE) * (1f - folded)) * density
+        val middle = (WearArt.MIDDLE + (WearArt.MIDDLE_BELOW - WearArt.MIDDLE) * sentenceAbove(WearForm.ICONS, item, density)) * density
         val side = 16.dp.toPx()
         val room = (item?.cellPx?.toFloat() ?: size.width) - 2 * side
         val gap = WearArt.gap(room, shown.sumOf { it.first.width } * dot, shown.size, density)
@@ -146,14 +158,14 @@ private fun IconsInCard(plan: WearPlan, item: BoardCard?, modifier: Modifier) {
     })
 }
 
-/** The sentence stands below what is in the middle of a low card, and above it on a high one. On the way it is at neither place. */
+/** The sentence at one of its two places, [share] of the way from the foot to the upper one. On the way it is at neither. */
 @Composable
-private fun Sentence(text: String, item: BoardCard?, isAbove: Boolean, modifier: Modifier) {
+private fun Sentence(text: String, isAbove: Boolean, share: Density.() -> Float, modifier: Modifier) {
     BoxWithConstraints(
         modifier
             .graphicsLayer {
-                val folded = if (item == null) 1f else Clothes.foldedAt(item.heightNow / density)
-                alpha = if (isAbove) 1f - CardFaces.rise(folded, 0f, 0.3f) else CardFaces.rise(folded, 0.85f, 1f)
+                val low = 1f - share()
+                alpha = if (isAbove) 1f - CardFaces.rise(low, 0f, 0.3f) else CardFaces.rise(low, 0.85f, 1f)
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             }
             .padding(horizontal = MetricCardStyle.Side)
@@ -190,12 +202,12 @@ private fun Day(form: WearForm, plan: WearPlan, item: BoardCard) {
         val isWide = CardSize.WIDE in item.faces
         val isLarge = CardSize.LARGE in item.faces
         if (isWide || isLarge) Box(Modifier.beside(item, CardFaces.Top).shown { CardFaces.rise(item.wideness, 0.35f, 0.9f) }) { FaceTitle("NEXT 12 HOURS") }
-        if (isWide) Hours(plan, WearArt.STRIP_DOT_DP, Modifier.beside(item, WearArt.HOURS_FROM.dp).shownAs(CardSize.WIDE))
+        if (isWide) Hours(plan, WearArt.WideHours, Modifier.beside(item, 0.dp).shownAs(CardSize.WIDE))
         if (isLarge) {
             Box(Modifier.beside(item, WearArt.LINES_FROM.dp).shownAs(CardSize.LARGE)) { Lines(plan) }
             when (form) {
                 WearForm.ICONS -> Box(Modifier.on(item) { cell, width -> below(cell, 8.dp, 0, width) }.shownAs(CardSize.LARGE)) { FeltChart(plan) }
-                WearForm.CLOTHES -> Hours(plan, WearArt.LOW_DOT_DP, Modifier.on(item) { cell, width -> below(cell, 26.dp, cell, width) }.shownAs(CardSize.LARGE))
+                WearForm.CLOTHES -> Hours(plan, WearArt.LowHours, Modifier.on(item) { cell, width -> below(cell, 26.dp, cell, width) }.shownAs(CardSize.LARGE))
             }
         }
         if (CardSize.TALL in item.faces && form == WearForm.ICONS) {
@@ -233,20 +245,24 @@ private fun Density.below(cell: Int, by: Dp, column: Int, width: Int) = IntRect(
 
 /** Four moments side by side. */
 @Composable
-private fun Hours(plan: WearPlan, dot: Float, modifier: Modifier) = Row(modifier.fillMaxWidth()) {
-    for (hour in WearArt.HOURS) Hour(plan, hour, dot, Modifier.weight(1f))
+private fun Hours(plan: WearPlan, places: WearArt.HourPlaces, modifier: Modifier) = Row(modifier.fillMaxWidth()) {
+    for (hour in WearArt.HOURS) Hour(plan, hour, places, Modifier.weight(1f).fillMaxHeight())
 }
 
 @Composable
-private fun Hour(plan: WearPlan, hour: Int, dot: Float, modifier: Modifier) {
+private fun Hour(plan: WearPlan, hour: Int, places: WearArt.HourPlaces, modifier: Modifier) {
     if (hour >= plan.hours.size) return Spacer(modifier)
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        HourTime(plan, hour)
-        Garment(plan.topGridAt(hour), dot, (32.dp * (dot / WearArt.STRIP_DOT_DP) + 4.dp))
-        Text(plan.degreesAt(hour), style = MetricText.note, maxLines = 1, softWrap = false)
-        Garment(plan.besidesAt(hour), dot, (30.dp * (dot / WearArt.STRIP_DOT_DP) + 4.dp))
+    Box(modifier, contentAlignment = Alignment.TopCenter) {
+        HourTime(plan, hour, Modifier.paddingFromBaseline(top = places.time.dp))
+        GarmentAt(plan.topGridAt(hour), places.dot, places.top)
+        Text(plan.degreesAt(hour), Modifier.paddingFromBaseline(top = places.degrees.dp), style = MetricText.note, maxLines = 1, softWrap = false)
+        GarmentAt(plan.besidesAt(hour), places.dot, places.besides)
     }
 }
+
+/** Its middle [at] dp from the upper edge. */
+@Composable
+private fun GarmentAt(grid: List<String>?, dot: Float, at: Float) = Garment(grid, dot, 0.dp, Modifier.fillMaxWidth().padding(top = at.dp))
 
 /** The same moments below each other, on a card that is one column wide. */
 @Composable
@@ -261,9 +277,9 @@ private fun HourRow(plan: WearPlan, hour: Int, modifier: Modifier) {
 }
 
 @Composable
-private fun HourTime(plan: WearPlan, hour: Int) {
+private fun HourTime(plan: WearPlan, hour: Int, modifier: Modifier = Modifier) {
     val time = if (hour == 0) stringResource(R.string.time_now) else plan.clock(hour)
-    Text(withSmallPeriod(time), style = MetricText.note.copy(fontSize = 13.sp), maxLines = 1, softWrap = false)
+    Text(withSmallPeriod(time), modifier, style = MetricText.note.copy(fontSize = 13.sp), maxLines = 1, softWrap = false)
 }
 
 /** The felt temperature with the clothes as its scale. */

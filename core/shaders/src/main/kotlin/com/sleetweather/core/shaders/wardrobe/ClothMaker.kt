@@ -31,9 +31,8 @@ internal class ClothMaker(private val fabric: Fabric) {
     private val rings = ArrayList<IntArray>()
     private val ringNumbers = ArrayList<FloatArray>()
     private val ringNeighbors = ArrayList<IntArray>()
-    private var over = IntArray(0)
-    private var under: Panel? = null
-    private var rooms = FloatArray(0)
+    private val layers = ArrayList<Cloth.Layers>()
+    private var crossing: Crossing? = null
     private val tieLengths = ArrayList<Float>()
 
     fun start(i: Int) = floatArrayOf(startX[i], startY[i], startZ[i])
@@ -89,18 +88,19 @@ internal class ClothMaker(private val fabric: Fabric) {
         bendNumbers += floatArrayOf(share, h * h / (4f * rigidity))
     }
 
-    /** Two panels of the same points lie on each other, [gap] apart. */
-    fun face(front: Panel, back: Panel, gap: (c: Int, r: Int) -> Float) {
+    /** Two panels of the same points lie on each other, [gap] apart, or anyhow where that is less than nothing. */
+    fun face(front: Panel, back: Panel, isMirrored: Boolean = false, gap: (c: Int, r: Int) -> Float) {
         for (r in 0 until front.rows) for (c in 0 until front.columns) {
             val i = front[c, r]
             val j = back[c, r]
-            if (i == j) continue
+            val apart = gap(c, r)
+            if (i == j || apart < 0f) continue
             val e = minOf(c + 1, front.columns - 1)
             val l = maxOf(c - 1, 0)
             val d = minOf(r + 1, front.rows - 1)
             val u = maxOf(r - 1, 0)
-            pairs += intArrayOf(i, j, front[e, r], front[l, r], front[c, d], front[c, u])
-            gaps += gap(c, r)
+            pairs += intArrayOf(i, j, front[if (isMirrored) l else e, r], front[if (isMirrored) e else l, r], front[c, d], front[c, u])
+            gaps += apart
         }
     }
 
@@ -168,12 +168,14 @@ internal class ClothMaker(private val fabric: Fabric) {
         return sum
     }
 
-    /** [points] stay [room] before [under], and [more], which lies over all, [moreRoom]. */
-    fun cover(points: Iterable<Int>, under: Panel, room: Float, more: List<Int>, moreRoom: Float) {
-        val first = points.toSet()
-        over = first.toIntArray() + more
-        this.under = under
-        rooms = FloatArray(over.size) { if (it < first.size) room else moreRoom }
+    /** [points] stay [room] before [under]. */
+    fun cover(points: Iterable<Int>, under: Relief, room: Float) {
+        layers += Cloth.Layers(points.toSet().toIntArray(), under, room)
+    }
+
+    /** The rows [one] and [other] of [strip] may lie across each other and stay [apart] from each other there. */
+    fun cross(strip: Panel, one: IntRange, other: IntRange, apart: Float) {
+        crossing = Crossing(strip, one, other, apart)
     }
 
     fun tie(point: Int, to: Int, length: Float) {
@@ -202,7 +204,7 @@ internal class ClothMaker(private val fabric: Fabric) {
             ),
             Cloth.Ties(IntArray(ties.size) { ties[it][0] }, IntArray(ties.size) { ties[it][1] }, FloatArray(ties.size) { tieLengths[it] }),
             Cloth.Tubes(IntArray(tubes.size) { tubes[it][0] }, IntArray(tubes.size) { tubes[it][1] }, FloatArray(tubes.size) { tubeGaps[it] }),
-            Cloth.Layers(over, under?.node ?: IntArray(0), under?.columns ?: 1, rooms),
+            layers, crossing,
             Cloth.Rings(
                 rings.runningFold(0) { sum, ring -> sum + ring.size }.toIntArray(), rings.flatMap { it.asList() }.toIntArray(),
                 FloatArray(rings.size) { ringNumbers[it][0] }, FloatArray(rings.size) { ringNumbers[it][1] },

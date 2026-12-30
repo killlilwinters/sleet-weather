@@ -314,14 +314,14 @@ internal object Extras {
     private const val SLIDES = 0.06f
 
     /** A [solid] whose peg is at 0, 0, 0, as something that swings from it. [middle] is its center of mass and [high] what meets the shelf. */
-    fun hanging(solid: Solid, kg: Float, middle: FloatArray, size: FloatArray, balls: FloatArray, high: FloatArray, bounce: Float): Loose {
+    fun hanging(name: String, solid: Solid, kg: Float, middle: FloatArray, size: FloatArray, balls: FloatArray, high: FloatArray, bounce: Float): Loose {
         for (form in solid.forms) for (i in form.mesh.x.indices) {
             form.mesh.x[i] -= middle[0]
             form.mesh.y[i] -= middle[1]
             form.mesh.z[i] -= middle[2]
         }
         fun around(balls: FloatArray) = FloatArray(balls.size) { if (it % 4 == 3) balls[it] else balls[it] - middle[it % 4] }
-        return Loose(solid, around(balls), kg, size, bounce, SLIDES, floatArrayOf(-middle[0], -middle[1], -middle[2]), around(high))
+        return Loose(solid.named(name), around(balls), kg, size, bounce, SLIDES, floatArrayOf(-middle[0], -middle[1], -middle[2]), around(high))
     }
 
     /** The pole of the wardrobe from [left] to [right] at [y], [z]: wood, with a holder of steel at each end. */

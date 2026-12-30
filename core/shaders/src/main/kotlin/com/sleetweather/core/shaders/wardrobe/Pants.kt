@@ -68,7 +68,11 @@ internal class Pants3D(val cut: PantsCut, finer: Int, neck: Float) {
             val (px, py) = patterns.getValue(side)
             made[key] = maker.panel(columns, rows, isBack xor (side < 0), px, py, node, stiff = { c, r -> if (r < 2) 6f else if (cut.isPressed && c == columns / 2) 3f else 1f })
         }
-        for (side in 0..1) maker.tube(made.getValue(side), made.getValue(side + 2)) { c, _ -> 0.004f + 0.022f * sin(c / (columns - 1f) * PI.toFloat()) }
+        for (side in 0..1) {
+            maker.tube(made.getValue(side), made.getValue(side + 2)) { c, _ -> 0.004f + 0.022f * sin(c / (columns - 1f) * PI.toFloat()) }
+            // A leg that is pressed flat could open again the wrong way round. Which side is its front is told a little, and does not make it round
+            maker.face(made.getValue(side), made.getValue(side + 2), isMirrored = side == 0) { c, r -> if (r < 3) -1f else 0.004f * sin(c / (columns - 1f) * PI.toFloat()) }
+        }
         for ((key, panel) in made) for (r in 2 until rows) for (c in 0 until columns) {
             val at = CLIP_COLUMN
             val i = r * columns + c
@@ -80,6 +84,9 @@ internal class Pants3D(val cut: PantsCut, finer: Int, neck: Float) {
         hanger = Hanger(cloth.count, 0.004f, halfWidth, 0.001f, neck)
         hanger.place(cloth, 0f, -neck - 0.006f, 0f)
         cloth.hanger = hanger
+        // Below the crotch, where they are no longer sewn together
+        fun around(side: Int) = (crotchRow + 4 until rows).flatMap { r -> (0 until columns).flatMap { c -> listOf(made.getValue(side)[c, r], made.getValue(side + 2)[c, r]) } }.toIntArray()
+        cloth.legs = Cloth.Legs(around(0), around(1), 2 * columns, 0.002f)
         val held = ArrayList<IntArray>()
         for ((key, node) in panels) for (c in CLIP_COLUMN - 1..CLIP_COLUMN) held += intArrayOf(node[c], if (key and 1 == 1) 1 else -1, c)
         cloth.held = Cloth.Held(
@@ -89,7 +96,9 @@ internal class Pants3D(val cut: PantsCut, finer: Int, neck: Float) {
         form = HangerForm(hanger, halfWidth, 0.001f, neck, 0f, isBar = true)
         for (key in intArrayOf(2, 3, 0, 1)) {
             val panel = made.getValue(key)
-            sheets += Sheet(panel, finer, paint(panel, key >= 2), cut.inside)
+            sheets += Sheet(panel, finer, paint(panel, key >= 2), cut.inside).also { it.mesh.name = "pants" + (if (key and 1 == 1) " R" else " L") + (if (key >= 2) ", back" else "")
+                it.yields = (if (key >= 2) 0.008f else 0f) + (if (key and 1 == 1) 0.004f else 0f)
+            }
         }
     }
 

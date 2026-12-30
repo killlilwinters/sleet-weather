@@ -22,7 +22,9 @@ internal class Cloth(
     val pairs: Pairs,
     val ties: Ties,
     val tubes: Tubes,
-    val layers: Layers,
+    val layers: List<Layers>,
+    /** Two ends of one strip that may lie across each other, or null. */
+    val crossing: Crossing?,
     val rings: Rings,
     private val damping: Float,
     private val friction: Float,
@@ -100,21 +102,30 @@ internal class Cloth(
     }
 
     /**
-     * Which cloth lies in front of which, once and for all: the points [over] stay before the surface of the
-     * [columns] wide panel [under]. That surface is looked up on a coarse grid of the picture.
+     * Which cloth lies in front of which, once and for all: the points [over] stay [room] before the surface of
+     * what is [under] them.
      */
-    class Layers(val over: IntArray, val under: IntArray, val columns: Int, val room: FloatArray) {
-        val near = FloatArray(GRID_W * GRID_H)
-
-        /** Which point of the panel that is, or is next to: it is pushed back. */
-        val who = IntArray(GRID_W * GRID_H)
-    }
+    class Layers(val over: IntArray, val under: Relief, val room: Float)
 
     /**
      * Points that are never further from another than along the cloth: a long range attachment (Kim,
      * Chentanez and Müller, 2012). Without them a hanging garment would stretch by its own weight.
      */
     class Ties(val point: IntArray, val to: IntArray, val length: FloatArray)
+
+    /**
+     * Two legs that hang beside each other, row by row: the points once around each, [wide] for a row. The
+     * innermost of both are looked for once a step and stay [gap] apart.
+     */
+    class Legs(val left: IntArray, val right: IntArray, val wide: Int, val gap: Float) {
+        val a = IntArray(left.size / wide)
+        val b = IntArray(left.size / wide)
+        var nx = 1f
+        var ny = 0f
+        var nz = 0f
+    }
+
+    var legs: Legs? = null
 
     /** Where the walls are. The floor and the ceiling count for cloth too. */
     var left = -10f
@@ -220,7 +231,12 @@ internal class Cloth(
         if (!isWeighed) weigh()
         turnPairs()
         turnRings()
-        lay()
+        for (l in layers) {
+            l.under.ask(this, l.over)
+            l.under.lay(this)
+        }
+        crossing?.look(this)
+        faceLegs()
         repeat(SUBSTEPS) { substep(SUB_S) }
         // By how far it gets in all of the step: what only trembles in place stands still
         var most = 0f
@@ -272,7 +288,9 @@ internal class Cloth(
         if (folding < LAYS_ITSELF) {
             part()
             tube()
-            cover()
+            for (l in layers) cover(l)
+            crossing?.keep(this)
+            partLegs()
         }
         tie()
         if (isHeld) hanger?.push(this)
@@ -582,96 +600,134 @@ internal class Cloth(
         }
     }
 
-    // Where the corner of the grid of [Layers] is now
-    private var gridX = 0f
-    private var gridY = 0f
-
-    /** Writes down how near the surface of the panel below is, once a step. */
-    private fun lay() {
-        val l = layers
-        if (l.over.isEmpty()) return
-        val near = l.near
-        near.fill(-1f)
-        var minX = 1e9f
-        var minY = 1e9f
-        for (i in l.under) {
-            if (x[i] < minX) minX = x[i]
-            if (y[i] < minY) minY = y[i]
-        }
-        gridX = minX
-        gridY = minY
-        val w = l.columns
-        val rows = l.under.size / w
-        for (r in 0 until rows - 1) for (c in 0 until w - 1) {
-            val a = l.under[r * w + c]
-            val b = l.under[r * w + c + 1]
-            val d = l.under[(r + 1) * w + c]
-            val e = l.under[(r + 1) * w + c + 1]
-            put(near, (x[a] + x[b] + x[d] + x[e]) * 0.25f, (y[a] + y[b] + y[d] + y[e]) * 0.25f, max(max(z[a], z[b]), max(z[d], z[e])), a)
-            put(near, x[a], y[a], z[a], a)
-        }
-    }
-
-    private fun put(near: FloatArray, px: Float, py: Float, pz: Float, who: Int) {
-        val c = ((px - gridX) * PER_CELL).toInt()
-        val r = ((py - gridY) * PER_CELL).toInt()
-        if (c < 0 || r < 0 || c >= GRID_W || r >= GRID_H) return
-        val i = r * GRID_W + c
-        if (pz > near[i]) {
-            near[i] = pz
-            layers.who[i] = who
-        }
-    }
-
-    private fun cover() {
-        val l = layers
-        for (k in l.over.indices) {
-            val i = l.over[k]
+    private fun cover(l: Layers) {
+        val gridX = l.under.gridX
+        val gridY = l.under.gridY
+        val nears = l.under.near
+        val whos = l.under.who
+        for (i in l.over) {
             val fx = x[i] - gridX
             val fy = y[i] - gridY
             if (fx < 0f || fy < 0f) continue
             // Between the middles of four cells, or it would jump from one to the next
-            val u = fx * PER_CELL + 0.5f
-            val v = fy * PER_CELL + 0.5f
+            val u = fx * Relief.PER_CELL + 0.5f
+            val v = fy * Relief.PER_CELL + 0.5f
             val c = u.toInt()
             val r = v.toInt()
-            if (c > GRID_W || r > GRID_H) continue
+            if (c > Relief.WIDE || r > Relief.HIGH) continue
             val s = u - c
             val t = v - r
+            val at = (r - 1) * Relief.WIDE + c - 1
             var sum = 0f
-            var share = 0f
-            var most = 0f
+            var share = 1f
             var under = -1
-            for (n in 0..3) {
-                val cc = c - 1 + (n and 1)
-                val rr = r - 1 + (n shr 1)
-                if (cc < 0 || rr < 0 || cc >= GRID_W || rr >= GRID_H) continue
-                val near = l.near[rr * GRID_W + cc]
-                if (near <= -1f) continue
-                val w = (if (n and 1 == 0) 1f - s else s) * (if (n shr 1 == 0) 1f - t else t)
-                sum += near * w
-                share += w
-                if (w > most) {
-                    most = w
-                    under = l.who[rr * GRID_W + cc]
+            if (c > 0 && r > 0 && c < Relief.WIDE && r < Relief.HIGH) {
+                // Mostly all four are there, or none
+                val a = nears[at]
+                val b = nears[at + 1]
+                val d = nears[at + Relief.WIDE]
+                val e = nears[at + Relief.WIDE + 1]
+                if (min(min(a, b), min(d, e)) > Relief.NOTHING) {
+                    sum = (a * (1f - s) + b * s) * (1f - t) + (d * (1f - s) + e * s) * t
+                    under = whos[at + (if (s > 0.5f) 1 else 0) + (if (t > 0.5f) Relief.WIDE else 0)]
+                } else if (max(max(a, b), max(d, e)) == Relief.NOTHING) continue
+            }
+            if (under < 0) {
+                share = 0f
+                var most = 0f
+                for (n in 0..3) {
+                    val cc = c - 1 + (n and 1)
+                    val rr = r - 1 + (n shr 1)
+                    if (cc < 0 || rr < 0 || cc >= Relief.WIDE || rr >= Relief.HIGH) continue
+                    val near = nears[rr * Relief.WIDE + cc]
+                    if (near == Relief.NOTHING) continue
+                    val w = (if (n and 1 == 0) 1f - s else s) * (if (n shr 1 == 0) 1f - t else t)
+                    sum += near * w
+                    share += w
+                    if (w > most) {
+                        most = w
+                        under = whos[rr * Relief.WIDE + cc]
+                    }
                 }
             }
             if (share < 0.05f) continue
-            val off = sum / share + l.room[k] - z[i]
-            if (off > 0f) {
-                // Each gives way by its share of the weight. They are laid there and not thrown, and stop each other
-                val by = min(off * COVERS, MOST_PART) / (lightness[i] + lightness[under] + 1e-9f)
-                val up = by * lightness[i]
-                val down = by * lightness[under]
-                z[i] += up
-                qz[i] = min(qz[i] + up, z[i])
-                z[under] -= down
-                qz[under] = max(qz[under] - down, z[under])
-                // The cloth under it holds it back a little
-                x[i] -= (x[i] - qx[i]) * CLINGS
-                y[i] -= (y[i] - qy[i]) * CLINGS
+            val off = sum / share + l.room - z[i]
+            if (off <= 0f) continue
+            // Each gives way by its share of the weight. They are laid there and not thrown, and stop each other
+            val by = min(off * COVERS, MOST_PART) / (lightness[i] + lightness[under] + 1e-9f)
+            val up = by * lightness[i]
+            val down = by * lightness[under]
+            z[i] += up
+            qz[i] = min(qz[i] + up, z[i])
+            z[under] -= down
+            qz[under] = max(qz[under] - down, z[under])
+            // The cloth under it holds it back a little
+            x[i] -= (x[i] - qx[i]) * CLINGS
+            y[i] -= (y[i] - qy[i]) * CLINGS
+        }
+    }
+
+    /** Moves a point by [by] to the viewer without giving it a speed. */
+    fun lay(i: Int, by: Float) {
+        z[i] += by
+        qz[i] += by
+    }
+
+    /** From one leg to the other is along the hanger. */
+    private fun faceLegs() {
+        val l = legs ?: return
+        val h = hanger ?: return
+        val dx = x[h.tipR] - x[h.tipL]
+        val dy = y[h.tipR] - y[h.tipL]
+        val dz = z[h.tipR] - z[h.tipL]
+        val per = 1f / sqrt(dx * dx + dy * dy + dz * dz + 1e-12f)
+        val nx = dx * per
+        val ny = dy * per
+        val nz = dz * per
+        l.nx = nx
+        l.ny = ny
+        l.nz = nz
+        for (r in l.a.indices) {
+            var most = -1e9f
+            var least = 1e9f
+            for (k in r * l.wide until (r + 1) * l.wide) {
+                val i = l.left[k]
+                val j = l.right[k]
+                val s = x[i] * nx + y[i] * ny + z[i] * nz
+                val t = x[j] * nx + y[j] * ny + z[j] * nz
+                if (s > most) {
+                    most = s
+                    l.a[r] = i
+                }
+                if (t < least) {
+                    least = t
+                    l.b[r] = j
+                }
             }
         }
+    }
+
+    private fun partLegs() {
+        val l = legs ?: return
+        if (folding > 0f) return
+        for (r in l.a.indices) {
+            val i = l.a[r]
+            val j = l.b[r]
+            val off = l.gap - ((x[j] - x[i]) * l.nx + (y[j] - y[i]) * l.ny + (z[j] - z[i]) * l.nz)
+            if (off <= 0f) continue
+            val s = min(off * TUBES, MOST_PART) / (lightness[i] + lightness[j])
+            push(i, -s * lightness[i], l)
+            push(j, s * lightness[j], l)
+        }
+    }
+
+    private fun push(i: Int, by: Float, l: Legs) {
+        x[i] += l.nx * by
+        y[i] += l.ny * by
+        z[i] += l.nz * by
+        qx[i] += l.nx * by * LAID
+        qy[i] += l.ny * by * LAID
+        qz[i] += l.nz * by * LAID
     }
 
     private fun tie() {
@@ -866,11 +922,6 @@ internal class Cloth(
 
         /** What is on the wrong side comes back slowly and is not thrown out, m in one small step. */
         private const val MOST_PART = 0.0015f
-
-        /** The grid of [Layers]: cells of 2.6 cm. */
-        private const val PER_CELL = 1f / 0.026f
-        const val GRID_W = 40
-        const val GRID_H = 60
     }
 }
 

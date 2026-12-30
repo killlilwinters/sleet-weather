@@ -43,7 +43,7 @@ internal class HangerForm(private val hanger: Hanger, halfWidth: Float, drop: Fl
                 tone = 0.05f * sin(b * 40f + sin(b * 9f) * 3f)
             }
         }
-        solid = Solid(forms)
+        solid = Solid(forms).named("hanger")
     }
 
     private fun tube(steps: Int, long: Float, dye: Dye, radius: Float, path: (Float, Place) -> Unit): Form {

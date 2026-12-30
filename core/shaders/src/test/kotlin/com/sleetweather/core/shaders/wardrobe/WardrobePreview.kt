@@ -136,7 +136,7 @@ class WardrobePreview {
             }
             println("$name$log")
             val worst = (0 until c.count).sortedByDescending { i -> square(c.x[i] - was[i * 3]) + square(c.y[i] - was[i * 3 + 1]) + square(c.z[i] - was[i * 3 + 2]) }.take(12)
-            println(worst.joinToString { i -> "$i(%.2f %.2f %.3f by %.1f %.1f %.1f${if (i in c.layers.over) " over" else ""}${if (i in c.tubes.a || i in c.tubes.b) " tube" else ""}${if (i in c.nearHanger) " near" else ""})".format(c.flatX[i], c.flatY[i], c.z[i], (c.x[i] - was[i * 3]) * 1e3, (c.y[i] - was[i * 3 + 1]) * 1e3, (c.z[i] - was[i * 3 + 2]) * 1e3) })
+            println(worst.joinToString { i -> "$i(%.2f %.2f %.3f by %.1f %.1f %.1f${if (c.layers.any { i in it.over }) " over" else ""}${if (i in c.tubes.a || i in c.tubes.b) " tube" else ""}${if (i in c.nearHanger) " near" else ""})".format(c.flatX[i], c.flatY[i], c.z[i], (c.x[i] - was[i * 3]) * 1e3, (c.y[i] - was[i * 3 + 1]) * 1e3, (c.z[i] - was[i * 3 + 2]) * 1e3) })
         }
     }
 

@@ -100,7 +100,37 @@ internal class Loose(
 
     val isFree get() = hold == null && !isCarried
 
+    private var markX = 0f
+    private var markY = 0f
+    private var markZ = 0f
+    private val markTurn = FloatArray(9)
+
+    /** By how far it gets in all of a step, turns included, m/s: what only trembles in place stands still. */
+    var pace = 0f
+        private set
+
+    fun mark() {
+        markX = x
+        markY = y
+        markZ = z
+        turn.copyInto(markTurn)
+    }
+
+    fun measure(seconds: Float) {
+        val dx = x - markX
+        val dy = y - markY
+        val dz = z - markZ
+        var turned = 0f
+        for (i in turn.indices) turned += square(turn[i] - markTurn[i])
+        pace = (sqrt(dx * dx + dy * dy + dz * dz) + TURNS_M * sqrt(turned * 0.5f)) / seconds
+    }
+
     val energy get() = 0.5f * kg * (vx * vx + vy * vy + vz * vz)
+
+    private companion object {
+        /** A turn is seen by what is this far from the middle, m. */
+        const val TURNS_M = 0.1f
+    }
 }
 
 /** Somebody who wants to know when things bump. [push] is the momentum, kg m/s, [speed] how fast they met, m/s. */
@@ -129,11 +159,24 @@ internal class Tumble(val things: List<Loose>) {
     var pullZ = 0f
     var bumped: Bumped? = null
 
-    /** 1/s: what hangs swings the less for it, as the calm of a [Cloth]. */
+    /** The clothes, which shoes that are thrown about fall onto. They never get behind them. */
+    private var relief: Relief? = null
+
+    /** Looks where they are now, around the shoes. */
+    fun look(relief: Relief, cloth: Cloth) {
+        this.relief = relief
+        relief.askNothing()
+        for (b in things) if (b.isFree) relief.ask(b.x, b.y, ONE_THROW)
+        relief.lay(cloth)
+    }
+
+    /** 1/s: all of it moves the less for it, as the calm of a [Cloth]. */
     var calm = 0f
 
     fun step() {
+        for (b in things) b.mark()
         repeat(Cloth.SUBSTEPS) { substep(Cloth.SUB_S) }
+        for (b in things) b.measure(Cloth.STEP_S)
     }
 
     private fun substep(dt: Float) {
@@ -145,17 +188,15 @@ internal class Tumble(val things: List<Loose>) {
             b.wx *= SPIN
             b.wy *= SPIN
             b.wz *= SPIN
-            if (b.hold != null) {
-                // Wool on a peg is no pendulum of a clock
-                val keeps = 1f - (HANGING_TIRES + calm) * dt
-                b.vx *= keeps
-                b.vy *= keeps
-                b.vz *= keeps
-                b.wx *= keeps
-                b.wy *= keeps
-                b.wz *= keeps
-                straighten(b, dt)
-            } else if (b.sole != 0f) weigh(b, dt)
+            // Wool on a peg is no pendulum of a clock, and a shoe that lies on cloth sinks into it and does not rock on it for ever
+            val keeps = 1f - ((if (b.hold != null) HANGING_TIRES else 0f) + calm) * dt
+            b.vx *= keeps
+            b.vy *= keeps
+            b.vz *= keeps
+            b.wx *= keeps
+            b.wy *= keeps
+            b.wz *= keeps
+            if (b.hold != null) straighten(b, dt) else if (b.sole != 0f) weigh(b, dt)
             b.x += b.vx * dt
             b.y += b.vy * dt
             b.z += b.vz * dt
@@ -174,6 +215,11 @@ internal class Tumble(val things: List<Loose>) {
                     wall(b, n, b.at, k, b.x + b.at[k] - r - left, 1f, 0f, 0f, leftSpeed, 0f, pass)
                     wall(b, n, b.at, k, right - (b.x + b.at[k] + r), -1f, 0f, 0f, rightSpeed, 0f, pass)
                     wall(b, n, b.at, k, b.z + b.at[k + 2] - r - back, 0f, 0f, 1f, 0f, 0f, pass)
+                    if (b.isFree) {
+                        val soft = relief?.at(b.x + b.at[k], b.y + b.at[k + 1]) ?: Relief.NOTHING
+                        val room = b.z + b.at[k + 2] - r - BEFORE_CLOTHES - soft
+                        if (soft > back) wall(b, n, b.at, k, room, 0f, 0f, 1f, 0f, 0f, pass)
+                    }
                     wall(b, n, b.at, k, front - (b.z + b.at[k + 2] + r), 0f, 0f, -1f, 0f, 0f, pass)
                     k += 4
                 }
@@ -408,7 +454,7 @@ internal class Tumble(val things: List<Loose>) {
     val fastest: Float
         get() {
             var most = 0f
-            for (b in things) if (!b.isCarried) most = max(most, sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) + 0.1f * (abs(b.wx) + abs(b.wy) + abs(b.wz)))
+            for (b in things) if (!b.isCarried) most = max(most, b.pace)
             return most
         }
 
@@ -443,6 +489,12 @@ internal class Tumble(val things: List<Loose>) {
 
         /** Shoes are larger than the balls they are made of, and stay so much lower below the shelf, m. */
         private const val BENEATH = 0.02f
+
+        /** Half of a boot and as far as it can fly in one picture, m. */
+        private const val ONE_THROW = 0.30f
+
+        /** And so much further before the clothes. */
+        private const val BEFORE_CLOTHES = 0.010f
 
         /** m/s: slower than this it is laid down and does not hit. */
         const val QUIET = 0.12f

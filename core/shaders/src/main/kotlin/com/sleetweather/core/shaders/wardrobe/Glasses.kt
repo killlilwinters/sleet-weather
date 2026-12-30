@@ -11,7 +11,7 @@ import kotlin.math.sqrt
  * shirt and whatever wears it and points down with the cloth, so they never turn up and never slip out.
  */
 internal class Glasses(private val shirt: Top3D) {
-    private val solid = Extras.hungSunglasses()
+    private val solid = Extras.hungSunglasses().named("glasses")
     private val cloth = shirt.cloth
     private val hook = shirt.front(0, 0)
     private val below = shirt.front(0, ROWS)

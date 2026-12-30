@@ -245,13 +245,17 @@ internal object Shoes {
             ball(-0.045f, -high + 0.024f, z * 0.026f, 0.024f)
         }
         ball(0.115f, -0.040f, 0f, 0.034f)
+        ball(HEEL + 0.034f, -0.050f, 0f, 0.034f)
         ball(0.035f, -0.066f, 0f, 0.036f)
         ball(-0.03f, -0.13f, 0f, 0.030f)
         ball(-0.12f, -0.13f, 0f, 0.020f)
-        return Loose(boot(side, high, isSnow), out.toFloatArray(), if (isSnow) 0.75f else 0.85f, floatArrayOf(0.29f, high, 0.11f), bounce = if (isSnow) 0.12f else 0.28f, grip = 0.38f, sole = SOLE_BOOT)
+        return Loose(boot(side, high, isSnow).named(nameOf(side)), out.toFloatArray(), if (isSnow) 0.75f else 0.85f, floatArrayOf(0.29f, high, 0.11f), bounce = if (isSnow) 0.12f else 0.28f, grip = 0.38f, sole = SOLE_BOOT)
     }
 
     private const val FOOT = 0.45f
+
+    /** The back of a heel, m: two shoes that are pushed together meet there, and no toe gets into it. */
+    private const val HEEL = -0.145f
 
     /** Balls for a shoe [high] at the ankle: the edge of its sole, its toe, the instep and the opening. */
     private fun balls(high: Float): FloatArray {
@@ -265,17 +269,20 @@ internal object Shoes {
             ball(-0.115f, -high + 0.022f, z * 0.014f, 0.022f)
             ball(-0.04f, -high + 0.026f, z * 0.014f, 0.022f)
         }
+        ball(HEEL + 0.034f, -0.050f, 0f, 0.034f)
         ball(0.118f, -0.034f, -0.012f, 0.028f)
         ball(0.118f, -0.034f, 0.012f, 0.028f)
         ball(0.035f, -0.062f, 0f, 0.034f)
         return out.toFloatArray()
     }
 
+    private fun nameOf(side: Int) = if (side < 0) "shoe L" else "shoe R"
+
     /** Heavier than any sole is, but so they get up again from their side, slowly. */
     private const val SOLE_BOOT = 0.075f
     private const val SOLE_SNEAKER = 0.045f
 
-    fun looseSneaker(side: Int) = Loose(sneaker(side), balls(0.11f), 0.38f, floatArrayOf(0.29f, 0.11f, 0.10f), bounce = 0.32f, grip = 0.34f, sole = SOLE_SNEAKER)
+    fun looseSneaker(side: Int) = Loose(sneaker(side).named(nameOf(side)), balls(0.11f), 0.38f, floatArrayOf(0.29f, 0.11f, 0.10f), bounce = 0.32f, grip = 0.34f, sole = SOLE_SNEAKER)
 
     /** Moves a form so that the center of mass is at 0, 0, 0. */
     private fun center(form: Form, y: Float) {

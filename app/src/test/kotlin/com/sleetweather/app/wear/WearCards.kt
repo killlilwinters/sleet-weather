@@ -188,7 +188,7 @@ internal class WearCards(private val studio: CardStudio, private val plan: WearP
     fun nextHours() {
         faceTitle("NEXT 12 HOURS")
         lines()
-        hours(CELL + 26f, WearArt.LOW_DOT_DP)
+        hours(CELL + 26f, WearArt.LowHours)
     }
 
     /** One column wide: folded clothes between the words, or in a tall card the words above the clothes on their rail. */
@@ -224,28 +224,25 @@ internal class WearCards(private val studio: CardStudio, private val plan: WearP
 
     private fun wideHours() {
         faceTitle("NEXT 12 HOURS")
-        hours(WearArt.HOURS_FROM, WearArt.STRIP_DOT_DP)
+        hours(0f, WearArt.WideHours)
     }
 
-    private fun hours(top: Float, dotDp: Float) {
+    private fun hours(top: Float, places: WearArt.HourPlaces) {
         val from = CELL + 4f
         val step = (WIDTH - SIDE - from) / WearArt.HOURS.size
-        val small = (dotDp * studio.density).roundToInt()
-        val larger = dotDp / WearArt.STRIP_DOT_DP
+        val small = (places.dot * studio.density).roundToInt()
         WearArt.HOURS.forEachIndexed { i, hour ->
             val centre = x(from + step * (i + 0.5f))
-            val art = 18f + 16f * larger + 2f
-            studio.textCentred(if (hour == 0) "Now" else plan.clock(hour), centre, y(top + 14f), 13f, CardStudio.Primary)
-            plan.topGridAt(hour)?.trimmed()?.let { studio.grid(it, centre - it[0].length * small / 2, y(top + art) - it.size * small / 2, small) }
-            studio.textCentred(plan.degreesAt(hour), centre, y(top + art + 16f * larger + 2f + 14.5f), 15f)
-            plan.besidesAt(hour)?.trimmed()?.let { studio.grid(it, centre - it[0].length * small / 2, y(top + art + 31f * larger + 4f + 18f) - it.size * small / 2, small) }
+            studio.textCentred(if (hour == 0) "Now" else plan.clock(hour), centre, y(top + places.time), 13f, CardStudio.Primary)
+            plan.topGridAt(hour)?.trimmed()?.let { studio.grid(it, centre - it[0].length * small / 2, y(top + places.top) - it.size * small / 2, small) }
+            studio.textCentred(plan.degreesAt(hour), centre, y(top + places.degrees), 15f)
+            plan.besidesAt(hour)?.trimmed()?.let { studio.grid(it, centre - it[0].length * small / 2, y(top + places.besides) - it.size * small / 2, small) }
         }
     }
 
     /** All that is needed with its hours, and the felt temperature over the clothes that suit it. */
     fun large() {
-        wordsAbove()
-        icons(WearArt.MIDDLE_BELOW)
+        small(WearDesign.LAID_OUT)
         faceTitle("NEXT 12 HOURS")
         lines()
         chart()

@@ -64,6 +64,10 @@ internal class Trim(private val front: Panel, private val back: Panel, private v
         }
     }
 
+    init {
+        mesh.name = "collar"
+    }
+
     fun follow(cloth: Cloth, hanger: Hanger) {
         // Up along the neck of the hanger
         var hx = cloth.x[hanger.hook] - cloth.x[hanger.stem]
@@ -228,6 +232,17 @@ internal class Trim(private val front: Panel, private val back: Panel, private v
             override fun up(at: Float, s: Float) = (0.050f + 0.055f * ramp(0.3f, 0.95f, at)) * ramp(-0.03f, 0.14f, at) * kotlin.math.sin(s * 2.0f)
             override fun out(at: Float, s: Float) = ((0.022f + 0.026f * ramp(0.1f, 0.7f, at)) * kotlin.math.sin(s * 2.0f) + 0.024f * ramp(0.5f, 0.75f, s)) * side(at)
         }
+
+        /** [hood] with a scarf that comes out of it over its front and presses it down there. */
+        fun under(hood: Profile) = object : Profile {
+            override val steps = hood.steps
+            override val stands = hood.stands
+            private fun free(at: Float) = mixed(PRESSED, 1f, ramp(0.30f, 0.62f, at))
+            override fun up(at: Float, s: Float) = hood.up(at, s) * free(at)
+            override fun out(at: Float, s: Float) = hood.out(at, s) * free(at)
+        }
+
+        private const val PRESSED = 0.2f
 
         /** Stands up 3 cm and falls over by 7, with points in front. What is padded is as thick as [loft] says, and round at its edge. */
         fun folded(loft: Float) = object : Profile {

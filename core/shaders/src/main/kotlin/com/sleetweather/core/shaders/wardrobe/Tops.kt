@@ -52,13 +52,16 @@ internal class TopCut(
 }
 
 /** A top on its hanger: the cloth that is moved and the sheets that are drawn. */
-internal class Top3D(val cut: TopCut, look: TopLook, finer: Int, hasScarf: Boolean = false) {
+internal class Top3D(val cut: TopCut, look: TopLook, finer: Int, val hasScarf: Boolean = false) {
     val cloth: Cloth
     val sheets = ArrayList<Sheet>()
     val hanger: Hanger
     private val front: Panel
     private val back: Panel
     val trims = ArrayList<Trim>()
+
+    /** Its outside, for what falls onto it. */
+    val relief: Relief
     private val form: HangerForm
 
     init {
@@ -165,7 +168,12 @@ internal class Top3D(val cut: TopCut, look: TopLook, finer: Int, hasScarf: Boole
         }
 
         val scarf = if (hasScarf) Scarf(maker, cut) else null
-        maker.cover(arms.flatMap { (f, b, _) -> (across * 3 until across * along).flatMap { listOf(f.node[it], b.node[it]) } }, front, cut.fabric.thickness + 0.004f + 1.4f * cut.fabric.loft, scarf?.over.orEmpty(), 0.022f + cut.fabric.loft)
+        maker.cover(arms.flatMap { (f, b, _) -> (across * 3 until across * along).flatMap { listOf(f.node[it], b.node[it]) } }, Relief(listOf(front)), cut.fabric.thickness + 0.004f + 1.4f * cut.fabric.loft)
+        val outside = listOf(back, front) + arms.flatMap { (f, b, _) -> listOf(b, f) }
+        // Over the coat, and over its sleeves where they come before it
+        val under = Relief(outside.drop(1))
+        if (scarf != null) maker.cover(scarf.over, under, Scarf.APART)
+        relief = Relief(outside.drop(1) + listOfNotNull(scarf?.panel))
 
         // From each point to the shoulder above it, along the cloth
         for (panel in listOf(front, back)) for (r in 2 until rows) for (c in 0 until columns) {
@@ -204,7 +212,11 @@ internal class Top3D(val cut: TopCut, look: TopLook, finer: Int, hasScarf: Boole
         look.dress(this, front, back, arms, finer)
         // Back and front of the body, then of each sleeve. What has a filling has no sharp sides
         if (cut.fabric.fill > 0f) for (i in 0..2) sheets[i * 2].sew(sheets[i * 2 + 1], if (i == 0) armRows else 1)
-        if (scarf != null) sheets += scarf.sheet(finer)
+        for ((i, name) in listOf("body, back", "body", "sleeve L, back", "sleeve L", "sleeve R, back", "sleeve R").withIndex()) {
+            sheets[i].mesh.name = name
+        }
+        for (i in 1 until outside.size) for (r in listOf(under, relief)) sheets[i].standsOff(r.stands[i - 1])
+        if (scarf != null) sheets += scarf.sheet(finer).also { it.mesh.name = Scarf.NAME }
     }
 
     private fun gap(c: Int, r: Int, across: Int) = max(0.002f, cut.arm * sin(c / (across - 1f) * PI.toFloat()) * ramp(0f, 3f, r.toFloat()))
@@ -557,7 +569,7 @@ internal object CoatLook : TopLook() {
                 height += 0.004f * n
             }
         }
-        top.trims += Trim(front, back, finer, Dyes.DOWN, Dyes.DOWN_IN, Trim.FURRED, hood, insideArt = hood)
+        top.trims += Trim(front, back, finer, Dyes.DOWN, Dyes.DOWN_IN, if (top.hasScarf) Trim.under(Trim.FURRED) else Trim.FURRED, hood, insideArt = hood)
     }
 }
 

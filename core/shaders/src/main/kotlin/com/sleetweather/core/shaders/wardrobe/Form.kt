@@ -105,6 +105,8 @@ internal class Solid(val forms: List<Form>) {
         forms[i].mesh.corner.copyInto(m.corner)
     }
 
+    fun named(name: String) = apply { for (m in placed) m.name = name }
+
     /** [m] is a rotation, row by row. Nothing of it is drawn above [highest], m. */
     fun turn(m: FloatArray, px: Float, py: Float, pz: Float, highest: Float = -10f) {
         for (k in forms.indices) {
