@@ -328,7 +328,7 @@ The model is Apple's Weather on the iPhone Duo. **Only the size of the window de
   - A tap on a city changes the page in place (`changeCity`), and its weather goes through the usual stages.
   - The list lies on the page's own blurred sky (`rememberSidebarGround`), and draws it itself, so that its glass has something to bend.
   - The page's sky leaves out what the open sidebar covers (`skyHidden`): with those of the cards it stays below what the whole window's sky costs. At rest the cards' skies are painted in the page's frames (`CitySkies.tickAlong`), or there would be twice as many frames.
-- **Sheets** are 640 dp wide in the middle of a wide window, with the darkened page beside them. A `CityPreview` needs the pager for its own page, so behind it lies a picture of the page as it was (`pagePicture`).
+- **Sheets** are 640 dp wide in the middle of a wide window, with the darkened page beside them. A `CityPreview` needs the pager for its own page, so behind it lies a picture of the page as it was (`pagePicture`). Folded, it is kept for when the phone is opened again; a sheet that was opened while folded has only the sky behind it then.
 - **The sky is always the whole window's**; only the sun, the moon and lightning go by the page's place in it (`SkyRoom`), and so keep their distance from the header.
 
 ## Arranging the cards
