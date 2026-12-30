@@ -132,7 +132,7 @@ class LocationPolicyTest {
     @Test
     fun anOldCachedPositionIsRefused() = runBlocking {
         val twoHoursAgo = LocationFix(34.0522, -118.2437, nowNanos - 120 * MINUTE_NS)
-        val sixMinutesAgo = LocationFix(51.5072, -0.1276, nowNanos - 6 * MINUTE_NS)
+        val elevenMinutesAgo = LocationFix(51.5072, -0.1276, nowNanos - 11 * MINUTE_NS)
         val source = fakeSource(
             live = mapOf(
                 "fused" to { null },
@@ -141,12 +141,38 @@ class LocationPolicyTest {
             ),
             cached = mapOf(
                 "fused" to twoHoursAgo,
-                "network" to sixMinutesAgo,
+                "network" to elevenMinutesAgo,
                 "passive" to twoHoursAgo
             )
         )
         assertNull(resolveFix(source, nothingYet = false, timeoutMs = 100L, fallbackDelayMs = 20L))
         assertNull(resolveFix(source, nothingYet = true, timeoutMs = 100L, fallbackDelayMs = 20L))
+    }
+
+    /** Android asks no provider for an approximate app while a fix is under ten minutes old. */
+    @Test
+    fun whileAndroidHoldsBackANewPositionTheLastOneIsTaken() = runBlocking {
+        for (minutes in 0L..10L) {
+            var liveAsked = false
+            val last = LocationFix(48.8566, 2.3522, nowNanos - minutes * MINUTE_NS)
+            val holdsBack: suspend () -> LocationFix? = {
+                liveAsked = true
+                awaitCancellation()
+            }
+            val source = fakeSource(
+                live = mapOf("fused" to holdsBack, "network" to holdsBack, "gps" to holdsBack),
+                cached = mapOf("fused" to last)
+            )
+            // A place that is not found yet does not wait for an answer that cannot come
+            val first = resolveFix(source, nothingYet = true, timeoutMs = 60L, fallbackDelayMs = 10L)
+            assertEquals("$minutes min", last, first?.fix)
+            assertEquals("$minutes min", minutes <= 2L, first?.isFresh)
+            assertFalse("$minutes min", liveAsked)
+            // A known one is still checked against the providers first
+            val recheck = resolveFix(source, nothingYet = false, timeoutMs = 60L, fallbackDelayMs = 10L)
+            assertEquals("$minutes min", last, recheck?.fix)
+            assertTrue("$minutes min", liveAsked)
+        }
     }
 
     @Test
@@ -494,8 +520,8 @@ class LocationPolicyTest {
     fun isUsableBackgroundFixRejectsStaleOldAndInvalidFixes() {
         val nowNs = 600L * MINUTE_NS
         assertTrue(isUsableBackgroundFix(50.45, 30.52, nowNs - 10_000L * 1_000_000L, nowNs, newerThanNanos = 0L))
-        // Stale (> 5 min)
-        assertFalse(isUsableBackgroundFix(50.45, 30.52, nowNs - 6L * MINUTE_NS, nowNs, newerThanNanos = 0L))
+        // Stale (> 10 min)
+        assertFalse(isUsableBackgroundFix(50.45, 30.52, nowNs - 11L * MINUTE_NS, nowNs, newerThanNanos = 0L))
         // Not newer than last seen fix
         assertFalse(isUsableBackgroundFix(50.45, 30.52, nowNs - 10_000L * 1_000_000L, nowNs, newerThanNanos = nowNs - 5_000L * 1_000_000L))
         // Invalid coordinates
