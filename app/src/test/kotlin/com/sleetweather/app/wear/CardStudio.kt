@@ -159,15 +159,21 @@ internal class CardStudio(val width: Int, val height: Int, val density: Float = 
         }
     }
 
+    /** Smaller where it would be wider than [room]. */
+    fun fitted(text: String, left: Int, baseline: Int, dp: Float, room: Int, color: Int = Primary, spacing: Float = 0f, isHeading: Boolean = false) {
+        val scale = (room / widthOf(text, dp, spacing).toFloat()).coerceAtMost(1f)
+        text(text, left, baseline, dp * scale, color, spacing * scale, isHeading)
+    }
+
     fun textRight(text: String, right: Int, baseline: Int, dp: Float, color: Int = Primary) = text(text, right - widthOf(text, dp), baseline, dp, color)
     fun textCentred(text: String, centre: Int, baseline: Int, dp: Float, color: Int = Primary) = text(text, centre - widthOf(text, dp) / 2, baseline, dp, color)
 
     fun wrap(text: String, room: Int, dp: Float): List<String> {
         val lines = ArrayList<String>()
         var line = ""
-        for (word in text.split(' ')) {
-            val longer = if (line.isEmpty()) word else "$line $word"
-            if (widthOf(longer, dp) <= room || line.isEmpty()) line = longer else { lines += line; line = word }
+        // Chinese and Japanese break anywhere but before a stop
+        for (word in text.split(Regex("(?<= )|(?<=[\\u3040-\\u9fff\\u3001\\u3002\\uff0c])(?![\\u3001\\u3002\\uff0c])"))) {
+            if (widthOf((line + word).trimEnd(), dp) <= room || line.isEmpty()) line += word else { lines += line.trimEnd(); line = word }
         }
         return lines + line
     }

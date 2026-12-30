@@ -56,6 +56,11 @@ internal class TestAppStrings private constructor(
             TestAppStrings(locale, parsed.strings, parsed.plurals)
         }
 
+        /** English and all translations, by the name of their folder. */
+        fun folders(): Map<String, TestAppStrings> = checkNotNull(resDir().listFiles())
+            .filter { File(it, "strings.xml").isFile }
+            .associate { it.name to forFolder(it.name, Locale.forLanguageTag(parseStringsXml(File(it, "strings.xml")).strings.getValue("language_tag"))) }
+
         fun resDir(): File {
             val candidates = listOf(
                 File("src/main/res"),

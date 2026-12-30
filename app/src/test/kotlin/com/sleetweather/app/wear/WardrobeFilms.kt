@@ -11,7 +11,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Films of the wardrobe for the design study, 60 pictures a second, by `ffmpeg`. Skipped unless WEAR_PREVIEW_OUT names a folder. */
+/** Films of the wardrobe, 60 pictures a second, by `ffmpeg`. Skipped unless WEAR_PREVIEW_OUT names a folder. */
 class WardrobeFilms {
     private val out = System.getenv("WEAR_PREVIEW_OUT")?.let(::File)
 

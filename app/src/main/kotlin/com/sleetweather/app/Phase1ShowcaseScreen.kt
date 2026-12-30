@@ -279,9 +279,9 @@ internal fun Phase1ShowcaseScreen(
     var labFall by remember { mutableStateOf<LabFall?>(null) }
     // From the lab, waves of so many meters in all cities, to see their card anywhere
     var labWaves by remember { mutableStateOf<Float?>(null) }
-    // From the lab, the study of what to wear: null is no card
+    // Whose day the card of what to wear is for. Without the lab nothing is read, also not what a build with it has stored
     val labContext = LocalContext.current
-    var labWear by remember { mutableStateOf(if (BuildConfig.HAS_DISPLAY_LAB) LabWear.stored(labContext) else null) }
+    var labWear by remember { mutableStateOf(LabWear.first(BuildConfig.HAS_DISPLAY_LAB) { LabWear.stored(labContext) }) }
     // From the lab, for the ice on the glass only: no figure on screen is made up from it
     var labCold by remember { mutableStateOf<LabCold?>(null) }
     var forecastTab by remember { mutableStateOf(ForecastTab.CONDITIONS) }
@@ -1313,7 +1313,6 @@ internal fun Phase1ShowcaseScreen(
                 location = locationControl,
                 hasMyLocationWidget = hasMyLocationWidget,
                 isMyLocationInWallpaperOnly = isMyLocationInWallpaperOnly,
-                hasWearCard = labWear != null,
                 onDismiss = { showSettings = false }
             )
 
@@ -1415,11 +1414,10 @@ internal fun Phase1ShowcaseScreen(
                     onWaves = { labWaves = it },
                     wear = labWear,
                     onWear = { wear ->
-                        if (labWear == null && wear != null) arrange(LabWear.placed(cardLayout))
                         labWear = wear
                         LabWear.store(labContext, wear)
                         labFall = null
-                        demoOverride = wear?.sky
+                        demoOverride = wear.sky
                     },
                     onStrikeBolt = lightning::strikeBolt,
                     onFlashCloud = lightning::flashCloud,

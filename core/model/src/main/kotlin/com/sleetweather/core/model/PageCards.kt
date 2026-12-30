@@ -27,6 +27,12 @@ enum class PageCard(val id: String, val standardSize: CardSize, val sizes: List<
     MAP("map", CardSize.WIDE, listOf(CardSize.WIDE)),
     WAVES("waves", CardSize.WIDE, CardSize.ofSquareCards),
     AIR_QUALITY("air_quality", CardSize.WIDE, CardSize.ofSquareCards),
+
+    /**
+     * Next to what it is made from. High by default, as the small cards behind it are an even number: a
+     * small one more would leave a hole. Its sizes are in the order that a tap on the grip goes through.
+     */
+    WEAR("wear", CardSize.TALL, listOf(CardSize.SMALL, CardSize.TALL, CardSize.LARGE, CardSize.WIDE)),
     FEELS_LIKE("feels_like", CardSize.SMALL, CardSize.ofSquareCards),
     WIND("wind", CardSize.SMALL, CardSize.ofSquareCards),
     MOON("moon", CardSize.SMALL, CardSize.ofSquareCards),
@@ -36,10 +42,7 @@ enum class PageCard(val id: String, val standardSize: CardSize, val sizes: List<
     PRECIPITATION("precipitation", CardSize.SMALL, CardSize.ofSquareCards),
     VISIBILITY("visibility", CardSize.SMALL, CardSize.ofSquareCards),
     HUMIDITY("humidity", CardSize.SMALL, CardSize.ofSquareCards),
-    PRESSURE("pressure", CardSize.SMALL, CardSize.ofSquareCards),
-
-    /** A design study, which only the Display Lab puts on the page. In the order a tap on the grip goes through. */
-    WEAR("wear", CardSize.TALL, listOf(CardSize.SMALL, CardSize.TALL, CardSize.LARGE, CardSize.WIDE));
+    PRESSURE("pressure", CardSize.SMALL, CardSize.ofSquareCards);
 
     val isResizable: Boolean get() = sizes.size > 1
 

@@ -1,5 +1,7 @@
 package com.sleetweather.app.wear
 
+import com.sleetweather.app.R
+import com.sleetweather.app.TestAppStrings
 import com.sleetweather.app.widget.PreviewOutlines
 import com.sleetweather.app.widget.WidgetCanvas
 import com.sleetweather.app.widget.WidgetFace
@@ -9,13 +11,16 @@ import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
 
-/** Contact sheets of the study. */
+/** Contact sheets of the card, and of the directions there were. */
 internal object WearSheets {
     private val Paper = Color(0x10161F)
     private val Skies = listOf(Color(0x3E71A3), Color(0x1A1E30), Color(0x8D4A30))
 
-    private val named = Top.entries.map { it.label to it.grid }.toMutableList().apply { add(3, "Rain jacket" to GarmentIcons.RainJacket) } +
-        listOf(Extra.TROUSERS, Extra.SHORTS, Extra.UMBRELLA, Extra.RAIN_BOOTS, Extra.SNOW_BOOTS, Extra.HAT, Extra.GLOVES, Extra.SCARF, Extra.SUN_HAT, Extra.SUNGLASSES).map { it.label to it.grid }
+    private val english = TestAppStrings.english()
+    private val SWITCH = english.get(R.string.settings_clothes_title)
+
+    private val named = Top.entries.map { english.get(it.label) to it.grid }.toMutableList().apply { add(3, "Rain jacket" to GarmentIcons.RainJacket) } +
+        listOf(Extra.PANTS, Extra.SHORTS, Extra.UMBRELLA, Extra.RAIN_BOOTS, Extra.SNOW_BOOTS, Extra.HAT, Extra.GLOVES, Extra.SCARF, Extra.SUN_HAT, Extra.SUNGLASSES).map { english.get(it.label) to it.grid }
 
     private fun write(image: BufferedImage, text: String, left: Int, baseline: Int, px: Float, argb: Int = 0xFFF6FAFF.toInt()) {
         val mask = PreviewOutlines.fill(text, WidgetFace.REGULAR, px, 0f)
@@ -108,8 +113,8 @@ internal object WearSheets {
         val seven = listOf("hot" to "Hot sun", "mild" to "Mild", "windy" to "Cool and windy", "rain" to "Rain", "snow" to "Snow", "frost" to "Hard frost, night", "change" to "Cold to warm")
         val four = listOf("windy" to "Cool and windy", "rain" to "Rain", "frost" to "Hard frost, night", "change" to "Cold to warm")
         val rows = listOf(Triple("Tall, new for the icons", "tall" to "tall", seven), Triple("Small", "small" to "laid_out", seven), Triple("Wide", "wide" to "wide", four), Triple("Large", "large" to "large", four))
-            .flatMap { (name, files, days) -> listOf("$name: ${WearWords.SWITCH} off" to row(files.first, files.second, days, false), "$name: on" to row(files.first, files.second, days, true)) }
-        return sheet("What to Wear: one card, and the switch \"${WearWords.SWITCH}\"", "The same card, place, size and words. The switch changes only what is between them", rows, null)
+            .flatMap { (name, files, days) -> listOf("$name: ${SWITCH} off" to row(files.first, files.second, days, false), "$name: on" to row(files.first, files.second, days, true)) }
+        return sheet("What to Wear: one card, and the switch \"${SWITCH}\"", "The same card, place, size and words. The switch changes only what is between them", rows, null)
     }
 
     private fun sheet(name: String, about: String, rows: List<Pair<String, List<Pair<String, BufferedImage>>>>, icons: BufferedImage?): BufferedImage {

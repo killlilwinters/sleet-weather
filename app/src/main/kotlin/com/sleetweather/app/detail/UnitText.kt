@@ -141,6 +141,14 @@ internal fun withSmallPeriod(text: String): AnnotatedString {
     return annotate(text.substring(0, match.range.first) to match.value.trim())
 }
 
+/** A sentence with every AM and PM set small and nothing else of it. */
+internal fun withSmallPeriodsAlone(text: String): AnnotatedString = buildAnnotatedString {
+    append(text)
+    for (match in PeriodAnywhere.findAll(text)) addStyle(SpanStyle(fontSize = UnitSize), match.range.first, match.range.last + 1)
+}
+
+private val PeriodAnywhere = Regex("(?<=\\d)(AM|PM)\\b")
+
 @Composable
 internal fun rememberUnitTextRules(): UnitTextRules {
     val strings = rememberAppStrings()

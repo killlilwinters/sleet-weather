@@ -45,6 +45,7 @@ import com.sleetweather.app.map.PrecipitationMapCard
 import com.sleetweather.app.map.WindMapCard
 import com.sleetweather.app.map.fadesBehindMap
 import com.sleetweather.app.wear.WearCard
+import com.sleetweather.app.wear.WearWords
 import com.sleetweather.core.model.AppPreferences
 import com.sleetweather.core.model.DetailMetric
 import com.sleetweather.core.model.DetailRequest
@@ -264,11 +265,13 @@ internal fun CityPage(
                                 onKeep = onKeepWaves.takeIf { board.isEditing },
                                 onOpen = { onOpenDetail(DetailRequest(DetailMetric.WAVES)) }
                             )
-                            PageCard.WEAR -> content.wear?.let { wear ->
+                            PageCard.WEAR -> {
                                 val is24Hour = rememberIs24Hour()
                                 WearCard(
                                     form = prefs.wearForm,
-                                    plan = remember(wear, snapshot, hours, units, is24Hour) { wear.plan(snapshot, hours.takeIf { demoOverride != null }, is24Hour, units::temp) },
+                                    plan = remember(content.wear, snapshot, hours, units, is24Hour) {
+                                        content.wear.plan(snapshot, hours.takeIf { demoOverride != null }, WearWords(strings, is24Hour, units::temp))
+                                    },
                                     scene = remember(snapshot, sceneOf) { sceneOf(snapshot) }
                                 )
                             }

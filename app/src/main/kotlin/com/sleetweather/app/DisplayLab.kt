@@ -88,8 +88,8 @@ internal fun ShaderTuningSheet(
     onPoseChange: (ScreenGravity.Pose?) -> Unit,
     waves: Float?,
     onWaves: (Float?) -> Unit,
-    wear: LabWear?,
-    onWear: (LabWear?) -> Unit,
+    wear: LabWear,
+    onWear: (LabWear) -> Unit,
     onStrikeBolt: () -> Unit,
     onFlashCloud: () -> Unit,
     motionReducedBySystem: Boolean,
@@ -433,19 +433,18 @@ private fun LabWaterSection(waves: Float?, onWaves: (Float?) -> Unit, gravity: S
     }
 }
 
-/** The study of what to wear: which day it is for, and how much of a frame it takes on this phone. */
+/** What to wear: which day the card is for, and how much of a frame it takes on this phone. */
 @Composable
-private fun LabWearSection(wear: LabWear?, onWear: (LabWear?) -> Unit, gravity: ScreenGravity) {
+private fun LabWearSection(wear: LabWear, onWear: (LabWear) -> Unit, gravity: ScreenGravity) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(text = "WHAT TO WEAR (DESIGN STUDY)", style = PixelTheme.typography.cardHeader, modifier = Modifier.semantics { heading() })
+        Text(text = "WHAT TO WEAR", style = PixelTheme.typography.cardHeader, modifier = Modifier.semantics { heading() })
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            item(key = "off") { LabChip("Off", active = wear == null, onClick = { onWear(null) }) }
             items(LabWear.entries, key = { it.name }) { LabChip(it.label, active = wear == it, onClick = { onWear(it) }) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for ((name, jolt) in LabJolts) LabChip(name, active = false, onClick = { gravity.jolt(jolt) })
         }
-        if (wear != null) ClothesTimesLine()
+        ClothesTimesLine()
     }
 }
 

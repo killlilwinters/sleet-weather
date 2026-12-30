@@ -1,5 +1,7 @@
 package com.sleetweather.app.wear
 
+import com.sleetweather.app.AppStrings
+import com.sleetweather.app.TestAppStrings
 import com.sleetweather.app.widget.InventedWeather
 import com.sleetweather.core.model.SavedLocation
 import com.sleetweather.core.model.WeatherSnapshot
@@ -20,9 +22,14 @@ import kotlin.math.roundToInt
 
 /** A day made up for a picture. */
 internal class WearDay(val name: String, val label: String, val snapshot: WeatherSnapshot) {
-    val plan = WearPlan.of(snapshot)
+    val plan = planIn(TestAppStrings.english())
+
+    fun planIn(strings: AppStrings, is24Hour: Boolean = false) = WearPlan.of(snapshot, WearWords(strings, is24Hour, ::celsius))
+
     val scene = snapshot.toSceneState()
 }
+
+internal fun celsius(felt: Float?): String = felt?.let { "${it.roundToInt()}°" } ?: "--"
 
 internal object WearDays {
     private val chicago = SavedLocation("chicago", "Chicago", "Illinois", "United States", 41.88, -87.63, "America/Chicago")
@@ -65,7 +72,7 @@ internal object WearDays {
 }
 
 /**
- * Pictures of the design study "What to Wear": set `WEAR_PREVIEW_OUT` to a folder. `WEAR_PREVIEW_SHOTS` may name
+ * Pictures of the card "What to Wear": set `WEAR_PREVIEW_OUT` to a folder. `WEAR_PREVIEW_SHOTS` may name
  * one with screenshots of the app at 1080 x 2160, into which the card is then put between real ones.
  */
 class WearPreview {
@@ -80,7 +87,7 @@ class WearPreview {
     internal enum class Size { SMALL, TALL, WIDE, LARGE }
 
     /** One card on a piece of its city's page, as large as on the phone. */
-    internal fun card(day: WearDay, design: WearDesign = WearDesign.LAID_OUT, size: Size = Size.SMALL, cell: Int = 5, isEasy: Boolean = false): BufferedImage {
+    internal fun card(day: WearDay, design: WearDesign = WearDesign.LAID_OUT, size: Size = Size.SMALL, cell: Int = 5, isEasy: Boolean = false, strings: AppStrings? = null): BufferedImage {
         val studio = CardStudio(1080, 2160, cell = cell, isEasy = isEasy)
         studio.sky(day.scene, day.snapshot.location.name.hashCode())
         val w = studio.px(if (size == Size.SMALL || size == Size.TALL) WearCards.CELL else WearCards.WIDTH)
@@ -89,9 +96,25 @@ class WearPreview {
         // On whole cells of the sky, as cards mostly are not; here it keeps the rows of a sheet alike
         val top = studio.px(300f) / cell * cell
         studio.glass(left, top, w, h)
-        WearCards(studio, day.plan, left, top).run { when (size) { Size.SMALL -> small(design); Size.TALL -> tall(); Size.WIDE -> wide(); Size.LARGE -> large() } }
+        val cards = if (strings == null) WearCards(studio, day.plan, left, top) else WearCards(studio, day.planIn(strings, is24Hour = true), left, top, strings = strings)
+        cards.run { when (size) { Size.SMALL -> small(design); Size.TALL -> tall(); Size.WIDE -> wide(); Size.LARGE -> large() } }
         val margin = studio.px(12f)
         return studio.image(left - margin, top - margin, w + 2 * margin, h + 2 * margin)
+    }
+
+    /** The card in every language and size, on two days with long texts. */
+    @Test
+    fun languages() {
+        assumeTrue(out != null)
+        val days = listOf(WearDays.later, WearDays.rain, WearDays.change)
+        // One after another: each card has the sky of a whole screen in memory
+        for ((folder, strings) in TestAppStrings.folders()) {
+            val cards = days.flatMap { day -> listOf(Size.SMALL, Size.TALL, Size.WIDE, Size.LARGE).map { card(day, size = it, strings = strings) } }
+            val sheet = BufferedImage(cards.take(4).sumOf { it.width }, 3 * cards[3].height, BufferedImage.TYPE_INT_RGB)
+            val g = sheet.createGraphics()
+            cards.forEachIndexed { i, card -> g.drawImage(card, cards.take(i % 4).sumOf { it.width }, i / 4 * cards[3].height, null) }
+            save(sheet, "languages/$folder")
+        }
     }
 
     internal enum class Hung(val wide: Float, val high: Float) {

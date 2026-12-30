@@ -1,5 +1,8 @@
 package com.sleetweather.app.wear
 
+import androidx.annotation.StringRes
+import com.sleetweather.app.AppStrings
+import com.sleetweather.app.R
 import com.sleetweather.core.model.WeatherSnapshot
 import com.sleetweather.core.shaders.wardrobe.Outfit
 import com.sleetweather.core.shaders.wardrobe.WornShoes
@@ -10,26 +13,26 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** What is worn above all else. The warmest is last. */
-internal enum class Top(val label: String, val grid: List<String>, val fromC: Float) {
-    TSHIRT("T-shirt", GarmentIcons.TShirt, WearPlan.TSHIRT_C),
-    SWEATER("Sweater", GarmentIcons.Sweater, WearPlan.SWEATER_C),
-    JACKET("Jacket", GarmentIcons.Jacket, WearPlan.JACKET_C),
-    COAT("Warm coat", GarmentIcons.WinterCoat, -99f)
+internal enum class Top(@param:StringRes val label: Int, val grid: List<String>, val fromC: Float) {
+    TSHIRT(R.string.wear_tshirt, GarmentIcons.TShirt, WearPlan.TSHIRT_C),
+    SWEATER(R.string.wear_sweater, GarmentIcons.Sweater, WearPlan.SWEATER_C),
+    JACKET(R.string.wear_jacket, GarmentIcons.Jacket, WearPlan.JACKET_C),
+    COAT(R.string.wear_coat, GarmentIcons.WinterCoat, -99f)
 }
 
 /** What goes with it. */
-internal enum class Extra(val label: String, val grid: List<String>) {
-    UMBRELLA("Umbrella", GarmentIcons.Umbrella),
-    RAIN_JACKET("Rain jacket", GarmentIcons.RainJacket),
-    RAIN_BOOTS("Rain boots", GarmentIcons.RainBoots),
-    SNOW_BOOTS("Snow boots", GarmentIcons.SnowBoots),
-    HAT("Warm hat", GarmentIcons.Beanie),
-    GLOVES("Gloves", GarmentIcons.Gloves),
-    SCARF("Scarf", GarmentIcons.Scarf),
-    SUN_HAT("Sun hat", GarmentIcons.SunHat),
-    SUNGLASSES("Sunglasses", GarmentIcons.Sunglasses),
-    SHORTS("Shorts", GarmentIcons.Shorts),
-    TROUSERS("Trousers", GarmentIcons.Trousers)
+internal enum class Extra(@param:StringRes val label: Int, val grid: List<String>) {
+    UMBRELLA(R.string.wear_umbrella, GarmentIcons.Umbrella),
+    RAIN_JACKET(R.string.wear_rain_jacket, GarmentIcons.RainJacket),
+    RAIN_BOOTS(R.string.wear_rain_boots, GarmentIcons.RainBoots),
+    SNOW_BOOTS(R.string.wear_snow_boots, GarmentIcons.SnowBoots),
+    HAT(R.string.wear_hat, GarmentIcons.Beanie),
+    GLOVES(R.string.wear_gloves, GarmentIcons.Gloves),
+    SCARF(R.string.wear_scarf, GarmentIcons.Scarf),
+    SUN_HAT(R.string.wear_sun_hat, GarmentIcons.SunHat),
+    SUNGLASSES(R.string.wear_sunglasses, GarmentIcons.Sunglasses),
+    SHORTS(R.string.wear_shorts, GarmentIcons.Shorts),
+    PANTS(R.string.wear_pants, GarmentIcons.Trousers)
 }
 
 internal class WearHour(val epochSec: Long, val feltC: Float?, val mm: Float, val isSnow: Boolean, val windMs: Float, val uv: Float?, val isOpenSky: Boolean)
@@ -37,16 +40,30 @@ internal class WearHour(val epochSec: Long, val feltC: Float?, val mm: Float, va
 /** A row of the large card. */
 internal class WearLine(val grid: List<String>, val label: String, val time: String)
 
+/** The words of a [WearPlan]: the texts of the app, the user's clock and [degrees], a felt temperature in their unit. */
+internal class WearWords(private val strings: AppStrings, private val is24Hour: Boolean, val degrees: (Float?) -> String) {
+    fun say(@StringRes id: Int): String = strings.get(id)
+    fun say(@StringRes id: Int, vararg args: Any): String = strings.get(id, *args)
+
+    /** "5PM" or "17:00". */
+    fun clock(hour: Int): String = if (is24Hour) String.format(Locale.US, "%02d:00", hour) else "${if (hour % 12 == 0) 12 else hour % 12}${if (hour < 12) "AM" else "PM"}"
+
+    /** "3–6PM", and with both halves of the day "11AM–2PM". */
+    fun span(from: Int, to: Int): String {
+        val a = clock(from)
+        val b = clock(to)
+        return say(R.string.wear_span, if (!is24Hour && a.takeLast(2) == b.takeLast(2)) a.dropLast(2) else a, b)
+    }
+}
+
 /**
- * From the forecast to clothes: a study of the rules for the card "What to Wear", so that its pictures show
- * what the app would say and not what looks best. Every limit is here. See the design note for the reasons.
+ * From the forecast to clothes: the rules of the card "What to Wear" and all that it says. Every limit is
+ * here. What the forecast lacks is not advised on, and nothing is promised for hours it does not know.
  */
 internal class WearPlan(
     val hours: List<WearHour>,
     private val zone: ZoneId,
-    private val is24Hour: Boolean = false,
-    /** A felt temperature in the user's unit. */
-    private val degrees: (Float?) -> String = Companion::degrees
+    private val words: WearWords
 ) {
     private val now = hours.first()
 
@@ -102,64 +119,106 @@ internal class WearPlan(
         if (isHot) add(Extra.SHORTS)
         if (uvPeak.roundToInt() >= UV_STRONG) add(Extra.SUN_HAT)
         if (uvPeak.roundToInt() >= UV_PROTECT) add(Extra.SUNGLASSES)
-        if (!isHot) add(Extra.TROUSERS)
+        if (!isHot) add(Extra.PANTS)
     }
 
-    val headline: String get() = when {
+    val headline: String = when {
         top == null -> "--"
-        wearsRainJacket -> "Rain jacket"
-        else -> top.label
+        wearsRainJacket -> words.say(R.string.wear_rain_jacket)
+        else -> words.say(top.label)
     }
 
     val topGrid: List<String>? get() = if (wearsRainJacket) GarmentIcons.RainJacket else top?.grid
 
+    /** Whether the forecast has all of the hours that are spoken of. */
+    private val isKnown = hours.size >= HOURS && hours.all { it.feltC != null }
+
     /** The one sentence below. What cannot be seen from the window comes first. */
-    val note: String get() {
+    val note: String by lazy(LazyThreadSafetyMode.NONE) {
         val felt = now.feltC
         val change = change
-        return when {
-            top == null || felt == null -> "Not in the saved forecast."
-            rainFrom != null && rainFrom > 0 -> "Rain from ${clock(rainFrom)}." + when {
-                Extra.UMBRELLA in extras -> " Take an umbrella."
-                Extra.RAIN_JACKET in extras -> " Take a rain jacket."
-                else -> ""
+        when {
+            top == null || felt == null -> words.say(R.string.wear_note_none)
+            rainFrom != null && rainFrom > 0 -> words.say(
+                when {
+                    Extra.UMBRELLA in extras -> R.string.wear_note_rain_from_umbrella
+                    Extra.RAIN_JACKET in extras -> R.string.wear_note_rain_from_jacket
+                    else -> R.string.wear_note_rain_from
+                },
+                clock(rainFrom)
+            )
+            rainFrom == 0 && rainUntil != null && rainUntil < hours.size -> words.say(R.string.wear_note_rain_until, clock(rainUntil))
+            rainFrom == 0 -> words.say(if (isKnown) R.string.wear_note_rain_all else R.string.wear_note_rain_now)
+            change != null -> {
+                val (from, to) = change
+                when {
+                    to > top -> words.say(R.string.wear_note_change_from, words.say(to.label), clock(from))
+                    changeEnds != null -> words.say(R.string.wear_note_change_span, words.say(to.label), clock(from), clock(changeEnds))
+                    else -> words.say(R.string.wear_note_change_by, words.say(to.label), clock(from))
+                }
             }
-            rainFrom == 0 && rainUntil != null && rainUntil < hours.size -> "Rain until ${clock(rainUntil)}."
-            rainFrom == 0 -> "Rain for the next 12 hours."
-            change != null && change.second < top -> if (changeEnds != null) "${change.second.label} from ${clock(change.first)} to ${clock(changeEnds)}." else "${change.second.label} by ${clock(change.first)}."
-            change != null -> "${change.second.label} from ${clock(change.first)}."
-            coldest < SCARF_C -> "It feels like ${degrees(coldest)} out there."
-            snowUntil != null -> "Snow until ${clock(snowUntil)}."
-            windiest >= WINDY_MS && felt < 20f -> "The wind makes it feel colder."
-            uvPeak.roundToInt() >= UV_STRONG && strongUntil != null -> "Strong sun until$NO_BREAK${clock(strongUntil)}."
-            else -> "Good for the next 12 hours."
+            coldest < SCARF_C -> words.say(R.string.wear_note_cold, words.degrees(coldest))
+            snowUntil != null -> words.say(R.string.wear_note_snow_until, clock(snowUntil))
+            windiest >= WINDY_MS && felt < 20f -> words.say(R.string.wear_note_wind)
+            uvPeak.roundToInt() >= UV_STRONG && strongUntil != null -> words.say(R.string.wear_note_sun, clock(strongUntil))
+            else -> words.say(if (isKnown) R.string.wear_note_good else R.string.wear_note_good_now)
         }
     }
 
+    /**
+     * All of it for whoever cannot see the clothes: their names and the sentence, the same in both forms
+     * and at every size.
+     */
+    val spoken: String by lazy(LazyThreadSafetyMode.NONE) {
+        if (top == null) return@lazy note
+        val names = extras.fold(headline) { said, extra -> words.say(R.string.wear_list, said, words.say(extra.label)) }
+        words.say(R.string.wear_card_cd, names, note)
+    }
+
     /** For the largest card: things with their hours. */
-    val lines: List<WearLine> get() = buildList {
-        change?.let { (from, to) -> add(WearLine(to.grid, to.label, changeEnds?.let { span(from, it) } ?: "from ${clock(from)}")) }
-        for (extra in extras) when (extra) {
-            Extra.UMBRELLA, Extra.RAIN_JACKET -> add(WearLine(extra.grid, extra.label, if (rainFrom == 0) rainUntil?.takeIf { it < hours.size }?.let { "until ${clock(it)}" } ?: ALL else span(rainFrom!!, rainUntil!!)))
-            Extra.SUN_HAT -> add(WearLine(extra.grid, extra.label, "until ${clock(strongUntil!!)}"))
-            Extra.SUNGLASSES -> add(WearLine(extra.grid, extra.label, "until ${clock(sunUntil!!)}"))
-            Extra.TROUSERS, Extra.SHORTS -> Unit
-            Extra.RAIN_BOOTS -> add(WearLine(extra.grid, extra.label, rainUntil?.takeIf { it < hours.size }?.let { "until ${clock(it)}" } ?: ALL))
-            Extra.SNOW_BOOTS -> add(WearLine(extra.grid, extra.label, snowUntil?.let { "until ${clock(it)}" } ?: ALL))
-            Extra.HAT -> add(WearLine(extra.grid, extra.label, whileBelow(HAT_C)))
-            Extra.GLOVES -> add(WearLine(extra.grid, extra.label, whileBelow(GLOVES_C)))
-            Extra.SCARF -> add(WearLine(extra.grid, extra.label, whileBelow(SCARF_C)))
+    val lines: List<WearLine> by lazy(LazyThreadSafetyMode.NONE) {
+        buildList {
+            fun add(extra: Extra, time: String) = add(WearLine(extra.grid, words.say(extra.label), time))
+            change?.let { (from, to) -> add(WearLine(to.grid, words.say(to.label), span(from, changeEnds))) }
+            for (extra in extras) when (extra) {
+                Extra.UMBRELLA, Extra.RAIN_JACKET -> add(extra, span(rainFrom!!, rainUntil))
+                Extra.SUN_HAT -> add(extra, words.say(R.string.wear_until, clock(strongUntil!!)))
+                Extra.SUNGLASSES -> add(extra, words.say(R.string.wear_until, clock(sunUntil!!)))
+                Extra.PANTS, Extra.SHORTS -> Unit
+                Extra.RAIN_BOOTS -> add(extra, until(rainUntil))
+                Extra.SNOW_BOOTS -> add(extra, until(snowUntil))
+                Extra.HAT -> add(extra, whileBelow(HAT_C))
+                Extra.GLOVES -> add(extra, whileBelow(GLOVES_C))
+                Extra.SCARF -> add(extra, whileBelow(SCARF_C))
+            }
         }
+    }
+
+    /** From now to an hour, or all the time where the forecast sees no end. */
+    private fun until(end: Int?): String = if (isSeen(end)) words.say(R.string.wear_until, clock(end!!)) else words.say(R.string.wear_all_the_time)
+
+    private fun isSeen(end: Int?) = end != null && end < hours.size
+
+    private fun span(from: Int, end: Int?): String = when {
+        from == 0 -> until(end)
+        end == null || !isSeen(end) -> words.say(R.string.wear_from, clock(from))
+        else -> words.span(hourOf(from), hourOf(end))
     }
 
     private fun whileBelow(limit: Float): String {
         val from = hours.indexOfFirst { (it.feltC ?: 99f) < limit }
-        val to = (from until hours.size).firstOrNull { (hours[it].feltC ?: 99f) >= limit }
-        return if (from == 0) to?.let { "until ${clock(it)}" } ?: ALL else to?.let { span(from, it) } ?: "from ${clock(from)}"
+        return span(from, (from until hours.size).firstOrNull { (hours[it].feltC ?: 99f) >= limit })
     }
 
     /** "12° to 23°", what the next hours feel like. */
-    val range: String get() = hours.mapNotNull { it.feltC }.let { if (it.isEmpty()) "--" else if (degrees(it.min()) == degrees(it.max())) degrees(it.min()) else "${degrees(it.min())} to ${degrees(it.max())}" }
+    val range: String by lazy(LazyThreadSafetyMode.NONE) {
+        val felt = hours.mapNotNull { it.feltC }
+        if (felt.isEmpty()) "--" else {
+            val low = words.degrees(felt.min())
+            val high = words.degrees(felt.max())
+            if (low == high) low else words.say(R.string.wear_range, low, high)
+        }
+    }
 
     /** What the small card turns into later, unless rain or snow are more important. */
     val next: Top? = change?.second?.takeIf { rainFrom == null && !snowy }
@@ -167,21 +226,23 @@ internal class WearPlan(
     /** What is worn, from the head of the list down: as many as there is room for. */
     fun outfit(most: Int): List<List<String>> {
         val chosen = extras.take(most - 1)
-        // Dressed from the middle outwards: trousers belong to the top
-        return listOfNotNull(topGrid) + chosen.sortedBy { if (it == Extra.TROUSERS || it == Extra.SHORTS) 0 else 1 }.map { it.grid }
+        // Dressed from the middle outwards: pants belong to the top
+        return listOfNotNull(topGrid) + chosen.sortedBy { if (it == Extra.PANTS || it == Extra.SHORTS) 0 else 1 }.map { it.grid }
     }
 
-    fun hourOf(i: Int): Int = Instant.ofEpochSecond(hours[i].epochSec).atZone(zone).hour
+    /** The local hour at [i], also for the end of the last hour there is. */
+    fun hourOf(i: Int): Int = Instant.ofEpochSecond(hours.getOrNull(i)?.epochSec ?: (hours.last().epochSec + 3600L * (i - hours.lastIndex))).atZone(zone).hour
 
-    fun degreesAt(i: Int): String = degrees(hours[i].feltC)
-
-    fun clock(i: Int): String = if (is24Hour) String.format(Locale.US, "%02d:00", hourOf(i)) else hourOf(i).let { h -> "${if (h % 12 == 0) 12 else h % 12}${if (h < 12) "AM" else "PM"}" }
-
-    private fun span(from: Int, to: Int): String {
-        val a = clock(from)
-        val b = clock(to)
-        return if (!is24Hour && a.takeLast(2) == b.takeLast(2)) "${a.dropLast(2)}–$b" else "$a–$b"
+    /** "3PM: Jacket, Umbrella, 12°." for one hour of the card, whose clothes are only pictures. [now] is the word for the first. */
+    fun spokenAt(i: Int, now: String): String {
+        val worn = if (i == 0) headline.takeIf { top != null } else topAt(i)?.let { words.say(it.label) }
+        val said = listOfNotNull(worn, besidesAt(i)?.let { words.say(it.label) }, degreesAt(i)).reduce { all, next -> words.say(R.string.wear_list, all, next) }
+        return words.say(R.string.widget_cd_value, if (i == 0) now else clock(i), said)
     }
+
+    fun degreesAt(i: Int): String = words.degrees(hours[i].feltC)
+
+    fun clock(i: Int): String = words.clock(hourOf(i))
 
     companion object {
         /** Lowest felt temperature for each top, in °C. */
@@ -192,10 +253,6 @@ internal class WearPlan(
         const val HAT_C = 3f
         const val GLOVES_C = 0f
         const val SCARF_C = -7f
-
-        /** A time stays with the word before it. */
-        private const val NO_BREAK = '\u00a0'
-        private const val ALL = "all the time"
 
         /** Cold is what the next hours bring and not the night. */
         const val COLD_HOURS = 6
@@ -224,35 +281,25 @@ internal class WearPlan(
             else -> Top.COAT
         }
 
-        fun of(snapshot: WeatherSnapshot, is24Hour: Boolean = false, degrees: (Float?) -> String = ::degrees): WearPlan {
+        fun of(snapshot: WeatherSnapshot, words: WearWords): WearPlan {
             val open = setOf(0, 1, 2)
-            return WearPlan(
-                snapshot.hourly.take(HOURS).mapIndexed { i, h ->
-                    WearHour(
-                        h.epochSec,
-                        // The reading on the page stands for the hour in progress
-                        if (i == 0) snapshot.current.feelsLikeC?.toFloat() else h.feelsLikeC,
-                        h.precipMm, h.isSnow, h.windExactMs ?: h.windMs.toFloat(), h.uvIndex, h.wmoCode in open
-                    )
-                },
-                ZoneId.of(snapshot.location.timezoneId), is24Hour, degrees
-            )
+            // The reading on the page stands for the hour in progress
+            val felt = snapshot.current.feelsLikeC?.toFloat()
+            val hours = snapshot.hourly.take(HOURS).mapIndexed { i, h ->
+                WearHour(h.epochSec, if (i == 0) felt else h.feelsLikeC, h.precipMm, h.isSnow, h.windExactMs ?: h.windMs.toFloat(), h.uvIndex, h.wmoCode in open)
+            }
+            return WearPlan(hours.ifEmpty { listOf(nothingBut(felt)) }, ZoneId.of(snapshot.location.timezoneId), words)
         }
+
+        /** A forecast without hours still may know what it feels like now. */
+        fun nothingBut(felt: Float?) = WearHour(0L, felt, 0f, isSnow = false, windMs = 0f, uv = null, isOpenSky = false)
 
         /** From cold to hot: where each thing begins to be needed, and what stands for it beside the chart. */
         val Bands = listOf(
             -99f to GarmentIcons.Scarf, SCARF_C to GarmentIcons.Gloves, GLOVES_C to GarmentIcons.WinterCoat, JACKET_C to GarmentIcons.Jacket,
             SWEATER_C to GarmentIcons.Sweater, TSHIRT_C to GarmentIcons.TShirt, SHORTS_C to GarmentIcons.Shorts
         )
-
-        fun degrees(felt: Float?): String = felt?.let { String.format(Locale.US, "%d°", it.roundToInt()) } ?: "--"
     }
-}
-
-/** Texts of the study outside of its card, in English until it is taken up. */
-internal object WearWords {
-    const val SWITCH = "Moving Clothes"
-    const val SWITCH_NOTE = "What to Wear shows real fabric that moves with your phone."
 }
 
 /** What of a [WearPlan] is in the wardrobe. */

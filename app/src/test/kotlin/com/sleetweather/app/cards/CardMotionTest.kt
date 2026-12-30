@@ -172,7 +172,8 @@ class CardMotionTest {
 
     @Test
     fun `a card pulled by its corner grows, the others make room, and all come to rest`() = withBoard { board, seen, frames ->
-        val card = board[PageCard.FEELS_LIKE]
+        // In the left column. On the right the grip is at the other corner
+        val card = board[PageCard.MOON]
         var arranged = emptyList<SizedCard>()
         board.onArranged = { cards, _ -> arranged = cards }
         board.startEditing()
@@ -183,11 +184,11 @@ class CardMotionTest {
             board.follow(corner + Offset(step * 4.6f, step * 4.6f))
             frames(1)
         }
-        assertEquals(CardSize.LARGE, board.rows.inOrder().first { it.card == PageCard.FEELS_LIKE }.size)
+        assertEquals(CardSize.LARGE, board.rows.inOrder().first { it.card == PageCard.MOON }.size)
         board.letGo()
         frames(400)
         board.assertAtRest()
-        assertEquals(CardSize.LARGE, arranged.first { it.card == PageCard.FEELS_LIKE }.size)
+        assertEquals(CardSize.LARGE, arranged.first { it.card == PageCard.MOON }.size)
         assertEquals(setOf(CardSize.LARGE), card.faces)
         assertTrue("largest step ${seen.largestStep}", seen.largestStep < 60f)
     }

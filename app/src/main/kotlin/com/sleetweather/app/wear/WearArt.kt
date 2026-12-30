@@ -24,14 +24,14 @@ internal fun List<String>.trimmed(): List<String> {
 }
 
 /** What to have besides the top at [hour]. */
-internal fun WearPlan.besidesAt(hour: Int): List<String>? {
+internal fun WearPlan.besidesAt(hour: Int): Extra? {
     val h = hours[hour]
     return when {
-        h.mm >= WearPlan.WET_MM && !h.isSnow -> GarmentIcons.Umbrella
-        h.mm >= WearPlan.WET_MM -> GarmentIcons.SnowBoots
-        (h.uv ?: 0f) >= WearPlan.UV_STRONG && h.isOpenSky -> GarmentIcons.SunHat
-        (h.uv ?: 0f) >= WearPlan.UV_PROTECT && h.isOpenSky -> GarmentIcons.Sunglasses
-        (h.feltC ?: 9f) < WearPlan.HAT_C -> GarmentIcons.Beanie
+        h.mm >= WearPlan.WET_MM && !h.isSnow -> Extra.UMBRELLA
+        h.mm >= WearPlan.WET_MM -> Extra.SNOW_BOOTS
+        (h.uv ?: 0f) >= WearPlan.UV_STRONG && h.isOpenSky -> Extra.SUN_HAT
+        (h.uv ?: 0f) >= WearPlan.UV_PROTECT && h.isOpenSky -> Extra.SUNGLASSES
+        (h.feltC ?: 9f) < WearPlan.HAT_C -> Extra.HAT
         else -> null
     }
 }
@@ -86,8 +86,27 @@ internal object WearArt {
     const val MIDDLE = 92f
     const val MIDDLE_BELOW = 130f
 
+    /** A square this large has room for all of it. The cards of small phones and of some foldables are smaller. */
+    private const val WHOLE = 171f
+
+    /** On a square of [cell] dp the icons are a little smaller and stand higher, half way between the headline and the sentence. */
+    fun heroDot(cell: Float) = HERO_DOT_DP * min(1f, cell / WHOLE)
+    fun middle(cell: Float) = MIDDLE - max(0f, WHOLE - cell) / 2f
+
     /** Where the hours have their parts, in dp from the upper edge of the card or of the space below: the lines that words stand on and the middles of icons. */
-    class HourPlaces(val dot: Float, val time: Float, val top: Float, val degrees: Float, val besides: Float)
+    class HourPlaces(val dot: Float, val time: Float, val top: Float, val degrees: Float, val besides: Float) {
+        /** The same closer together below [TITLE], for a square of [cell] dp. */
+        fun within(cell: Float): HourPlaces {
+            val s = min(1f, (cell - TITLE - FOOT) / (WHOLE - TITLE - FOOT))
+            fun at(y: Float) = TITLE + (y - TITLE) * s
+            return if (s == 1f) this else HourPlaces(dot, at(time), at(top), at(degrees), at(besides))
+        }
+
+        private companion object {
+            const val TITLE = 28f
+            const val FOOT = 17f
+        }
+    }
 
     val WideHours = HourPlaces(STRIP_DOT_DP, time = 50f, top = 78f, degrees = 118f, besides = 143f)
     val LowHours = HourPlaces(LOW_DOT_DP, time = 14f, top = 41f, degrees = 78.5f, besides = 104f)
@@ -95,9 +114,18 @@ internal object WearArt {
     /** The rows beside the small card of a large one, and the hours of a tall one. */
     const val LINES_FROM = 28f
     const val LINES = 3
+
+    /** Letters of those rows: 15 at most. Below this a long name rather stands on two lines, a little closer together. */
+    const val LINES_ALONE = 11f
+    val LinesInTwo = listOf(11f, 10.5f, 10f, 9.5f, 9f)
+    const val LINES_CLOSE = 1.15f
     const val ROWS_FROM = 163f
     const val ROW_TIME = 38f
     const val ROW_ART = 33f
+    private const val ROW_DEGREES = 30f
+
+    /** The width of each of the two icons in a row of a card [cell] dp wide: three digits and their degree sign need the rest. */
+    fun rowArt(cell: Float) = min(ROW_ART, (cell - 32f - ROW_TIME - ROW_DEGREES) / 2f)
     const val AXIS = 28f
     val HOURS = listOf(0, 4, 8, 12)
 

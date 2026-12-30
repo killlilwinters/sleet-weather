@@ -164,12 +164,11 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
 
     /**
      * The inside of the card. [column] is how wide the part with the clothes is, which stays the same when the
-     * card gets wider; the floor goes on to [width].
+     * card gets wider; the floor goes on to [width]. [now] is how far the clothes are folded in it.
      */
-    fun shape(column: Float, width: Float, height: Float, pileY: Float) {
+    fun shape(column: Float, width: Float, height: Float, pileY: Float, now: Float = 1f - ramp(FOLDS_BELOW, HANGS_FROM, height)) {
         if (column == this.column && width == this.width && height == this.height) return
         val isFirst = folded < 0f
-        val now = 1f - ramp(FOLDS_BELOW, HANGS_FROM, height)
         this.height = height
         this.width = width
         wake()

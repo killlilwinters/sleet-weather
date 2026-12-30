@@ -38,6 +38,28 @@ class WardrobeOrderTest {
         }
     }
 
+    /** Small phones and some foldables have squares of 151 dp. There the same clothes are seen from further away. */
+    @Test
+    fun aNarrowColumnShowsAllOfThemBelowTheWords() {
+        fun picture(outfit: Outfit, column: Float, high: Float): Pair<Int, List<Int>> {
+            val columns = (column * CELLS).toInt()
+            val rows = (high * CELLS).toInt()
+            val cells = IntArray(columns * rows)
+            Clothes(outfit).run { shape(column, column, high); settle(); picture(columns, rows, CELLS, 2); paint(light, cells) }
+            val seen = cells.indices.filter { cells[it] ushr 24 == 0xFF }
+            // From where on something is seen, and how far from the left and the right edge
+            return seen.first() / columns to listOf(seen.minOf { it % columns }, columns - 1 - seen.maxOf { it % columns })
+        }
+        for (outfit in outfits) for (isTall in listOf(true, false)) {
+            val (top, sides) = picture(outfit, WIDE, if (isTall) HIGH else WIDE)
+            for (column in listOf(151f, 160f)) {
+                val (narrowTop, narrowSides) = picture(outfit, column, if (isTall) 2 * column + 10f else column)
+                if (isTall) assertTrue("${outfit.top} begins at $narrowTop, else at $top", kotlin.math.abs(narrowTop - top) <= 1)
+                for (i in 0..1) assertTrue("${outfit.top} is $narrowSides from the edges of $column, else $sides", narrowSides[i] >= sides[i] - 2)
+            }
+        }
+    }
+
     @Test
     fun nothingGetsIntoTheWordsAboveThePole() {
         val columns = ceil(WIDE * CELLS).toInt()

@@ -438,6 +438,51 @@
 
     <string name="card_wave_height">WAVE HEIGHT</string>
     <string name="card_wear">WHAT TO WEAR</string>
+    <!-- What to wear: the names of the clothes, as the headline of the card, in its lists and read aloud -->
+    <string name="wear_tshirt">T-shirt</string>
+    <string name="wear_sweater">Sweater</string>
+    <string name="wear_jacket">Jacket</string>
+    <string name="wear_coat">Warm coat</string>
+    <string name="wear_rain_jacket">Rain jacket</string>
+    <string name="wear_umbrella">Umbrella</string>
+    <string name="wear_rain_boots">Rain boots</string>
+    <string name="wear_snow_boots">Snow boots</string>
+    <string name="wear_hat">Warm hat</string>
+    <string name="wear_gloves">Gloves</string>
+    <string name="wear_scarf">Scarf</string>
+    <string name="wear_sun_hat">Sun hat</string>
+    <string name="wear_sunglasses">Sunglasses</string>
+    <string name="wear_shorts">Shorts</string>
+    <string name="wear_pants">Pants</string>
+    <!-- The one sentence on that card. It has two short lines. Times are such as 5PM or 17:00 -->
+    <string name="wear_note_none">Not in the saved forecast.</string>
+    <string name="wear_note_rain_from">Rain from %1$s.</string>
+    <string name="wear_note_rain_from_umbrella">Rain from %1$s. Take an umbrella.</string>
+    <string name="wear_note_rain_from_jacket">Rain from %1$s. Take a rain jacket.</string>
+    <string name="wear_note_rain_until">Rain until %1$s.</string>
+    <string name="wear_note_rain_all">Rain for the next 12 hours.</string>
+    <string name="wear_note_rain_now">It is raining now.</string>
+    <!-- A piece of clothing and when it gets warm enough for it, warm enough for a while, or cold enough for it -->
+    <string name="wear_note_change_by">%1$s by %2$s.</string>
+    <string name="wear_note_change_span">%1$s from %2$s to %3$s.</string>
+    <string name="wear_note_change_from">%1$s from %2$s.</string>
+    <string name="wear_note_cold">It feels like %1$s out there.</string>
+    <string name="wear_note_snow_until">Snow until %1$s.</string>
+    <string name="wear_note_wind">The wind makes it feel colder.</string>
+    <string name="wear_note_sun">Strong sun until\u00A0%1$s.</string>
+    <string name="wear_note_good">Good for the next 12 hours.</string>
+    <string name="wear_note_good_now">Good for right now.</string>
+    <!-- The clothes read aloud, one after another, and then the sentence -->
+    <string name="wear_list">%1$s, %2$s</string>
+    <string name="wear_card_cd">%1$s. %2$s</string>
+    <!-- Beside the card's own title, on a large card, and what is needed when. The times go with a name in front -->
+    <string name="wear_next_hours">NEXT 12 HOURS</string>
+    <string name="wear_feels_like">Feels like</string>
+    <string name="wear_range">%1$s to %2$s</string>
+    <string name="wear_until">until %1$s</string>
+    <string name="wear_from">from %1$s</string>
+    <string name="wear_span">%1$s–%2$s</string>
+    <string name="wear_all_the_time">all the time</string>
     <!-- Beside a switch, in a city without a sea, while the cards are arranged. Off: the card is only in cities by the sea -->
     <string name="waves_switch">Show this card in every city, even if wave data is unavailable.</string>
     <!-- On the card, below two dashes -->
@@ -539,6 +584,8 @@
     <string name="settings_compass_summary">Rain, snow, and fog are all around you, and the phone is your window. Turn, face the wind, or walk into it.</string>
     <string name="settings_water_title">Moving Water</string>
     <string name="settings_water_summary">The wave card is filled with water that moves with your phone.</string>
+    <string name="settings_clothes_title">Moving Clothes</string>
+    <string name="settings_clothes_summary">What to Wear shows real fabric that moves with your phone.</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_preview_cd">Glass preview</string>
     <string name="settings_preview_title">Preview</string>

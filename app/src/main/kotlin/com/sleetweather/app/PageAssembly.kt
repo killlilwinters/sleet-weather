@@ -136,8 +136,8 @@ internal data class PageContent(
     val scene: WeatherSceneState = snapshot.toSceneState(),
     /** See [HeaderSkyline.place]. */
     val skylineOf: SavedLocation = location,
-    /** What the study of what to wear shows, or null without it, which is everywhere but in the Display Lab. */
-    val wear: LabWear? = null
+    /** Which day the card of what to wear is for. Only the Display Lab ever names another than the forecast's. */
+    val wear: LabWear = LabWear.FORECAST
 ) {
     /** False until the city's first forecast: there are no figures to show then, only its sky. */
     val hasWeather: Boolean get() = demoOverride != null || snapshot.isLive
@@ -170,7 +170,6 @@ internal data class PageContent(
     fun shows(card: PageCard): Boolean = when (card) {
         PageCard.WAVES -> hasWaveCard
         PageCard.AIR_QUALITY -> snapshot.airQuality != null
-        PageCard.WEAR -> wear != null
         else -> true
     }
 

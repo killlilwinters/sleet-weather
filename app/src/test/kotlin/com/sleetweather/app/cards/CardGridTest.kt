@@ -26,9 +26,9 @@ private val SIZES = GridSizes(cell = 171.5f, gap = 10f) {
     }
 }
 
-/** Every page of [count] cards in every combination of their sizes. */
+/** Every page of [count] square cards in every combination of their sizes. */
 private fun everyPage(count: Int): Sequence<List<SizedCard>> = sequence {
-    val cards = PageCard.entries.filter { it.isResizable }.take(count)
+    val cards = PageCard.entries.filter { it.sizes == CardSize.ofSquareCards }.take(count)
     val combinations = generateSequence(1) { it * 3 }.elementAt(count)
     for (number in 0 until combinations) {
         var rest = number
@@ -72,15 +72,16 @@ private fun assertFits(rows: List<CardRow>, cards: Collection<SizedCard>) {
 class CardGridTest {
     @Test
     fun theStandardPageIsTodays() {
-        // The study of what to wear is on no page but that of the Display Lab
-        val rows = (CardLayout.Standard - SizedCard(PageCard.WEAR)).inRows()
+        val rows = CardLayout.Standard.inRows()
         assertEquals(5, rows.count { it.isFull })
+        // What to wear beside what it is made from, and then the small cards in pairs as ever
         assertEquals(
-            listOf(PageCard.FEELS_LIKE to PageCard.WIND, PageCard.MOON to PageCard.SUN, PageCard.UV to PageCard.AVERAGES,
-                PageCard.PRECIPITATION to PageCard.VISIBILITY, PageCard.HUMIDITY to PageCard.PRESSURE),
-            rows.filter { !it.isFull }.map { it.left.card to it.right?.card }
+            listOf(listOf(PageCard.WEAR, PageCard.FEELS_LIKE, PageCard.WIND), listOf(PageCard.MOON, PageCard.SUN), listOf(PageCard.UV, PageCard.AVERAGES),
+                listOf(PageCard.PRECIPITATION, PageCard.VISIBILITY), listOf(PageCard.HUMIDITY, PageCard.PRESSURE)),
+            rows.filter { !it.isFull }.map { row -> listOf(row).inOrder().map { it.card } }
         )
-        assertFits(rows, CardLayout.Standard - SizedCard(PageCard.WEAR))
+        assertTrue(rows.none { it.hasGap })
+        assertFits(rows, CardLayout.Standard)
     }
 
     @Test
@@ -291,7 +292,7 @@ class CardProposalsTest {
     @Test
     fun smallCardsMakeRoomInTheColumnOfTheOneInHandOnly() {
         // Down the left column of the standard page: feels like goes to the place of humidity
-        val rows = CardLayout.Standard.inRows()
+        val rows = (CardLayout.Standard - SizedCard(PageCard.WEAR)).inRows()
         val move = CardMove(rows, PageCard.FEELS_LIKE, SIZES)
         val goal = move.start.places.getValue(PageCard.HUMIDITY)
         var now = move.start

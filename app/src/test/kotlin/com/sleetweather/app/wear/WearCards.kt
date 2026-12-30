@@ -1,5 +1,8 @@
 package com.sleetweather.app.wear
 
+import com.sleetweather.app.AppStrings
+import com.sleetweather.app.R
+import com.sleetweather.app.TestAppStrings
 import com.sleetweather.app.detail.ChartRaster
 import com.sleetweather.app.widget.WidgetCanvas
 import com.sleetweather.core.designsystem.pixelTinyIconGrid
@@ -9,26 +12,32 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** The three directions of the study. */
+/** The three directions there were. Only the first became the card. */
 internal enum class WearDesign { LAID_OUT, FIGURE, RAIL }
 
 /** Draws the card "What to Wear" at [left], [top] of a [studio], where the glass is already. In dp from the card's corner. */
-internal class WearCards(private val studio: CardStudio, private val plan: WearPlan, private val left: Int, private val top: Int, private val light: RoomLight? = null) {
+internal class WearCards(private val studio: CardStudio, private val plan: WearPlan, private val left: Int, private val top: Int, private val light: RoomLight? = null, private val strings: AppStrings = TestAppStrings.english()) {
     private fun x(dp: Float) = left + studio.px(dp)
     private fun y(dp: Float) = top + studio.px(dp)
 
     /** Clothes keep one size at every Pixel Size, as the weather icons do. */
     private val dot = (WearArt.HERO_DOT_DP * studio.density).roundToInt()
 
-    fun header(title: String = "WHAT TO WEAR") {
+    fun header(title: String = strings.get(R.string.card_wear)) {
         studio.grid(GarmentIcons.Hanger, x(SIDE), y(9f), (14f * studio.density / 20f).roundToInt(), one = CardStudio.Faint)
-        studio.text(title, x(SIDE + 21f), y(HEADER), 13f, CardStudio.Faint, spacing = 1f, isHeading = true)
+        studio.fitted(title, x(SIDE + 21f), y(HEADER), 13f, studio.px(CELL - 2 * SIDE - 20f), CardStudio.Faint, spacing = 1f, isHeading = true)
     }
 
     private fun note(text: String) {
-        val lines = studio.wrap(text, studio.px(CELL - 2 * SIDE), 15f).take(2)
-        lines.forEachIndexed { i, line -> studio.text(line, x(SIDE), y(NOTE - 18f * (lines.size - 1 - i)), 15f) }
+        val (size, lines) = noteLines(text)
+        lines.forEachIndexed { i, line -> studio.text(line, x(SIDE), y(NOTE - 18f * (lines.size - 1 - i)), size) }
     }
+
+    /** As the card sets it: in steps down to four fifths, until it stands on two lines. */
+    private fun noteLines(text: String): Pair<Float, List<String>> = listOf(1f, 0.95f, 0.9f, 0.85f, 0.8f).map { 15f * it to studio.wrap(text, studio.px(CELL - 2 * SIDE), 15f * it) }
+        .let { all -> all.firstOrNull { it.second.size <= 2 } ?: all.last().let { it.first to it.second.take(2) } }
+
+    private fun headline() = studio.fitted(plan.headline, x(SIDE), y(HEADLINE), 20f, studio.px(CELL - 2 * SIDE))
 
     fun small(design: WearDesign) = when (design) {
         WearDesign.LAID_OUT -> laidOut()
@@ -40,7 +49,7 @@ internal class WearCards(private val studio: CardStudio, private val plan: WearP
 
     private fun laidOut() {
         header()
-        studio.text(plan.headline, x(SIDE), y(HEADLINE), 20f)
+        headline()
         icons(WearArt.MIDDLE)
         note(plan.note)
     }
@@ -58,8 +67,8 @@ internal class WearCards(private val studio: CardStudio, private val plan: WearP
     /** The words of a high card, with the sentence right below the headline. */
     private fun wordsAbove() {
         header()
-        studio.text(plan.headline, x(SIDE), y(HEADLINE), 20f)
-        studio.wrap(plan.note, studio.px(CELL - 2 * SIDE), 15f).take(2).forEachIndexed { i, line -> studio.text(line, x(SIDE), y(TALL_NOTE + 18f * i), 15f) }
+        headline()
+        noteLines(plan.note).let { (size, lines) -> lines.forEachIndexed { i, line -> studio.text(line, x(SIDE), y(TALL_NOTE + 18f * i), size) } }
     }
 
     /** One column wide and two rows high: the icons below the words, and the next hours below each other. */
@@ -72,8 +81,8 @@ internal class WearCards(private val studio: CardStudio, private val plan: WearP
             val top = WearArt.ROWS_FROM + i * high
             val middle = y(top + high / 2f)
             studio.rect(x(SIDE), y(top), studio.px(CELL - 2 * SIDE), studio.cell, ChartRaster.GRID)
-            studio.text(if (hour == 0) "Now" else plan.clock(hour), x(SIDE), middle + studio.px(4.7f), 13f)
-            listOf(plan.topGridAt(hour), plan.besidesAt(hour)).forEachIndexed { k, grid ->
+            studio.text(if (hour == 0) strings.get(R.string.time_now) else plan.clock(hour), x(SIDE), middle + studio.px(4.7f), 13f)
+            listOf(plan.topGridAt(hour), plan.besidesAt(hour)?.grid).forEachIndexed { k, grid ->
                 grid?.trimmed()?.let { studio.grid(it, x(SIDE + WearArt.ROW_TIME + WearArt.ROW_ART * (k + 0.5f)) - it[0].length * small / 2, middle - it.size * small / 2, small) }
             }
             studio.textRight(plan.degreesAt(hour), x(CELL - SIDE), middle + studio.px(5.5f), 15f)
@@ -139,7 +148,7 @@ internal class WearCards(private val studio: CardStudio, private val plan: WearP
         if (list.size < most) plan.extras.filter { it != Extra.UMBRELLA }.take(most - list.size).forEach { list += 0 to it.grid }
         return list.sortedBy { it.first }.take(most).let { all ->
             // An hour is written once, under the first thing of it
-            all.mapIndexed { i, (at, grid) -> (if (i > 0 && all[i - 1].first == at) "" else if (at == 0) "Now" else plan.clock(at)) to grid }
+            all.mapIndexed { i, (at, grid) -> (if (i > 0 && all[i - 1].first == at) "" else if (at == 0) strings.get(R.string.time_now) else plan.clock(at)) to grid }
         }
     }
 
@@ -174,7 +183,7 @@ internal class WearCards(private val studio: CardStudio, private val plan: WearP
     /** The words at any height between the two, for a film: the sentence goes to its other place while the clothes are on their way. */
     fun wordsAt(plan: WearPlan, folded: Float) {
         header()
-        studio.text(plan.headline, x(SIDE), y(HEADLINE), 20f)
+        headline()
         val down = ((folded - 0.85f) / 0.15f).coerceIn(0f, 1f)
         val up = (1f - folded / 0.25f).coerceIn(0f, 1f)
         if (down > 0f) {
@@ -186,7 +195,7 @@ internal class WearCards(private val studio: CardStudio, private val plan: WearP
 
     /** Beside the wardrobe of a large card. */
     fun nextHours() {
-        faceTitle("NEXT 12 HOURS")
+        faceTitle(strings.get(R.string.wear_next_hours))
         lines()
         hours(CELL + 26f, WearArt.LowHours)
     }
@@ -194,12 +203,12 @@ internal class WearCards(private val studio: CardStudio, private val plan: WearP
     /** One column wide: folded clothes between the words, or in a tall card the words above the clothes on their rail. */
     fun wardrobe(clothes: Clothes, high: Float) {
         header()
-        studio.text(plan.headline, x(SIDE), y(HEADLINE), 20f)
+        headline()
         clothes(clothes, CELL, high)
         if (high <= CELL) {
             if (!clothes.arrowDp.isNaN()) WearArt.Arrow.trimmed().let { studio.grid(it, x(clothes.arrowDp) - it[0].length * dot / 2, y(Clothes.PILE_DP) - it.size * dot / 2, dot, one = CardStudio.Muted) }
             note(plan.note)
-        } else studio.wrap(plan.note, studio.px(CELL - 2 * SIDE), 15f).take(2).forEachIndexed { i, line -> studio.text(line, x(SIDE), y(TALL_NOTE + 18f * i), 15f) }
+        } else noteLines(plan.note).let { (size, lines) -> lines.forEachIndexed { i, line -> studio.text(line, x(SIDE), y(TALL_NOTE + 18f * i), size) } }
     }
 
     fun wideWardrobe(clothes: Clothes) {
@@ -223,7 +232,7 @@ internal class WearCards(private val studio: CardStudio, private val plan: WearP
     }
 
     private fun wideHours() {
-        faceTitle("NEXT 12 HOURS")
+        faceTitle(strings.get(R.string.wear_next_hours))
         hours(0f, WearArt.WideHours)
     }
 
@@ -233,42 +242,48 @@ internal class WearCards(private val studio: CardStudio, private val plan: WearP
         val small = (places.dot * studio.density).roundToInt()
         WearArt.HOURS.forEachIndexed { i, hour ->
             val centre = x(from + step * (i + 0.5f))
-            studio.textCentred(if (hour == 0) "Now" else plan.clock(hour), centre, y(top + places.time), 13f, CardStudio.Primary)
+            studio.textCentred(if (hour == 0) strings.get(R.string.time_now) else plan.clock(hour), centre, y(top + places.time), 13f, CardStudio.Primary)
             plan.topGridAt(hour)?.trimmed()?.let { studio.grid(it, centre - it[0].length * small / 2, y(top + places.top) - it.size * small / 2, small) }
             studio.textCentred(plan.degreesAt(hour), centre, y(top + places.degrees), 15f)
-            plan.besidesAt(hour)?.trimmed()?.let { studio.grid(it, centre - it[0].length * small / 2, y(top + places.besides) - it.size * small / 2, small) }
+            plan.besidesAt(hour)?.grid?.trimmed()?.let { studio.grid(it, centre - it[0].length * small / 2, y(top + places.besides) - it.size * small / 2, small) }
         }
     }
 
     /** All that is needed with its hours, and the felt temperature over the clothes that suit it. */
     fun large() {
         small(WearDesign.LAID_OUT)
-        faceTitle("NEXT 12 HOURS")
+        faceTitle(strings.get(R.string.wear_next_hours))
         lines()
         chart()
     }
 
     private fun lines() {
         val from = CELL + 4f
-        val lines = plan.lines.take(WearArt.LINES) + WearLine(emptyList(), "Feels like", plan.range)
+        val lines = plan.lines.take(WearArt.LINES) + WearLine(emptyList(), strings.get(R.string.wear_feels_like), plan.range)
         val high = (CELL - 10f - WearArt.LINES_FROM) / max(WearArt.LINES, lines.size)
         val tiny = (WearArt.TINY_DOT_DP * studio.density).roundToInt()
         val room = studio.px(WIDTH - SIDE - from - 24f)
         // One size for all of them, or a long one would stand small among the others
         var size = 15f
-        while (size > 11f && lines.any { studio.widthOf("${it.label}  ${it.time}", size) > room }) size -= 0.5f
+        while (size > 8f && lines.any { studio.widthOf("${it.label}  ${it.time}", size) > room }) size -= 0.5f
+        val isAlone = size >= WearArt.LINES_ALONE
+        fun names(line: WearLine, size: Float) = studio.wrap(line.label, room - studio.widthOf("  ${line.time}", size), size)
+        if (!isAlone) size = WearArt.LinesInTwo.firstOrNull { s ->
+            lines.all { line -> names(line, s).let { all -> all.size <= 2 && all.all { studio.widthOf(it, s) <= room - studio.widthOf("  ${line.time}", s) } } }
+        } ?: WearArt.LinesInTwo.last()
         lines.forEachIndexed { i, line ->
             val top = WearArt.LINES_FROM + i * high
             if (i > 0) studio.rect(x(from), y(top), studio.px(WIDTH - SIDE - from), studio.cell, ChartRaster.GRID)
             val art = line.grid.ifEmpty { pixelTinyIconGrid("thermo") }.trimmed()
             studio.grid(art, x(from + 9f) - art[0].length * tiny / 2, y(top + high / 2f) - art.size * tiny / 2, tiny, one = CardStudio.Muted.takeIf { line.grid.isEmpty() })
             val base = y(top + high / 2f + 5.5f)
-            studio.text(line.label, x(from + 24f), base, size, CardStudio.Muted)
+            val names = if (isAlone) listOf(line.label) else names(line, size)
+            names.forEachIndexed { k, name -> studio.text(name, x(from + 24f), base + studio.px((k - (names.size - 1) / 2f) * size * WearArt.LINES_CLOSE), size, CardStudio.Muted) }
             studio.textRight(line.time, x(WIDTH - SIDE), base, size)
         }
     }
 
-    private fun faceTitle(text: String) = studio.text(text, x(CELL + 4f), y(HEADER), 13f, CardStudio.Faint, spacing = 1f, isHeading = true)
+    private fun faceTitle(text: String) = studio.fitted(text, x(CELL + 4f), y(HEADER), 13f, studio.px(WIDTH - CELL - 4f - SIDE), CardStudio.Faint, spacing = 1f, isHeading = true)
 
     /** The felt temperature as the app's own chart draws it. Beside it are clothes in place of figures. */
     private fun chart() {

@@ -19,6 +19,10 @@ class Clothes(val outfit: Outfit, helpers: Int = 0) {
     private var column = 0f
     private var pileY = 0f
 
+    /** How many meters a dp is, and at which dp the room begins. */
+    private var perDpM = M_PER_DP
+    private var topDp = 0f
+
     /** Nothing moves, and the last picture stays true until something wakes it. */
     val isAsleep: Boolean get() = room.isAsleep
 
@@ -26,7 +30,7 @@ class Clothes(val outfit: Outfit, helpers: Int = 0) {
     val folded: Float get() = room.folded
 
     /** Between what is worn now and later there is room for an arrow, at this dp. NaN if there is none. */
-    val arrowDp: Float get() = (column / 2f + (room.arrowX - column / 2f) * near()) / M_PER_DP
+    val arrowDp: Float get() = (column / 2f + (room.arrowX - column / 2f) * near()) / perDpM
 
     /** Folded clothes are looked at from a little further away, so that the words above and below them have room of their own. */
     private fun near() = mixed(1f, FOLDED_NEAR, room.folded)
@@ -37,13 +41,17 @@ class Clothes(val outfit: Outfit, helpers: Int = 0) {
 
     /**
      * The card in dp. [column] is the part with the clothes, one column of cards wide, [pileY] the middle of
-     * the folded clothes. Whatever has changed moves them.
+     * the folded clothes. Whatever has changed moves them. In a column narrower than [WHOLE_DP] the same clothes
+     * are seen from further away, about their pole, which stays right below the words.
      */
-    fun shape(column: Float, width: Float, height: Float, pileY: Float = PILE_DP) {
-        this.height = height * M_PER_DP
-        this.column = column * M_PER_DP
-        this.pileY = pileY * M_PER_DP
-        room.shape(this.column, width * M_PER_DP, this.height, this.pileY)
+    fun shape(column: Float, width: Float, height: Float, pileY: Float = pileIn(column)) {
+        val nearer = nearIn(column)
+        perDpM = M_PER_DP / nearer
+        topDp = POLE_DP * (1f - nearer)
+        this.height = (height - topDp) * perDpM
+        this.column = column * perDpM
+        this.pileY = (pileY - topDp) * perDpM
+        room.shape(this.column, width * perDpM, this.height, this.pileY, foldedAt(height, column))
     }
 
     /** How large the picture is: [cellsPerDp] cells to a dp, each looked at [fine] x [fine] times. */
@@ -72,9 +80,9 @@ class Clothes(val outfit: Outfit, helpers: Int = 0) {
     fun paint(light: RoomLight, out: IntArray) {
         val folded = room.folded
         val near = near()
-        val perM = perDp / M_PER_DP
+        val perM = perDp / perDpM
         // From further away about the middle of the pile
-        canvas.begin(perM * near, column / 2f * (1f - near) * perM, pileY * (1f - near) * perM, Room.pitchOf(folded), if (folded < 1f) Room.floorOf(height) else 1e6f)
+        canvas.begin(perM * near, column / 2f * (1f - near) * perM, pileY * (1f - near) * perM + topDp * perDp, Room.pitchOf(folded), if (folded < 1f) Room.floorOf(height) else 1e6f)
         room.follow()
         room.draw(canvas)
         canvas.finish(LifeLight(light.red, light.green, light.blue, light.key), out)
@@ -90,11 +98,20 @@ class Clothes(val outfit: Outfit, helpers: Int = 0) {
         /** The scale of the wardrobe: a card of 171 dp is 79 cm wide. */
         const val M_PER_DP = 0.0046f
 
-        /** [folded] in a card so many dp high. */
-        fun foldedAt(height: Float): Float = 1f - ramp(Room.FOLDS_BELOW, Room.HANGS_FROM, height * M_PER_DP)
+        /** A column this wide shows all of them at that scale. Those of small phones and of some foldables are narrower. */
+        private const val WHOLE_DP = 171f
+        private const val POLE_DP = Room.ROD_Y / M_PER_DP
+
+        private fun nearIn(column: Float) = (column / WHOLE_DP).coerceIn(0.5f, 1f)
+
+        /** [folded] in a card so many dp high, in a [column] so wide. */
+        fun foldedAt(height: Float, column: Float): Float = 1f - ramp(Room.FOLDS_BELOW, Room.HANGS_FROM, height / nearIn(column) * M_PER_DP)
 
         /** Where folded clothes lie on a square card, between the headline and the sentence. */
         const val PILE_DP = 90.5f
+
+        /** The same on a card of any [column]: the sentence stands higher on a lower one, and the headline does not. */
+        fun pileIn(column: Float): Float = PILE_DP - maxOf(0f, WHOLE_DP - column) / 2f
 
         /** How large they are there, as a share of their size on the rail. */
         internal const val FOLDED_NEAR = 0.85f
