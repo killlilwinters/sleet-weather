@@ -482,7 +482,7 @@
     <string name="settings_hdr_intensity">HDR-intensitet</string>
     <string name="settings_vibrations_title">Vibrasjoner</string>
     <string name="settings_vibrations_summary">Alt du kan kjenne i appen.</string>
-    <string name="settings_wallpaper_summary">Himmelen eller havet i byen din på startskjermen</string>
+    <string name="settings_wallpaper_summary">Himmelen eller havet i byen din på startskjermen.</string>
     <string name="settings_section_immersive">Levende effekter</string>
     <string name="settings_frozen_glass_title">Frossent glass</string>
     <string name="settings_frozen_glass_summary">Knappene iser til i kulden. Dra hardt i en av dem for å knuse isen.</string>
@@ -1105,7 +1105,7 @@
     <string name="wallpaper_scene_no_sea">Ikke noe hav nær %1$s. Bakgrunnen viser himmelen i stedet.</string>
     <string name="wallpaper_scene_sea_unknown">Bølgehøyden nær %1$s er ikke kjent ennå. Inntil videre viser bakgrunnen himmelen.</string>
     <string name="wallpaper_skyline_title">Byens silhuett</string>
-    <string name="wallpaper_skyline_note">Nederst på skjermen, bak ikonene dine</string>
+    <string name="wallpaper_skyline_note">Nederst på skjermen, bak ikonene dine.</string>
     <string name="wallpaper_battery_note">Beveger seg bare når du ser den, og står stille ved batterisparing.</string>
     <string name="wallpaper_bg_location_body">Sleet leser den omtrentlige posisjonen din i bakgrunnen, også når appen er lukket eller ikke i bruk, slik at den levende bakgrunnen viser stedet der du er.</string>
     <string name="wallpaper_bg_location_decline_note">Uten dette oppdaterer bakgrunnen likevel stedet hver gang du åpner Sleet.</string>

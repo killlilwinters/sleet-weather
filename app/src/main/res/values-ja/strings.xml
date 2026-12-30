@@ -481,7 +481,7 @@
     <string name="settings_hdr_intensity">HDRの強さ</string>
     <string name="settings_vibrations_title">振動</string>
     <string name="settings_vibrations_summary">アプリ内で手に伝わるすべての振動です。</string>
-    <string name="settings_wallpaper_summary">あなたの街の空や海をホーム画面に</string>
+    <string name="settings_wallpaper_summary">あなたの街の空や海をホーム画面に。</string>
     <string name="settings_section_immersive">臨場感のある効果</string>
     <string name="settings_frozen_glass_title">凍るガラス</string>
     <string name="settings_frozen_glass_summary">寒くなるとボタンが凍ります。強く引っ張ると氷が割れます。</string>
@@ -1098,7 +1098,7 @@
     <string name="wallpaper_scene_no_sea">%1$sの近くに海はありません。壁紙には代わりに空を表示します。</string>
     <string name="wallpaper_scene_sea_unknown">%1$s付近の波の高さはまだわかりません。わかるまで壁紙には空を表示します。</string>
     <string name="wallpaper_skyline_title">街のスカイライン</string>
-    <string name="wallpaper_skyline_note">画面の下、アイコンの後ろに表示します</string>
+    <string name="wallpaper_skyline_note">画面の下、アイコンの後ろに表示します。</string>
     <string name="wallpaper_battery_note">見えている間だけ動き、バッテリーセーバー中は止まります。</string>
     <string name="wallpaper_bg_location_body">Sleetは、アプリが閉じているときや使用していないときもバックグラウンドでおおよその位置情報を読み取り、ライブ壁紙に今いる場所の空を表示します。</string>
     <string name="wallpaper_bg_location_decline_note">許可しない場合でも、Sleetを開くたびに壁紙の場所が更新されます。</string>

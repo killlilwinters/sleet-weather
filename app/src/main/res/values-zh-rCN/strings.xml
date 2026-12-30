@@ -481,7 +481,7 @@
     <string name="settings_hdr_intensity">HDR 强度</string>
     <string name="settings_vibrations_title">振动</string>
     <string name="settings_vibrations_summary">应用内的所有触感反馈。</string>
-    <string name="settings_wallpaper_summary">在主屏幕上显示您所在城市的天空或海</string>
+    <string name="settings_wallpaper_summary">在主屏幕上显示您所在城市的天空或海。</string>
     <string name="settings_section_immersive">沉浸效果</string>
     <string name="settings_frozen_glass_title">结冰玻璃</string>
     <string name="settings_frozen_glass_summary">天冷时按钮会结冰。用力拉动按钮，就能把冰拉碎。</string>
@@ -1098,7 +1098,7 @@
     <string name="wallpaper_scene_no_sea">%1$s附近没有海。壁纸将改为显示天空。</string>
     <string name="wallpaper_scene_sea_unknown">%1$s附近的浪高尚不清楚。在此之前，壁纸显示天空。</string>
     <string name="wallpaper_skyline_title">城市天际线</string>
-    <string name="wallpaper_skyline_note">位于屏幕底部，在图标后面</string>
+    <string name="wallpaper_skyline_note">位于屏幕底部，在图标后面。</string>
     <string name="wallpaper_battery_note">仅在您看到时才会动，省电模式下静止。</string>
     <string name="wallpaper_bg_location_body">即使应用已关闭或未使用，Sleet 也会在后台读取您的大致位置，让动态壁纸始终显示您所在的地方。</string>
     <string name="wallpaper_bg_location_decline_note">不开启时，每次打开 Sleet 仍会更新壁纸的位置。</string>

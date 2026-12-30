@@ -482,7 +482,7 @@
     <string name="settings_hdr_intensity">HDR-i intensiivsus</string>
     <string name="settings_vibrations_title">Vibratsioon</string>
     <string name="settings_vibrations_summary">Kõik, mida rakenduses tunda saab.</string>
-    <string name="settings_wallpaper_summary">Sinu linna taevas või meri avakuval</string>
+    <string name="settings_wallpaper_summary">Sinu linna taevas või meri avakuval.</string>
     <string name="settings_section_immersive">Kaasahaaravad efektid</string>
     <string name="settings_frozen_glass_title">Jäätunud klaas</string>
     <string name="settings_frozen_glass_summary">Nupud lähevad külmaga jäässe. Jää murdmiseks tõmba nuppu tugevasti.</string>
@@ -1105,7 +1105,7 @@
     <string name="wallpaper_scene_no_sea">%1$s: merd lähedal pole. Taustapilt näitab selle asemel taevast.</string>
     <string name="wallpaper_scene_sea_unknown">%1$s: laine kõrgus pole veel teada. Seni näitab taustapilt taevast.</string>
     <string name="wallpaper_skyline_title">Linna siluett</string>
-    <string name="wallpaper_skyline_note">Ekraani allservas, sinu ikoonide taga</string>
+    <string name="wallpaper_skyline_note">Ekraani allservas, sinu ikoonide taga.</string>
     <string name="wallpaper_battery_note">Liigub ainult siis, kui seda näed, ja seisab akusäästja ajal paigal.</string>
     <string name="wallpaper_bg_location_body">Sleet loeb sinu ligikaudset asukohta taustal ka siis, kui rakendus on suletud või pole kasutuses, et animeeritud taustapilt näitaks kohta, kus oled.</string>
     <string name="wallpaper_bg_location_decline_note">Ilma selleta uuendab taustapilt sinu kohta alati, kui avad Sleeti.</string>

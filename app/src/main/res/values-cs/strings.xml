@@ -484,7 +484,7 @@
     <string name="settings_hdr_intensity">Intenzita HDR</string>
     <string name="settings_vibrations_title">Vibrace</string>
     <string name="settings_vibrations_summary">Vše, co v aplikaci ucítíte pod prsty.</string>
-    <string name="settings_wallpaper_summary">Obloha nebo moře vašeho města na ploše</string>
+    <string name="settings_wallpaper_summary">Obloha nebo moře vašeho města na ploše.</string>
     <string name="settings_section_immersive">Pohlcující efekty</string>
     <string name="settings_frozen_glass_title">Zamrzlé sklo</string>
     <string name="settings_frozen_glass_summary">Tlačítka v mrazu pokryje led. Když za některé silně zatáhnete, led praskne.</string>
@@ -1119,7 +1119,7 @@
     <string name="wallpaper_scene_no_sea">%1$s: moře není poblízku. Tapeta místo něj ukazuje oblohu.</string>
     <string name="wallpaper_scene_sea_unknown">%1$s: výška vln zatím není známá. Do té doby tapeta ukazuje oblohu.</string>
     <string name="wallpaper_skyline_title">Panorama města</string>
-    <string name="wallpaper_skyline_note">Dole na obrazovce, za vašimi ikonami</string>
+    <string name="wallpaper_skyline_note">Dole na obrazovce, za vašimi ikonami.</string>
     <string name="wallpaper_battery_note">Hýbe se, jen když ji vidíte, a při spořiči baterie stojí.</string>
     <string name="wallpaper_bg_location_body">Sleet čte vaši přibližnou polohu na pozadí, i když je aplikace zavřená nebo se nepoužívá, aby živá tapeta ukazovala místo, kde právě jste.</string>
     <string name="wallpaper_bg_location_decline_note">Bez toho bude tapeta aktualizovat vaše místo vždy, když Sleet otevřete.</string>

@@ -498,7 +498,7 @@
     <string name="settings_vibrations_title">Vibrations</string>
     <string name="settings_vibrations_summary">Everything in the app that you can feel.</string>
     <!-- Under "Live Wallpaper" -->
-    <string name="settings_wallpaper_summary">The sky or sea of your city on the home screen</string>
+    <string name="settings_wallpaper_summary">The sky or sea of your city on the home screen.</string>
     <string name="settings_section_immersive">Immersive Effects</string>
     <string name="settings_frozen_glass_title">Frozen Glass</string>
     <string name="settings_frozen_glass_summary">Buttons ice over in the cold. Pull one hard to break the ice.</string>
@@ -1132,7 +1132,7 @@
     <string name="wallpaper_scene_no_sea">There is no sea near %1$s. The wallpaper shows the sky instead.</string>
     <string name="wallpaper_scene_sea_unknown">The wave height near %1$s is not known yet. Until it is, the wallpaper shows the sky.</string>
     <string name="wallpaper_skyline_title">City Skyline</string>
-    <string name="wallpaper_skyline_note">At the bottom of the screen, behind your icons</string>
+    <string name="wallpaper_skyline_note">At the bottom of the screen, behind your icons.</string>
     <string name="wallpaper_battery_note">Moves only while you see it, and stands still in Battery Saver.</string>
     <string name="wallpaper_bg_location_body">Sleet reads your approximate location in the background, even when the app is closed or not in use, so your live wallpaper shows the place where you are.</string>
     <string name="wallpaper_bg_location_decline_note">Without this, the wallpaper still updates your place whenever you open Sleet.</string>

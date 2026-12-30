@@ -472,7 +472,7 @@
     <string name="settings_hdr_intensity">Інтенсивність HDR</string>
     <string name="settings_vibrations_title">Вібрація</string>
     <string name="settings_vibrations_summary">Усі тактильні відгуки в застосунку.</string>
-    <string name="settings_wallpaper_summary">Небо або море вашого міста на головному екрані</string>
+    <string name="settings_wallpaper_summary">Небо або море вашого міста на головному екрані.</string>
     <string name="settings_section_immersive">Ефекти присутності</string>
     <string name="settings_frozen_glass_title">Морозне скло</string>
     <string name="settings_frozen_glass_summary">Кнопки вкриваються льодом на морозі. Сильно потягніть, щоб розбити лід.</string>
@@ -1103,7 +1103,7 @@
     <string name="wallpaper_scene_no_sea">%1$s: моря поруч немає. Замість нього шпалери показують небо.</string>
     <string name="wallpaper_scene_sea_unknown">%1$s: висота хвиль поки що невідома. Доти шпалери показують небо.</string>
     <string name="wallpaper_skyline_title">Панорама міста</string>
-    <string name="wallpaper_skyline_note">Унизу екрана, за вашими значками</string>
+    <string name="wallpaper_skyline_note">Унизу екрана, за вашими значками.</string>
     <string name="wallpaper_battery_note">Рухаються, лише коли ви їх бачите, і стоять у режимі енергозбереження.</string>
     <string name="wallpaper_bg_location_body">Sleet читає вашу приблизну геолокацію у фоні, навіть коли застосунок закрито або не використовується, щоб живі шпалери показували місто, де ви зараз.</string>
     <string name="wallpaper_bg_location_decline_note">Без цього шпалери оновлюватимуть місто щоразу, коли ви відкриваєте Sleet.</string>

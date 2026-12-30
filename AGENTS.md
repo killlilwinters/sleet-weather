@@ -479,7 +479,7 @@ The build and test command must finish with no Kotlin warnings and all tests pas
 ### Testing on someone's phone
 
 - It may be a personal phone. Touch only Sleet. Before each tap, check that Sleet is in front and no notification covers it.
-- Force-stop Sleet when you finish; its animated sky heats the phone.
+- Force-stop Sleet when you finish; its animated sky heats the phone. If Sleet is the phone's live wallpaper, only go home instead: Android takes a wallpaper away whose app is stopped, and also one that dies twice within ten seconds.
 - If several agents share a phone, only one may use it at a time, because every branch installs the same package. Each phone has a lock: a folder outside the repository that all agents agree on, for example `~/.sleet-phones/<phone>.lock`.
   - **Take it** before installing: `mkdir <lock>`, which works for only one agent even if two try at once. Then write your task into `<lock>/owner`.
   - **If it exists**, someone else has the phone. Do other work, or wait in the background until `mkdir` succeeds.

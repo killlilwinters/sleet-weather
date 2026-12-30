@@ -483,7 +483,7 @@
     <string name="settings_hdr_intensity">Intensità HDR</string>
     <string name="settings_vibrations_title">Vibrazioni</string>
     <string name="settings_vibrations_summary">Tutto ciò che nell\'app si sente al tatto.</string>
-    <string name="settings_wallpaper_summary">Il cielo o il mare della tua città nella schermata Home</string>
+    <string name="settings_wallpaper_summary">Il cielo o il mare della tua città nella schermata Home.</string>
     <string name="settings_section_immersive">Effetti immersivi</string>
     <string name="settings_frozen_glass_title">Vetro ghiacciato</string>
     <string name="settings_frozen_glass_summary">Con il gelo i pulsanti si coprono di ghiaccio. Tirane uno con forza per romperlo.</string>
@@ -1112,7 +1112,7 @@
     <string name="wallpaper_scene_no_sea">Niente mare vicino a %1$s. Lo sfondo mostra invece il cielo.</string>
     <string name="wallpaper_scene_sea_unknown">L’altezza delle onde vicino a %1$s non è ancora nota. Fino ad allora lo sfondo mostra il cielo.</string>
     <string name="wallpaper_skyline_title">Profilo della città</string>
-    <string name="wallpaper_skyline_note">In fondo allo schermo, dietro le tue icone</string>
+    <string name="wallpaper_skyline_note">In fondo allo schermo, dietro le tue icone.</string>
     <string name="wallpaper_battery_note">Si muove solo mentre lo vedi e resta fermo con il risparmio energetico.</string>
     <string name="wallpaper_bg_location_body">Sleet legge la tua posizione approssimativa in background, anche quando l’app è chiusa o non in uso, così il tuo sfondo animato mostra il luogo in cui ti trovi.</string>
     <string name="wallpaper_bg_location_decline_note">Senza questo consenso, lo sfondo aggiorna comunque il luogo ogni volta che apri Sleet.</string>

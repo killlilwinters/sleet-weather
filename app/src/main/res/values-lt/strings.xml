@@ -484,7 +484,7 @@
     <string name="settings_hdr_intensity">HDR intensyvumas</string>
     <string name="settings_vibrations_title">Vibracija</string>
     <string name="settings_vibrations_summary">Viskas, ką programoje galite pajusti ranka.</string>
-    <string name="settings_wallpaper_summary">Jūsų miesto dangus arba jūra pagrindiniame ekrane</string>
+    <string name="settings_wallpaper_summary">Jūsų miesto dangus arba jūra pagrindiniame ekrane.</string>
     <string name="settings_section_immersive">Įtraukiantys efektai</string>
     <string name="settings_frozen_glass_title">Apledėjęs stiklas</string>
     <string name="settings_frozen_glass_summary">Per šalčius mygtukai apledėja. Stipriai patraukite mygtuką, kad ledas skiltų.</string>
@@ -1119,7 +1119,7 @@
     <string name="wallpaper_scene_no_sea">%1$s: jūros netoli nėra. Vietoj jos fonas rodo dangų.</string>
     <string name="wallpaper_scene_sea_unknown">%1$s: bangų aukštis dar nežinomas. Iki tol fonas rodo dangų.</string>
     <string name="wallpaper_skyline_title">Miesto panorama</string>
-    <string name="wallpaper_skyline_note">Ekrano apačioje, už jūsų piktogramų</string>
+    <string name="wallpaper_skyline_note">Ekrano apačioje, už jūsų piktogramų.</string>
     <string name="wallpaper_battery_note">Juda tik tada, kai jį matote, ir sustoja, kai tausojama baterija.</string>
     <string name="wallpaper_bg_location_body">„Sleet“ skaito apytikslę jūsų vietovę fone, net kai programa uždaryta ar nenaudojama, kad gyvas fonas rodytų vietą, kurioje esate.</string>
     <string name="wallpaper_bg_location_decline_note">Be to fonas vis tiek atnaujins jūsų vietą kaskart atidarius „Sleet“.</string>
