@@ -265,6 +265,7 @@ internal fun CityPage(
                             PageCard.WEAR -> content.wear?.let { wear ->
                                 val is24Hour = rememberIs24Hour()
                                 WearCard(
+                                    form = prefs.wearForm,
                                     plan = remember(wear, snapshot, hours, units, is24Hour) { wear.plan(snapshot, hours.takeIf { demoOverride != null }, is24Hour, units::temp) },
                                     scene = remember(snapshot, sceneOf) { sceneOf(snapshot) }
                                 )

@@ -249,6 +249,12 @@ internal class WearPlan(
     }
 }
 
+/** Texts of the study outside of its card, in English until it is taken up. */
+internal object WearWords {
+    const val SWITCH = "Moving Clothes"
+    const val SWITCH_NOTE = "The clothes card shows real fabric that hangs, folds, and swings with your phone."
+}
+
 /** What of a [WearPlan] is in the wardrobe. */
 internal fun WearPlan.wardrobe() = Outfit(
     top = when {

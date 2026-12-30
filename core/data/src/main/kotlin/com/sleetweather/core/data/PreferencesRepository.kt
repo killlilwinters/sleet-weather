@@ -20,6 +20,7 @@ import com.sleetweather.core.model.PrecipUnit
 import com.sleetweather.core.model.PressureUnit
 import com.sleetweather.core.model.TypographyMode
 import com.sleetweather.core.model.WaveForm
+import com.sleetweather.core.model.WearForm
 import com.sleetweather.core.model.WindUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -52,6 +53,7 @@ class PreferencesRepository(private val context: Context) {
     private val keyCards = stringPreferencesKey("cards")
     private val keyWaveCard = booleanPreferencesKey("wave_card_everywhere")
     private val keyWaveForm = stringPreferencesKey("wave_form")
+    private val keyWearForm = stringPreferencesKey("wear_form")
     private val keyCompassEffects = booleanPreferencesKey("compass_effects")
     private val keyLocationAsked = longPreferencesKey("location_asked")
     private val keyLocationTurnedOff = booleanPreferencesKey("location_turned_off")
@@ -90,6 +92,7 @@ class PreferencesRepository(private val context: Context) {
             cityLandmarks = p[keyCityLandmarks] ?: false,
             cardLayout = CardLayout.of(p[keyCards], keepsWaves = p[keyWaveCard] ?: true),
             waveForm = WaveForm.of(p[keyWaveForm]),
+            wearForm = WearForm.of(p[keyWearForm]),
             compassEffects = p[keyCompassEffects] ?: false
         )
     }
@@ -191,6 +194,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setWaveForm(form: WaveForm) {
         context.applicationContext.weatherPrefsStore.edit { it[keyWaveForm] = form.id }
+    }
+
+    suspend fun setWearForm(form: WearForm) {
+        context.applicationContext.weatherPrefsStore.edit { it[keyWearForm] = form.id }
     }
 
     suspend fun setCompassEffects(enabled: Boolean) {

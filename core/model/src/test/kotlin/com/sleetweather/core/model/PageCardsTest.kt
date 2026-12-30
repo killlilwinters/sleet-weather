@@ -25,6 +25,9 @@ class PageCardsTest {
         for (form in WaveForm.entries) assertEquals(form, WaveForm.of(form.id))
         // Stored by builds that let one choose it on the card
         assertEquals(WaveForm.WATER, WaveForm.of("water"))
+        assertEquals(WearForm.ICONS, WearForm.of(null))
+        assertEquals(WearForm.ICONS, AppPreferences().wearForm)
+        for (form in WearForm.entries) assertEquals(form, WearForm.of(form.id))
     }
 
     @Test

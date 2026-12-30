@@ -63,6 +63,20 @@ enum class WaveForm(val id: String) {
     }
 }
 
+/** What the card that says what to wear is filled with, as [WaveForm] for the waves: one card with the same words. [id] is stored. */
+@Serializable
+enum class WearForm(val id: String) {
+    /** Icons side by side. */
+    ICONS("icons"),
+
+    /** Clothes that are folded or hang on a rail, and move with the phone. */
+    CLOTHES("clothes");
+
+    companion object {
+        fun of(id: String?): WearForm = entries.firstOrNull { it.id == id } ?: ICONS
+    }
+}
+
 /** A card in the size the user gave it. */
 @Serializable
 data class SizedCard(val card: PageCard, val size: CardSize = card.standardSize)

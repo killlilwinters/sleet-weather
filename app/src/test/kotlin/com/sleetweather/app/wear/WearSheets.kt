@@ -101,6 +101,17 @@ internal object WearSheets {
         return sheet("What to Wear: the wardrobe", "A working prototype for Sleet. Every picture is painted by the prototype's own code, offline, at the size of a phone 1080 pixels wide", rows, null)
     }
 
+    /** Both forms of the card, one below the other in every size: only what is between the words changes. */
+    fun forms(folder: File): BufferedImage {
+        fun row(size: String, icons: String, days: List<Pair<String, String>>, isOn: Boolean) =
+            days.map { (n, l) -> l to ImageIO.read(File(folder, if (isOn) "wardrobe/raw/$size-$n.png" else "raw/$icons-$n.png")) }
+        val seven = listOf("hot" to "Hot sun", "mild" to "Mild", "windy" to "Cool and windy", "rain" to "Rain", "snow" to "Snow", "frost" to "Hard frost, night", "change" to "Cold to warm")
+        val four = listOf("windy" to "Cool and windy", "rain" to "Rain", "frost" to "Hard frost, night", "change" to "Cold to warm")
+        val rows = listOf(Triple("Tall, new for the icons", "tall" to "tall", seven), Triple("Small", "small" to "laid_out", seven), Triple("Wide", "wide" to "wide", four), Triple("Large", "large" to "large", four))
+            .flatMap { (name, files, days) -> listOf("$name: ${WearWords.SWITCH} off" to row(files.first, files.second, days, false), "$name: on" to row(files.first, files.second, days, true)) }
+        return sheet("What to Wear: one card, and the switch \"${WearWords.SWITCH}\"", "The same card, place, size and words. The switch changes only what is between them", rows, null)
+    }
+
     private fun sheet(name: String, about: String, rows: List<Pair<String, List<Pair<String, BufferedImage>>>>, icons: BufferedImage?): BufferedImage {
         val side = 50
         val width = maxOf(3400, rows.maxOf { row -> row.second.sumOf { it.second.width } + 24 * (row.second.size - 1) } + 2 * side)

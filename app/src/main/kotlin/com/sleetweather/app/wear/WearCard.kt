@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -42,56 +43,49 @@ import com.sleetweather.app.MetricCardStyle
 import com.sleetweather.app.MetricText
 import com.sleetweather.app.R
 import com.sleetweather.app.cards.BoardCard
+import com.sleetweather.app.cards.CardChart
 import com.sleetweather.app.cards.CardCorner
 import com.sleetweather.app.cards.CardFace
 import com.sleetweather.app.cards.CardFaces
+import com.sleetweather.app.cards.ChartArt
 import com.sleetweather.app.cards.FaceArea
 import com.sleetweather.app.cards.FaceTitle
 import com.sleetweather.app.cards.LocalBoardCard
 import com.sleetweather.app.cards.SquareCardColumn
 import com.sleetweather.app.cards.arrangedByActions
+import com.sleetweather.app.cards.ruledAbove
 import com.sleetweather.app.detail.withSmallPeriod
 import com.sleetweather.app.fittedTo
 import com.sleetweather.core.designsystem.PixelTheme
 import com.sleetweather.core.designsystem.PixelTinyIcon
 import com.sleetweather.core.designsystem.PixelWeatherPalette
 import com.sleetweather.core.model.CardSize
+import com.sleetweather.core.model.WearForm
 import com.sleetweather.core.model.WeatherSceneState
 import com.sleetweather.core.shaders.ClothesInCard
-import com.sleetweather.core.shaders.LocalGlassBackdrop
 import com.sleetweather.core.shaders.PixelLiquidGlassCard
 import com.sleetweather.core.shaders.wardrobe.Clothes
 import com.sleetweather.core.shaders.wardrobe.RoomLight
 import kotlin.math.roundToInt
 
 /**
- * What to wear, as clothes that are really there: folded between two lines of words on a square card, on a
- * rail below them on a tall one, and on the wider ones with the next twelve hours beside them. A design
- * study that the Display Lab puts on the page; its sentences are in English only, see [WearPlan].
+ * What to wear, in words that are the same in both [forms][WearForm], and between or below them either as
+ * icons side by side or as clothes that are really there: folded on a low card, on a rail on a high one.
+ * What a card shows besides follows from its size alone. A design study that the Display Lab puts on the
+ * page; its sentences are in English only, see [WearPlan].
  */
 @Composable
-internal fun WearCard(plan: WearPlan, scene: WeatherSceneState) {
+internal fun WearCard(form: WearForm, plan: WearPlan, scene: WeatherSceneState) {
     val item = LocalBoardCard.current
-    val haptics = rememberClothesHaptics()
-    val outfit = remember(plan) { plan.wardrobe() }
-    val light = remember(scene) { RoomLight.of(scene) }
-    val arrow = remember { WearArt.Arrow.trimmed().toImage() }
     PixelLiquidGlassCard(cornerRadius = CardCorner.SQUARE.dp, modifier = Modifier.fillMaxSize()) {
-        ClothesInCard(
-            outfit = outfit,
-            light = light,
-            columnPx = { item?.cellPx ?: 0 },
-            onBump = haptics::bump,
-            modifier = Modifier.matchParentSize(),
-            between = { atDp ->
-                val dot = (WearArt.HERO_DOT_DP * density).roundToInt().coerceAtLeast(1)
-                drawDots(arrow, Offset(atDp * density, Clothes.PILE_DP * density), dot, PixelWeatherPalette.TextMuted)
-            }
-        )
+        when (form) {
+            WearForm.ICONS -> IconsInCard(plan, item, Modifier.matchParentSize())
+            WearForm.CLOTHES -> Wardrobe(plan, scene, item, Modifier.matchParentSize())
+        }
         SquareCardColumn(
             padding = MetricCardStyle.Padding,
             headerPadding = MetricCardStyle.FoldedPadding,
-            faces = listOf(CardFace(CardSize.LARGE, FaceArea.WHOLE) { if (item != null) Day(plan, item) }),
+            faces = listOf(CardFace(CardSize.LARGE, FaceArea.WHOLE) { if (item != null) Day(form, plan, item) }),
             header = { Box(MetricCardStyle.Inset) { WearHeader() } }
         ) {
             Spacer(Modifier.height(MetricCardStyle.gap(6.dp)))
@@ -106,7 +100,51 @@ internal fun WearCard(plan: WearPlan, scene: WeatherSceneState) {
     }
 }
 
-/** The sentence stands below folded clothes and above those on the rail. While they are on their way it is at neither place. */
+@Composable
+private fun Wardrobe(plan: WearPlan, scene: WeatherSceneState, item: BoardCard?, modifier: Modifier) {
+    val haptics = rememberClothesHaptics()
+    val outfit = remember(plan) { plan.wardrobe() }
+    val light = remember(scene) { RoomLight.of(scene) }
+    val arrow = remember { WearArt.Arrow.trimmed().toImage() }
+    ClothesInCard(
+        outfit = outfit,
+        light = light,
+        columnPx = { item?.cellPx ?: 0 },
+        onBump = haptics::bump,
+        modifier = modifier,
+        between = { atDp ->
+            val dot = (WearArt.HERO_DOT_DP * density).roundToInt().coerceAtLeast(1)
+            drawDots(arrow, Offset(atDp * density, Clothes.PILE_DP * density), dot, PixelWeatherPalette.TextMuted)
+        }
+    )
+}
+
+/**
+ * Up to three things side by side, or the two tops of a day that changes with an arrow between them. On a
+ * high card the sentence is above them, so they lie lower there and slide as the card is pulled.
+ */
+@Composable
+private fun IconsInCard(plan: WearPlan, item: BoardCard?, modifier: Modifier) {
+    val shown = remember(plan) { plan.laidOut().map { (grid, tint) -> grid.trimmed().toImage() to tint } }
+    val muted = PixelWeatherPalette.TextMuted
+    val faint = PixelWeatherPalette.TextFaint
+    Spacer(modifier.drawBehind {
+        val dot = (WearArt.HERO_DOT_DP * density).roundToInt().coerceAtLeast(1)
+        val folded = if (item == null) 1f else Clothes.foldedAt(item.heightNow / density)
+        val middle = (WearArt.MIDDLE + (WearArt.MIDDLE_BELOW - WearArt.MIDDLE) * (1f - folded)) * density
+        val side = 16.dp.toPx()
+        val room = (item?.cellPx?.toFloat() ?: size.width) - 2 * side
+        val gap = WearArt.gap(room, shown.sumOf { it.first.width } * dot, shown.size, density)
+        var left = side
+        for ((image, tint) in shown) {
+            val wide = image.width * dot
+            drawDots(image, Offset(left + wide / 2f, middle), dot, when (tint) { LaidOut.COLORS -> null; LaidOut.MUTED -> muted; LaidOut.FAINT -> faint })
+            left += wide + gap
+        }
+    })
+}
+
+/** The sentence stands below what is in the middle of a low card, and above it on a high one. On the way it is at neither place. */
 @Composable
 private fun Sentence(text: String, item: BoardCard?, isAbove: Boolean, modifier: Modifier) {
     BoxWithConstraints(
@@ -142,77 +180,110 @@ private fun WearHeader() {
     }
 }
 
-/** Beside the clothes: the next twelve hours, and on a large card what is needed when. */
+/** What there is room for besides: the next twelve hours, what is needed when, and what it feels like. The same for both forms, but for what is below. */
 @Composable
-private fun Day(plan: WearPlan, item: BoardCard) {
-    val column = with(LocalDensity.current) { item.cellPx.toDp() } + CardFaces.Between
+private fun Day(form: WearForm, plan: WearPlan, item: BoardCard) {
+    val cell = with(LocalDensity.current) { item.cellPx.toDp() }
+    val column = cell + CardFaces.Between
+    val side = MetricCardStyle.Side
+    fun Modifier.shown(share: () -> Float) = graphicsLayer {
+        alpha = share()
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+    }
+    fun Modifier.shownAs(size: CardSize) = shown { CardFaces.shown(size, item.wideness, item.tallness) }
     Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .padding(start = column, top = CardFaces.Top, end = MetricCardStyle.Side)
-                .graphicsLayer {
-                    alpha = CardFaces.rise(item.wideness, 0.35f, 0.9f)
-                    compositingStrategy = CompositingStrategy.ModulateAlpha
-                }
-        ) {
-            FaceTitle("NEXT 12 HOURS")
-            Spacer(Modifier.height(9.dp))
-            Row(Modifier.fillMaxWidth()) { for (hour in WearArt.HOURS) Hour(plan, hour, Modifier.weight(1f)) }
+        val isWide = CardSize.WIDE in item.faces
+        val isLarge = CardSize.LARGE in item.faces
+        if (isWide || isLarge) Box(Modifier.padding(start = column, top = CardFaces.Top, end = side).shown { CardFaces.rise(item.wideness, 0.35f, 0.9f) }) { FaceTitle("NEXT 12 HOURS") }
+        if (isWide) Hours(plan, WearArt.STRIP_DOT_DP, Modifier.padding(start = column, top = WearArt.HOURS_FROM.dp, end = side).shownAs(CardSize.WIDE))
+        if (isLarge) {
+            Box(Modifier.padding(start = column, top = WearArt.LINES_FROM.dp, end = side).shownAs(CardSize.LARGE)) { Lines(plan, cell - CardFaces.Foot - WearArt.LINES_FROM.dp) }
+            when (form) {
+                WearForm.ICONS -> Box(Modifier.padding(start = side, top = cell + 8.dp, end = side, bottom = CardFaces.Foot).fillMaxSize().shownAs(CardSize.LARGE)) { FeltChart(plan) }
+                WearForm.CLOTHES -> Hours(plan, WearArt.LOW_DOT_DP, Modifier.padding(start = column, top = cell + 26.dp, end = side).shownAs(CardSize.LARGE))
+            }
         }
-        Column(
-            Modifier
-                .padding(start = column, top = WearArt.LINES_FROM.dp, end = MetricCardStyle.Side)
-                .graphicsLayer {
-                    alpha = CardFaces.shown(CardSize.LARGE, item.wideness, item.tallness)
-                    compositingStrategy = CompositingStrategy.ModulateAlpha
-                }
-        ) { Lines(plan) }
+        if (CardSize.TALL in item.faces && form == WearForm.ICONS) {
+            Column(Modifier.width(cell).fillMaxHeight().padding(start = side, top = WearArt.ROWS_FROM.dp, end = side, bottom = CardFaces.Foot).shownAs(CardSize.TALL)) {
+                for (hour in WearArt.HOURS) HourRow(plan, hour, Modifier.weight(1f))
+            }
+        }
     }
 }
 
+/** Four moments side by side. */
 @Composable
-private fun Hour(plan: WearPlan, hour: Int, modifier: Modifier) {
+private fun Hours(plan: WearPlan, dot: Float, modifier: Modifier) = Row(modifier.fillMaxWidth()) {
+    for (hour in WearArt.HOURS) Hour(plan, hour, dot, Modifier.weight(1f))
+}
+
+@Composable
+private fun Hour(plan: WearPlan, hour: Int, dot: Float, modifier: Modifier) {
     if (hour >= plan.hours.size) return Spacer(modifier)
-    val top = (if (hour == 0) plan.topGrid else plan.topAt(hour)?.grid)
-    val besides = plan.besidesAt(hour)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        val time = if (hour == 0) stringResource(R.string.time_now) else plan.clock(hour)
-        Text(withSmallPeriod(time), style = MetricText.note.copy(fontSize = 13.sp), maxLines = 1, softWrap = false)
-        Garment(top, WearArt.STRIP_DOT_DP, 36.dp)
+        HourTime(plan, hour)
+        Garment(plan.topGridAt(hour), dot, (32.dp * (dot / WearArt.STRIP_DOT_DP) + 4.dp))
         Text(plan.degreesAt(hour), style = MetricText.note, maxLines = 1, softWrap = false)
-        Garment(besides, WearArt.STRIP_DOT_DP, 34.dp)
+        Garment(plan.besidesAt(hour), dot, (30.dp * (dot / WearArt.STRIP_DOT_DP) + 4.dp))
+    }
+}
+
+/** The same moments below each other, on a card that is one column wide. */
+@Composable
+private fun HourRow(plan: WearPlan, hour: Int, modifier: Modifier) {
+    if (hour >= plan.hours.size) return Spacer(modifier)
+    Row(modifier.fillMaxWidth().ruledAbove(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(WearArt.ROW_TIME.dp)) { HourTime(plan, hour) }
+        Garment(plan.topGridAt(hour), WearArt.STRIP_DOT_DP, 32.dp, Modifier.width(WearArt.ROW_ART.dp))
+        Garment(plan.besidesAt(hour), WearArt.STRIP_DOT_DP, 32.dp, Modifier.width(WearArt.ROW_ART.dp))
+        Text(plan.degreesAt(hour), Modifier.weight(1f), style = MetricText.note, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
     }
 }
 
 @Composable
-private fun Lines(plan: WearPlan) {
-    val cell = LocalGlassBackdrop.current?.pixelSizePx ?: 2f
-    val rule = PixelWeatherPalette.TextFaint.copy(alpha = 0.3f)
+private fun HourTime(plan: WearPlan, hour: Int) {
+    val time = if (hour == 0) stringResource(R.string.time_now) else plan.clock(hour)
+    Text(withSmallPeriod(time), style = MetricText.note.copy(fontSize = 13.sp), maxLines = 1, softWrap = false)
+}
+
+/** The felt temperature with the clothes as its scale. */
+@Composable
+private fun FeltChart(plan: WearPlan) {
+    val spec = remember(plan) { plan.feltChart() } ?: return
+    val scale = remember(spec) { plan.scaleOf(spec).map { (from, to, grid) -> ChartArt(from, to, grid.trimmed().toImage(), WearArt.TINY_DOT_DP) } }
+    CardChart(spec, scale = scale)
+}
+
+/** What is needed when, in [high] dp. */
+@Composable
+private fun Lines(plan: WearPlan, high: Dp) {
     val rows = plan.lines.take(WearArt.LINES) + WearLine(emptyList(), "Feels like", plan.range)
     BoxWithConstraints {
         // One size for all of them, or a long one would stand small among the others
         val longest = rows.maxBy { it.label.length + it.time.length }.let { "${it.label}  ${it.time}" }
         val style: TextStyle = MetricText.note.fittedTo(longest, maxWidth - 24.dp)
         Column {
-            for (row in rows) Row(
-                Modifier.fillMaxWidth().height(WearArt.LINE.dp).drawBehind { drawRect(rule, size = Size(size.width, cell)) },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(Modifier.width(24.dp).padding(end = 6.dp), contentAlignment = Alignment.Center) {
-                    if (row.grid.isEmpty()) PixelTinyIcon("thermo", tint = PixelWeatherPalette.TextMuted, modifier = Modifier.size(14.dp)) else Garment(row.grid, WearArt.TINY_DOT_DP, 18.dp)
+            rows.forEachIndexed { i, row ->
+                Row(
+                    Modifier.fillMaxWidth().height(high / maxOf(WearArt.LINES, rows.size)).then(if (i > 0) Modifier.ruledAbove() else Modifier),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.width(24.dp).padding(end = 6.dp), contentAlignment = Alignment.Center) {
+                        if (row.grid.isEmpty()) PixelTinyIcon("thermo", tint = PixelWeatherPalette.TextMuted, modifier = Modifier.size(14.dp)) else Garment(row.grid, WearArt.TINY_DOT_DP, 18.dp, Modifier.fillMaxWidth())
+                    }
+                    Text(row.label, style = style.copy(color = PixelWeatherPalette.TextMuted), maxLines = 1, softWrap = false)
+                    Spacer(Modifier.weight(1f))
+                    Text(withSmallPeriod(row.time), style = style, maxLines = 1, softWrap = false)
                 }
-                Text(row.label, style = style.copy(color = PixelWeatherPalette.TextMuted), maxLines = 1, softWrap = false)
-                Spacer(Modifier.weight(1f))
-                Text(withSmallPeriod(row.time), style = style, maxLines = 1, softWrap = false)
             }
         }
     }
 }
 
 @Composable
-private fun Garment(grid: List<String>?, dot: Float, high: Dp) {
+private fun Garment(grid: List<String>?, dot: Float, high: Dp, modifier: Modifier = Modifier.fillMaxWidth()) {
     val image = remember(grid) { grid?.trimmed()?.toImage() }
-    if (image == null) Spacer(Modifier.height(high)) else Dots(image, dot, Modifier.fillMaxWidth().height(high))
+    if (image == null) Spacer(modifier.height(high)) else Dots(image, dot, modifier.height(high))
 }
 
 /** [image] with one pixel for a dot of [dot] dp, in the middle of its place. */
@@ -231,49 +302,4 @@ private fun List<String>.toImage(): ImageBitmap {
     val wide = this[0].length
     val pixels = IntArray(wide * size) { i -> GarmentIcons.Palette[this[i / wide][i % wide]] ?: 0 }
     return Bitmap.createBitmap(pixels, wide, size, Bitmap.Config.ARGB_8888).asImageBitmap()
-}
-
-/** A grid without its empty rows and columns, so that things line up by what is seen of them. */
-internal fun List<String>.trimmed(): List<String> {
-    val rows = filter { row -> row.any { it != '.' } }
-    val left = rows.minOf { row -> row.indexOfFirst { it != '.' } }
-    val right = rows.maxOf { row -> row.indexOfLast { it != '.' } }
-    return rows.map { it.substring(left, right + 1) }
-}
-
-/** What to have besides the top at [hour]. */
-internal fun WearPlan.besidesAt(hour: Int): List<String>? {
-    val h = hours[hour]
-    return when {
-        h.mm >= WearPlan.WET_MM && !h.isSnow -> GarmentIcons.Umbrella
-        h.mm >= WearPlan.WET_MM -> GarmentIcons.SnowBoots
-        (h.uv ?: 0f) >= WearPlan.UV_STRONG && h.isOpenSky -> GarmentIcons.SunHat
-        (h.uv ?: 0f) >= WearPlan.UV_PROTECT && h.isOpenSky -> GarmentIcons.Sunglasses
-        (h.feltC ?: 9f) < WearPlan.HAT_C -> GarmentIcons.Beanie
-        else -> null
-    }
-}
-
-/** Measures of the card, in dp. */
-internal object WearArt {
-    /** A dot of the clothes icons: 5, 4 and 2 pixels on most phones. They keep one size at every Pixel Size, as the weather icons do. */
-    const val HERO_DOT_DP = 1.82f
-    const val STRIP_DOT_DP = 1.1f
-    const val TINY_DOT_DP = 0.73f
-
-    /** The rows beside the clothes of a large card. */
-    const val LINES_FROM = 168f
-    const val LINE = 29f
-    const val LINES = 4
-    val HOURS = listOf(0, 4, 8, 12)
-
-    val Arrow = listOf(
-        "....W...",
-        "....WW..",
-        "WWWWWWW.",
-        "WWWWWWWW",
-        "WWWWWWW.",
-        "....WW..",
-        "....W..."
-    )
 }

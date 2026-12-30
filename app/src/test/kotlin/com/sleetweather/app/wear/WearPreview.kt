@@ -77,19 +77,19 @@ class WearPreview {
         ImageIO.write(image, "png", file)
     }
 
-    internal enum class Size { SMALL, WIDE, LARGE }
+    internal enum class Size { SMALL, TALL, WIDE, LARGE }
 
     /** One card on a piece of its city's page, as large as on the phone. */
     internal fun card(day: WearDay, design: WearDesign = WearDesign.LAID_OUT, size: Size = Size.SMALL, cell: Int = 5, isEasy: Boolean = false): BufferedImage {
         val studio = CardStudio(1080, 2160, cell = cell, isEasy = isEasy)
         studio.sky(day.scene, day.snapshot.location.name.hashCode())
-        val w = studio.px(if (size == Size.SMALL) WearCards.CELL else WearCards.WIDTH)
-        val h = studio.px(if (size == Size.LARGE) WearCards.WIDTH else WearCards.CELL)
+        val w = studio.px(if (size == Size.SMALL || size == Size.TALL) WearCards.CELL else WearCards.WIDTH)
+        val h = studio.px(if (size == Size.LARGE || size == Size.TALL) WearCards.WIDTH else WearCards.CELL)
         val left = studio.px(20f)
         // On whole cells of the sky, as cards mostly are not; here it keeps the rows of a sheet alike
         val top = studio.px(300f) / cell * cell
         studio.glass(left, top, w, h)
-        WearCards(studio, day.plan, left, top).run { when (size) { Size.SMALL -> small(design); Size.WIDE -> wide(); Size.LARGE -> large() } }
+        WearCards(studio, day.plan, left, top).run { when (size) { Size.SMALL -> small(design); Size.TALL -> tall(); Size.WIDE -> wide(); Size.LARGE -> large() } }
         val margin = studio.px(12f)
         return studio.image(left - margin, top - margin, w + 2 * margin, h + 2 * margin)
     }
@@ -133,17 +133,21 @@ class WearPreview {
         for (day in WearDays.six + listOf(WearDays.later, WearDays.night, WearDays.dusk)) {
             println("${day.name}: ${day.plan.headline} | ${day.plan.note} | ${day.plan.extras} | ${day.plan.lines.map { it.label + " " + it.time }}")
             for (design in WearDesign.entries) save(card(day, design), "raw/${design.name.lowercase()}-${day.name}")
+            save(card(day, size = Size.TALL), "raw/tall-${day.name}")
             save(card(day, size = Size.WIDE), "raw/wide-${day.name}")
             save(card(day, size = Size.LARGE), "raw/large-${day.name}")
         }
         for (cell in listOf(2, 8)) for (day in listOf(WearDays.hot, WearDays.change, WearDays.rain, WearDays.night)) {
             save(card(day, cell = cell), "raw/laid_out-${day.name}-px$cell")
+            save(card(day, size = Size.TALL, cell = cell), "raw/tall-${day.name}-px$cell")
             save(card(day, size = Size.LARGE, cell = cell), "raw/large-${day.name}-px$cell")
         }
         save(card(WearDays.change, isEasy = true), "raw/laid_out-change-easy")
         save(card(WearDays.change, size = Size.LARGE, isEasy = true), "raw/large-change-easy")
         val unknown = WearDays.windy.let { d -> WearDay("empty", "No felt temperature", d.snapshot.copy(current = d.snapshot.current.copy(feelsLikeC = null))) }
         save(card(unknown), "raw/laid_out-empty")
+        save(card(unknown, size = Size.TALL), "raw/tall-empty")
+        save(card(WearDays.change, size = Size.TALL, isEasy = true), "raw/tall-change-easy")
     }
 
     /** The card in its place: real screenshots, in which it has the place of another one. */
@@ -188,6 +192,13 @@ class WearPreview {
     fun overview() {
         assumeTrue(out != null && File(out, "pages/tokyo-small.png").isFile && File(out, "raw/large-snow.png").isFile)
         save(WearSheets.overview(checkNotNull(out)), "overview")
+    }
+
+    /** Both forms of the card on one sheet, from the pictures of [cards] and [wardrobes]. */
+    @Test
+    fun forms() {
+        assumeTrue(out != null && File(out, "raw/tall-hot.png").isFile && File(out, "wardrobe/raw/tall-hot.png").isFile)
+        save(WearSheets.forms(checkNotNull(out)), "forms")
     }
 
     /** The same for the wardrobe: `WEAR_PREVIEW_A` names a folder with version A's small cards, and `frames` has moments of the films. */

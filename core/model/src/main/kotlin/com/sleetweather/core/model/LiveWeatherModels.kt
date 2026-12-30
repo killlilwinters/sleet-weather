@@ -266,6 +266,8 @@ data class AppPreferences(
     val cardLayout: CardLayout = CardLayout(),
     /** What the wave card is filled with. */
     val waveForm: WaveForm = WaveForm.ORIGINAL,
+    /** What the card that says what to wear is filled with. */
+    val wearForm: WearForm = WearForm.ICONS,
     /** Rain, snow and fog stand around the viewer, and the phone looks into them. Only with [gravityEffects]. */
     val compassEffects: Boolean = false
 )

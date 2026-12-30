@@ -1294,6 +1294,7 @@ internal fun Phase1ShowcaseScreen(
                 scene = scene,
                 location = locationControl,
                 hasMyLocationWidget = hasMyLocationWidget,
+                hasWearCard = labWear != null,
                 onDismiss = { showSettings = false }
             )
 
