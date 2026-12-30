@@ -128,7 +128,7 @@ private fun Wardrobe(plan: WearPlan, scene: WeatherSceneState, item: BoardCard?,
  * that hang take the room below it on every high card. Icons lie above it, and only on a card that is high and
  * narrow they give it their place. Read it only where something is drawn.
  */
-private fun sentenceAbove(form: WearForm, item: BoardCard?, density: Float): Float {
+internal fun sentenceAbove(form: WearForm, item: BoardCard?, density: Float): Float {
     if (item == null) return 0f
     // At rest its size says it. The height in px is not known yet when a page beside is drawn for the first time
     val high = if (item.frame.isLive) 1f - Clothes.foldedAt(item.heightNow / density) else item.tallness
