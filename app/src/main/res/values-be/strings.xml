@@ -442,15 +442,19 @@
     <string name="wear_note_rain_until">Дождж да %1$s.</string>
     <string name="wear_note_rain_all">Дождж у наступныя 12 гадзін.</string>
     <string name="wear_note_rain_now">Зараз ідзе дождж.</string>
+    <string name="wear_note_rain_day">Дождж увесь дзень.</string>
+    <string name="wear_note_rain_breaks">Дождж з перапынкамі.</string>
     <string name="wear_note_change_by">%1$s з %2$s.</string>
     <string name="wear_note_change_span">%1$s з %2$s да %3$s.</string>
     <string name="wear_note_change_from">%1$s з %2$s.</string>
     <string name="wear_note_cold">На вуліцы адчуваецца як %1$s.</string>
+    <string name="wear_note_cold_day">Будзе адчувацца да %1$s.</string>
     <string name="wear_note_snow_until">Снег да %1$s.</string>
     <string name="wear_note_wind">Праз вецер здаецца халадней.</string>
     <string name="wear_note_sun">Моцнае сонца да\u00A0%1$s.</string>
     <string name="wear_note_good">Падыдзе на наступныя 12 гадзін.</string>
     <string name="wear_note_good_now">Зараз якраз тое, што трэба.</string>
+    <string name="wear_note_good_day">Падыдзе на ўвесь дзень.</string>
     <string name="wear_list">%1$s, %2$s</string>
     <string name="wear_card_cd">%1$s. %2$s</string>
     <string name="wear_next_hours">НАСТУПНЫЯ 12 ГАДЗІН</string>
@@ -460,6 +464,10 @@
     <string name="wear_from">з %1$s</string>
     <string name="wear_span">%1$s–%2$s</string>
     <string name="wear_all_the_time">увесь час</string>
+    <string name="wear_chart_title">Як адчуваецца</string>
+    <string name="wear_chart_now">Наступныя 12 гадзін</string>
+    <string name="wear_why">Чаму</string>
+    <string name="wear_footnote">Падабрана паводле таго, як адчуваецца тэмпература, дажджу або снегу, ветру і сонца ў прагнозе. Гэта толькі парада.</string>
     <string name="waves_switch">Паказваць гэту картку ва ўсіх гарадах, нават калі звестак пра хвалі няма.</string>
     <string name="waves_none">Для гэтага горада няма даных пра хвалі.</string>
     <string name="waves_place_no_reading">Зараз няма вышыні хваль. Картка вернецца сама.</string>
@@ -623,6 +631,7 @@
     <string name="detail_metric_sunset">Захад сонца</string>
     <string name="detail_metric_moon">Месяц</string>
     <string name="detail_metric_waves">Вышыня хваль</string>
+    <string name="detail_metric_wear">Што апрануць</string>
     <string name="detail_switcher_conditions_subtitle">Насамрэч · Адчуваецца</string>
     <string name="detail_switcher_cd">Паказана: %1$s, выбраць іншае</string>
 

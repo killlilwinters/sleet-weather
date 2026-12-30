@@ -27,7 +27,8 @@ internal fun List<String>.trimmed(): List<String> {
 internal fun WearPlan.besidesAt(hour: Int): Extra? {
     val h = hours[hour]
     return when {
-        h.mm >= WearPlan.WET_MM && !h.isSnow -> Extra.UMBRELLA
+        // What the sentence says: no umbrella in a strong wind, and a coat does without
+        h.mm >= WearPlan.WET_MM && !h.isSnow -> if (Extra.UMBRELLA in extras) Extra.UMBRELLA else Extra.RAIN_JACKET.takeIf { top != Top.COAT }
         h.mm >= WearPlan.WET_MM -> Extra.SNOW_BOOTS
         (h.uv ?: 0f) >= WearPlan.UV_STRONG && h.isOpenSky -> Extra.SUN_HAT
         (h.uv ?: 0f) >= WearPlan.UV_PROTECT && h.isOpenSky -> Extra.SUNGLASSES
@@ -36,7 +37,7 @@ internal fun WearPlan.besidesAt(hour: Int): Extra? {
     }
 }
 
-internal fun WearPlan.topGridAt(hour: Int): List<String>? = if (hour == 0) topGrid else topAt(hour)?.grid
+internal fun WearPlan.topGridAt(hour: Int): List<String>? = if (isInRainJacket(hour)) GarmentIcons.RainJacket else topAt(hour)?.grid
 
 /** How an icon of the row is colored: as it is, or as a sign. */
 internal enum class LaidOut { COLORS, MUTED, FAINT }
@@ -78,6 +79,9 @@ internal object WearArt {
     const val LOW_DOT_DP = 1.45f
     const val STRIP_DOT_DP = 1.1f
     const val TINY_DOT_DP = 0.73f
+
+    /** Over the hours of the sheet's chart, where one hour is some 24 dp wide. */
+    const val SIGN_DOT_DP = STRIP_DOT_DP
 
     /** Three things say what to wear. More of them would be a list. */
     const val MOST = 3

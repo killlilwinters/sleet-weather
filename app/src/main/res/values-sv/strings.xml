@@ -440,15 +440,19 @@
     <string name="wear_note_rain_until">Regn till %1$s.</string>
     <string name="wear_note_rain_all">Regn de kommande 12 timmarna.</string>
     <string name="wear_note_rain_now">Det regnar nu.</string>
+    <string name="wear_note_rain_day">Regn hela dagen.</string>
+    <string name="wear_note_rain_breaks">Regn till och från.</string>
     <string name="wear_note_change_by">%1$s från %2$s.</string>
     <string name="wear_note_change_span">%1$s från %2$s till %3$s.</string>
     <string name="wear_note_change_from">%1$s från %2$s.</string>
     <string name="wear_note_cold">Det känns som %1$s ute.</string>
+    <string name="wear_note_cold_day">Det kommer att kännas som %1$s.</string>
     <string name="wear_note_snow_until">Snö till %1$s.</string>
     <string name="wear_note_wind">Vinden gör att det känns kallare.</string>
     <string name="wear_note_sun">Stark sol till\u00A0%1$s.</string>
     <string name="wear_note_good">Lagom de kommande 12 timmarna.</string>
     <string name="wear_note_good_now">Lagom just nu.</string>
+    <string name="wear_note_good_day">Lagom hela dagen.</string>
     <string name="wear_list">%1$s, %2$s</string>
     <string name="wear_card_cd">%1$s. %2$s</string>
     <string name="wear_next_hours">KOMMANDE 12 TIMMAR</string>
@@ -458,6 +462,10 @@
     <string name="wear_from">från %1$s</string>
     <string name="wear_span">%1$s–%2$s</string>
     <string name="wear_all_the_time">hela tiden</string>
+    <string name="wear_chart_title">Hur det känns</string>
+    <string name="wear_chart_now">De kommande 12 timmarna</string>
+    <string name="wear_why">Varför</string>
+    <string name="wear_footnote">Bygger på hur temperaturen känns, regn eller snö, vind och sol i prognosen. Det är bara ett förslag.</string>
     <string name="waves_switch">Visa det här kortet i alla städer, även om vågdata saknas.</string>
     <string name="waves_none">Inga vågdata för den här staden.</string>
     <string name="waves_place_no_reading">Ingen våghöjd just nu. Kortet kommer tillbaka av sig självt.</string>
@@ -621,6 +629,7 @@
     <string name="detail_metric_sunset">Solnedgång</string>
     <string name="detail_metric_moon">Månen</string>
     <string name="detail_metric_waves">Våghöjd</string>
+    <string name="detail_metric_wear">Vad ska jag ha på mig</string>
     <string name="detail_switcher_conditions_subtitle">Faktisk · Känns som</string>
     <string name="detail_switcher_cd">Visar %1$s, välj något annat</string>
 

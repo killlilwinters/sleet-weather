@@ -13,8 +13,8 @@ import org.junit.Test
 class WearRulesTest {
     private val english = WearWords(TestAppStrings.english(), is24Hour = false, ::celsius)
 
-    private fun plan(felt: (Int) -> Float?, mm: (Int) -> Float = { 0f }, wind: Float = 3f, uv: Float? = 0f, isSnow: Boolean = false, hours: Int = WearPlan.HOURS, words: WearWords = english) = WearPlan(
-        List(hours) { WearHour((8 + it) * 3600L, felt(it), mm(it), isSnow, wind, uv, uv != 0f) }, ZoneOffset.UTC, words
+    private fun plan(felt: (Int) -> Float?, mm: (Int) -> Float = { 0f }, wind: Float = 3f, uv: Float? = 0f, isSnow: Boolean = false, hours: Int = WearPlan.HOURS, words: WearWords = english, isAhead: Boolean = false) = WearPlan(
+        List(hours) { WearHour((8 + it) * 3600L, felt(it), mm(it), isSnow, wind, uv, uv != 0f) }, ZoneOffset.UTC, words, isAhead
     )
 
     @Test
@@ -78,6 +78,31 @@ class WearRulesTest {
         assertEquals("Strong sun until\u00a09PM.", plan({ 30f }, uv = 8f).note)
     }
 
+    /** Nobody may leave the umbrella at home because the first shower is over. */
+    @Test
+    fun rainIsOverOnlyAfterTheLastOfIt() {
+        fun rain(vararg wet: Int) = plan({ 18f }, { if (it in wet) 1f else 0f })
+        fun WearPlan.umbrella() = lines.first { it.label == "Umbrella" }.time
+        assertEquals("Rain until 11AM." to "until 11AM", rain(0, 1, 2).let { it.note to it.umbrella() })
+        // An hour without rain is no end, and a longer break is said
+        assertEquals("Rain until 1PM." to "until 1PM", rain(0, 1, 3, 4).let { it.note to it.umbrella() })
+        assertEquals("Rain on and off." to "until 4PM", rain(0, 1, 6, 7).let { it.note to it.umbrella() })
+        assertEquals("Rain from 11AM. Take an umbrella." to "11AM–4PM", rain(3, 7).let { it.note to it.umbrella() })
+        assertEquals("Rain on and off." to "all the time", rain(0, 12).let { it.note to it.umbrella() })
+    }
+
+    @Test
+    fun theRainJacketStaysOnUntilTheHardRainIsOver() {
+        val day = plan({ if (it >= 2) 10f else 16f }, { listOf(3f, 0.5f, 0f, 3f, 0.5f).getOrElse(it) { 0f } })
+        assertEquals(listOf(true, true, true, true, false, false), List(6, day::isInRainJacket))
+        assertEquals("Rain jacket, Umbrella", day.wornAt(3))
+        assertEquals("Jacket, Umbrella", day.wornAt(4))
+        // It got colder before, but only then is there something to change
+        assertEquals(4 to Top.JACKET, day.change)
+        assertEquals(null, plan({ if (it >= 2) 10f else 16f }, { 4f }).change)
+        assertFalse(plan({ 16f }, { if (it == 0) 0f else 4f }).isInRainJacket(1))
+    }
+
     @Test
     fun itIsReadAloudWithTheNamesOfTheClothes() {
         assertEquals("Sweater, Umbrella, Pants. Rain from 12PM. Take an umbrella.", plan({ 16f }, { if (it >= 4) 1f else 0f }).spoken)
@@ -106,6 +131,8 @@ class WearRulesTest {
             plan({ null }, words = words), plan({ 4f }, later(4), wind = 12f, words = words), plan({ 16f }, later(4), words = words), plan({ 16f }, later(4), wind = 12f, words = words),
             plan({ 18f }, { if (it < 5) 1f else 0f }, words = words), plan({ 18f }, { 1f }, words = words), plan({ 18f }, { 1f }, hours = 4, words = words),
             plan({ -18f }, words = words), plan({ 2f }, { if (it < 5) 1f else 0f }, isSnow = true, words = words), plan({ 9f }, wind = 9f, words = words),
+            plan({ 18f }, { if (it < 2 || it in 6..7) 1f else 0f }, words = words), plan({ 18f }, { 1f }, words = words, isAhead = true),
+            plan({ -18f }, words = words, isAhead = true), plan({ 18f }, words = words, isAhead = true),
             plan({ 30f }, uv = 8f, words = words), plan({ 18f }, words = words), plan({ 18f }, hours = 4, words = words)
         ).map { it.note } + listOf(10f to 22f, 4f to 16f, 4f to 10f, 22f to 10f, 22f to 16f, 10f to 0f, 22f to 0f).flatMap { (now, then) ->
             listOf(plan({ if (it >= 4) then else now }, words = words), plan({ if (it in 4..8) then else now }, words = words)).map { it.note }

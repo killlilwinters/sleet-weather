@@ -13,11 +13,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import com.sleetweather.app.map.MapOrigin
+import com.sleetweather.app.wear.DressedDay
+import com.sleetweather.app.wear.WearWords
 import com.sleetweather.core.data.PreferencesRepository
 import com.sleetweather.core.model.AppPreferences
 import com.sleetweather.core.model.DetailMetric
 import com.sleetweather.core.model.DetailRequest
 import com.sleetweather.core.model.WeatherSnapshot
+import java.time.LocalDate
 
 /**
  * Presents the detail sheet for [request] above the whole app; null hides it.
@@ -32,6 +35,8 @@ internal fun WeatherDetailHost(
     store: DetailStore,
     prefs: AppPreferences,
     prefsRepository: PreferencesRepository,
+    /** What to wear on each day, today as the card says it. */
+    wearDays: (WeatherSnapshot, LocalDate, WearWords) -> List<DressedDay>,
     onOpenWindMap: (MapOrigin) -> Unit,
     onDismiss: () -> Unit,
     onCoveringChange: (Boolean) -> Unit = {}
@@ -84,6 +89,7 @@ internal fun WeatherDetailHost(
                         store = store,
                         prefs = prefs,
                         prefsRepository = prefsRepository,
+                        wearDays = wearDays,
                         onOpenWindMap = onOpenWindMap,
                         onDismiss = onDismiss
                     )

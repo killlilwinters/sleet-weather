@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sleetweather.app.AppStrings
 import com.sleetweather.app.R
 import com.sleetweather.app.rememberAppStrings
 import com.sleetweather.app.titleRes
@@ -100,6 +101,7 @@ internal val DetailMetric.icon: String
         DetailMetric.SUN -> "sunrise"
         DetailMetric.MOON -> "moon"
         DetailMetric.WAVES -> "wave"
+        DetailMetric.WEAR -> "hanger"
     }
 
 /**
@@ -115,7 +117,6 @@ internal fun HourlyScreen(
     onMetric: (DetailMetric) -> Unit
 ) {
     val days = ctx.data.days
-    val scope = rememberCoroutineScope()
     val pager = rememberPagerState(
         initialPage = days.indexOfFirst { it.dayOffset == initialDayOffset }
             .takeIf { it >= 0 } ?: days.indexOfFirst { it.dayOffset == 0 }.coerceAtLeast(0)
@@ -126,17 +127,7 @@ internal fun HourlyScreen(
     val pageLayer = rememberGraphicsLayer()
     var pageOrigin by remember { mutableStateOf(Offset.Zero) }
 
-    Spacer(Modifier.height(9.dp))
-    DayStrip(days, pager.currentPage, centered = metric == DetailMetric.WAVES) {
-        scope.launch { pager.animateScrollToPage(it) }
-    }
-    Text(
-        text = fullDate(days.getOrNull(pager.currentPage)?.date ?: "", ctx.strings),
-        style = SheetText.date.copy(color = PixelWeatherPalette.TextPrimary),
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 9.dp)
-    )
-    Box(Modifier.padding(horizontal = SheetMargin)) { PixelDivider() }
+    DayHead(days, pager, ctx.strings, centered = metric == DetailMetric.WAVES)
 
     val day = days.getOrNull(pager.currentPage) ?: return
     val slide = remember(pager, days) { DaySlide(days, pager) }
@@ -154,12 +145,7 @@ internal fun HourlyScreen(
                 rememberPage(ctx, metric, day, feelsLike),
                 scrub,
                 // The chart's swipe can start on the figure too
-                Modifier.scrollable(
-                    state = pager,
-                    orientation = Orientation.Horizontal,
-                    reverseDirection = true,
-                    flingBehavior = PagerDefaults.flingBehavior(pager)
-                )
+                Modifier.turnsPagesOf(pager)
             )
             HorizontalPager(
                 state = pager,
@@ -215,9 +201,33 @@ internal fun HourlyScreen(
         DetailMetric.PRESSURE -> PressureSections(ctx, day)
         DetailMetric.AIR_QUALITY -> AirQualitySections(ctx, day)
         DetailMetric.WAVES -> WavePeriods(ctx, day)
-        DetailMetric.AVERAGES, DetailMetric.SUN, DetailMetric.MOON -> Unit
+        DetailMetric.AVERAGES, DetailMetric.SUN, DetailMetric.MOON, DetailMetric.WEAR -> Unit
     }
 }
+
+/** The strip of days over a [pager] with a page for each, and the date of the chosen one. */
+@Composable
+internal fun DayHead(days: List<DetailDay>, pager: PagerState, strings: AppStrings, centered: Boolean) {
+    val scope = rememberCoroutineScope()
+    Spacer(Modifier.height(9.dp))
+    DayStrip(days, pager.currentPage, centered) { scope.launch { pager.animateScrollToPage(it) } }
+    Text(
+        text = fullDate(days.getOrNull(pager.currentPage)?.date ?: "", strings),
+        style = SheetText.date.copy(color = PixelWeatherPalette.TextPrimary),
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 9.dp)
+    )
+    Box(Modifier.padding(horizontal = SheetMargin)) { PixelDivider() }
+}
+
+/** Lets a swipe that starts on something above the pages turn them too. */
+@Composable
+internal fun Modifier.turnsPagesOf(pager: PagerState): Modifier = scrollable(
+    state = pager,
+    orientation = Orientation.Horizontal,
+    reverseDirection = true,
+    flingBehavior = PagerDefaults.flingBehavior(pager)
+)
 
 private fun SheetContext.page(metric: DetailMetric, day: DetailDay, feelsLike: Boolean): HourlyPage =
     when (metric) {

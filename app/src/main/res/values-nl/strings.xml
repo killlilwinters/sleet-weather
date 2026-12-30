@@ -440,15 +440,19 @@
     <string name="wear_note_rain_until">Regen tot %1$s.</string>
     <string name="wear_note_rain_all">Regen in de komende 12 uur.</string>
     <string name="wear_note_rain_now">Het regent nu.</string>
+    <string name="wear_note_rain_day">De hele dag regen.</string>
+    <string name="wear_note_rain_breaks">Af en toe regen.</string>
     <string name="wear_note_change_by">%1$s vanaf %2$s.</string>
     <string name="wear_note_change_span">%1$s van %2$s tot %3$s.</string>
     <string name="wear_note_change_from">%1$s vanaf %2$s.</string>
     <string name="wear_note_cold">Buiten voelt het als %1$s.</string>
+    <string name="wear_note_cold_day">Het gaat aanvoelen als %1$s.</string>
     <string name="wear_note_snow_until">Sneeuw tot %1$s.</string>
     <string name="wear_note_wind">Door de wind voelt het kouder.</string>
     <string name="wear_note_sun">Felle zon tot\u00A0%1$s.</string>
     <string name="wear_note_good">Goed voor de komende 12 uur.</string>
     <string name="wear_note_good_now">Goed voor dit moment.</string>
+    <string name="wear_note_good_day">Goed voor de hele dag.</string>
     <string name="wear_list">%1$s, %2$s</string>
     <string name="wear_card_cd">%1$s. %2$s</string>
     <string name="wear_next_hours">KOMENDE 12 UUR</string>
@@ -458,6 +462,10 @@
     <string name="wear_from">vanaf %1$s</string>
     <string name="wear_span">%1$s–%2$s</string>
     <string name="wear_all_the_time">de hele tijd</string>
+    <string name="wear_chart_title">Gevoelstemperatuur</string>
+    <string name="wear_chart_now">De komende 12 uur</string>
+    <string name="wear_why">Waarom</string>
+    <string name="wear_footnote">Afgeleid van de gevoelstemperatuur, regen of sneeuw, wind en zon in de verwachting. Het is alleen een suggestie.</string>
     <string name="waves_switch">Toon deze kaart in elke stad, ook als er geen golfgegevens zijn.</string>
     <string name="waves_none">Geen golfgegevens voor deze stad.</string>
     <string name="waves_place_no_reading">Nu geen golfhoogte. De kaart komt vanzelf terug.</string>
@@ -621,6 +629,7 @@
     <string name="detail_metric_sunset">Zonsondergang</string>
     <string name="detail_metric_moon">Maan</string>
     <string name="detail_metric_waves">Golfhoogte</string>
+    <string name="detail_metric_wear">Wat trek je aan</string>
     <string name="detail_switcher_conditions_subtitle">Werkelijk · Voelt als</string>
     <string name="detail_switcher_cd">Je ziet %1$s, kies iets anders</string>
 

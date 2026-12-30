@@ -3,6 +3,7 @@ package com.sleetweather.app.wear
 import androidx.annotation.StringRes
 import com.sleetweather.app.AppStrings
 import com.sleetweather.app.R
+import com.sleetweather.core.model.HourlyForecastItem
 import com.sleetweather.core.model.WeatherSnapshot
 import com.sleetweather.core.shaders.wardrobe.Outfit
 import com.sleetweather.core.shaders.wardrobe.WornShoes
@@ -63,7 +64,9 @@ internal class WearWords(private val strings: AppStrings, private val is24Hour: 
 internal class WearPlan(
     val hours: List<WearHour>,
     private val zone: ZoneId,
-    private val words: WearWords
+    private val words: WearWords,
+    /** For a day that is still to come: it begins in the morning, and nothing about it is now. */
+    val isAhead: Boolean = false
 ) {
     private val now = hours.first()
 
@@ -72,22 +75,36 @@ internal class WearPlan(
 
     fun topAt(i: Int): Top? = hours.getOrNull(i)?.feltC?.let(::topFor)
 
-    private val wet = hours.indices.filter { hours[it].mm >= WET_MM && !hours[it].isSnow }
-    private val snowy = hours.any { it.mm >= WET_MM && it.isSnow }
+    /** The hours with rain, and those with snow. */
+    val wet: List<Int> = hours.indices.filter { hours[it].mm >= WET_MM && !hours[it].isSnow }
+    val snowyHours: List<Int> = hours.indices.filter { hours[it].mm >= WET_MM && hours[it].isSnow }
+    private val snowy = snowyHours.isNotEmpty()
     private val snowUntil = hours.indices.lastOrNull { hours[it].mm >= WET_MM && hours[it].isSnow }?.plus(1)?.takeIf { it < hours.size }
-    private val windiest = hours.maxOf { it.windMs }
+    val windiest: Float = hours.maxOf { it.windMs }
     private val isTooWindy = wet.any { hours[it].windMs >= TOO_WINDY_MS }
     private val hardest = wet.maxOfOrNull { hours[it].mm } ?: 0f
 
     /** Raining now, hard enough or with too much wind for an umbrella alone. */
     val wearsRainJacket: Boolean = 0 in wet && top != null && top != Top.COAT && (isTooWindy || top != Top.TSHIRT && hardest >= MODERATE_MM)
 
-    val rainFrom: Int? = wet.firstOrNull()
-    val rainUntil: Int? = rainFrom?.let { from -> var end = from; while (end + 1 in wet) end++; end + 1 }
+    /** The hour up to which the rain jacket stays on: after the last rain that asks for one. */
+    private val rainJacketUntil: Int = if (!wearsRainJacket) 0 else {
+        (wet.lastOrNull { hours[it].mm >= MODERATE_MM || hours[it].windMs >= TOO_WINDY_MS } ?: 0) + 1
+    }
 
-    /** The top furthest from the one worn now, if it stays for two hours or longer and is no matter of a single degree. */
+    fun isInRainJacket(i: Int): Boolean = i < rainJacketUntil
+
+    val rainFrom: Int? = wet.firstOrNull()
+
+    /** The end of the last rain, as for snow and sun: whoever goes by it is never caught by a second shower. */
+    val rainUntil: Int? = wet.lastOrNull()?.plus(1)
+
+    /** Dry for longer than an hour in between. */
+    private val rainBreaks = wet.zipWithNext().any { (one, next) -> next - one > 2 }
+
+    /** The top furthest from the one worn now, if it stays for two hours or longer and is no matter of a single degree. Under a rain jacket nobody changes. */
     val change: Pair<Int, Top>? = top?.let { worn ->
-        (1 until hours.size - 1).mapNotNull { i ->
+        (rainJacketUntil.coerceAtLeast(1) until hours.size - 1).mapNotNull { i ->
             val next = topAt(i)
             if (next != null && next != worn && topAt(i + 1) == next && isClear(worn, next)) i to next else null
         }.maxWithOrNull(compareBy({ kotlin.math.abs(it.second.ordinal - worn.ordinal) }, { -it.first }))
@@ -103,7 +120,7 @@ internal class WearPlan(
 
     val sunUntil: Int? = hours.indices.lastOrNull { (hours[it].uv ?: 0f).roundToInt() >= UV_PROTECT && hours[it].isOpenSky }?.plus(1)
     private val strongUntil: Int? = hours.indices.lastOrNull { (hours[it].uv ?: 0f).roundToInt() >= UV_STRONG && hours[it].isOpenSky }?.plus(1)
-    private val uvPeak = hours.filter { it.isOpenSky }.maxOfOrNull { it.uv ?: 0f } ?: 0f
+    val uvPeak: Float = hours.filter { it.isOpenSky }.maxOfOrNull { it.uv ?: 0f } ?: 0f
     private val coldest = hours.take(COLD_HOURS).mapNotNull { it.feltC }.minOrNull() ?: 99f
 
     /** Most needed first. */
@@ -133,6 +150,12 @@ internal class WearPlan(
     /** Whether the forecast has all of the hours that are spoken of. */
     private val isKnown = hours.size >= HOURS && hours.all { it.feltC != null }
 
+    /** So much wind that it feels colder. In warm air nobody minds. */
+    private val isWindChilly = windiest >= WINDY_MS && (now.feltC ?: 99f) < CHILLY_C
+
+    /** Whether the wind has a say in what is worn. */
+    val isWindFelt: Boolean = isWindChilly || isTooWindy
+
     /** The one sentence below. What cannot be seen from the window comes first. */
     val note: String by lazy(LazyThreadSafetyMode.NONE) {
         val felt = now.feltC
@@ -147,8 +170,9 @@ internal class WearPlan(
                 },
                 clock(rainFrom)
             )
+            rainFrom == 0 && rainBreaks -> words.say(R.string.wear_note_rain_breaks)
             rainFrom == 0 && rainUntil != null && rainUntil < hours.size -> words.say(R.string.wear_note_rain_until, clock(rainUntil))
-            rainFrom == 0 -> words.say(if (isKnown) R.string.wear_note_rain_all else R.string.wear_note_rain_now)
+            rainFrom == 0 -> words.say(if (isAhead) R.string.wear_note_rain_day else if (isKnown) R.string.wear_note_rain_all else R.string.wear_note_rain_now)
             change != null -> {
                 val (from, to) = change
                 when {
@@ -157,11 +181,11 @@ internal class WearPlan(
                     else -> words.say(R.string.wear_note_change_by, words.say(to.label), clock(from))
                 }
             }
-            coldest < SCARF_C -> words.say(R.string.wear_note_cold, words.degrees(coldest))
+            coldest < SCARF_C -> words.say(if (isAhead) R.string.wear_note_cold_day else R.string.wear_note_cold, words.degrees(coldest))
             snowUntil != null -> words.say(R.string.wear_note_snow_until, clock(snowUntil))
-            windiest >= WINDY_MS && felt < 20f -> words.say(R.string.wear_note_wind)
+            isWindChilly -> words.say(R.string.wear_note_wind)
             uvPeak.roundToInt() >= UV_STRONG && strongUntil != null -> words.say(R.string.wear_note_sun, clock(strongUntil))
-            else -> words.say(if (isKnown) R.string.wear_note_good else R.string.wear_note_good_now)
+            else -> words.say(if (isAhead) R.string.wear_note_good_day else if (isKnown) R.string.wear_note_good else R.string.wear_note_good_now)
         }
     }
 
@@ -235,10 +259,22 @@ internal class WearPlan(
 
     /** "3PM: Jacket, Umbrella, 12°." for one hour of the card, whose clothes are only pictures. [now] is the word for the first. */
     fun spokenAt(i: Int, now: String): String {
-        val worn = if (i == 0) headline.takeIf { top != null } else topAt(i)?.let { words.say(it.label) }
-        val said = listOfNotNull(worn, besidesAt(i)?.let { words.say(it.label) }, degreesAt(i)).reduce { all, next -> words.say(R.string.wear_list, all, next) }
-        return words.say(R.string.widget_cd_value, if (i == 0) now else clock(i), said)
+        val said = listOfNotNull(wornAt(i), degreesAt(i)).reduce { all, next -> words.say(R.string.wear_list, all, next) }
+        return words.say(R.string.widget_cd_value, if (i == 0 && !isAhead) now else clock(i), said)
     }
+
+    /** "Jacket, Umbrella", or null without a felt temperature. */
+    fun wornAt(i: Int): String? {
+        val worn = if (isInRainJacket(i)) R.string.wear_rain_jacket else topAt(i)?.label
+        return names(listOfNotNull(worn, besidesAt(i)?.label).map(words::say))
+    }
+
+    fun names(all: List<String>): String? = all.reduceOrNull { said, next -> words.say(R.string.wear_list, said, next) }
+
+    fun name(@StringRes label: Int): String = words.say(label)
+
+    /** "8AM–8PM", all that is spoken of. */
+    val window: String get() = words.span(hourOf(0), hourOf(hours.lastIndex))
 
     fun degreesAt(i: Int): String = words.degrees(hours[i].feltC)
 
@@ -265,6 +301,7 @@ internal class WearPlan(
         /** m/s. A fresh breeze, and Beaufort 6, in which umbrellas are hard to hold. */
         const val WINDY_MS = 8f
         const val TOO_WINDY_MS = 10.8f
+        private const val CHILLY_C = 20f
 
         /** The World Health Organization's steps: protection from 3 on, and more of it from 6 on. */
         const val UV_PROTECT = 3
@@ -281,13 +318,15 @@ internal class WearPlan(
             else -> Top.COAT
         }
 
+        private val OpenSky = setOf(0, 1, 2)
+
+        fun hourOf(h: HourlyForecastItem, felt: Float? = h.feelsLikeC) =
+            WearHour(h.epochSec, felt, h.precipMm, h.isSnow, h.windExactMs ?: h.windMs.toFloat(), h.uvIndex, h.wmoCode in OpenSky)
+
         fun of(snapshot: WeatherSnapshot, words: WearWords): WearPlan {
-            val open = setOf(0, 1, 2)
             // The reading on the page stands for the hour in progress
             val felt = snapshot.current.feelsLikeC?.toFloat()
-            val hours = snapshot.hourly.take(HOURS).mapIndexed { i, h ->
-                WearHour(h.epochSec, if (i == 0) felt else h.feelsLikeC, h.precipMm, h.isSnow, h.windExactMs ?: h.windMs.toFloat(), h.uvIndex, h.wmoCode in open)
-            }
+            val hours = snapshot.hourly.take(HOURS).mapIndexed { i, h -> if (i == 0) hourOf(h, felt) else hourOf(h) }
             return WearPlan(hours.ifEmpty { listOf(nothingBut(felt)) }, ZoneId.of(snapshot.location.timezoneId), words)
         }
 

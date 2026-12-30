@@ -1,8 +1,9 @@
 package com.sleetweather.app.wear
 
+import com.sleetweather.core.designsystem.pixelTinyIconGrid
 /**
  * Clothes for the card "What to Wear" as string grids, in the style of `PixelWeatherIcons`: no outlines,
- * two to four tones each, light from the top left. A design study: nothing in the app uses them yet.
+ * two to four tones each, light from the top left. Approved artwork: correct it in place, never redraw it.
  *
  * The first nine colors are those of the weather icons. The others are three steps each of coral and teal,
  * the deep blue of the wave badge and a shade for yellow.
@@ -326,28 +327,7 @@ internal object GarmentIcons {
     )
 
     /** For the head of the card, in one color, and larger where nothing is known. */
-    val Hanger = grid(
-        "....................",
-        "....................",
-        "....................",
-        ".........WWW........",
-        "........WW.WW.......",
-        "...........WW.......",
-        "..........WW........",
-        ".........WW.........",
-        ".........WW.........",
-        ".......WWWWWW.......",
-        "......WW....WW......",
-        "....WWW......WWW....",
-        "...WW..........WW...",
-        ".WWW............WWW.",
-        ".WW..............WW.",
-        ".WWWWWWWWWWWWWWWWWW.",
-        "..WWWWWWWWWWWWWWWW..",
-        "....................",
-        "....................",
-        "...................."
-    )
+    val Hanger: List<String> = pixelTinyIconGrid("hanger")
 
     // Somebody to dress, for the direction that was not chosen. Anchored to the 22 columns of the tops
 

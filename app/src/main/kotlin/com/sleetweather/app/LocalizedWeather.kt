@@ -127,6 +127,7 @@ internal fun DetailMetric.titleRes(): Int = when (this) {
     DetailMetric.SUN -> R.string.detail_metric_sunrise
     DetailMetric.MOON -> R.string.detail_metric_moon
     DetailMetric.WAVES -> R.string.detail_metric_waves
+    DetailMetric.WEAR -> R.string.detail_metric_wear
 }
 
 @StringRes

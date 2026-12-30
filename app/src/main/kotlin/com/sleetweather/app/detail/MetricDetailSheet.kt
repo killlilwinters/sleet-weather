@@ -40,6 +40,9 @@ import com.sleetweather.app.R
 import com.sleetweather.app.shortDate
 import com.sleetweather.app.rememberAppStrings
 import com.sleetweather.app.titleRes
+import com.sleetweather.app.wear.DressedDay
+import com.sleetweather.app.wear.WearScreen
+import com.sleetweather.app.wear.WearWords
 import com.sleetweather.core.data.PreferencesRepository
 import com.sleetweather.core.data.SunDetailsCalculator
 import com.sleetweather.core.model.AppPreferences
@@ -49,6 +52,7 @@ import com.sleetweather.core.model.SunDetails
 import com.sleetweather.core.model.WeatherSnapshot
 import kotlinx.coroutines.delay
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -66,6 +70,7 @@ internal fun MetricDetailSheet(
     store: DetailStore,
     prefs: AppPreferences,
     prefsRepository: PreferencesRepository,
+    wearDays: (WeatherSnapshot, LocalDate, WearWords) -> List<DressedDay>,
     onOpenWindMap: (MapOrigin) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -88,7 +93,8 @@ internal fun MetricDetailSheet(
     }
 
     var attempt by remember { mutableIntStateOf(0) }
-    if (metric != DetailMetric.WAVES) {
+    // Those two have all they need in the forecast of the page
+    if (metric != DetailMetric.WAVES && metric != DetailMetric.WEAR) {
         LaunchedEffect(location, attempt) { store.requestForecast(location) }
     }
     if (metric == DetailMetric.AVERAGES) {
@@ -153,6 +159,10 @@ internal fun MetricDetailSheet(
                 } else {
                     HourlyScreen(sheetContext, metric, request.dayOffset, windMap = {}, onMetric = {})
                 }
+                DetailMetric.WEAR -> WearScreen(
+                    remember(snapshot, wearDays, today, units, is24Hour) { wearDays(snapshot, today, WearWords(strings, is24Hour, units::temp)) },
+                    units, is24Hour
+                )
                 DetailMetric.SUN -> {
                     val summaries = remember(units, zone, is24Hour) { DetailSummaries(units, zone, is24Hour) }
                     sun?.let { SunScreen(it, summaries, is24Hour, nowSec) } ?: LoadingSkeleton()

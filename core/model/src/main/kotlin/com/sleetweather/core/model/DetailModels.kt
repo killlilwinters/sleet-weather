@@ -3,7 +3,7 @@ package com.sleetweather.core.model
 import kotlinx.serialization.Serializable
 
 enum class DetailMetric {
-    CONDITIONS, UV, WIND, PRECIPITATION, HUMIDITY, VISIBILITY, PRESSURE, AIR_QUALITY, AVERAGES, SUN, MOON, WAVES
+    CONDITIONS, UV, WIND, PRECIPITATION, HUMIDITY, VISIBILITY, PRESSURE, AIR_QUALITY, AVERAGES, SUN, MOON, WAVES, WEAR
 }
 
 /** [dayOffset] is relative to today in the location's timezone: 0 = today, -1 = yesterday. */

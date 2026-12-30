@@ -47,6 +47,7 @@ import com.sleetweather.core.designsystem.PixelWeatherIcon
 import com.sleetweather.core.shaders.cellUpTo
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Where the finger is on a chart, or -1. Read in draw and in the readout only. */
@@ -81,8 +82,12 @@ private val TopStripHeight = 25.dp
 private val AxisLabelHeight = 32.dp
 
 /** How tall a chart is altogether, for a container that must reserve its room. */
-internal fun chartHeight(plotHeight: Dp, hasTopStrip: Boolean): Dp =
-    plotHeight + AxisLabelHeight + if (hasTopStrip) TopStripHeight else 0.dp
+internal fun chartHeight(plotHeight: Dp, hasTopStrip: Boolean): Dp = chartHeight(plotHeight, if (hasTopStrip) 1 else 0)
+
+/** The same for several [strips] of signs. */
+internal fun chartHeight(plotHeight: Dp, strips: Int): Dp = plotHeight + AxisLabelHeight + TopStripHeight * strips
+
+private val ChartTop?.strips: Int get() = when (this) { null -> 0; is ChartTop.Signs -> rows.size; else -> 1 }
 
 /** The chart shared by every detail screen. */
 @Composable
@@ -112,7 +117,7 @@ internal fun PixelChart(
         Spacer(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(chartHeight(plotHeight, hasTopStrip))
+                .height(chartHeight(plotHeight, spec.top.strips))
                 .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
                 .pointerInput(scrub) {
                     awaitEachGesture {
@@ -139,7 +144,7 @@ internal fun PixelChart(
                     }
                 }
                 .drawWithCache {
-                    val topPx = if (hasTopStrip) floor(TopStripHeight.toPx() / cell) * cell else 0f
+                    val topPx = if (hasTopStrip) floor(TopStripHeight.toPx() * spec.top.strips / cell) * cell else 0f
                     val plotW = size.width - spec.axisWidth.toPx()
                     val plotH = size.height - topPx - AxisLabelHeight.toPx()
                     val columns = (plotW / cell).toInt().coerceAtLeast(1)
@@ -194,6 +199,8 @@ internal fun PixelChart(
                         )
                     }
 
+                    val signs = (spec.top as? ChartTop.Signs)?.rows.orEmpty()
+
                     val glyphCell = cellUpTo(cell, ChartGlyphs.CoarsestCell)
 
                     onDrawBehind {
@@ -223,6 +230,16 @@ internal fun PixelChart(
                         }
                         topLabels.forEach { (text, x) ->
                             drawLabel(text, x - text.size.width / 2f, (firstLine - text.size.height) / 2f)
+                        }
+                        signs.forEachIndexed { row, all ->
+                            val high = firstLine / signs.size
+                            for (sign in all) {
+                                val x = slotPx(sign.from)
+                                if (sign.from > 0f) drawDown(ChartRaster.GRID, columnPx(sign.from), cell, high * row, if (row == 0) plotBottom.toFloat() else high * (row + 1))
+                                // In the middle of a short stretch, and at the beginning of a long one
+                                val room = min(slotPx(sign.until) - x, SignRoom.toPx())
+                                drawSign(sign, x + room / 2f, high * (row + 0.5f))
+                            }
                         }
                         glyphs.forEach { (bitmap, x) ->
                             val side = (bitmap.width * glyphCell).roundToInt()
@@ -330,6 +347,15 @@ private fun DrawScope.pixelDot(x: Float, y: Float, radius: Int, cell: Float, col
         if (abs(row) > radius) continue
         drawRect(color, Offset(x - half * cell, y + row * cell), Size((half * 2 + 1) * cell, cell))
     }
+}
+
+private val SignRoom = 34.dp
+
+private fun DrawScope.drawSign(sign: ChartSign, x: Float, y: Float) {
+    val dot = (sign.dot * density).roundToInt().coerceAtLeast(1)
+    val size = IntSize(sign.image.width * dot, sign.image.height * dot)
+    val at = IntOffset((x - size.width / 2f).roundToInt(), (y - size.height / 2f).roundToInt())
+    drawImage(sign.image, dstOffset = at, dstSize = size, filterQuality = FilterQuality.None)
 }
 
 private inline fun <T, R> everyOther(values: List<T?>, make: (T) -> R): List<Pair<Int, R>> = buildList {

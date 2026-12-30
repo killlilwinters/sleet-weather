@@ -272,7 +272,8 @@ internal fun CityPage(
                                     plan = remember(content.wear, snapshot, hours, units, is24Hour) {
                                         content.wear.plan(snapshot, hours.takeIf { demoOverride != null }, WearWords(strings, is24Hour, units::temp))
                                     },
-                                    scene = remember(snapshot, sceneOf) { sceneOf(snapshot) }
+                                    scene = remember(snapshot, sceneOf) { sceneOf(snapshot) },
+                                    onOpen = { onOpenDetail(DetailRequest(DetailMetric.WEAR)) }
                                 )
                             }
                             else -> MetricPageCard(

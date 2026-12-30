@@ -442,15 +442,19 @@
     <string name="wear_note_rain_until">Дождь до %1$s.</string>
     <string name="wear_note_rain_all">Дождь в ближайшие 12 часов.</string>
     <string name="wear_note_rain_now">Сейчас идёт дождь.</string>
+    <string name="wear_note_rain_day">Дождь весь день.</string>
+    <string name="wear_note_rain_breaks">Дождь с перерывами.</string>
     <string name="wear_note_change_by">%1$s с %2$s.</string>
     <string name="wear_note_change_span">%1$s с %2$s до %3$s.</string>
     <string name="wear_note_change_from">%1$s с %2$s.</string>
     <string name="wear_note_cold">На улице ощущается как %1$s.</string>
+    <string name="wear_note_cold_day">Будет ощущаться до %1$s.</string>
     <string name="wear_note_snow_until">Снег до %1$s.</string>
     <string name="wear_note_wind">Из-за ветра кажется холоднее.</string>
     <string name="wear_note_sun">Сильное солнце до\u00A0%1$s.</string>
     <string name="wear_note_good">Подойдёт на ближайшие 12 часов.</string>
     <string name="wear_note_good_now">Сейчас в самый раз.</string>
+    <string name="wear_note_good_day">Подойдёт на весь день.</string>
     <string name="wear_list">%1$s, %2$s</string>
     <string name="wear_card_cd">%1$s. %2$s</string>
     <string name="wear_next_hours">БЛИЖАЙШИЕ 12 ЧАСОВ</string>
@@ -460,6 +464,10 @@
     <string name="wear_from">с %1$s</string>
     <string name="wear_span">%1$s–%2$s</string>
     <string name="wear_all_the_time">всё время</string>
+    <string name="wear_chart_title">Как ощущается</string>
+    <string name="wear_chart_now">Ближайшие 12 часов</string>
+    <string name="wear_why">Почему</string>
+    <string name="wear_footnote">Подобрано по ощущаемой температуре, дождю или снегу, ветру и солнцу в прогнозе. Это только совет.</string>
     <string name="waves_switch">Показывать эту карточку во всех городах, даже если данных о волнах нет.</string>
     <string name="waves_none">Для этого города нет данных о волнах.</string>
     <string name="waves_place_no_reading">Сейчас нет высоты волн. Карточка вернётся сама.</string>
@@ -623,6 +631,7 @@
     <string name="detail_metric_sunset">Закат</string>
     <string name="detail_metric_moon">Луна</string>
     <string name="detail_metric_waves">Высота волн</string>
+    <string name="detail_metric_wear">Что надеть</string>
     <string name="detail_switcher_conditions_subtitle">Фактически · По ощущениям</string>
     <string name="detail_switcher_cd">Показано: %1$s. Выбрать другое</string>
 

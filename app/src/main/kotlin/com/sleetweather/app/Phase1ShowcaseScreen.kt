@@ -2,6 +2,7 @@ package com.sleetweather.app
 
 import androidx.compose.foundation.layout.widthIn
 import com.sleetweather.app.wear.LabWear
+import com.sleetweather.app.wear.wearDays
 import com.sleetweather.core.shaders.SkyRoom
 import android.appwidget.AppWidgetManager
 import android.os.SystemClock
@@ -149,6 +150,7 @@ import com.sleetweather.core.model.GeocodingResult
 import com.sleetweather.core.model.HourlyForecastItem
 import com.sleetweather.core.model.HourlyIconKind
 import com.sleetweather.core.model.LocationAccess
+import com.sleetweather.core.model.SampleWeatherData
 import com.sleetweather.core.model.SavedLocation
 import com.sleetweather.core.model.TypographyMode
 import com.sleetweather.core.model.WeatherCondition
@@ -1274,6 +1276,13 @@ internal fun Phase1ShowcaseScreen(
                 store = detailStore,
                 prefs = prefs,
                 prefsRepository = prefsRepo,
+                wearDays = remember(forecasts, labWear, demoOverride) {
+                    { shown, today, words ->
+                        val now = labWear.plan(shown, demoOverride?.let(SampleWeatherData::hourlyFor), words)
+                        // With all of its hours: a reading hands on only those of one day
+                        wearDays(now, forecasts.fetched(shown.location.id) ?: shown, today, words)
+                    }
+                },
                 onOpenWindMap = {
                     mapMorph.from(it)
                     mapLayer = WeatherMapLayer.WIND

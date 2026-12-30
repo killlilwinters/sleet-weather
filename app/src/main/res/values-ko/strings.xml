@@ -439,15 +439,19 @@
     <string name="wear_note_rain_until">%1$s까지 비.</string>
     <string name="wear_note_rain_all">앞으로 12시간 동안 비.</string>
     <string name="wear_note_rain_now">지금 비가 옵니다.</string>
+    <string name="wear_note_rain_day">하루 종일 비.</string>
+    <string name="wear_note_rain_breaks">오락가락하는 비.</string>
     <string name="wear_note_change_by">%2$s부터 %1$s.</string>
     <string name="wear_note_change_span">%2$s부터 %3$s까지 %1$s.</string>
     <string name="wear_note_change_from">%2$s부터 %1$s.</string>
     <string name="wear_note_cold">밖은 체감 %1$s입니다.</string>
+    <string name="wear_note_cold_day">체감 온도가 %1$s까지 내려갑니다.</string>
     <string name="wear_note_snow_until">%1$s까지 눈.</string>
     <string name="wear_note_wind">바람 때문에 더 춥게 느껴집니다.</string>
     <string name="wear_note_sun">%1$s까지 햇볕이 강합니다.</string>
     <string name="wear_note_good">앞으로 12시간 동안 적당합니다.</string>
     <string name="wear_note_good_now">지금은 적당합니다.</string>
+    <string name="wear_note_good_day">하루 종일 적당합니다.</string>
     <string name="wear_list">%1$s, %2$s</string>
     <string name="wear_card_cd">%1$s. %2$s</string>
     <string name="wear_next_hours">다음 12시간</string>
@@ -457,6 +461,10 @@
     <string name="wear_from">%1$s부터</string>
     <string name="wear_span">%1$s~%2$s</string>
     <string name="wear_all_the_time">계속</string>
+    <string name="wear_chart_title">체감 온도</string>
+    <string name="wear_chart_now">앞으로 12시간</string>
+    <string name="wear_why">이유</string>
+    <string name="wear_footnote">예보의 체감 온도, 비나 눈, 바람, 햇볕을 바탕으로 정한 제안일 뿐입니다.</string>
     <string name="waves_switch">파도 데이터가 없는 도시에서도 이 카드를 표시합니다.</string>
     <string name="waves_none">이 도시의 파도 데이터가 없습니다.</string>
     <string name="waves_place_no_reading">지금은 파도 높이가 없습니다. 카드는 저절로 돌아옵니다.</string>
@@ -620,6 +628,7 @@
     <string name="detail_metric_sunset">일몰</string>
     <string name="detail_metric_moon">달</string>
     <string name="detail_metric_waves">파고</string>
+    <string name="detail_metric_wear">옷차림</string>
     <string name="detail_switcher_conditions_subtitle">실제 기온 · 체감 온도</string>
     <string name="detail_switcher_cd">%1$s 표시 중, 다른 항목 선택</string>
 

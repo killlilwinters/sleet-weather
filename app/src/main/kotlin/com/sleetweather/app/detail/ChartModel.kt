@@ -1,5 +1,6 @@
 package com.sleetweather.app.detail
 
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sleetweather.core.model.HourlyIconKind
@@ -95,7 +96,13 @@ internal sealed interface ChartTop {
     class Arrows(val fromDeg: List<Float?>) : ChartTop
 
     class Trends(val trends: List<Trend?>) : ChartTop
+
+    /** Pictures below each other in [rows], each at the start of what it stands for. A change in the first one is ruled down to the plot's foot. */
+    class Signs(val rows: List<List<ChartSign>>) : ChartTop
 }
+
+/** A picture that holds between two slots, [dot] dp to one of its pixels. */
+internal class ChartSign(val from: Float, val until: Float, val image: ImageBitmap, val dot: Float)
 
 internal class ChartMarker(
     val slot: Float,

@@ -441,15 +441,19 @@
     <string name="wear_note_rain_until">Chuva até às %1$s.</string>
     <string name="wear_note_rain_all">Chuva nas próximas 12 horas.</string>
     <string name="wear_note_rain_now">Está a chover agora.</string>
+    <string name="wear_note_rain_day">Chuva todo o dia.</string>
+    <string name="wear_note_rain_breaks">Chuva intermitente.</string>
     <string name="wear_note_change_by">%1$s a partir das %2$s.</string>
     <string name="wear_note_change_span">%1$s das %2$s às %3$s.</string>
     <string name="wear_note_change_from">%1$s a partir das %2$s.</string>
     <string name="wear_note_cold">A sensação é de %1$s.</string>
+    <string name="wear_note_cold_day">A sensação vai descer até %1$s.</string>
     <string name="wear_note_snow_until">Neve até às %1$s.</string>
     <string name="wear_note_wind">Com o vento parece mais frio.</string>
     <string name="wear_note_sun">Sol forte até às\u00A0%1$s.</string>
     <string name="wear_note_good">Serve para as próximas 12 horas.</string>
     <string name="wear_note_good_now">Serve para agora.</string>
+    <string name="wear_note_good_day">Serve para todo o dia.</string>
     <string name="wear_list">%1$s, %2$s</string>
     <string name="wear_card_cd">%1$s. %2$s</string>
     <string name="wear_next_hours">PRÓXIMAS 12 HORAS</string>
@@ -459,6 +463,10 @@
     <string name="wear_from">desde as %1$s</string>
     <string name="wear_span">%1$s–%2$s</string>
     <string name="wear_all_the_time">todo o tempo</string>
+    <string name="wear_chart_title">Sensação térmica</string>
+    <string name="wear_chart_now">As próximas 12 horas</string>
+    <string name="wear_why">Porquê</string>
+    <string name="wear_footnote">Resulta da sensação térmica, da chuva ou neve, do vento e do sol na previsão. É apenas uma sugestão.</string>
     <string name="waves_switch">Mostrar este cartão em todas as cidades, mesmo sem dados de ondas.</string>
     <string name="waves_none">Sem dados de ondas para esta cidade.</string>
     <string name="waves_place_no_reading">Sem altura das ondas agora. O cartão volta sozinho.</string>
@@ -622,6 +630,7 @@
     <string name="detail_metric_sunset">Pôr do sol</string>
     <string name="detail_metric_moon">Lua</string>
     <string name="detail_metric_waves">Altura das ondas</string>
+    <string name="detail_metric_wear">O que vestir</string>
     <string name="detail_switcher_conditions_subtitle">Real · Sensação</string>
     <string name="detail_switcher_cd">A mostrar: %1$s. Escolher outro dado</string>
 

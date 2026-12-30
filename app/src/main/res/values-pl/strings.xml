@@ -442,15 +442,19 @@
     <string name="wear_note_rain_until">Deszcz do %1$s.</string>
     <string name="wear_note_rain_all">Deszcz przez 12 godzin.</string>
     <string name="wear_note_rain_now">Teraz pada deszcz.</string>
+    <string name="wear_note_rain_day">Deszcz przez cały dzień.</string>
+    <string name="wear_note_rain_breaks">Deszcz z przerwami.</string>
     <string name="wear_note_change_by">%1$s od %2$s.</string>
     <string name="wear_note_change_span">%1$s od %2$s do %3$s.</string>
     <string name="wear_note_change_from">%1$s od %2$s.</string>
     <string name="wear_note_cold">Odczuwalnie jest %1$s.</string>
+    <string name="wear_note_cold_day">Odczuwalnie będzie nawet %1$s.</string>
     <string name="wear_note_snow_until">Śnieg do %1$s.</string>
     <string name="wear_note_wind">Przez wiatr wydaje się chłodniej.</string>
     <string name="wear_note_sun">Mocne słońce do\u00A0%1$s.</string>
     <string name="wear_note_good">Wystarczy na 12 godzin.</string>
     <string name="wear_note_good_now">Na teraz wystarczy.</string>
+    <string name="wear_note_good_day">Wystarczy na cały dzień.</string>
     <string name="wear_list">%1$s, %2$s</string>
     <string name="wear_card_cd">%1$s. %2$s</string>
     <string name="wear_next_hours">NAJBLIŻSZE 12 GODZIN</string>
@@ -460,6 +464,10 @@
     <string name="wear_from">od %1$s</string>
     <string name="wear_span">%1$s–%2$s</string>
     <string name="wear_all_the_time">cały czas</string>
+    <string name="wear_chart_title">Temperatura odczuwalna</string>
+    <string name="wear_chart_now">Najbliższe 12 godzin</string>
+    <string name="wear_why">Dlaczego</string>
+    <string name="wear_footnote">Wynika z temperatury odczuwalnej, deszczu lub śniegu, wiatru i słońca w prognozie. To tylko propozycja.</string>
     <string name="waves_switch">Pokazuj tę kartę we wszystkich miastach, nawet jeśli brak danych o falach.</string>
     <string name="waves_none">Brak danych o falach dla tego miasta.</string>
     <string name="waves_place_no_reading">Brak teraz wysokości fal. Karta sama wróci.</string>
@@ -623,6 +631,7 @@
     <string name="detail_metric_sunset">Zachód słońca</string>
     <string name="detail_metric_moon">Księżyc</string>
     <string name="detail_metric_waves">Wysokość fal</string>
+    <string name="detail_metric_wear">W co się ubrać</string>
     <string name="detail_switcher_conditions_subtitle">Rzeczywista · Odczuwalna</string>
     <string name="detail_switcher_cd">Wyświetlane: %1$s, wybierz inne</string>
 

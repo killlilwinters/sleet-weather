@@ -462,16 +462,20 @@
     <string name="wear_note_rain_until">Rain until %1$s.</string>
     <string name="wear_note_rain_all">Rain for the next 12 hours.</string>
     <string name="wear_note_rain_now">It is raining now.</string>
+    <string name="wear_note_rain_day">Rain all day.</string>
+    <string name="wear_note_rain_breaks">Rain on and off.</string>
     <!-- A piece of clothing and when it gets warm enough for it, warm enough for a while, or cold enough for it -->
     <string name="wear_note_change_by">%1$s by %2$s.</string>
     <string name="wear_note_change_span">%1$s from %2$s to %3$s.</string>
     <string name="wear_note_change_from">%1$s from %2$s.</string>
     <string name="wear_note_cold">It feels like %1$s out there.</string>
+    <string name="wear_note_cold_day">It will feel as cold as %1$s.</string>
     <string name="wear_note_snow_until">Snow until %1$s.</string>
     <string name="wear_note_wind">The wind makes it feel colder.</string>
     <string name="wear_note_sun">Strong sun until\u00A0%1$s.</string>
     <string name="wear_note_good">Good for the next 12 hours.</string>
     <string name="wear_note_good_now">Good for right now.</string>
+    <string name="wear_note_good_day">Good for the whole day.</string>
     <!-- The clothes read aloud, one after another, and then the sentence -->
     <string name="wear_list">%1$s, %2$s</string>
     <string name="wear_card_cd">%1$s. %2$s</string>
@@ -483,6 +487,11 @@
     <string name="wear_from">from %1$s</string>
     <string name="wear_span">%1$s–%2$s</string>
     <string name="wear_all_the_time">all the time</string>
+    <!-- The sheet behind the card: its chart of felt temperatures, and what the advice comes from -->
+    <string name="wear_chart_title">What It Feels Like</string>
+    <string name="wear_chart_now">The next 12 hours</string>
+    <string name="wear_why">Why</string>
+    <string name="wear_footnote">Worked out from what it feels like, rain or snow, wind and sun in the forecast. It is only a suggestion.</string>
     <!-- Beside a switch, in a city without a sea, while the cards are arranged. Off: the card is only in cities by the sea -->
     <string name="waves_switch">Show this card in every city, even if wave data is unavailable.</string>
     <!-- On the card, below two dashes -->
@@ -654,6 +663,7 @@
     <string name="detail_metric_sunset">Sunset</string>
     <string name="detail_metric_moon">Moon</string>
     <string name="detail_metric_waves">Wave Height</string>
+    <string name="detail_metric_wear">What to Wear</string>
     <string name="detail_switcher_conditions_subtitle">Actual · Feels Like</string>
     <string name="detail_switcher_cd">Showing %1$s, choose another</string>
 

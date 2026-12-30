@@ -69,6 +69,7 @@ import com.sleetweather.app.detail.withSmallPeriod
 import com.sleetweather.app.detail.withSmallPeriodsAlone
 import com.sleetweather.app.fittedTo
 import com.sleetweather.app.phoneWidth
+import com.sleetweather.app.quietClickable
 import com.sleetweather.core.designsystem.PixelTheme
 import com.sleetweather.core.designsystem.PixelTinyIcon
 import com.sleetweather.core.designsystem.PixelWeatherPalette
@@ -88,9 +89,9 @@ import kotlin.math.roundToInt
  * it is one sentence with the names of all the clothes, whichever of them are seen.
  */
 @Composable
-internal fun WearCard(form: WearForm, plan: WearPlan, scene: WeatherSceneState) {
+internal fun WearCard(form: WearForm, plan: WearPlan, scene: WeatherSceneState, onOpen: () -> Unit) {
     val item = LocalBoardCard.current
-    PixelLiquidGlassCard(cornerRadius = CardCorner.SQUARE.dp, modifier = Modifier.fillMaxSize()) {
+    PixelLiquidGlassCard(cornerRadius = CardCorner.SQUARE.dp, modifier = Modifier.fillMaxSize().quietClickable(onOpen)) {
         when (form) {
             WearForm.ICONS -> IconsInCard(plan, item, Modifier.matchParentSize())
             WearForm.CLOTHES -> Wardrobe(plan, scene, item, Modifier.matchParentSize())
@@ -356,7 +357,7 @@ private fun linesStyle(rows: List<WearLine>, room: Dp): TextStyle {
 }
 
 @Composable
-private fun Garment(grid: List<String>?, dot: Float, high: Dp, modifier: Modifier = Modifier.fillMaxWidth()) {
+internal fun Garment(grid: List<String>?, dot: Float, high: Dp, modifier: Modifier = Modifier.fillMaxWidth()) {
     val image = remember(grid) { grid?.trimmed()?.toImage() }
     if (image == null) Spacer(modifier.height(high)) else Dots(image, dot, modifier.height(high))
 }
@@ -373,7 +374,7 @@ private fun DrawScope.drawDots(image: ImageBitmap, middle: Offset, dot: Int, tin
     drawImage(image, dstOffset = at, dstSize = shown, filterQuality = FilterQuality.None, colorFilter = tint?.let { ColorFilter.tint(it) })
 }
 
-private fun List<String>.toImage(): ImageBitmap {
+internal fun List<String>.toImage(): ImageBitmap {
     val wide = this[0].length
     val pixels = IntArray(wide * size) { i -> GarmentIcons.Palette[this[i / wide][i % wide]] ?: 0 }
     return Bitmap.createBitmap(pixels, wide, size, Bitmap.Config.ARGB_8888).asImageBitmap()

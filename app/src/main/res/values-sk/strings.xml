@@ -442,15 +442,19 @@
     <string name="wear_note_rain_until">Dážď do %1$s.</string>
     <string name="wear_note_rain_all">Dážď ďalších 12 hodín.</string>
     <string name="wear_note_rain_now">Práve prší.</string>
+    <string name="wear_note_rain_day">Dážď po celý deň.</string>
+    <string name="wear_note_rain_breaks">Dážď s prestávkami.</string>
     <string name="wear_note_change_by">%1$s od %2$s.</string>
     <string name="wear_note_change_span">%1$s od %2$s do %3$s.</string>
     <string name="wear_note_change_from">%1$s od %2$s.</string>
     <string name="wear_note_cold">Vonku pocitovo %1$s.</string>
+    <string name="wear_note_cold_day">Pocitovo bude až %1$s.</string>
     <string name="wear_note_snow_until">Sneh do %1$s.</string>
     <string name="wear_note_wind">S vetrom je pocitovo chladnejšie.</string>
     <string name="wear_note_sun">Silné slnko do\u00A0%1$s.</string>
     <string name="wear_note_good">Vystačí na ďalších 12 hodín.</string>
     <string name="wear_note_good_now">Na túto chvíľu stačí.</string>
+    <string name="wear_note_good_day">Vystačí na celý deň.</string>
     <string name="wear_list">%1$s, %2$s</string>
     <string name="wear_card_cd">%1$s. %2$s</string>
     <string name="wear_next_hours">ĎALŠÍCH 12 HODÍN</string>
@@ -460,6 +464,10 @@
     <string name="wear_from">od %1$s</string>
     <string name="wear_span">%1$s–%2$s</string>
     <string name="wear_all_the_time">celý čas</string>
+    <string name="wear_chart_title">Pocitová teplota</string>
+    <string name="wear_chart_now">Ďalších 12 hodín</string>
+    <string name="wear_why">Prečo</string>
+    <string name="wear_footnote">Vychádza z pocitovej teploty, dažďa alebo snehu, vetra a slnka v predpovedi. Je to len návrh.</string>
     <string name="waves_switch">Zobraziť túto kartu vo všetkých mestách, aj keď chýbajú údaje o vlnách.</string>
     <string name="waves_none">Pre toto mesto nie sú údaje o vlnách.</string>
     <string name="waves_place_no_reading">Výška vĺn teraz nie je k dispozícii. Karta sa sama vráti.</string>
@@ -623,6 +631,7 @@
     <string name="detail_metric_sunset">Západ slnka</string>
     <string name="detail_metric_moon">Mesiac</string>
     <string name="detail_metric_waves">Výška vĺn</string>
+    <string name="detail_metric_wear">Čo si obliecť</string>
     <string name="detail_switcher_conditions_subtitle">Reálne · Pocitovo</string>
     <string name="detail_switcher_cd">Zobrazuje sa: %1$s, vybrať iné</string>
 
