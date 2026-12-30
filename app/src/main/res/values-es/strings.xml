@@ -308,6 +308,7 @@
     <string name="issue_subject">Asunto</string>
     <string name="issue_message">Mensaje</string>
     <string name="issue_copy">Copiar</string>
+    <string name="footer_send_postcard">Enviar una postal</string>
     <string name="footer_arrange_cards">Organizar tarjetas</string>
     <string name="footer_open_in_maps">Abrir en Mapas</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -315,6 +316,23 @@
     <string name="footer_credits_middle">\u0020· Astronomía:\u0020</string>
     <string name="footer_credits_detail">Datos del tiempo: Open-Meteo.com</string>
     <string name="footer_credits_map">Mapa © %s</string>
+
+    <string name="postcard_title">Postal</string>
+    <string name="postcard_style_stamps">Sellos</string>
+    <string name="postcard_style_glass">Cristal</string>
+    <string name="postcard_style_hours">Horas</string>
+    <string name="postcard_shape_portrait">Vertical</string>
+    <string name="postcard_shape_story">Historia</string>
+    <string name="postcard_shape_wide">Horizontal</string>
+    <string name="postcard_show_city">Mostrar la ciudad</string>
+    <string name="postcard_show_city_note">Su nombre, silueta, estrellas y hora.</string>
+    <string name="postcard_show_city_note_here">Desactivado para Mi ubicación hasta que lo actives.</string>
+    <string name="postcard_send">Enviar</string>
+    <string name="postcard_making">Creando la imagen…</string>
+    <string name="postcard_failed">No se ha podido crear la postal. Inténtalo de nuevo.</string>
+    <string name="postcard_cd">Postal de %1$s: %2$s, %3$s</string>
+    <string name="postcard_hidden_cd">Postal sin la ciudad: %1$s, %2$s</string>
+    <string name="postcard_animated_note">Las próximas horas en una película de unos segundos.</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

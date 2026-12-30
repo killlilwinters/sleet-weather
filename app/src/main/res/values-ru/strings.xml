@@ -309,6 +309,7 @@
     <string name="issue_subject">Тема</string>
     <string name="issue_message">Сообщение</string>
     <string name="issue_copy">Копировать</string>
+    <string name="footer_send_postcard">Отправить открытку</string>
     <string name="footer_arrange_cards">Упорядочить карточки</string>
     <string name="footer_open_in_maps">Открыть на карте</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -316,6 +317,23 @@
     <string name="footer_credits_middle">\u0020· Астрономия:\u0020</string>
     <string name="footer_credits_detail">Данные о погоде: Open-Meteo.com</string>
     <string name="footer_credits_map">Карта © %s</string>
+
+    <string name="postcard_title">Открытка</string>
+    <string name="postcard_style_stamps">Марки</string>
+    <string name="postcard_style_glass">Стекло</string>
+    <string name="postcard_style_hours">Часы</string>
+    <string name="postcard_shape_portrait">Вертикальная</string>
+    <string name="postcard_shape_story">История</string>
+    <string name="postcard_shape_wide">Широкая</string>
+    <string name="postcard_show_city">Показывать город</string>
+    <string name="postcard_show_city_note">Его название, силуэт, звёзды и время.</string>
+    <string name="postcard_show_city_note_here">Выключено для «Моё место», пока вы не включите.</string>
+    <string name="postcard_send">Отправить</string>
+    <string name="postcard_making">Создаём изображение…</string>
+    <string name="postcard_failed">Не удалось создать открытку. Попробуйте ещё раз.</string>
+    <string name="postcard_cd">Открытка: %1$s, %2$s, %3$s</string>
+    <string name="postcard_hidden_cd">Открытка без города: %1$s, %2$s</string>
+    <string name="postcard_animated_note">Ближайшие часы как фильм на несколько секунд.</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

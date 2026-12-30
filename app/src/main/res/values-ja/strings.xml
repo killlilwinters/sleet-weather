@@ -306,6 +306,7 @@
     <string name="issue_subject">件名</string>
     <string name="issue_message">本文</string>
     <string name="issue_copy">コピー</string>
+    <string name="footer_send_postcard">ポストカードを送る</string>
     <string name="footer_arrange_cards">カードを並べ替え</string>
     <string name="footer_open_in_maps">マップで開く</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -313,6 +314,23 @@
     <string name="footer_credits_middle">\u0020· 天文データ:\u0020</string>
     <string name="footer_credits_detail">気象データ: Open-Meteo.com</string>
     <string name="footer_credits_map">地図 © %s</string>
+
+    <string name="postcard_title">ポストカード</string>
+    <string name="postcard_style_stamps">切手</string>
+    <string name="postcard_style_glass">ガラス</string>
+    <string name="postcard_style_hours">時間</string>
+    <string name="postcard_shape_portrait">縦長</string>
+    <string name="postcard_shape_story">ストーリー</string>
+    <string name="postcard_shape_wide">横長</string>
+    <string name="postcard_show_city">都市を表示</string>
+    <string name="postcard_show_city_note">名前、街並み、星空、時刻。</string>
+    <string name="postcard_show_city_note_here">現在地では、オンにするまで表示されません。</string>
+    <string name="postcard_send">送る</string>
+    <string name="postcard_making">画像を作成中…</string>
+    <string name="postcard_failed">ポストカードを作成できませんでした。もう一度お試しください。</string>
+    <string name="postcard_cd">%1$sからのポストカード：%2$s、%3$s</string>
+    <string name="postcard_hidden_cd">都市名なしのポストカード：%1$s、%2$s</string>
+    <string name="postcard_animated_note">これからの数時間を数秒の動画にします。</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

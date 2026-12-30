@@ -309,6 +309,7 @@
     <string name="issue_subject">Predmet</string>
     <string name="issue_message">Správa</string>
     <string name="issue_copy">Kopírovať</string>
+    <string name="footer_send_postcard">Poslať pohľadnicu</string>
     <string name="footer_arrange_cards">Usporiadať karty</string>
     <string name="footer_open_in_maps">Otvoriť v mapách</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -316,6 +317,23 @@
     <string name="footer_credits_middle">\u0020· Astronómia:\u0020</string>
     <string name="footer_credits_detail">Údaje o počasí: Open-Meteo.com</string>
     <string name="footer_credits_map">Mapa © %s</string>
+
+    <string name="postcard_title">Pohľadnica</string>
+    <string name="postcard_style_stamps">Známky</string>
+    <string name="postcard_style_glass">Sklo</string>
+    <string name="postcard_style_hours">Hodiny</string>
+    <string name="postcard_shape_portrait">Na výšku</string>
+    <string name="postcard_shape_story">Príbeh</string>
+    <string name="postcard_shape_wide">Na šírku</string>
+    <string name="postcard_show_city">Ukázať mesto</string>
+    <string name="postcard_show_city_note">Jeho názov, panoráma, hviezdy a čas.</string>
+    <string name="postcard_show_city_note_here">Pre Moju polohu vypnuté, kým to nezapnete.</string>
+    <string name="postcard_send">Odoslať</string>
+    <string name="postcard_making">Vytvára sa obrázok…</string>
+    <string name="postcard_failed">Pohľadnicu sa nepodarilo vytvoriť. Skúste to znova.</string>
+    <string name="postcard_cd">Pohľadnica: %1$s, %2$s, %3$s</string>
+    <string name="postcard_hidden_cd">Pohľadnica bez mesta: %1$s, %2$s</string>
+    <string name="postcard_animated_note">Najbližšie hodiny ako niekoľkosekundový film.</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

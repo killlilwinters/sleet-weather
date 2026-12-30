@@ -306,6 +306,7 @@
     <string name="issue_subject">主题</string>
     <string name="issue_message">正文</string>
     <string name="issue_copy">复制</string>
+    <string name="footer_send_postcard">寄一张明信片</string>
     <string name="footer_arrange_cards">排列卡片</string>
     <string name="footer_open_in_maps">在地图中打开</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -313,6 +314,23 @@
     <string name="footer_credits_middle">\u0020· 天文数据来自\u0020</string>
     <string name="footer_credits_detail">天气数据来自 Open-Meteo.com</string>
     <string name="footer_credits_map">地图 © %s</string>
+
+    <string name="postcard_title">明信片</string>
+    <string name="postcard_style_stamps">邮票</string>
+    <string name="postcard_style_glass">玻璃</string>
+    <string name="postcard_style_hours">逐时</string>
+    <string name="postcard_shape_portrait">竖版</string>
+    <string name="postcard_shape_story">故事</string>
+    <string name="postcard_shape_wide">横版</string>
+    <string name="postcard_show_city">显示城市</string>
+    <string name="postcard_show_city_note">名称、天际线、星空和时间。</string>
+    <string name="postcard_show_city_note_here">“我的位置”默认关闭，由您开启。</string>
+    <string name="postcard_send">发送</string>
+    <string name="postcard_making">正在制作图片…</string>
+    <string name="postcard_failed">无法制作明信片。请重试。</string>
+    <string name="postcard_cd">来自%1$s的明信片：%2$s，%3$s</string>
+    <string name="postcard_hidden_cd">不显示城市的明信片：%1$s，%2$s</string>
+    <string name="postcard_animated_note">用几秒钟的短片展示接下来的几小时。</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

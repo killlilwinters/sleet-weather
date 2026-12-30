@@ -315,6 +315,8 @@
     <string name="issue_subject">Subject</string>
     <string name="issue_message">Message</string>
     <string name="issue_copy">Copy</string>
+    <!-- Opens the page on which the city's weather is made into a picture and sent -->
+    <string name="footer_send_postcard">Send a Postcard</string>
     <!-- Starts moving and resizing the cards of the page -->
     <string name="footer_arrange_cards">Arrange Cards</string>
     <string name="footer_open_in_maps">Open in Maps</string>
@@ -323,6 +325,33 @@
     <string name="footer_credits_middle">\u0020· Astronomy by\u0020</string>
     <string name="footer_credits_detail">Weather data by Open-Meteo.com</string>
     <string name="footer_credits_map">Map © %s</string>
+
+    <!-- =================================================================== -->
+    <!-- Postcard: a picture of a city's weather, to send to somebody         -->
+    <!-- =================================================================== -->
+    <string name="postcard_title">Postcard</string>
+    <!-- What it looks like. Three short names in one row: a paper card with postage stamps, a poster with a strip of glass, a picture that goes through the coming hours -->
+    <string name="postcard_style_stamps">Stamps</string>
+    <string name="postcard_style_glass">Glass</string>
+    <string name="postcard_style_hours">Hours</string>
+    <!-- Its shape. Short, side by side in a selector: an upright picture, a tall one as for the "story" of a social network, a wide one -->
+    <string name="postcard_shape_portrait">Portrait</string>
+    <string name="postcard_shape_story">Story</string>
+    <string name="postcard_shape_wide">Wide</string>
+    <!-- A switch: whether the picture says which city it is from -->
+    <string name="postcard_show_city">Show City</string>
+    <string name="postcard_show_city_note">Its name, skyline, stars and time.</string>
+    <string name="postcard_show_city_note_here">Off for My Location until you turn it on.</string>
+    <!-- Under a switch called "Animated" -->
+    <string name="postcard_animated_note">The next hours as a film of a few seconds.</string>
+    <!-- The button that opens Android's list of apps to share with -->
+    <string name="postcard_send">Send</string>
+    <string name="postcard_making">Making the picture…</string>
+    <string name="postcard_failed">The postcard could not be made. Please try again.</string>
+    <!-- What the picture is, for a screen reader: %1$s is the city, %2$s the temperature, %3$s the weather -->
+    <string name="postcard_cd">Postcard from %1$s: %2$s, %3$s</string>
+    <!-- The same with the city left out -->
+    <string name="postcard_hidden_cd">Postcard without the city: %1$s, %2$s</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

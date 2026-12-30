@@ -307,6 +307,7 @@
     <string name="issue_subject">Konu</string>
     <string name="issue_message">İleti</string>
     <string name="issue_copy">Kopyala</string>
+    <string name="footer_send_postcard">Kartpostal gönder</string>
     <string name="footer_arrange_cards">Kartları Düzenle</string>
     <string name="footer_open_in_maps">Haritalar’da aç</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -314,6 +315,23 @@
     <string name="footer_credits_middle">\u0020· Astronomi:\u0020</string>
     <string name="footer_credits_detail">Hava durumu verileri: Open-Meteo.com</string>
     <string name="footer_credits_map">Harita © %s</string>
+
+    <string name="postcard_title">Kartpostal</string>
+    <string name="postcard_style_stamps">Pullar</string>
+    <string name="postcard_style_glass">Cam</string>
+    <string name="postcard_style_hours">Saatler</string>
+    <string name="postcard_shape_portrait">Dikey</string>
+    <string name="postcard_shape_story">Hikâye</string>
+    <string name="postcard_shape_wide">Yatay</string>
+    <string name="postcard_show_city">Şehri göster</string>
+    <string name="postcard_show_city_note">Adı, silueti, yıldızları ve saati.</string>
+    <string name="postcard_show_city_note_here">Siz açana kadar Konumum için kapalıdır.</string>
+    <string name="postcard_send">Gönder</string>
+    <string name="postcard_making">Resim hazırlanıyor…</string>
+    <string name="postcard_failed">Kartpostal oluşturulamadı. Lütfen tekrar deneyin.</string>
+    <string name="postcard_cd">Kartpostal: %1$s, %2$s, %3$s</string>
+    <string name="postcard_hidden_cd">Şehirsiz kartpostal: %1$s, %2$s</string>
+    <string name="postcard_animated_note">Önümüzdeki saatler birkaç saniyelik bir film olarak.</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

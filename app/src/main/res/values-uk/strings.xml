@@ -302,12 +302,30 @@
     <string name="issue_subject">Тема</string>
     <string name="issue_message">Повідомлення</string>
     <string name="issue_copy">Копіювати</string>
+    <string name="footer_send_postcard">Надіслати листівку</string>
     <string name="footer_arrange_cards">Упорядкувати картки</string>
     <string name="footer_open_in_maps">Відкрити на мапі</string>
     <string name="footer_credits_prefix">Погода:\u0020</string>
     <string name="footer_credits_middle">\u0020· Астрономія:\u0020</string>
     <string name="footer_credits_detail">Дані про погоду: Open-Meteo.com</string>
     <string name="footer_credits_map">Мапа © %s</string>
+
+    <string name="postcard_title">Листівка</string>
+    <string name="postcard_style_stamps">Марки</string>
+    <string name="postcard_style_glass">Скло</string>
+    <string name="postcard_style_hours">Години</string>
+    <string name="postcard_shape_portrait">Вертикальна</string>
+    <string name="postcard_shape_story">Історія</string>
+    <string name="postcard_shape_wide">Широка</string>
+    <string name="postcard_show_city">Показувати місто</string>
+    <string name="postcard_show_city_note">Його назва, обриси, зорі та час.</string>
+    <string name="postcard_show_city_note_here">Вимкнено для «Моє місце», доки ви не ввімкнете.</string>
+    <string name="postcard_send">Надіслати</string>
+    <string name="postcard_making">Створюємо зображення…</string>
+    <string name="postcard_failed">Не вдалося створити листівку. Спробуйте ще раз.</string>
+    <string name="postcard_cd">Листівка: %1$s, %2$s, %3$s</string>
+    <string name="postcard_hidden_cd">Листівка без міста: %1$s, %2$s</string>
+    <string name="postcard_animated_note">Найближчі години як фільм на кілька секунд.</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

@@ -4,7 +4,7 @@ import java.text.BreakIterator
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** The faces a widget sets text in. */
+/** The faces that pictures made in cells, such as widgets and postcards, set text in. */
 internal enum class WidgetFace {
     /** DotGothic16, drawn on a grid of 16 dots to the em. */
     PIXEL,
@@ -12,7 +12,10 @@ internal enum class WidgetFace {
     /** Inter as on the main screen: the light one for the temperature, the others for easier-to-read text. */
     LIGHT,
     REGULAR,
-    SEMIBOLD
+    SEMIBOLD,
+
+    /** Silkscreen, as on the map: capitals and figures five dots high at 8 px to the em. Basic Latin only. */
+    TINY
 }
 
 /**

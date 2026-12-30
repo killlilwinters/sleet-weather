@@ -307,6 +307,7 @@
     <string name="issue_subject">Teema</string>
     <string name="issue_message">Sõnum</string>
     <string name="issue_copy">Kopeeri</string>
+    <string name="footer_send_postcard">Saada postkaart</string>
     <string name="footer_arrange_cards">Korrasta kaarte</string>
     <string name="footer_open_in_maps">Ava kaardirakenduses</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -314,6 +315,23 @@
     <string name="footer_credits_middle">\u0020· Astronoomia:\u0020</string>
     <string name="footer_credits_detail">Ilmaandmed: Open-Meteo.com</string>
     <string name="footer_credits_map">Kaart © %s</string>
+
+    <string name="postcard_title">Postkaart</string>
+    <string name="postcard_style_stamps">Margid</string>
+    <string name="postcard_style_glass">Klaas</string>
+    <string name="postcard_style_hours">Tunnid</string>
+    <string name="postcard_shape_portrait">Püstine</string>
+    <string name="postcard_shape_story">Lugu</string>
+    <string name="postcard_shape_wide">Lai</string>
+    <string name="postcard_show_city">Näita linna</string>
+    <string name="postcard_show_city_note">Selle nimi, siluett, tähed ja kellaaeg.</string>
+    <string name="postcard_show_city_note_here">Minu asukoha puhul väljas, kuni selle sisse lülitad.</string>
+    <string name="postcard_send">Saada</string>
+    <string name="postcard_making">Pildi loomine…</string>
+    <string name="postcard_failed">Postkaarti ei õnnestunud luua. Proovi uuesti.</string>
+    <string name="postcard_cd">Postkaart: %1$s, %2$s, %3$s</string>
+    <string name="postcard_hidden_cd">Postkaart ilma linnata: %1$s, %2$s</string>
+    <string name="postcard_animated_note">Järgmised tunnid mõnesekundilise filmina.</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->

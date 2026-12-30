@@ -27,8 +27,13 @@ internal const val GPS_FALLBACK_DELAY_MS = 2_500L
 /** Short pause after a successful fresh fix so quick returns do not hammer LocationManager. */
 const val LOCATE_PAUSE_MS = 2 * 60_000L
 
-/** Oldest cached fix still accepted when live providers fail; older ones count as "not found". */
-internal const val MAX_CACHED_AGE_MS = 5 * 60_000L
+/**
+ * Oldest cached fix still accepted; older ones count as "not found". Android gives an app with only
+ * the approximate location one new fix in ten minutes (AOSP's MIN_COARSE_INTERVAL_MS): while the
+ * last one is younger it does not even ask the provider, whatever quality is requested. So a lower
+ * limit here leaves minutes in which nothing can be found.
+ */
+internal const val MAX_CACHED_AGE_MS = 10 * 60_000L
 
 /** Even a provider returning from getCurrentLocation must not pass off an ancient fix as current. */
 private const val MAX_LIVE_AGE_MS = MAX_CACHED_AGE_MS
@@ -212,9 +217,9 @@ internal suspend fun requestLiveFix(
 }
 
 /**
- * Finds the phone's present position: live providers first (with a short fresh-cache shortcut only when
- * [nothingYet] and [allowRecentCache]), falling back to the newest cached fix no older than
- * [MAX_CACHED_AGE_MS] and strictly newer than [lastFixNanos].
+ * Finds the phone's present position: live providers first, falling back to the newest cached fix no
+ * older than [MAX_CACHED_AGE_MS] and strictly newer than [lastFixNanos]. With [allowRecentCache] and
+ * [nothingYet] that cached fix is taken at once, since Android would only hold back a newer one.
  */
 internal suspend fun resolveFix(
     source: LocationSource,
@@ -226,16 +231,19 @@ internal suspend fun resolveFix(
     acceptRecentCacheWhenLocated: Boolean = false
 ): ResolvedFix? {
     if ((nothingYet || acceptRecentCacheWhenLocated) && allowRecentCache) {
-        newestCachedFix(source, LOCATE_PAUSE_MS, lastFixNanos)?.let {
-            return ResolvedFix(it, isFresh = true)
-        }
+        val maxAgeMs = if (nothingYet) MAX_CACHED_AGE_MS else LOCATE_PAUSE_MS
+        newestCachedFix(source, maxAgeMs, lastFixNanos)?.let { return it.resolvedAt(source) }
     }
     requestLiveFix(source, timeoutMs, fallbackDelayMs)?.let {
         return ResolvedFix(it, isFresh = true)
     }
-    val cached = newestCachedFix(source, MAX_CACHED_AGE_MS, lastFixNanos) ?: return null
-    val ageNs = (source.elapsedRealtimeNanos() - cached.elapsedRealtimeNanos).coerceAtLeast(0L)
-    return ResolvedFix(cached, isFresh = ageNs <= LOCATE_PAUSE_MS * NS_PER_MS)
+    return newestCachedFix(source, MAX_CACHED_AGE_MS, lastFixNanos)?.resolvedAt(source)
+}
+
+/** A cached fix is fresh for the length of the pause; an older one is looked up again on the next arrival. */
+private fun LocationFix.resolvedAt(source: LocationSource): ResolvedFix {
+    val ageNs = (source.elapsedRealtimeNanos() - elapsedRealtimeNanos).coerceAtLeast(0L)
+    return ResolvedFix(this, isFresh = ageNs <= LOCATE_PAUSE_MS * NS_PER_MS)
 }
 
 /** Why the app is considering a location check. */

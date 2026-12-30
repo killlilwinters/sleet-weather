@@ -103,6 +103,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sleetweather.app.detail.UnitFormat
+import com.sleetweather.app.postcard.PostcardMail
+import com.sleetweather.app.postcard.PostcardRequest
+import com.sleetweather.app.postcard.PostcardSheet
 import com.sleetweather.app.detail.DetailStore
 import com.sleetweather.app.detail.WeatherDetailHost
 import com.sleetweather.app.detail.AppSettingsSheet
@@ -190,6 +193,7 @@ import com.sleetweather.core.shaders.PixelLiquidGlassSegmentedPill
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -287,6 +291,7 @@ internal fun Phase1ShowcaseScreen(
     var showSettings by remember { mutableStateOf(false) }
     var showBackgroundLocationSheet by remember { mutableStateOf(false) }
     var hasMyLocationWidget by remember { mutableStateOf(false) }
+    var postcard by remember { mutableStateOf<PostcardRequest?>(null) }
     // Only where the phone has no mail app
     var showIssueMail by remember { mutableStateOf(false) }
     val reportIssue = remember(context) { { if (!context.writeIssueMail()) showIssueMail = true } }
@@ -816,6 +821,7 @@ internal fun Phase1ShowcaseScreen(
             showUnits = false
             showSettings = false
             showIssueMail = false
+            postcard = null
             pagerState.scrollToPage(index)
             if (transitionState.isShowingLocations) transitionState.openFromCard(savedLocations[index].id)
         } else if (launchWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
@@ -829,6 +835,7 @@ internal fun Phase1ShowcaseScreen(
                 showUnits = false
                 showSettings = false
                 showIssueMail = false
+                postcard = null
                 val existing = LocationList.find(savedLocations, pinned)
                 if (existing != null) {
                     val existingPage = LocationList.pageOf(allLocations, existing.id)
@@ -849,6 +856,12 @@ internal fun Phase1ShowcaseScreen(
             }
         }
         onLaunchCityShown()
+    }
+
+    LaunchedEffect(context) {
+        // Long after the start, which it must not slow down
+        delay(TIDY_AFTER_MS)
+        withContext(Dispatchers.IO) { PostcardMail(context.applicationContext).tidy() }
     }
 
     WidgetSync(prefs = prefs, locations = allLocations, snapshots = snapshotsById)
@@ -936,7 +949,7 @@ internal fun Phase1ShowcaseScreen(
         WaterStage(gravity).apply {
             mayMove = {
                 !detailCovering && !mapCovering && openDetail == null && !showMap && !showUnits && !showSettings &&
-                    !showIssueMail && !showBackgroundLocationSheet &&
+                    !showIssueMail && postcard == null && !showBackgroundLocationSheet &&
                     !transitionState.isShowingLocations && !transitionState.isUnsettled && !mapMorph.isOnItsWay &&
                     !sidebar.isMoving &&
                     !pagerState.isScrollInProgress
@@ -948,7 +961,7 @@ internal fun Phase1ShowcaseScreen(
         LightningControl().apply {
             mayBeFelt = {
                 isInFront && openDetail == null && !showMap && !showUnits && !showSettings &&
-                    !showIssueMail && !showBackgroundLocationSheet &&
+                    !showIssueMail && postcard == null && !showBackgroundLocationSheet &&
                     transitionState.showDetailLayer && !pagerState.isScrollInProgress
             }
             onStroke = thunder::play
@@ -1162,6 +1175,7 @@ internal fun Phase1ShowcaseScreen(
                                     showMap = true
                                 },
                                 onReportIssue = reportIssue,
+                                onSendPostcard = { postcard = it },
                                 visit = if (isPreview) preview.visit else 0,
                                 cutOff = if (isPreview) window.sheetTop(statusBarPad) else 0.dp,
                                 windowStatusBar = statusBarPad,
@@ -1310,6 +1324,14 @@ internal fun Phase1ShowcaseScreen(
                 onDecline = { showBackgroundLocationSheet = false }
             )
 
+            PostcardSheet(
+                request = postcard,
+                prefs = prefs,
+                allLocations = allLocations,
+                onRemember = { style, shape -> scope.launch { prefsRepo.setPostcard(style, shape) } },
+                onDismiss = { postcard = null }
+            )
+
             IssueMailSheet(
                 visible = showIssueMail,
                 pixelSizePx = prefs.pixelSizePx,
@@ -1440,3 +1462,6 @@ private val UpdatedTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 private fun formatEpochTime(epochMs: Long): String = runCatching {
     Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).format(UpdatedTimeFormatter)
 }.getOrDefault("--:--")
+
+/** When old postcards are thrown away. */
+private const val TIDY_AFTER_MS = 15_000L

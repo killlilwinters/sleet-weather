@@ -307,6 +307,7 @@
     <string name="issue_subject">Тақырып</string>
     <string name="issue_message">Хабар</string>
     <string name="issue_copy">Көшіру</string>
+    <string name="footer_send_postcard">Ашық хат жіберу</string>
     <string name="footer_arrange_cards">Карталарды реттеу</string>
     <string name="footer_open_in_maps">Картадан ашу</string>
     <!-- Credits sentence: [prefix][Open-Meteo][middle][SunCalc] -->
@@ -314,6 +315,23 @@
     <string name="footer_credits_middle">\u0020· Астрономия:\u0020</string>
     <string name="footer_credits_detail">Ауа райы деректері: Open-Meteo.com</string>
     <string name="footer_credits_map">Карта © %s</string>
+
+    <string name="postcard_title">Ашық хат</string>
+    <string name="postcard_style_stamps">Маркалар</string>
+    <string name="postcard_style_glass">Шыны</string>
+    <string name="postcard_style_hours">Сағаттар</string>
+    <string name="postcard_shape_portrait">Тік</string>
+    <string name="postcard_shape_story">Сторис</string>
+    <string name="postcard_shape_wide">Кең</string>
+    <string name="postcard_show_city">Қаланы көрсету</string>
+    <string name="postcard_show_city_note">Атауы, сұлбасы, жұлдыздары және уақыты.</string>
+    <string name="postcard_show_city_note_here">«Менің орным» үшін өзіңіз қосқанша өшірулі.</string>
+    <string name="postcard_send">Жіберу</string>
+    <string name="postcard_making">Сурет жасалуда…</string>
+    <string name="postcard_failed">Ашық хатты жасау мүмкін болмады. Қайталап көріңіз.</string>
+    <string name="postcard_cd">Ашық хат: %1$s, %2$s, %3$s</string>
+    <string name="postcard_hidden_cd">Қаласыз ашық хат: %1$s, %2$s</string>
+    <string name="postcard_animated_note">Алдағы сағаттар бірнеше секундтық фильм түрінде.</string>
 
     <!-- =================================================================== -->
     <!-- Hourly and 10-day forecast cards                                    -->
