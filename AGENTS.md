@@ -410,6 +410,17 @@ What to Wear (`PageCard.WEAR`, `app/wear/`) says what to put on for the next twe
 - **Nothing of it is felt** (`CLOTHES_ARE_FELT` is false), by the rule under Vibrations: a card never vibrates by itself. The code for shoes that knock (`BumpGate`, `ClothesHaptics`) is kept on purpose: don't remove it, and don't turn it on without the maintainer.
 - Look at a change offline first: `WearPreview` and `WardrobeFilms` with `WEAR_PREVIEW_OUT` set.
 
+### The wind tree (a prototype, not in the app yet)
+
+A living tree for the large Wind card, in `core/shaders`, package `windtree`. No card uses it so far, so nothing of it runs in the app. Its card, with today's figures, is drawn only by the previews.
+
+- **It is simulated, not drawn.** `Wood` grows it from a seed, `Limbs` moves trunk, boughs and branches as rigid bodies on springs at 1/120 s in SI units, and `Twigs` hang light springs with leaves on them. Every bough has its own pace because of its own weight and length. Never add a sine wave, or one sway for all.
+- **The wind is the forecast's** (`TreeWind`): the mean and the gusts are met over time (`TreeWindTest`), and gusts come by lot, as fronts that travel through the crown. Without a gust in the data there is none, and without a wind the tree stands still.
+- **The view is fixed and looks north**, so a west wind blows to the right. Wind from the north or south can hardly be read from the crown: the compass and the words say it, and they always stay.
+- **It is made by the same hand as the clothes**: canvas, mesh, light, dyes and helpers are those of `wardrobe`, used as they are. Leaves are lit as a part of their tuft and bough and hardly by themselves, or the crown becomes noise.
+- **Seasons** (`Foliage.of`) follow latitude and day of the year. This and the meadow are proposals.
+- Look at a change offline first: `TreePreview` (`TREE_PREVIEW_OUT`, `TREE_PREVIEW_PX`, `TREE_PREVIEW_ONLY`, `TREE_PREVIEW_FILM`) has the tree alone, and `WindTreePreview` in `app` the card, sheets and films (`WIND_TREE_OUT`, `WIND_TREE_ONLY`, `WIND_TREE_SHOTS`, `WIND_TREE_FILMS`). `LivingCosts` with `LIVING_COSTS=1` measures it beside the clothes and the water.
+
 ## Data and wording
 
 - **Never show invented data.** A missing value is "--" or an honest empty state, and cached or demo data is labelled as such.

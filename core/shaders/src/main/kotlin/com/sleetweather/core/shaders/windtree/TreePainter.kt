@@ -1,0 +1,214 @@
+package com.sleetweather.core.shaders.windtree
+
+import com.sleetweather.core.shaders.SkyMath.smoothstep
+import com.sleetweather.core.shaders.wardrobe.Crew
+import com.sleetweather.core.shaders.wardrobe.LifeCanvas
+import com.sleetweather.core.shaders.wardrobe.LifeLight
+import com.sleetweather.core.shaders.wardrobe.RoomLight
+import com.sleetweather.core.shaders.wardrobe.each
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/**
+ * Draws a [LivingTree] into cells, with the canvas, the light and the kind of tones of the clothes in What to
+ * Wear: every leaf is a small kite, every piece of wood a round rod. What makes a crown of ten thousand of them
+ * read at one glance is where they look: a leaf is lit as a part of its tuft and its bough and only a little by
+ * itself, so masses are round and dark between each other.
+ */
+class TreePainter internal constructor(private val tree: LivingTree, private val crew: Crew?, isSnowy: Boolean) {
+    /** Snow lies on it and on the meadow with [isSnowy]. */
+    constructor(tree: LivingTree, isSnowy: Boolean = false) : this(tree, null, isSnowy)
+
+    private val foliage = tree.foliage
+    private val wood = tree.wood
+    private val twigs = tree.twigs
+    private val canvas = LifeCanvas(crew)
+    private val woodLayer = WoodLayer(tree, foliage, isSnowy)
+    private val meadow = MeadowLayer(tree, foliage, isSnowy)
+    private val hung = BooleanArray(twigs.leaves) { shown(it) }
+    private val leafMesh = kites((0 until twigs.leaves).count { hung[it] })
+    private val firstLeaf = IntArray(twigs.count + 1).also { all -> for (t in 0 until twigs.count) all[t + 1] = all[t] + (0 until Twigs.LEAVES).count { hung[t * Twigs.LEAVES + it] } }
+
+    // The middles of tufts and boughs, for where their leaves look
+    private val tuftX = FloatArray(wood.tufts + 1)
+    private val tuftY = FloatArray(wood.tufts + 1)
+    private val tuftZ = FloatArray(wood.tufts + 1)
+    private val tuftOf = FloatArray(wood.tufts + 1)
+    private val boughX = FloatArray(wood.boughs + 1)
+    private val boughY = FloatArray(wood.boughs + 1)
+    private val boughZ = FloatArray(wood.boughs + 1)
+    private val boughOf = FloatArray(wood.boughs + 1)
+    private val middles = arrayOf(tuftX, tuftY, tuftZ, tuftOf, boughX, boughY, boughZ, boughOf)
+
+    private var view = TreeView(0f, 0f, 1f)
+
+    /** Which leaves are there in this season. They fall from single twigs and not evenly. */
+    private fun shown(i: Int): Boolean {
+        val lot = (i * 7919 % 10007) / 10007f
+        val twig = (i / Twigs.LEAVES * 5881 % 1009) / 1009f
+        return lot * 0.55f + twig * 0.45f < foliage.leaves || foliage.leaves >= 1f
+    }
+
+    /**
+     * [columns] x [rows] cells of [cellDp] each into [out], 0 where the glass is seen. [fine] samples to a cell.
+     */
+    fun paint(view: TreeView, columns: Int, rows: Int, cellDp: Float, fine: Int, light: RoomLight, out: IntArray) {
+        this.view = view
+        canvas.size(columns, rows, fine)
+        canvas.begin(1f / (cellDp * TreeView.DP), view.footX / cellDp, view.footY / cellDp, 0f)
+        middles()
+        crew.each(PARTS, layPart)
+        if (foliage.leaves > 0f) canvas.draw(leafMesh, foliage.art)
+        woodLayer.draw(canvas, view, cellDp)
+        meadow.draw(canvas, view, cellDp)
+        canvas.finish(LifeLight(light.red, light.green, light.blue, light.key), out)
+    }
+
+    private fun middles() {
+        for (sums in middles) sums.fill(0f)
+        for (t in 0 until twigs.count) {
+            val l = wood.twigLength[t] * 0.6f
+            val x = twigs.x[t] + twigs.dirX[t] * l
+            val y = twigs.y[t] + twigs.dirY[t] * l
+            val z = twigs.z[t] + twigs.dirZ[t] * l
+            val u = wood.twigTuft[t]
+            val b = wood.twigBough[t]
+            tuftX[u] += x
+            tuftY[u] += y
+            tuftZ[u] += z
+            tuftOf[u]++
+            boughX[b] += x
+            boughY[b] += y
+            boughZ[b] += z
+            boughOf[b]++
+        }
+        for (u in tuftOf.indices) if (tuftOf[u] > 0f) {
+            tuftX[u] /= tuftOf[u]
+            tuftY[u] /= tuftOf[u]
+            tuftZ[u] /= tuftOf[u]
+        }
+        for (b in boughOf.indices) if (boughOf[b] > 0f) {
+            boughX[b] /= boughOf[b]
+            boughY[b] /= boughOf[b]
+            boughZ[b] /= boughOf[b]
+        }
+    }
+
+    private val layPart: (Int) -> Unit = { part -> lay(twigs.count * part / PARTS, twigs.count * (part + 1) / PARTS) }
+
+    private fun lay(from: Int, until: Int) {
+        if (foliage.leaves <= 0f) return
+        val mesh = leafMesh
+        val s = view.scale * TreeView.DP
+        for (t in from until until) {
+            val u = wood.twigTuft[t]
+            val b = wood.twigBough[t]
+            val dx = twigs.dirX[t]
+            val dy = twigs.dirY[t]
+            val dz = twigs.dirZ[t]
+            val speed = twigs.air[t]
+            val per = if (speed < 0.01f) 0f else 1f / speed
+            val ax = twigs.airX[t] * per
+            val ay = twigs.airY[t] * per
+            val az = twigs.airZ[t] * per
+            // Leaves turn into the wind, a twig closes and trails
+            val hard = min(speed / 14f, 1.7f)
+            val lies = 2.4f * hard * sqrt(hard)
+            val closes = 1f / (1f + 0.45f * hard)
+            val trails = 0.36f * hard * hard
+            val turns = min(0.03f + 0.30f * hard * hard, 0.55f)
+            val shivers = if (speed < Twigs.STILL) (if (tree.wind.isKnown) Twigs.BREATHES else 0f) else min(0.10f + speed * 0.03f, 0.34f)
+            var k = firstLeaf[t]
+            for (i in t * Twigs.LEAVES until (t + 1) * Twigs.LEAVES) {
+                if (!hung[i]) continue
+                val l = twigs.at[i] * wood.twigLength[t]
+                val trail = trails * twigs.steady[i]
+                val px = twigs.x[t] + dx * l + twigs.besideX[i] * closes + ax * trail
+                val py = twigs.y[t] + dy * l + twigs.besideY[i] * closes + ay * trail
+                val pz = twigs.z[t] + dz * l + twigs.besideZ[i] * closes + az * trail
+                // Along the leaf
+                var gx = dx * 0.6f + twigs.lookX[i] + ax * lies
+                var gy = dy * 0.6f + twigs.lookY[i] - 0.25f + ay * lies
+                var gz = dz * 0.6f + twigs.lookZ[i] + az * lies
+                val gl = 1f / sqrt(gx * gx + gy * gy + gz * gz + 1e-6f)
+                gx *= gl
+                gy *= gl
+                gz *= gl
+                // The mass it is a part of
+                val tx = px - tuftX[u]
+                val ty = (py - tuftY[u]) * 1.25f + 0.1f
+                val tz = pz - tuftZ[u]
+                val bx = px - boughX[b]
+                val by = py - boughY[b] + 0.2f
+                val bz = pz - boughZ[b]
+                val tl = OF_TUFT / sqrt(tx * tx + ty * ty + tz * tz + 0.12f)
+                val bl = (1f - OF_TUFT) / sqrt(bx * bx + by * by + bz * bz + 0.12f)
+                var nx = tx * tl + bx * bl + px * 0.02f + twigs.lookX[i] * OWN
+                var ny = ty * tl + by * bl + (py - 9f) * 0.012f + twigs.lookY[i] * OWN
+                var nz = tz * tl + bz * bl + pz * 0.02f + 0.1f + twigs.lookZ[i] * OWN
+                val nl = 1f / sqrt(nx * nx + ny * ny + nz * nz + 1e-6f)
+                nx *= nl
+                ny *= nl
+                nz *= nl
+                // A shivering leaf shows now one side and now the other, and now its edge
+                val flap = Twigs.flap(twigs.phase[i])
+                val isLively = twigs.steady[i] < shivers
+                val turned = turns * (if (isLively) 0.55f + 0.6f * flap else 0.8f)
+                val isUnder = (twigs.steady[i] * 7.3f % 1f) < turned && speed > 1f
+                // Dim inside the crown and under a tuft, whatever shades it there. Neighbors differ by a tone at most
+                val inX = px / 7.2f
+                val inY = (py - 9.4f) / 7.6f
+                val inZ = pz / 7.2f
+                val open = smoothstep(0.35f, 1.0f, sqrt(inX * inX + inY * inY + inZ * inZ)) * 0.5f + smoothstep(-0.8f, 0.6f, py - tuftY[u]) * 0.5f
+                val tone = (open * 6.4f - 1.1f + (i * 2654435 ushr 7 and 255) / 230f + if (isLively && flap > 0.72f) 1f else 0f).toInt().coerceIn(0, Foliage.TONES - 1)
+                val kind = (i * 40503 ushr 4 and 1023) / 1024f
+                val uv = if (isUnder) foliage.under(tone) else foliage.top(kind, tone)
+                val near = TreeView.near(pz)
+                val half = twigs.long[i] * 0.5f * near * s
+                // Shorter where it points at the viewer, and never quite gone
+                var sx = gx
+                var sy = -gy
+                val sl = sqrt(sx * sx + sy * sy)
+                if (sl < 0.35f) {
+                    val more = 0.35f / max(sl, 1e-3f)
+                    sx *= more
+                    sy *= more
+                }
+                val wide = half * (0.62f - 0.14f * min(hard, 1f)) * if (isLively) 0.75f + 0.25f * flap else 1f
+                val el = 1f / sqrt(sx * sx + sy * sy)
+                val cx = px * near * s
+                val cy = (TreeView.EYE * (near - 1f) - py * near) * s
+                val cz = TreeView.deep(pz) * s + TreeView.OFF_THE_GLASS
+                val ex = -sy * el * wide
+                val ey = sx * el * wide
+                val v = k * 4
+                mesh.x[v] = cx - sx * half
+                mesh.y[v] = cy - sy * half
+                mesh.x[v + 1] = cx - ex
+                mesh.y[v + 1] = cy - ey
+                mesh.x[v + 2] = cx + ex
+                mesh.y[v + 2] = cy + ey
+                mesh.x[v + 3] = cx + sx * half
+                mesh.y[v + 3] = cy + sy * half
+                for (q in v..v + 3) {
+                    mesh.z[q] = cz
+                    mesh.nx[q] = nx
+                    mesh.ny[q] = -ny
+                    mesh.nz[q] = nz
+                    mesh.u[q] = uv
+                }
+                k++
+            }
+        }
+    }
+
+    private companion object {
+        /** How much a leaf looks where it likes. */
+        const val OWN = 0.12f
+
+        /** And how much more as a part of its tuft than of its bough. */
+        const val OF_TUFT = 0.66f
+        const val PARTS = 8
+    }
+}
