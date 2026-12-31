@@ -57,9 +57,10 @@ internal class LifeLight(
  * takes the stuff most of it shows and its mean light, in one of a few tones through the 8x8 Bayer matrix.
  *
  * Arrays only, nothing is allocated for a picture. One thread at a time, which may have a [crew] to help it:
- * whatever is done in parts gives the very same picture as one after the other.
+ * whatever is done in parts gives the very same picture as one after the other. Others on the same thread may
+ * work in the same [space], which is only held from the beginning of [finish] to its end.
  */
-internal class LifeCanvas(private val crew: Crew? = null) {
+internal class LifeCanvas(private val crew: Crew? = null, private val space: LifeSpace = LifeSpace()) {
     var columns = 0
         private set
     var rows = 0
@@ -87,27 +88,43 @@ internal class LifeCanvas(private val crew: Crew? = null) {
     private var cosPitch = 1f
 
     fun size(columns: Int, rows: Int, fine: Int) {
-        if (columns == this.columns && rows == this.rows && fine == this.fine) return
         this.columns = columns
         this.rows = rows
         this.fine = fine
         w = columns * fine
         h = rows * fine
-        val n = w * h
-        if (depth.size < n) {
-            depth = FloatArray(n)
-            nx = FloatArray(n)
-            ny = FloatArray(n)
-            nz = FloatArray(n)
-            tone = FloatArray(n)
-            dye = arrayOfNulls(n)
-            blurA = FloatArray(n)
-            blurB = FloatArray(n)
-            spareA = FloatArray(n)
-            spareB = FloatArray(n)
-            light = FloatArray(n)
-            shows = IntArray(n)
-        }
+    }
+
+    /** Takes the [space] as it is now: another picture may have made it larger since, and nobody keeps an old one alive. */
+    private fun takeSpace() {
+        space.fit(w * h)
+        depth = space.depth
+        nx = space.nx
+        ny = space.ny
+        nz = space.nz
+        tone = space.tone
+        dye = space.dye
+        blurA = space.blurA
+        blurB = space.blurB
+        spareA = space.spareA
+        spareB = space.spareB
+        light = space.light
+        shows = space.shows
+    }
+
+    private fun leaveSpace() {
+        depth = NO_NUMBERS
+        nx = NO_NUMBERS
+        ny = NO_NUMBERS
+        nz = NO_NUMBERS
+        tone = NO_NUMBERS
+        dye = NO_DYES
+        blurA = NO_NUMBERS
+        blurB = NO_NUMBERS
+        spareA = NO_NUMBERS
+        spareB = NO_NUMBERS
+        light = NO_NUMBERS
+        shows = NO_SHOWS
     }
 
     /**
@@ -417,6 +434,7 @@ internal class LifeCanvas(private val crew: Crew? = null) {
      */
     fun finish(room: LifeLight, out: IntArray) {
         out.fill(0, 0, columns * rows)
+        takeSpace()
         crew.each(handedIn, placePart)
         crew.each(BANDS, coverPart)
         var fromX = w
@@ -429,7 +447,7 @@ internal class LifeCanvas(private val crew: Crew? = null) {
             toX = max(toX, e.toX)
             toY = max(toY, e.toY)
         }
-        if (toX < fromX) return
+        if (toX < fromX) return leaveSpace()
         near = max(1, (CREASE_M * scale).toInt())
         wide = max(2, (LAYER_M * scale).toInt())
         if (sumsA.size < w) {
@@ -468,6 +486,7 @@ internal class LifeCanvas(private val crew: Crew? = null) {
         crew.each(STRIPS, blurPart)
         crew.each(BANDS, lightPart)
         this.out = null
+        leaveSpace()
     }
 
     // What is being worked at, for all who help
@@ -679,6 +698,9 @@ internal class LifeCanvas(private val crew: Crew? = null) {
 
     companion object {
         private const val NOTHING = -1e9f
+        private val NO_NUMBERS = FloatArray(0)
+        private val NO_DYES = arrayOfNulls<Dye>(0)
+        private val NO_SHOWS = IntArray(0)
 
         private val GRAINS = FloatArray(64) { BoltRaster.bayer8(it and 7, it shr 3) }
         private const val EDGE = 1e-4f

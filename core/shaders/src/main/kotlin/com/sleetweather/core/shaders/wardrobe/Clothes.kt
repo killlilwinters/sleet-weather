@@ -8,12 +8,15 @@ fun interface ClothesBumped {
 /**
  * The clothes of a card as its card sees them: it says how large it is, how the phone is held and how much
  * time has passed, and gets a picture with one pixel for each cell. All of it belongs to one thread, which
- * [helpers] others help to move and to paint; they end with [close].
+ * [helpers] others help to move and to paint; they end with [close]. It paints in [space], which all clothes of a
+ * thread share.
  */
-class Clothes(val outfit: Outfit, helpers: Int = 0) {
+class Clothes internal constructor(val outfit: Outfit, helpers: Int, space: LifeSpace) {
+    constructor(outfit: Outfit, helpers: Int = 0) : this(outfit, helpers, LifeSpace())
+
     private val crew = if (helpers > 0) Crew(helpers) else null
     private val room = Room(outfit, crew)
-    private val canvas = LifeCanvas(crew)
+    private val canvas = LifeCanvas(crew, space)
     private var perDp = 1f
     private var height = 0f
     private var column = 0f

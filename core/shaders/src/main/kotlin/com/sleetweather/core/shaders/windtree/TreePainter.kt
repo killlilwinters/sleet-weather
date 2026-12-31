@@ -6,6 +6,7 @@ import com.sleetweather.core.shaders.bayer8
 import com.sleetweather.core.shaders.wardrobe.Crew
 import com.sleetweather.core.shaders.wardrobe.LifeCanvas
 import com.sleetweather.core.shaders.wardrobe.LifeLight
+import com.sleetweather.core.shaders.wardrobe.LifeSpace
 import com.sleetweather.core.shaders.wardrobe.RoomLight
 import com.sleetweather.core.shaders.wardrobe.each
 import kotlin.math.max
@@ -21,14 +22,14 @@ import kotlin.math.sqrt
  * Whatever is quick is drawn out along the way it has gone, by its speed in the simulation ([Twigs.EXPOSURE]) and
  * never by what the last picture showed: so it is the same at every frame rate, and a tree that stands still has none.
  */
-class TreePainter internal constructor(private val tree: LivingTree, private val crew: Crew?) {
+class TreePainter internal constructor(private val tree: LivingTree, private val crew: Crew?, space: LifeSpace = LifeSpace()) {
     constructor(tree: LivingTree) : this(tree, null)
 
     private val foliage = tree.foliage
     private val wood = tree.wood
     private val twigs = tree.twigs
     private val days = tree.days
-    private val canvas = LifeCanvas(crew)
+    private val canvas = LifeCanvas(crew, space)
     private val woodLayer = WoodLayer(tree)
     private val meadow = MeadowLayer(tree)
     private val hung = BooleanArray(twigs.leaves) { tree.days.falls[it] < foliage.leaves }

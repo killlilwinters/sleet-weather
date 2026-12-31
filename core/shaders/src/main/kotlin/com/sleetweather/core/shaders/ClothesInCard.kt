@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.sleetweather.core.shaders.wardrobe.Clothes
+import com.sleetweather.core.shaders.wardrobe.LifeSpace
 import com.sleetweather.core.shaders.wardrobe.Outfit
 import com.sleetweather.core.shaders.wardrobe.RoomLight
 import kotlin.math.ceil
@@ -183,7 +184,8 @@ internal class ClothesView(private val frame: GlassCardFrame?) {
         val isOnPage = corner.x < window.width && corner.x + size.width > 0f
         val isInHeight = corner.y < window.height && corner.y + size.height > 0f
         isSeen = isOnPage && isInHeight
-        isBeside = !isSeen && isInHeight || isOnPage
+        // No further than the pages next door. Those beyond them are kept ready too, but only their pictures
+        isBeside = !isSeen && isInHeight && corner.x < 2f * window.width && corner.x + size.width > -window.width || isOnPage
     }
 
     fun close() = ClothesThread.post { maker.close() }
@@ -205,6 +207,8 @@ internal class ClothesView(private val frame: GlassCardFrame?) {
                     delay(LATER_MS)
                     standStill(FIRST_STEPS)
                 }
+                // Its last picture stays. A page comes near before it is seen, and gets its clothes anew then
+                RESTS -> close()
             }
         }
     }
@@ -265,7 +269,7 @@ internal class ClothesView(private val frame: GlassCardFrame?) {
     private suspend fun standStill(steps: Int) {
         awaitDone()
         take()
-        if (isUpToDate && order.isLike(this) && (!isStill || isAtRest)) return
+        if (isUpToDate && order.isLike(this) && (if (isStill) isAtRest else maker.isOpen || maker.isAsleep)) return
         order.stillFor = steps
         order.isFresh = isStill && !isAtRest
         if (!ask(0, steps)) return
@@ -404,10 +408,15 @@ internal class ClothesMaker {
     private var card = Size.Zero
     private var cellPx = 0f
 
-    // One is on the screen, the one before may still be read by the renderer, and one is being made
-    private var pictures = emptyArray<ClothesPicture>()
+    // One is on the screen, the one before may still be read by the renderer, and one is being made. A page that only
+    // waits beside the current one has a single one
+    private val pictures = arrayOfNulls<ClothesPicture>(PICTURES)
     private var next = 0
-    private var cells = IntArray(0)
+
+    /** It has clothes that can move on, and not only pictures of them. */
+    @Volatile
+    var isOpen = false
+        private set
     private var isHeard = false
 
     /** The last picture, until somebody takes it. */
@@ -441,7 +450,9 @@ internal class ClothesMaker {
         val isNew = clothes?.outfit != outfit || order.isFresh
         if (clothes == null || isNew) {
             clothes?.close()
-            clothes = Clothes(outfit, helpers = HELPERS).also { this.clothes = it }
+            if (!isOpen) ClothesThread.space.open()
+            isOpen = true
+            clothes = Clothes(outfit, HELPERS, ClothesThread.space).also { this.clothes = it }
             clothes.onBump { push, _ -> if (isHeard) bump = maxOf(bump, BumpGate.strengthOf(push)) }
         }
         val density = order.density
@@ -483,17 +494,16 @@ internal class ClothesMaker {
         val rows = ceil(order.card.height / cell).toInt()
         // Coarse cells are looked at more often, or cloth would be made of steps and not of folds
         clothes.picture(columns, rows, order.density / cell, if (cell < 4f) 1 else if (cell < 7f) 2 else 3)
-        if (cells.size < columns * rows) cells = IntArray(columns * rows)
+        val cells = ClothesThread.space.cells(columns * rows)
         clothes.paint(checkNotNull(order.light), cells)
-        if (pictures.isEmpty() || pictures[0].bitmap.width < columns || pictures[0].bitmap.height < rows) {
+        var picture = pictures[next]
+        if (picture == null || picture.bitmap.width < columns || picture.bitmap.height < rows) {
             // For the largest card at once: two columns and the gap, and what a finger pulls it beyond that
             val most = ceil((2 * order.column + ROOM_DP * order.density) / cell).toInt()
-            pictures = Array(PICTURES) {
-                val bitmap = Bitmap.createBitmap(maxOf(most, columns), maxOf(most, rows), Bitmap.Config.ARGB_8888)
-                ClothesPicture(bitmap.asImageBitmap(), bitmap)
-            }
+            val bitmap = Bitmap.createBitmap(maxOf(most, columns), maxOf(most, rows), Bitmap.Config.ARGB_8888)
+            picture = ClothesPicture(bitmap.asImageBitmap(), bitmap)
+            pictures[next] = picture
         }
-        val picture = pictures[next]
         next = (next + 1) % pictures.size
         picture.bitmap.setPixels(cells, 0, columns, 0, 0, columns, rows)
         // Another object each time, by which the screen sees that it is a new one
@@ -512,6 +522,8 @@ internal class ClothesMaker {
     fun close() {
         clothes?.close()
         clothes = null
+        if (isOpen) ClothesThread.space.close()
+        isOpen = false
     }
 
     private companion object {
@@ -529,6 +541,9 @@ internal object ClothesThread {
     private val handler: Handler by lazy {
         Handler(HandlerThread("clothes", Process.THREAD_PRIORITY_DEFAULT).apply { start() }.looper)
     }
+
+    /** Where all of them are painted, one after the other. Only for this thread. */
+    val space = LifeSpace()
 
     fun post(work: Runnable) {
         handler.post(work)

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.sleetweather.core.model.WeatherSceneState
 import com.sleetweather.core.shaders.wardrobe.Crew
+import com.sleetweather.core.shaders.wardrobe.LifeSpace
 import com.sleetweather.core.shaders.wardrobe.RoomLight
 import com.sleetweather.core.shaders.windtree.Foliage
 import com.sleetweather.core.shaders.windtree.Glints
@@ -219,7 +220,8 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
         val isOnPage = corner.x < window.width && corner.x + size.width > 0f
         val isInHeight = corner.y < window.height && corner.y + size.height > 0f
         isSeen = isOnPage && isInHeight
-        isBeside = !isSeen && isInHeight || isOnPage
+        // No further than the pages next door. Those beyond them are kept ready too, but only their pictures
+        isBeside = !isSeen && isInHeight && corner.x < 2f * window.width && corner.x + size.width > -window.width || isOnPage
     }
 
     fun close() = TreeThread.post { maker.close() }
@@ -240,6 +242,8 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
                     delay(LATER_MS)
                     standStill()
                 }
+                // Its last picture stays. A page comes near before it is seen, and gets its tree anew then
+                RESTS -> close()
             }
         }
     }
@@ -288,7 +292,7 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
     private suspend fun standStill() {
         awaitDone()
         take()
-        if (isUpToDate && order.isLike(this) && order.isStill == isStill) return
+        if (isUpToDate && order.isLike(this) && order.isStill == isStill && (isStill || maker.isOpen || maker.isAsleep)) return
         if (!ask(0)) return
         awaitDone()
         take()
@@ -404,10 +408,15 @@ internal class TreeMaker {
     private var gusts = 0
     private var isStill = false
 
-    // One is on the screen, the one before may still be read by the renderer, and one is being made
-    private var pictures = emptyArray<TreePicture>()
+    // One is on the screen, the one before may still be read by the renderer, and one is being made. A page that only
+    // waits beside the current one has a single one
+    private val pictures = arrayOfNulls<TreePicture>(PICTURES)
     private var next = 0
-    private var cells = IntArray(0)
+
+    /** It has a tree that can move on, and not only pictures of one. */
+    @Volatile
+    var isOpen = false
+        private set
     private var view = TreeView(0f, 0f, 1f)
     private var isLaidOut = false
 
@@ -439,7 +448,9 @@ internal class TreeMaker {
             tree = LivingTree(wanted.wind(), Foliage.of(wanted.latitude, wanted.dayOfYear), wanted.snow)
             tree.isFlurrySeen = !order.isStill
             this.tree = tree
-            painter = TreePainter(tree, crew ?: Crew(HELPERS).also { crew = it })
+            if (!isOpen) TreeThread.space.open()
+            isOpen = true
+            painter = TreePainter(tree, crew ?: Crew(HELPERS).also { crew = it }, TreeThread.space)
             isLaidOut = false
             gusts = order.gusts
         } else if (!isSameWind) {
@@ -492,17 +503,13 @@ internal class TreeMaker {
             painter.keepClear(IntArray(place.words.size) { (place.words[it] / cellDp).roundToInt() })
             isLaidOut = true
         }
-        if (cells.size != side * side) {
-            cells = IntArray(side * side)
-            pictures = Array(PICTURES) {
-                val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
-                TreePicture(bitmap.asImageBitmap(), bitmap)
-            }
-        }
+        val cells = TreeThread.space.cells(side * side)
         // Coarse cells are looked at more often, as with the clothes
         painter.paint(view, side, side, cellDp, if (cell < 4f) 1 else if (cell < 7f) 2 else 3, light.room, cells, light.snow)
         roundCorners(cells, side, (place.cornerRadius / cellDp).roundToInt())
-        val picture = pictures[next].copyOf()
+        val kept = pictures[next]?.takeIf { it.bitmap.width == side } ?: Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+            .let { TreePicture(it.asImageBitmap(), it) }.also { pictures[next] = it }
+        val picture = kept.copyOf()
         next = (next + 1) % pictures.size
         picture.bitmap.setPixels(cells, 0, side, 0, 0, side, side)
         picture.weather = order.weather
@@ -528,8 +535,9 @@ internal class TreeMaker {
         tree = null
         painter = null
         weather = null
-        pictures = emptyArray()
-        cells = IntArray(0)
+        pictures.fill(null)
+        if (isOpen) TreeThread.space.close()
+        isOpen = false
     }
 
     internal companion object {
@@ -602,6 +610,9 @@ internal object TreeThread {
     private val handler: Handler by lazy {
         Handler(HandlerThread("tree", Process.THREAD_PRIORITY_DEFAULT).apply { start() }.looper)
     }
+
+    /** Where all trees are painted, one after the other. Only for this thread. */
+    val space = LifeSpace()
 
     fun post(work: Runnable) {
         handler.post(work)
