@@ -5,6 +5,7 @@ import com.sleetweather.core.shaders.SkyMath.mix
 import com.sleetweather.core.shaders.SkyMath.smoothstep
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -59,6 +60,58 @@ internal class Wood(seed: Int = SEED) {
     init {
         grow()
         thicken()
+        tuckIn()
+    }
+
+    /**
+     * The lowest bough reached out below the crown to the left, as low boughs do for light, and spoiled its
+     * outline. So it is grown like all others, for the lots of those to stay theirs, and then set higher on the
+     * trunk, shorter and rising, until it closes the crown from below as the one on the other side does.
+     */
+    private fun tuckIn() {
+        val first = pieceOf(LOWEST)
+        var last = first
+        for (t in 0 until twigs) if (twigBough[t] == LOWEST) last = max(last, twigOn[t])
+        parent[first] = LOWEST_ON
+        along[first] = LOWEST_AT
+        // Turned about the level line across it, and a little about the trunk
+        val flat = 1f / sqrt(dirX[first] * dirX[first] + dirZ[first] * dirZ[first])
+        val awayX = dirX[first] * flat
+        val awayZ = dirZ[first] * flat
+        fun turned(dx: Float, dy: Float, dz: Float, set: (Float, Float, Float) -> Unit) {
+            val away = dx * awayX + dz * awayZ
+            val out = away * cos(LOWEST_RISES) - dy * sin(LOWEST_RISES)
+            val up = away * sin(LOWEST_RISES) + dy * cos(LOWEST_RISES)
+            val x = dx + (out - away) * awayX
+            val z = dz + (out - away) * awayZ
+            set(x * cos(LOWEST_TURNS) - z * sin(LOWEST_TURNS), up, x * sin(LOWEST_TURNS) + z * cos(LOWEST_TURNS))
+        }
+        for (i in first..last) {
+            turned(dirX[i], dirY[i], dirZ[i]) { x, y, z ->
+                dirX[i] = x
+                dirY[i] = y
+                dirZ[i] = z
+            }
+            length[i] *= LOWEST_LONG
+            // As slender as the others, or it would stand stiff in a wind that bends them
+            radius[i] *= LOWEST_LONG
+            val on = parent[i]
+            x[i] = x[on] + dirX[on] * length[on] * along[i]
+            y[i] = y[on] + dirY[on] * length[on] * along[i]
+            z[i] = z[on] + dirZ[on] * length[on] * along[i]
+        }
+        for (t in 0 until twigs) if (twigBough[t] == LOWEST) turned(twigX[t], twigY[t], twigZ[t]) { x, y, z ->
+            twigX[t] = x
+            twigY[t] = y
+            twigZ[t] = z
+        }
+    }
+
+    /** The piece with which a bough leaves the trunk. */
+    private fun pieceOf(bough: Int): Int {
+        var i = twigOn[(0 until twigs).first { twigBough[it] == bough }]
+        while (order[parent[i]] > 0) i = parent[i]
+        return i
     }
 
     private fun piece(on: Int, at: Float, dx: Float, dy: Float, dz: Float, long: Float, order: Int): Int {
@@ -234,6 +287,14 @@ internal class Wood(seed: Int = SEED) {
 
     companion object {
         const val SEED = 7
+
+        /** The bough that [tuckIn] sets anew: on which piece of the trunk and where on it, how long it is of what it was, and how far it is turned up and about the trunk. Tuned by eye. */
+        const val LOWEST = 1
+        private const val LOWEST_ON = 2
+        private const val LOWEST_AT = 0.3f
+        private const val LOWEST_LONG = 0.74f
+        private const val LOWEST_RISES = 0.17f
+        private const val LOWEST_TURNS = 0.1f
         const val HEIGHT = 17.9f
         private const val BOUGHS = 24
         private const val FIRST_TURN = 1.1f

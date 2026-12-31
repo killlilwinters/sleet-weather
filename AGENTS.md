@@ -414,6 +414,7 @@ What to Wear (`PageCard.WEAR`, `app/wear/`) says what to put on for the next twe
 
 A living tree for the large Wind card, in `core/shaders`, package `windtree`. No card uses it so far, so nothing of it runs in the app. Its card, with today's figures, is drawn only by the previews.
 
+- **The tree is approved.** Trunk, boughs, masses, colors, light, shadow, meadow and size stay as they are: `ApprovedTreeTest` holds a summer tree in a calm cell for cell. Only its lowest bough on the left was set higher and shorter (`Wood.tuckIn`), after it had grown, so that no lot of another bough shifts. Change a bough in the same way, and never the seed or the order of the lots.
 - **It is simulated, not drawn.** `Wood` grows it from a seed, `Limbs` moves trunk, boughs and branches as rigid bodies on springs at 1/120 s in SI units, and `Twigs` hang light springs with leaves on them. Every bough has its own pace because of its own weight and length. Never add a sine wave, or one sway for all.
 - **The wind is the forecast's** (`TreeWind`): the mean and the gusts are met over time (`TreeWindTest`), and gusts come by lot, as fronts that travel through the crown. Without a gust in the data there is none, and without a wind the tree stands still.
 - **The view is fixed and looks north**, so a west wind blows to the right. Wind from the north or south can hardly be read from the crown: the compass and the words say it, and they always stay.
