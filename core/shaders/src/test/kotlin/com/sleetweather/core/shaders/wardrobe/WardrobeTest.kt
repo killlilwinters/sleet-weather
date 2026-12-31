@@ -369,7 +369,10 @@ class WardrobeTest {
             Outfit(WornTop.HOODIE, hasUmbrella = true),
             Outfit(WornTop.LIGHT_JACKET, under = WornTop.SWEATER),
             Outfit(WornTop.JACKET, under = WornTop.SWEATER, hasWarmHat = true),
-            Outfit(WornTop.PARKA, legs = WornLegs.WARM_PANTS, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true)
+            Outfit(WornTop.PARKA, legs = WornLegs.WARM_PANTS, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true),
+            Outfit(WornTop.JACKET, under = WornTop.SWEATER, shoes = WornShoes.RAIN_BOOTS, hasUmbrella = true, hasWarmHat = true, hasGloves = true),
+            Outfit(WornTop.COAT, shoes = WornShoes.SNOW_BOOTS, hasUmbrella = true, hasWarmHat = true, hasGloves = true, hasScarf = true),
+            Outfit(WornTop.TSHIRT, legs = WornLegs.SHORTS, hasUmbrella = true)
         )
     }
 }

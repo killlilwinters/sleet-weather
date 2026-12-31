@@ -227,23 +227,30 @@ internal object Extras {
         }) { _, _, _ -> this.dye = dye }
     }
 
-    /** A closed umbrella on its crook. A [isShort] one goes into a bag. */
-    fun umbrella(isShort: Boolean = false): Solid {
-        val crook = if (isShort) 0.021f else 0.030f
-        val top = if (isShort) 0.085f else 0.17f
-        val long = if (isShort) 0.20f else 0.56f
-        val grip = if (isShort) 0.16f else 0.25f
+    /** The measures of a closed umbrella, m: of its [crook], where its canopy begins below the peg, how long that is, how thick and how much of that it loses to its end, and its [tip]. */
+    private class Rolled(val crook: Float, val top: Float, val long: Float, val radius: Float, val tapers: Float, val tip: Float, val grip: Float) {
+        val high = top + long - 0.01f + tip
+    }
+
+    private val SHORT = Rolled(0.021f, 0.085f, 0.20f, 0.040f, 0.80f, 0.05f, 0.0907f)
+
+    /** 88 cm with its crook, as a walking umbrella is. */
+    private val LONG = Rolled(0.030f, 0.160f, 0.61f, 0.032f, 0.72f, 0.08f, 0.150f)
+
+    /** How much of the handle's points are on its straight part. */
+    private const val STRAIGHT = 0.567f
+
+    /** Both lengths have the same points in the same order, so that one can become the other. */
+    private fun rolled(by: Rolled): Solid = with(by) {
         val handle = tube(26, 0.32f, Dyes.WOOD, 0.0095f) { t, to ->
-            val s = t * grip
-            val bend = crook * PI.toFloat() * 1.05f
-            if (s < grip - bend) to.set(crook, grip - bend - s, 0f) else {
-                val a = (s - (grip - bend)) / crook
+            if (t < STRAIGHT) to.set(crook, grip * (1f - t / STRAIGHT), 0f) else {
+                val a = (t - STRAIGHT) / (1f - STRAIGHT) * 1.05f * PI.toFloat()
                 to.set(cos(a) * crook, -sin(a) * crook, 0f)
             }
         }
         val canopy = Form(40, 16, 0.24f, long, null, { a, b, to ->
             val w = a * TAU
-            val r = mixed(0.012f, if (isShort) 0.040f else 0.034f, ramp(0f, 0.10f, b)) * (1f - 0.80f * ramp(0.15f, 1f, b))
+            val r = mixed(0.012f, radius, ramp(0f, 0.10f, b)) * (1f - tapers * ramp(0.15f, 1f, b))
             // Rolled up: each of its folds lies over the next
             val roll = a * 5f + b * 0.8f
             val lap = roll - floor(roll)
@@ -256,9 +263,34 @@ internal object Extras {
             if (b < 0.02f) tone -= 0.15f
         }
         val shaft = tube(6, 0.24f, Dyes.STEEL, 0.005f) { t, to -> to.set(crook, top - 0.03f + t * 0.06f, 0f) }
-        val tip = tube(4, 0.05f, Dyes.STEEL, 0.006f) { t, to -> to.set(crook, top + long - 0.01f + t * 0.05f, 0f) }
-        return Solid(listOf(handle, shaft, canopy, tip))
+        val end = tube(4, 0.05f, Dyes.STEEL, 0.006f) { t, to -> to.set(crook, top + long - 0.01f + t * tip, 0f) }
+        Solid(listOf(handle, shaft, canopy, end))
     }
+
+    /**
+     * An umbrella on its crook. On the rail it has its whole length. The lower the card, the further its shaft
+     * slides together, and its canopy gets shorter and thicker: in the pile it is one that goes into a bag.
+     * It only ever swings at its whole length, so that is what has weight here.
+     */
+    fun umbrella(): Loose {
+        val middle = floatArrayOf(LONG.crook, 0.40f, 0f)
+        // A ball at least for every width of it: a boot is not to get in between
+        val from = 0.11f
+        val count = 13
+        val balls = FloatArray(count * 4) { i ->
+            val y = mixed(from, LONG.high - 0.008f, (i / 4) / (count - 1f))
+            when (i % 4) {
+                0 -> LONG.crook
+                1 -> y
+                2 -> 0f
+                else -> if (y < LONG.top) 0.012f else max(0.008f, LONG.radius * (1f - LONG.tapers * ramp(0.15f, 1f, (y - LONG.top) / LONG.long)))
+            }
+        }
+        val short = rolled(SHORT).moved(-SHORT_MIDDLE[0], -SHORT_MIDDLE[1], -SHORT_MIDDLE[2])
+        return hanging("umbrella", rolled(LONG), 0.50f, middle, floatArrayOf(0.06f, LONG.high, 0.06f), balls, balls, 0.2f, short, LONG_LOOP)
+    }
+
+    private val SHORT_MIDDLE = floatArrayOf(0.022f, 0.19f, 0f)
 
     /** Sunglasses, folded, seen from the front. */
     fun sunglasses(): Solid {
@@ -313,15 +345,19 @@ internal object Extras {
     /** The grip of what hangs: wool on smooth wood slides, or it would stick to the wall wherever a shake has left it. */
     private const val SLIDES = 0.06f
 
-    /** A [solid] whose peg is at 0, 0, 0, as something that swings from it. [middle] is its center of mass and [high] what meets the shelf. */
-    fun hanging(name: String, solid: Solid, kg: Float, middle: FloatArray, size: FloatArray, balls: FloatArray, high: FloatArray, bounce: Float): Loose {
-        for (form in solid.forms) for (i in form.mesh.x.indices) {
-            form.mesh.x[i] -= middle[0]
-            form.mesh.y[i] -= middle[1]
-            form.mesh.z[i] -= middle[2]
-        }
+    /** Its crook holds a long umbrella straight as the loop of a hat holds that, only that there is far more to turn. */
+    private const val LONG_LOOP = 2f
+
+    /**
+     * A [solid] whose peg is at 0, 0, 0, as something that swings from it. [middle] is its center of mass and
+     * [high] what meets the shelf. [folded] is what becomes of it in the pile, already around its own middle.
+     */
+    fun hanging(
+        name: String, solid: Solid, kg: Float, middle: FloatArray, size: FloatArray, balls: FloatArray, high: FloatArray, bounce: Float, folded: Solid? = null, loop: Float = Loose.LOOP
+    ): Loose {
+        solid.moved(-middle[0], -middle[1], -middle[2])
         fun around(balls: FloatArray) = FloatArray(balls.size) { if (it % 4 == 3) balls[it] else balls[it] - middle[it % 4] }
-        return Loose(solid.named(name), around(balls), kg, size, bounce, SLIDES, floatArrayOf(-middle[0], -middle[1], -middle[2]), around(high))
+        return Loose(solid.foldingTo(folded).named(name), around(balls), kg, size, bounce, SLIDES, floatArrayOf(-middle[0], -middle[1], -middle[2]), around(high), isLong = folded != null, loop = loop)
     }
 
     /** The pole of the wardrobe from [left] to [right] at [y], [z]: wood, with a holder of steel at each end. */

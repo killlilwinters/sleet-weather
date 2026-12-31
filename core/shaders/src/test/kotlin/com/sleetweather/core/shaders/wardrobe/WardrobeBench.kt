@@ -22,7 +22,9 @@ object WardrobeBench {
             "hoodie" to Outfit(WornTop.HOODIE),
             "light jacket over a sweater" to Outfit(WornTop.LIGHT_JACKET, under = WornTop.SWEATER),
             "jacket over a sweater" to Outfit(WornTop.JACKET, under = WornTop.SWEATER, hasWarmHat = true),
-            "parka" to Outfit(WornTop.PARKA, legs = WornLegs.WARM_PANTS, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true)
+            "parka" to Outfit(WornTop.PARKA, legs = WornLegs.WARM_PANTS, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true),
+            "rain" to Outfit(WornTop.RAIN_JACKET, shoes = WornShoes.RAIN_BOOTS, hasUmbrella = true),
+            "cold rain" to Outfit(WornTop.JACKET, under = WornTop.SWEATER, shoes = WornShoes.RAIN_BOOTS, hasUmbrella = true, hasWarmHat = true, hasGloves = true)
         )
         val columns = 471 / 5
         val rows = 970 / 5

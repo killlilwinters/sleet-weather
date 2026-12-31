@@ -68,6 +68,11 @@ internal object WearDays {
     val honolulu = day("honolulu", "Honolulu", SavedLocation("honolulu", "Honolulu", "Hawaii", "United States", 21.31, -157.86, "Pacific/Honolulu"), LocalDateTime.of(2026, 12, 20, 16, 16), listOf(1), wave(22.6f, 1.9f), uvPeak = 6f)
     val laNight = day("la-night", "Los Angeles", la, LocalDateTime.of(2026, 12, 20, 18, 18), listOf(0), wave(11.8f, 1.8f), uvPeak = 3f)
 
+    /** A light rain from a T-shirt to a warm coat with gloves: days with an umbrella. */
+    val wet = listOf("shirt" to 23.4f, "sweater" to 13.4f, "jacket" to 5.6f, "coat" to -1.6f).map { (name, felt) ->
+        day("wet-$name", "Light rain, $name", InventedWeather.tokyo, LocalDateTime.of(2026, 11, 18, 11, 0), listOf(61), wave(felt, 0.4f), mm = listOf(0.6f), wind = 2.5f, uvPeak = 1f)
+    }
+
     val six = listOf(hot, mild, windy, rain, snow, frost, change)
 }
 
@@ -148,6 +153,14 @@ class WearPreview {
             listOf(2, 8).flatMap { cell -> listOf(WearDays.windy, WearDays.frost).flatMap { day -> listOf(Hung.SMALL, Hung.TALL).map { size -> { save(wardrobe(day, size, cell), "wardrobe/raw/${size.name.lowercase()}-${day.name}-px$cell") } } } } +
             listOf(Hung.TALL, Hung.LARGE).map { size -> { save(wardrobe(WearDays.change, size, isEasy = true), "wardrobe/raw/${size.name.lowercase()}-change-easy") } }
         jobs.parallelStream().forEach { it() }
+    }
+
+    /** The umbrella in every size, beside narrow and wide tops. */
+    @Test
+    fun umbrellas() {
+        assumeTrue(out != null)
+        WearDays.wet.forEach { println("${it.name}: ${it.plan.spoken}") }
+        WearDays.wet.flatMap { day -> Hung.entries.map { size -> { save(wardrobe(day, size), "umbrella/${size.name.lowercase()}-${day.name}") } } }.parallelStream().forEach { it() }
     }
 
     @Test

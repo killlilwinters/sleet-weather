@@ -84,7 +84,7 @@ class WardrobeOrderTest {
             }
             var frames = 0
             while (!clothes.isAsleep && frames < MOST_FRAMES) { clothes.advance(2, 0.03f, LITTLE, -0.99f); frames++ }
-            assertTrue("Asleep on a table", clothes.isAsleep)
+            assertTrue("${outfit.top} $seed: asleep on a table, ${clothes.liveliness()}", clothes.isAsleep)
             look()
         } }
     }
@@ -156,7 +156,10 @@ class WardrobeOrderTest {
             clothes.paint(light, cells)
             val rows = (0 until columns).filter { r -> (0 until columns).any { cells[r * columns + it] != 0 } }
             assertTrue("${outfit.top} begins at ${rows.first() / CELLS}", rows.first() / CELLS > HEADLINE_ENDS)
-            assertTrue("${outfit.top} ends at ${(rows.last() + 1) / CELLS}", (rows.last() + 1) / CELLS < SENTENCE_BEGINS)
+            val things = rows.last { r -> (0 until columns).any { cells[r * columns + it] ushr 24 == 0xFF } }
+            assertTrue("${outfit.top} ends at ${(things + 1) / CELLS}", (things + 1) / CELLS < SENTENCE_BEGINS)
+            // With six things the first lies so high that its shadow gets a cell further than that
+            assertTrue("The shadow of ${outfit.top} ends at ${(rows.last() + 1) / CELLS}", (rows.last() + 1) / CELLS < SENTENCE_BEGINS + 2f)
         }
     }
 

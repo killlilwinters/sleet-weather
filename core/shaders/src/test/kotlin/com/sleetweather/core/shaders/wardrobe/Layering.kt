@@ -201,7 +201,10 @@ internal class Layering(private val columns: Int, private val rows: Int, private
             "hoodie" to WardrobeTest.MORE[2],
             "light jacket over a sweater" to WardrobeTest.MORE[3],
             "jacket over a sweater" to WardrobeTest.MORE[4],
-            "polar" to WardrobeTest.MORE[5]
+            "polar" to WardrobeTest.MORE[5],
+            "cold rain" to WardrobeTest.MORE[6],
+            "wet snow" to WardrobeTest.MORE[7],
+            "warm rain" to WardrobeTest.MORE[8]
         )
 
         /** Prints the table of all pairs: name of a day or nothing for all of them. */

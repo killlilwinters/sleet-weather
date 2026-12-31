@@ -64,7 +64,10 @@ class WardrobePreview {
         "cool" to Outfit(WornTop.LIGHT_JACKET, under = WornTop.SWEATER),
         "chilly" to Outfit(WornTop.JACKET, under = WornTop.SWEATER, hasWarmHat = true),
         "ice" to Outfit(WornTop.COAT, legs = WornLegs.WARM_PANTS, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true),
-        "polar" to Outfit(WornTop.PARKA, legs = WornLegs.WARM_PANTS, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true)
+        "polar" to Outfit(WornTop.PARKA, legs = WornLegs.WARM_PANTS, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true),
+        "cold rain" to WardrobeTest.MORE[6],
+        "wet snow" to WardrobeTest.MORE[7],
+        "warm rain" to WardrobeTest.MORE[8]
     )
 
     /** Only those that `WARDROBE_ONLY` names, if it is set. */
@@ -298,7 +301,7 @@ class WardrobePreview {
                 Triple(Extras.sunHat(), flat, floatArrayOf(0.24f, 0.76f)),
                 Triple(Extras.socks(), flat, floatArrayOf(0.56f, 0.85f)),
                 Triple(Extras.sunglasses(), flat, floatArrayOf(0.90f, 0.72f)),
-                Triple(Extras.umbrella(), flat, floatArrayOf(1.10f, 0.12f)),
+                Triple(Extras.umbrella().solid, flat, floatArrayOf(1.12f, 0.50f)),
             )
             for ((solid, m, at) in poses) {
                 solid.turn(m, at[0], at[1], 0.1f)

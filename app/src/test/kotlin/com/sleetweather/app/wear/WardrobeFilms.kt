@@ -123,4 +123,20 @@ class WardrobeFilms {
     fun resizeWarm() = film("resize-hot-and-change", 5f, listOf(WearDays.hot, WearDays.change), { _, to -> to[0] = 0f; to[1] = 1f; to[2] = 0f }) { t ->
         WearCards.CELL to (WearCards.CELL + (WearCards.WIDTH - WearCards.CELL) * smooth(0.6f, 1.6f, t) * (1f - smooth(3.6f, 4.5f, t)))
     }
+
+    /** Pulled from small to tall and back, with a stop half way, and once more in one go: the umbrella gets longer with the card. */
+    @Test
+    fun umbrellaPulled() = film("umbrella-pulled", 10f, listOf(WearDays.wet[1], WearDays.wet[3]), { _, to -> to[0] = 0f; to[1] = 1f; to[2] = 0f }) { t ->
+        val tall = 0.5f * smooth(0.6f, 1.6f, t) + 0.5f * smooth(2.2f, 3.2f, t) - smooth(5.0f, 6.6f, t) + smooth(7.4f, 7.9f, t) - smooth(9.0f, 9.5f, t)
+        WearCards.CELL to (WearCards.CELL + (WearCards.WIDTH - WearCards.CELL) * tall)
+    }
+
+    @Test
+    fun umbrellaShaken() = film("umbrella-lean-and-shake", 11f, listOf(WearDays.wet[0], WearDays.wet[2], WearDays.wet[3]), { t, to ->
+        val hard = smooth(5.6f, 5.75f, t) * (1f - smooth(6.9f, 7.1f, t))
+        val a = lean(t, 0.6f to -32f, 2.2f to 32f, 3.8f to 0f)
+        to[0] = sin(a) + 2.3f * hard * sin(t * 2f * PI.toFloat() * 3.4f)
+        to[1] = cos(a) - 1.3f * hard * (0.5f + 0.5f * sin(t * 2f * PI.toFloat() * 3.4f + 1.1f))
+        to[2] = 0.7f * hard * sin(t * 2f * PI.toFloat() * 2.3f)
+    }, { WearCards.CELL to WearCards.WIDTH })
 }
