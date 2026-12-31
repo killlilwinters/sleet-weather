@@ -19,8 +19,8 @@ internal class MassPainter(private val tree: LivingTree) {
     private val wood = tree.wood
     private val twigs = tree.twigs
     private val canvas = LifeCanvas()
-    private val woodLayer = WoodLayer(tree, tree.foliage, false)
-    private val meadow = MeadowLayer(tree, tree.foliage, false)
+    private val woodLayer = WoodLayer(tree)
+    private val meadow = MeadowLayer(tree)
     private val mesh = LifeMesh(wood.tufts * ROUND * RINGS, wood.tufts * ROUND * (RINGS - 1) * 2).also { m ->
         var c = 0
         for (t in 0 until wood.tufts) for (r in 0 until RINGS - 1) for (k in 0 until ROUND) {

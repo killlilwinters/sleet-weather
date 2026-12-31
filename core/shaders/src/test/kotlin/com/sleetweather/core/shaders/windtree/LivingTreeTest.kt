@@ -163,13 +163,4 @@ class LivingTreeTest {
         assertTrue(flying(8f, Foliage.AUTUMN))
         assertFalse(flying(20f, Foliage.WINTER))
     }
-
-    @Test
-    fun seasonsGoByTheHemisphere() {
-        assertEquals(Foliage.WINTER, Foliage.of(42f, 20))
-        assertEquals(Foliage.SUMMER, Foliage.of(-37f, 20))
-        assertEquals(Foliage.AUTUMN, Foliage.of(42f, 300))
-        assertEquals(Foliage.SPRING, Foliage.of(-37f, 300))
-        assertEquals(Foliage.SUMMER, Foliage.of(1f, 20))
-    }
 }

@@ -9,8 +9,10 @@ import com.sleetweather.app.widget.PreviewOutlines
 import com.sleetweather.app.widget.WidgetCanvas
 import com.sleetweather.app.widget.WidgetFace
 import com.sleetweather.core.model.SavedLocation
+import com.sleetweather.core.shaders.LightLevel
 import com.sleetweather.core.shaders.wardrobe.Clothes
 import com.sleetweather.core.shaders.wardrobe.RoomLight
+import com.sleetweather.core.shaders.windtree.SnowFall
 import com.sleetweather.core.shaders.windtree.TreePainter
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -52,14 +54,26 @@ class WindTreePreview {
         "south" to WindDay(la, noon, 14f, 21f, 180f, listOf(2)),
         "east" to WindDay(la, noon, 14f, 21f, 90f, listOf(2)),
         "east-storm" to WindDay(la, noon, 25f, 36f, 90f, listOf(3), cloud = 1f),
+        "north-storm" to WindDay(la, noon, 25f, 36f, 0f, listOf(3), cloud = 1f),
+        "east-northeast" to WindDay(la, noon, 14f, 21f, 67f, listOf(2)),
+        "west-southwest" to WindDay(la, noon, 14f, 21f, 247f, listOf(2)),
+        "north-northwest" to WindDay(la, noon, 14f, 21f, 337f, listOf(2)),
         "golden" to WindDay(la, LocalDateTime.of(2026, 7, 16, 19, 25), 6f, 10f, 250f),
         "night" to WindDay(la, LocalDateTime.of(2026, 7, 27, 23, 10), 5f, 9f, 290f, listOf(0)),
         "closed" to WindDay(chicago, LocalDateTime.of(2026, 9, 2, 12, 0), 9f, 14f, 60f, listOf(3), cloud = 1f),
         "rain" to WindDay(chicago, LocalDateTime.of(2026, 6, 12, 15, 0), 11f, 18f, 240f, listOf(63), mm = listOf(3f), cloud = 1f),
         "spring" to WindDay(chicago, LocalDateTime.of(2026, 4, 26, 12, 0), 5f, 8f, 200f),
         "autumn" to WindDay(chicago, LocalDateTime.of(2026, 10, 20, 13, 0), 10f, 16f, 280f),
+        "winter-gust" to WindDay(chicago, LocalDateTime.of(2027, 1, 20, 12, 0), 14f, 21f, 270f, listOf(0), 2),
+        "swing" to WindDay(la, noon, 14f, 21f, 270f, listOf(2), swing = 1.8f),
+        "snow-low-sun" to WindDay(chicago, LocalDateTime.of(2027, 1, 14, 16, 5), 5f, 17f, 270f, listOf(0), -7, snow = SnowFall(0f, -7f, 0.9f, 0.16f)),
+        "snow-moon" to WindDay(chicago, LocalDateTime.of(2027, 1, 22, 21, 0), 5f, 17f, 270f, listOf(0), -9, snow = SnowFall(0f, -9f, 0.9f, 0.16f)),
+        "snow-closed" to WindDay(chicago, LocalDateTime.of(2027, 1, 14, 12, 0), 5f, 17f, 270f, listOf(3), -5, cloud = 1f, snow = SnowFall(0f, -5f, 0.9f, 0.16f)),
+        // 30 mm an hour is fifteen times a usual snowfall: only so is a film of it short
+        "snow-gathers" to WindDay(chicago, LocalDateTime.of(2027, 1, 14, 12, 0), 3f, 16f, 270f, listOf(73), -5, listOf(2f), 1f, SnowFall(30f, -5f)),
+        "snow-day" to WindDay(chicago, LocalDateTime.of(2027, 1, 14, 12, 0), 5f, 17f, 270f, listOf(0), -5, snow = SnowFall(0f, -5f, 0.9f, 0.16f)),
         "winter" to WindDay(chicago, LocalDateTime.of(2027, 1, 20, 12, 0), 7f, 11f, 300f, listOf(0), -4),
-        "snow" to WindDay(chicago, LocalDateTime.of(2027, 1, 14, 11, 0), 4f, 7f, 330f, listOf(73), -5, listOf(1.4f), 1f)
+        "snow" to WindDay(chicago, LocalDateTime.of(2027, 1, 14, 11, 0), 4f, 7f, 330f, listOf(73), -5, listOf(1.4f), 1f, SnowFall(1.4f, -5f, 0.8f, 0.14f))
     )
 
     /** A moment after a gust. */
@@ -77,7 +91,7 @@ class WindTreePreview {
         val left = studio.px(20f) / cell * cell
         val top = studio.px(300f) / cell * cell
         studio.glass(left, top, side, side)
-        WindTreeCards(studio, day, left, top).run { tree(TreePainter(gusted(day), day.isSnowy)); words() }
+        WindTreeCards(studio, day, left, top).run { tree(TreePainter(gusted(day))); words() }
         val margin = studio.px(12f)
         return studio.image(left - margin, top - margin, side + 2 * margin, side + 2 * margin)
     }
@@ -105,6 +119,54 @@ class WindTreePreview {
         save(light, "light-and-seasons")
         save(sizes, "pixel-sizes")
         save(ways, "directions")
+    }
+
+    /** One tree in Chicago, from the last green to the next summer. */
+    @Test
+    fun year() {
+        assumeTrue(out != null && wants("year"))
+        val steps = listOf("9-8", "9-24", "10-8", "10-22", "11-3", "11-14", "11-28", "1-20", "4-14", "4-28", "5-10", "6-10").map { it.split("-").map(String::toInt) }
+        val cards = steps.parallelStream().map { (month, day) ->
+            val at = LocalDateTime.of(if (month < 9) 2027 else 2026, month, day, 13, 0)
+            java.time.format.DateTimeFormatter.ofPattern("MMMM d", java.util.Locale.US).format(at) to card(WindDay(chicago, at, 5f, 8f, 250f, tempC = if (month in 4..10) 14 else 2))
+        }.toList()
+        save(sheet("A year in Chicago, in steps", cards.chunked(4).map { "" to it }), "year")
+    }
+
+    /** Which cells of the veil are brighter than white on a display that can show it. The marks are only for this sheet. */
+    @Test
+    fun aboveWhite() {
+        assumeTrue(out != null && wants("above-white"))
+        val rows = listOf("snow-low-sun" to "Low sun", "snow-moon" to "Moonlight", "snow-closed" to "Closed sky").parallelStream().map { (name, label) ->
+            val day = days.getValue(name)
+            val studio = CardStudio(1080, 2160)
+            studio.sky(day.scene, day.place.name.hashCode())
+            val side = studio.px(WearCards.WIDTH)
+            val left = 55
+            val top = 825
+            studio.glass(left, top, side, side)
+            val tree = day.tree()
+            tree.settle(12f)
+            tree.wind.send(1f)
+            tree.settle(3.1f)
+            val painter = TreePainter(tree)
+            WindTreeCards(studio, day, left, top).run { tree(painter); words() }
+            val seen = studio.image(left, top, side, side)
+            for (i in studio.pixels.indices) studio.pixels[i] = 0xFF000000.toInt() or (studio.pixels[i] shr 2 and 0x3F3F3F)
+            val columns = side / studio.cell
+            val glints = painter.glints
+            var most = 1f
+            for (i in 0 until glints.count) {
+                val bright = LightLevel.shown(glints.level[i], LightLevel.BRIGHT_HEADROOM, 1f)
+                most = maxOf(most, bright)
+                val c = glints.cell[i] % columns
+                val r = glints.cell[i] / columns
+                val color = if (bright > 1.5f) 0xFFFF4060.toInt() else if (bright > 1.25f) 0xFFFFA030.toInt() else 0xFFFFF060.toInt()
+                studio.rect(left + (c - 1) * studio.cell, top + (r - 1) * studio.cell, 3 * studio.cell, 3 * studio.cell, color)
+            }
+            label to listOf("As it is seen without HDR, and in this picture" to seen, String.format(java.util.Locale.ROOT, "%d cells above white, up to %.2f times white", glints.count, most) to studio.image(left, top, side, side))
+        }.toList()
+        save(sheet("Yellow: up to 1.25 times white. Orange: up to 1.5. Red: more", listOf("Low sun, moonlight and a closed sky; marks are larger than the cells" to rows.map { it.first to it.second[0].second }, "" to rows.map { it.second[1] })), "above-white")
     }
 
     @Test
@@ -149,7 +211,7 @@ class WindTreePreview {
     }
 
     /** [sends] are the seconds at which a strong gust arrives, for a film that has to show one. */
-    private class Film(val day: String, val seconds: Int, vararg val sends: Float)
+    private class Film(val day: String, val seconds: Int, vararg val sends: Float, val settles: Float = 12f)
 
     private val films = mapOf(
         "breeze" to Film("breeze", 10),
@@ -157,13 +219,20 @@ class WindTreePreview {
         "gust-north" to Film("north", 12, 2.5f),
         "storm" to Film("storm", 10, 2f),
         "beside" to Film("beside", 10, 1.2f, 6.4f),
-        "autumn" to Film("autumn", 10, 2f)
+        "autumn" to Film("autumn", 10, 2f),
+        "winter-gust" to Film("winter-gust", 8, 2f),
+        "swing" to Film("swing", 12, 2.5f),
+        "snow-low-sun" to Film("snow-low-sun", 14, 3f),
+        "snow-moon" to Film("snow-moon", 14, 3f),
+        "snow-closed" to Film("snow-closed", 14, 3f),
+        "snow-gathers" to Film("snow-gathers", 28, 17f, settles = 1f)
     )
 
     @Test
     fun films() {
         assumeTrue(out != null && System.getenv("WIND_TREE_FILMS") != null)
-        films.entries.filter { wants(it.key) }.parallelStream().forEach { (name, film) -> film(name, film) }
+        // A few at a time, or the test runs out of memory
+        films.entries.filter { wants(it.key) }.chunked(4).forEach { some -> some.parallelStream().forEach { (name, film) -> film(name, film) } }
     }
 
     private fun film(name: String, film: Film) {
@@ -181,8 +250,8 @@ class WindTreePreview {
         val margin = 30
         val wide = (side + 2 * margin) / 2 * 2
         val tree = day.tree()
-        tree.settle(12f)
-        val painter = TreePainter(tree, day.isSnowy)
+        tree.settle(film.settles)
+        val painter = TreePainter(tree)
         val file = File(checkNotNull(out), "films/$name.mp4").apply { checkNotNull(parentFile).mkdirs() }
         val ffmpeg = ProcessBuilder(
             "ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", "${wide}x$wide", "-r", "60", "-i", "-",

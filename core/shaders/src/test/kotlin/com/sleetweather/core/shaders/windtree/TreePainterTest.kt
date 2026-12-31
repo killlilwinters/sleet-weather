@@ -65,7 +65,7 @@ class TreePainterTest {
     fun helpersChangeNothing() {
         val tree = blown(14f, 270f)
         val crew = Crew(3)
-        assertArrayEquals(picture(tree), picture(tree, painter = TreePainter(tree, crew, isSnowy = false)))
+        assertArrayEquals(picture(tree), picture(tree, painter = TreePainter(tree, crew)))
         crew.close()
     }
 

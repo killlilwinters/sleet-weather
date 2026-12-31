@@ -1,22 +1,29 @@
 package com.sleetweather.core.shaders.windtree
 
 import com.sleetweather.core.shaders.FastRandom
+import com.sleetweather.core.shaders.SkyMath.mix
+import com.sleetweather.core.shaders.SkyMath.smoothstep
 import com.sleetweather.core.shaders.wardrobe.Art
 import com.sleetweather.core.shaders.wardrobe.LifeCanvas
 import com.sleetweather.core.shaders.wardrobe.LifeMesh
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** The [Meadow], the leaves or the snow that lie on it, and the ones that are [Adrift]. */
-internal class MeadowLayer(private val tree: LivingTree, private val foliage: Foliage, private val isSnowy: Boolean) {
+internal class MeadowLayer(private val tree: LivingTree) {
+    private val foliage = tree.foliage
     private val meadow = tree.meadow
     private val adrift = tree.adrift
     private val blades = LifeMesh(Meadow.COUNT * Meadow.BLADES * 5, Meadow.COUNT * Meadow.BLADES * 3).also { mesh ->
         for (k in 0 until Meadow.COUNT * Meadow.BLADES) for ((n, c) in intArrayOf(0, 1, 3, 0, 3, 2, 2, 3, 4).withIndex()) mesh.corner[k * 9 + n] = k * 5 + c
     }
-    private val ground = LifeMesh(RIM + 1, RIM).also { mesh ->
+    private val ground = disc()
+    private val snow = disc()
+
+    private fun disc() = LifeMesh(RIM + 1, RIM).also { mesh ->
         for (k in 0 until RIM) {
             mesh.corner[k * 3] = 0
             mesh.corner[k * 3 + 1] = 1 + k
@@ -24,7 +31,8 @@ internal class MeadowLayer(private val tree: LivingTree, private val foliage: Fo
         }
     }
     private val flying = kites(Adrift.MOST)
-    private val lying = if (foliage.loose >= 1f && !isSnowy) kites(LYING) else null
+    private val trails = kites(Adrift.MOST)
+    private val lying = if (foliage.lying > 0f) kites((LYING * foliage.lying).toInt()) else null
     private val lies = FloatArray(LYING * 4).also { all ->
         val random = FastRandom(97)
         for (i in 0 until LYING) {
@@ -36,42 +44,76 @@ internal class MeadowLayer(private val tree: LivingTree, private val foliage: Fo
             all[i * 4 + 3] = random.range(-0.8f, 0.8f)
         }
     }
-    private val dyes = if (isSnowy) listOf(TreeDyes.SNOW, TreeDyes.HAY) else foliage.meadow
-    private val art = Art(0f, 0f, TEXEL * dyes.size * SHADES, TEXEL, TEXEL) { x, _ ->
-        val n = (x / TEXEL).toInt().coerceIn(0, dyes.size * SHADES - 1)
-        dye = dyes[n / SHADES]
+
+    /** 0..1: how much of it is under snow. */
+    private var white = 0f
+    private val art = Art(0f, 0f, TEXEL * DYES.size * SHADES, TEXEL, TEXEL) { x, _ ->
+        val n = (x / TEXEL).toInt().coerceIn(0, DYES.size * SHADES - 1)
+        dye = DYES[n / SHADES]
         tone = (n % SHADES - 1.2f) * 0.11f
     }
 
     fun draw(canvas: LifeCanvas, view: TreeView, cellDp: Float) {
         val s = view.scale * TreeView.DP
-        layGround(s)
+        white = smoothstep(0.004f, COVERS_M, tree.lying?.ground ?: 0f)
+        layGround(ground, s, 1.5f, 0f)
         canvas.draw(ground, art, isSame = true)
+        if (white > 0f) {
+            layGround(snow, s, SNOW * SHADES + 5.4f, 0.02f)
+            canvas.share = white
+            canvas.draw(snow, art, isSame = true)
+            canvas.share = 1f
+        }
         layBlades(s, cellDp / view.scale)
         canvas.draw(blades, art, isSame = true)
         if (lying != null) {
-            for (i in 0 until LYING) kite(lying, i, lies[i * 4], 0.28f, lies[i * 4 + 1], cos(lies[i * 4 + 3]) * 0.2f, sin(lies[i * 4 + 3]) * 0.09f, 0.13f, foliage.top(lies[i * 4 + 2], 3), s)
-            canvas.draw(lying, foliage.art, isSame = true)
+            for (i in 0 until lying.x.size / 4) {
+                val lot = lies[i * 4 + 2]
+                // Snow covers them one by one
+                if ((i * 5 % 13) / 13f < white) {
+                    lying.hideKite(i)
+                    continue
+                }
+                val uv = if ((i * 7 % 17) / 17f < foliage.browned) Foliage.brown(4) else Foliage.fallen(lot, 3)
+                kite(lying, i, lies[i * 4], 0.28f, lies[i * 4 + 1], cos(lies[i * 4 + 3]) * 0.2f, sin(lies[i * 4 + 3]) * 0.09f, 0.13f, uv, s)
+            }
+            canvas.draw(lying, Foliage.ART, isSame = true)
         }
         if (adrift.any) {
             for (i in 0 until Adrift.MOST) {
                 if (!adrift.isThere[i]) {
-                    flying.x.fill(-9f, i * 4, i * 4 + 4)
-                    flying.y.fill(-9f, i * 4, i * 4 + 4)
+                    flying.hideKite(i)
+                    trails.hideKite(i)
                     continue
                 }
                 val flap = Twigs.flap(adrift.turn[i])
                 val per = 1f / max(sqrt(adrift.velX[i] * adrift.velX[i] + adrift.velY[i] * adrift.velY[i]), 0.5f)
-                val uv = if (flap > 0.62f) foliage.under(4) else foliage.top(adrift.lot[i], 5)
+                val uv = if (flap > 0.62f) foliage.under(adrift.lot[i], 1f, false, 4) else foliage.top(adrift.lot[i], adrift.lot[i], 1f, false, 5)
                 // Never smaller than a cell, or it would come and go
                 val long = max(0.24f, cellDp / view.scale * 0.72f)
+                streak(i, uv, s)
                 kite(flying, i, adrift.x[i], adrift.y[i], adrift.z[i], adrift.velX[i] * per * long, adrift.velY[i] * per * long, long * (0.35f + 0.5f * flap), uv, s)
             }
-            canvas.draw(flying, foliage.art, isSame = true)
+            canvas.draw(flying, Foliage.ART, isSame = true)
+            canvas.draw(trails, Foliage.ART, isSame = true)
         }
     }
 
-    private fun layGround(s: Float) {
+    /** What a leaf in the air has passed while the picture was open: a line behind it that gets thinner. */
+    private fun streak(i: Int, uv: Float, s: Float) {
+        val dx = adrift.velX[i] * Twigs.EXPOSURE
+        val dy = adrift.velY[i] * Twigs.EXPOSURE
+        val went = sqrt(dx * dx + dy * dy)
+        if (went < Twigs.SHARP * 3f) {
+            trails.hideKite(i)
+            return
+        }
+        val half = 0.5f * min(went, STREAK) / went
+        // Dimmer than its leaf, which is five tones up
+        kite(trails, i, adrift.x[i] - dx * half, adrift.y[i] - dy * half, adrift.z[i] - 0.3f, dx * half, dy * half, 0.075f, uv - 2f * Foliage.TEXEL, s)
+    }
+
+    private fun layGround(ground: LifeMesh, s: Float, texel: Float, above: Float) {
         for (k in 0..RIM) {
             val a = k * 6.2832f / RIM
             val r = if (k == 0) 0f else 0.52f + 0.09f * sin(k * 2.3f) + 0.06f * sin(k * 5.7f)
@@ -80,11 +122,11 @@ internal class MeadowLayer(private val tree: LivingTree, private val foliage: Fo
             val near = TreeView.near(z)
             ground.x[k] = x * near * s
             ground.y[k] = TreeView.EYE * (near - 1f) * s
-            ground.z[k] = (TreeView.deep(z) - LOW) * s + TreeView.OFF_THE_GLASS
+            ground.z[k] = (TreeView.deep(z) - LOW + above) * s + TreeView.OFF_THE_GLASS
             ground.nx[k] = 0f
             ground.ny[k] = -0.75f
             ground.nz[k] = 0.66f
-            ground.u[k] = (if (isSnowy) 5.4f else 1.5f) * TEXEL
+            ground.u[k] = texel * TEXEL
         }
     }
 
@@ -95,14 +137,17 @@ internal class MeadowLayer(private val tree: LivingTree, private val foliage: Fo
             val k = t * Meadow.BLADES + b
             val x = meadow.x[t] + meadow.apartX[k]
             val z = meadow.z[t] + meadow.apartZ[k]
-            val long = meadow.high[t] * meadow.long[k] * if (isSnowy) 0.62f else 1f
+            val long = meadow.high[t] * meadow.long[k] * mix(1f, 0.62f, white)
             val lx = meadow.leanX[t] + meadow.ownX[k]
             val lz = meadow.leanZ[t]
             // A bent blade is as long as a straight one: up first, and over with its tip
             val up = 1f / sqrt(1f + (lx * lx + lz * lz) * 0.35f)
             val over = 1f / sqrt(1f + (lx * lx + lz * lz) * 1.6f)
-            val isPale = meadow.lot[k] < if (isSnowy) 0.2f else 0.24f + 0.3f * (over - 1f) * -1f
-            val kind = if (isPale && dyes.size > 1) SHADES else 0
+            val isPale = meadow.lot[k] < 0.24f + 0.3f * (over - 1f) * -1f
+            // A few stick out of any snow. Each blade fades and is covered at its own time
+            val isWhite = meadow.lot[k] > 1f - 0.8f * white
+            val isDry = (k * 3571 % 1013) / 1013f < foliage.dry
+            val kind = SHADES * if (isWhite) SNOW else if (isPale) 1 else if (isDry) HAY else 0
             for (q in 0..4) {
                 val part = q / 2
                 val y = if (part == 0) 0f else if (part == 1) long * 0.5f * up else long * 0.5f * (up + over)
@@ -117,7 +162,7 @@ internal class MeadowLayer(private val tree: LivingTree, private val foliage: Fo
                 mesh.nx[v] = lx * 0.25f - 0.25f
                 mesh.ny[v] = -0.6f
                 mesh.nz[v] = 0.75f
-                val tone = if (isSnowy) 5f + part * 0.5f else 0.9f + part * (1.7f + meadow.lot[k])
+                val tone = if (isWhite) 5f + part * 0.5f else 0.9f + part * (1.7f + meadow.lot[k])
                 mesh.u[v] = (kind + tone.coerceAtMost(SHADES - 0.5f)) * TEXEL
                 mesh.v[v] = TEXEL * 0.5f
             }
@@ -148,8 +193,17 @@ internal class MeadowLayer(private val tree: LivingTree, private val foliage: Fo
         /** The meadow lies nearer to the glass than the tree: so its shade is short, and the roots are seen on it, m. */
         const val LOW = 1.5f
         const val RIM = 28
-        const val LYING = 110
+        const val LYING = 230
+
+        /** So deep a snow hides the grass, m. */
+        const val COVERS_M = 0.09f
+
+        /** The longest line behind a leaf in the air, m. */
+        const val STREAK = 0.9f
         const val SHADES = 7
         const val TEXEL = 0.003f
+        val DYES = listOf(TreeDyes.GRASS, TreeDyes.GRASS_PALE, TreeDyes.HAY, TreeDyes.SNOW)
+        const val HAY = 2
+        const val SNOW = 3
     }
 }

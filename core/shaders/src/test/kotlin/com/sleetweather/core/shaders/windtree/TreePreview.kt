@@ -36,7 +36,7 @@ class TreePreview {
     }
 
     /** A moment after a gust. */
-    private fun gusted(speed: Float, from: Float, foliage: Foliage) = LivingTree(TreeWind(speed, speed * 1.5f, from), foliage).apply {
+    private fun gusted(speed: Float, from: Float, foliage: Foliage, snow: SnowFall = SnowFall.NONE) = LivingTree(TreeWind(speed, speed * 1.5f, from), foliage, snow).apply {
         settle(8f)
         wind.send(0.4f)
         settle(2f)
@@ -52,12 +52,12 @@ class TreePreview {
         }
         for ((name, from) in listOf("north" to 0f, "east" to 90f, "south" to 180f)) jobs["$name-14"] = { leaves(gusted(14f, from, Foliage.SUMMER)) }
         for ((name, foliage) in listOf("spring" to Foliage.SPRING, "autumn" to Foliage.AUTUMN, "winter" to Foliage.WINTER)) jobs[name] = { leaves(gusted(8f, 270f, foliage)) }
-        jobs["snow"] = { leaves(gusted(3f, 270f, Foliage.WINTER), isSnowy = true) }
+        jobs["snow"] = { leaves(gusted(3f, 270f, Foliage.WINTER, SnowFall(1f, -5f, 0.8f, 0.2f))) }
         out!!.mkdirs()
         jobs.entries.filter { only == null || it.key in only }.parallelStream().forEach { (name, paint) -> ImageIO.write(image(paint()), "png", File(out, "$name-px$px.png")) }
     }
 
-    private fun leaves(tree: LivingTree, isSnowy: Boolean = false) = IntArray(columns * columns).also { TreePainter(tree, isSnowy).paint(VIEW, columns, columns, cell, fine, DAY, it) }
+    private fun leaves(tree: LivingTree) = IntArray(columns * columns).also { TreePainter(tree).paint(VIEW, columns, columns, cell, fine, DAY, it) }
 
     @Test
     fun film() {
@@ -68,7 +68,7 @@ class TreePreview {
         tree.settle(10f)
         if (gust > speed) tree.wind.send(1.5f)
         val crew = Crew(5)
-        val painter = TreePainter(tree, crew, isSnowy = false)
+        val painter = TreePainter(tree, crew)
         val cells = IntArray(columns * columns)
         val side = columns * px
         val film = ProcessBuilder("ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr0", "-s", "${side}x$side", "-r", "30", "-i", "-", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", File(out, "film.mp4").path)

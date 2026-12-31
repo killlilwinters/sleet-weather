@@ -24,11 +24,10 @@ internal class Adrift(private val twigs: Twigs, private val foliage: Foliage, se
         private set
 
     fun step(wind: TreeWind, h: Float) {
-        if (foliage.leaves <= 0f) return
+        if (foliage.loose <= 0f) return
         // One twig after the other is asked, by lot, whether it loses one
         val t = (random.next() * twigs.count).toInt().coerceAtMost(twigs.count - 1)
-        val holds = if (foliage.loose >= 1f) AUTUMN_HOLDS else GREEN_HOLDS
-        val over = ((twigs.air[t] - holds) / holds).coerceIn(0f, 1f)
+        val over = ((twigs.air[t] - foliage.holds) / foliage.holds).coerceIn(0f, 1f)
         if (random.next() < h * foliage.loose * MOST_A_SECOND * over * over) tear(t)
         any = false
         for (i in 0 until MOST) if (isThere[i]) {
@@ -65,8 +64,6 @@ internal class Adrift(private val twigs: Twigs, private val foliage: Foliage, se
 
     companion object {
         const val MOST = 40
-        private const val GREEN_HOLDS = 11f
-        private const val AUTUMN_HOLDS = 5f
         private const val MOST_A_SECOND = 14f
 
         /** A leaf falls at about 1.2 m/s, and has the speed of the air within a tenth of a second. */

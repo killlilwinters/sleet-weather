@@ -46,6 +46,9 @@ internal class Limbs(val wood: Wood, leaves: Float = 1f) {
     private val round = DoubleArray(count)
     private val slender = DoubleArray(count)
     val stiffness = DoubleArray(count)
+
+    /** How many times as far everything gives as wood of its size does. 1 is the wood itself. */
+    var gives = 1.0
     private val holdX = DoubleArray(count)
     private val holdY = DoubleArray(count)
     private val holdZ = DoubleArray(count)
@@ -276,7 +279,7 @@ internal class Limbs(val wood: Wood, leaves: Float = 1f) {
         val k = i * 6
         val n = i * 9
         val f = i * 3
-        val spring = stiffness[i]
+        val spring = stiffness[i] / gives
         val damping = spring * GIVES_S
         val s = spring * h * h + damping * h
         gain[i] = s
@@ -457,6 +460,16 @@ internal class Limbs(val wood: Wood, leaves: Float = 1f) {
         qz[i] = nz * one
     }
 
+    /** How hard the far end of piece [i] is jerked about, m/s². */
+    fun shaken(i: Int): Double {
+        val f = i * 3
+        val l = wood.length[i]
+        val ax = acc[f] + (turnAcc[f + 1] * dirZ[i] - turnAcc[f + 2] * dirY[i]) * l
+        val ay = acc[f + 1] + (turnAcc[f + 2] * dirX[i] - turnAcc[f] * dirZ[i]) * l
+        val az = acc[f + 2] + (turnAcc[f] * dirY[i] - turnAcc[f + 1] * dirX[i]) * l
+        return sqrt(ax * ax + ay * ay + az * az)
+    }
+
     /** What is in its motion, its bent wood and its lifted weight, in joules; 0 as it stands in still air. For tests. */
     fun energy(): Double {
         var sum = 0.0
@@ -472,7 +485,7 @@ internal class Limbs(val wood: Wood, leaves: Float = 1f) {
             val os = turnX[i] * dirX[i] + turnY[i] * dirY[i] + turnZ[i] * dirZ[i]
             sum += 0.5 * mass[i] * (vx * vx + vy * vy + vz * vz) + mass[i] * (vx * cx + vy * cy + vz * cz) + 0.5 * (round[i] * o2 - slender[i] * os * os)
             bent(i, rel)
-            sum += 0.5 * stiffness[i] * (rel[0] * rel[0] + rel[1] * rel[1] + rel[2] * rel[2])
+            sum += 0.5 * stiffness[i] / gives * (rel[0] * rel[0] + rel[1] * rel[1] + rel[2] * rel[2])
             // Weight that has sunk, less what the joint, grown to hold it, has given with
             sum += mass[i] * GRAVITY * (y[i] + dirY[i] * c - wood.y[i] - wood.dirY[i] * c)
             val p = wood.parent[i]

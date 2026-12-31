@@ -17,6 +17,12 @@ internal fun kites(count: Int) = LifeMesh(count * 4, count * 2).also { mesh ->
     }
 }
 
+/** Takes leaf [k] out of a mesh of [kites]. */
+internal fun LifeMesh.hideKite(k: Int) {
+    x.fill(-9f, k * 4, k * 4 + 4)
+    y.fill(-9f, k * 4, k * 4 + 4)
+}
+
 /** [count] strips from one end to the other, with [across] points at each end. */
 internal fun strips(count: Int, across: Int) = LifeMesh(count * across * 2, count * (across - 1) * 2).also { mesh ->
     var c = 0

@@ -14,6 +14,8 @@ import com.sleetweather.core.model.WeatherSnapshot
 import com.sleetweather.core.shaders.wardrobe.RoomLight
 import com.sleetweather.core.shaders.windtree.Foliage
 import com.sleetweather.core.shaders.windtree.LivingTree
+import com.sleetweather.core.shaders.windtree.SnowFall
+import com.sleetweather.core.shaders.windtree.SnowLight
 import com.sleetweather.core.shaders.windtree.TreePainter
 import com.sleetweather.core.shaders.windtree.TreeView
 import com.sleetweather.core.shaders.windtree.TreeWind
@@ -33,7 +35,8 @@ import kotlin.math.sin
 /** A wind made up for a picture: [speed] and [gust] in m/s and where it comes from. */
 internal class WindDay(
     val place: SavedLocation, at: LocalDateTime, val speed: Float, val gust: Float?, val fromDeg: Float,
-    codes: List<Int> = listOf(1), tempC: Int = 18, mm: List<Float> = listOf(0f), cloud: Float? = null
+    codes: List<Int> = listOf(1), tempC: Int = 18, mm: List<Float> = listOf(0f), cloud: Float? = null,
+    private val snow: SnowFall = SnowFall.NONE, private val swing: Float = 1f
 ) {
     val snapshot: WeatherSnapshot = InventedWeather.snapshot(place, at, tempC, codes, mm).let { base ->
         base.copy(
@@ -47,9 +50,8 @@ internal class WindDay(
     }
     val scene = snapshot.toSceneState()
     val foliage = Foliage.of(place.latitude.toFloat(), at.dayOfYear)
-    val isSnowy = scene.condition.isSnow
     fun wind() = TreeWind(speed, gust, fromDeg)
-    fun tree() = LivingTree(wind(), foliage)
+    fun tree() = LivingTree(wind(), foliage, snow, swing)
 }
 
 /** The Wind card at 2x2 with the tree in it, on glass that is there already. In dp from the card's corner. */
@@ -60,9 +62,22 @@ internal class WindTreeCards(private val studio: CardStudio, private val day: Wi
     private val columns = studio.px(WearCards.WIDTH) / studio.cell
     private val cells = IntArray(columns * columns)
     private val light = RoomLight.of(day.scene)
+    private val snowLight = SnowLight.of(day.scene)
+
+    /** The compass, the line of the gusts as long as it is, and the figures. */
+    private val clear = run {
+        val dp = studio.density / studio.cell
+        val line = SIDE + min(studio.widthOf(gusts(), 15f) / studio.density, WearCards.CELL - 2 * SIDE)
+        listOf(36f, 28f, 136f, 136f, SIDE, 146f, line, 160f, SIDE, 185f, 107f, 232f).map { (it * dp).roundToInt() }.toIntArray()
+    }
+
+    private fun gusts() = strings.get(R.string.card_wind_gusts_dir, "${speed(day.gust)} m/s", strings.get(compassShortRes(day.fromDeg)))
+
+    private val view = VIEW.inWind(day.wind(), studio.cell / studio.density)
 
     fun tree(painter: TreePainter) {
-        painter.paint(VIEW, columns, columns, studio.cell / studio.density, if (studio.cell < 4) 1 else if (studio.cell < 7) 2 else 3, light, cells)
+        painter.keepClear(clear)
+        painter.paint(view, columns, columns, studio.cell / studio.density, if (studio.cell < 4) 1 else if (studio.cell < 7) 2 else 3, light, cells, snowLight)
         for (r in 0 until columns) for (c in 0 until columns) {
             val argb = cells[r * columns + c]
             if (argb != 0) studio.rect(left + c * studio.cell, top + r * studio.cell, studio.cell, studio.cell, argb)
@@ -75,8 +90,7 @@ internal class WindTreeCards(private val studio: CardStudio, private val day: Wi
         studio.grid(pixelTinyIconGrid("wind"), x(SIDE), y(9f), (14f * studio.density / 20f).roundToInt(), one = CardStudio.Faint)
         studio.text(strings.get(R.string.card_wind_title), x(SIDE + 21f), y(23.3f), 13f, CardStudio.Faint, spacing = 1f, isHeading = true)
         compass()
-        val dir = strings.get(compassShortRes(day.fromDeg))
-        studio.fitted(strings.get(R.string.card_wind_gusts_dir, "${speed(day.gust)} m/s", dir), x(SIDE), y(158f), 15f, studio.px(WearCards.CELL - 2 * SIDE))
+        studio.fitted(gusts(), x(SIDE), y(158f), 15f, studio.px(WearCards.CELL - 2 * SIDE))
         val hours = day.snapshot.hourly.take(24)
         val figures = listOf(
             R.string.card_figure_highest to hours.maxOf { it.windExactMs!! },

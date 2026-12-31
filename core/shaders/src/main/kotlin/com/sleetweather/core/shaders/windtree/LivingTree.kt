@@ -1,5 +1,6 @@
 package com.sleetweather.core.shaders.windtree
 
+import com.sleetweather.core.shaders.SkyMath.smoothstep
 import kotlin.math.max
 
 /**
@@ -8,23 +9,37 @@ import kotlin.math.max
  * clock and by meters, so it moves the same at every Pixel Size and frame rate. After the first picture
  * nothing is allocated. For one thread at a time.
  *
- * Its [foliage] is that of a season: a tree in winter is lighter, swings faster and gives the wind less to hold.
+ * Its [foliage] is that of a day: a tree in winter is lighter, swings faster and gives the wind less to hold.
+ * On its boughs lies what [snow] has left there. [swing] is how many times as far as wood of its kind it gives in
+ * a strong wind, and so how far and how slowly it swings; up to a fresh breeze it is always itself.
  */
-class LivingTree(wind: TreeWind, internal val foliage: Foliage = Foliage.SUMMER) {
+class LivingTree(wind: TreeWind, internal val foliage: Foliage = Foliage.SUMMER, val snow: SnowFall = SnowFall.NONE, private val swing: Float = 1f) {
     internal val wood = Wood()
-    internal val limbs = Limbs(wood, foliage.leaves)
+    internal val limbs = Limbs(wood, foliage.load)
     internal val twigs = Twigs(wood, limbs, Wood.SEED)
     internal val meadow = Meadow(Wood.SEED)
     internal val adrift = Adrift(twigs, foliage, Wood.SEED)
+    internal val days = LeafDays(wood, twigs)
+    internal val flurry = Flurry(wood, limbs, Wood.SEED)
+    internal val lying = if (snow.isAny) LyingSnow(wood, limbs, snow, flurry) else null
     private val cover = FloatArray(limbs.count)
 
     var wind: TreeWind = wind
         set(value) {
             field = value
+            give()
             shelter()
         }
 
+    /** False under Reduce Motion, where snow only goes and is not seen flying. */
+    var isFlurrySeen: Boolean by flurry::isSeen
+
+    private fun give() {
+        limbs.gives = 1.0 + (swing - 1.0) * smoothstep(8f, 15f, wind.mean)
+    }
+
     init {
+        give()
         shelter()
         feel()
     }
@@ -65,6 +80,8 @@ class LivingTree(wind: TreeWind, internal val foliage: Foliage = Foliage.SUMMER)
             twigs.shiver(Limbs.STEP.toFloat(), wind.isKnown)
             meadow.step(Limbs.STEP.toFloat())
             adrift.step(wind, Limbs.STEP.toFloat())
+            lying?.step(Limbs.STEP.toFloat())
+            flurry.step(wind, Limbs.STEP.toFloat())
         }
     }
 
@@ -73,7 +90,7 @@ class LivingTree(wind: TreeWind, internal val foliage: Foliage = Foliage.SUMMER)
     fun settle(seconds: Float) = advance((seconds / Limbs.STEP).toInt())
 
     /** True once nothing moves any more that anybody could see, and nothing will: whoever draws it may sleep then. */
-    val isResting: Boolean get() = wind.mean < Twigs.STILL && max(limbs.fastest().toFloat(), twigs.fastest()) < QUIET
+    val isResting: Boolean get() = wind.mean < Twigs.STILL && snow.mmPerHour <= 0f && flurry.flying == 0 && max(limbs.fastest().toFloat(), twigs.fastest()) < QUIET
 
     private companion object {
         /** m/s: slower than this nothing gets into the next cell within some seconds, at any Pixel Size. */

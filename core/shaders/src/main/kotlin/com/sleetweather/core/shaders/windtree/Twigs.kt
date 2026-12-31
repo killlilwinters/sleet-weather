@@ -31,6 +31,14 @@ internal class Twigs(private val wood: Wood, private val limbs: Limbs, seed: Int
     private val velY = FloatArray(count)
     private val velZ = FloatArray(count)
 
+    /** How each goes in the mean of the last [EXPOSURE] s: its lower end in m/s, and how its direction turns. A camera would show it drawn out by that. */
+    val goesX = FloatArray(count)
+    val goesY = FloatArray(count)
+    val goesZ = FloatArray(count)
+    val turnsX = FloatArray(count)
+    val turnsY = FloatArray(count)
+    val turnsZ = FloatArray(count)
+
     /** The air at it, as it meets a twig that moves. */
     val airX = FloatArray(count)
     val airY = FloatArray(count)
@@ -114,6 +122,7 @@ internal class Twigs(private val wood: Wood, private val limbs: Limbs, seed: Int
 
     fun step(h: Float) {
         follow()
+        val late = h * 2f / EXPOSURE
         for (t in 0 until count) {
             val i = wood.twigOn[t]
             limbs.turned(i, wood.twigX[t].toDouble(), wood.twigY[t].toDouble(), wood.twigZ[t].toDouble(), out)
@@ -157,6 +166,12 @@ internal class Twigs(private val wood: Wood, private val limbs: Limbs, seed: Int
             dirX[t] = ux * one
             dirY[t] = uy * one
             dirZ[t] = uz * one
+            goesX[t] += (vx - goesX[t]) * late
+            goesY[t] += (vy - goesY[t]) * late
+            goesZ[t] += (vz - goesZ[t]) * late
+            turnsX[t] += (velX[t] - turnsX[t]) * late
+            turnsY[t] += (velY[t] - turnsY[t]) * late
+            turnsZ[t] += (velZ[t] - turnsZ[t]) * late
         }
     }
 
@@ -190,6 +205,16 @@ internal class Twigs(private val wood: Wood, private val limbs: Limbs, seed: Int
         /** Tufts of a few leaves each: at 40 leaves a square meter nobody would see single ones. */
         const val LEAVES = 20
         private const val SPREAD = 0.68f
+
+        /**
+         * For how long a picture is open, s. A film's is some 0.02, but even in a storm nine of ten twigs are slower than
+         * 1.7 m/s and a cell is 17 cm, so at that nothing would ever be drawn out. Tuned by eye.
+         */
+        const val EXPOSURE = 0.30f
+
+        /** What goes less far than this in that time stays sharp, m, and nothing is drawn out by more than that. */
+        const val SHARP = 0.06f
+        const val LONGEST_TRAIL = 1.2f
         private const val OWN_DAMPING = 0.09f
 
         /** Which leaves turn in a calm. */

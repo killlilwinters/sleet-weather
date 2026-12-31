@@ -36,6 +36,24 @@ class LivingCosts {
                 val painter = TreePainter(tree)
                 report("$name, px $px", { tree.advance(2) }) { painter.paint(TreeView(238f, 287f, 11.0f), n, n, cell, fine, light, cells) }
             }
+            val storm = LivingTree(TreeWind(25f, 36f, 270f))
+            storm.settle(5f)
+            val quick = TreePainter(storm)
+            report("tree, storm with trails, px $px", { storm.advance(2) }) { quick.paint(TreeView(238f, 287f, 11.0f), n, n, cell, fine, light, cells) }
+            // New snow for every round, or it would be gone after the first
+            var snowy = LivingTree(TreeWind(5f, 17f, 270f), Foliage.WINTER, SnowFall(0f, -7f, 0.9f, 0.16f))
+            var veil = TreePainter(snowy)
+            var most = 0
+            report("tree, veil of snow, px $px", {
+                snowy.advance(2)
+                most = maxOf(most, snowy.flurry.flying)
+            }, before = {
+                snowy = LivingTree(TreeWind(5f, 17f, 270f), Foliage.WINTER, SnowFall(0f, -7f, 0.9f, 0.16f))
+                snowy.wind.send(1f)
+                snowy.settle(3.4f)
+                veil = TreePainter(snowy)
+            }) { veil.paint(TreeView(238f, 287f, 11.0f), n, n, cell, fine, light, cells) }
+            println(">> with up to $most flakes")
             val coat = Outfit(WornTop.COAT, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true)
             for ((name, outfit) in listOf("clothes, jacket" to Outfit(WornTop.JACKET), "clothes, coat and all" to coat)) {
                 val clothes = Clothes(outfit, helpers = 0)
@@ -63,12 +81,13 @@ class LivingCosts {
         }
     }
 
-    private fun report(name: String, move: () -> Unit, paint: () -> Unit) {
+    private fun report(name: String, move: () -> Unit, before: () -> Unit = {}, paint: () -> Unit) {
         var moved = Double.MAX_VALUE
         var painted = Double.MAX_VALUE
         repeat(ROUNDS) {
             var a = 0L
             var b = 0L
+            before()
             repeat(FRAMES) {
                 val t0 = System.nanoTime()
                 move()

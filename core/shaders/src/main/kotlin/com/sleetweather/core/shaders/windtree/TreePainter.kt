@@ -1,6 +1,8 @@
 package com.sleetweather.core.shaders.windtree
 
+import com.sleetweather.core.shaders.SkyMath.mix
 import com.sleetweather.core.shaders.SkyMath.smoothstep
+import com.sleetweather.core.shaders.bayer8
 import com.sleetweather.core.shaders.wardrobe.Crew
 import com.sleetweather.core.shaders.wardrobe.LifeCanvas
 import com.sleetweather.core.shaders.wardrobe.LifeLight
@@ -15,19 +17,26 @@ import kotlin.math.sqrt
  * Wear: every leaf is a small kite, every piece of wood a round rod. What makes a crown of ten thousand of them
  * read at one glance is where they look: a leaf is lit as a part of its tuft and its bough and only a little by
  * itself, so masses are round and dark between each other.
+ *
+ * Whatever is quick is drawn out along the way it has gone, by its speed in the simulation ([Twigs.EXPOSURE]) and
+ * never by what the last picture showed: so it is the same at every frame rate, and a tree that stands still has none.
  */
-class TreePainter internal constructor(private val tree: LivingTree, private val crew: Crew?, isSnowy: Boolean) {
-    /** Snow lies on it and on the meadow with [isSnowy]. */
-    constructor(tree: LivingTree, isSnowy: Boolean = false) : this(tree, null, isSnowy)
+class TreePainter internal constructor(private val tree: LivingTree, private val crew: Crew?) {
+    constructor(tree: LivingTree) : this(tree, null)
 
     private val foliage = tree.foliage
     private val wood = tree.wood
     private val twigs = tree.twigs
+    private val days = tree.days
     private val canvas = LifeCanvas(crew)
-    private val woodLayer = WoodLayer(tree, foliage, isSnowy)
-    private val meadow = MeadowLayer(tree, foliage, isSnowy)
-    private val hung = BooleanArray(twigs.leaves) { shown(it) }
+    private val woodLayer = WoodLayer(tree)
+    private val meadow = MeadowLayer(tree)
+    private val hung = BooleanArray(twigs.leaves) { tree.days.falls[it] < foliage.leaves }
     private val leafMesh = kites((0 until twigs.leaves).count { hung[it] })
+    private val trailMesh = kites((0 until twigs.leaves).count { hung[it] })
+
+    /** Whether a leaf of each part is quick enough for a trail. */
+    private val trails = BooleanArray(PARTS)
     private val firstLeaf = IntArray(twigs.count + 1).also { all -> for (t in 0 until twigs.count) all[t + 1] = all[t] + (0 until Twigs.LEAVES).count { hung[t * Twigs.LEAVES + it] } }
 
     // The middles of tufts and boughs, for where their leaves look
@@ -41,28 +50,47 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
     private val boughOf = FloatArray(wood.boughs + 1)
     private val middles = arrayOf(tuftX, tuftY, tuftZ, tuftOf, boughX, boughY, boughZ, boughOf)
 
+    private val flurry = FlurryPainter(tree)
+    private var clear = IntArray(0)
     private var view = TreeView(0f, 0f, 1f)
 
-    /** Which leaves are there in this season. They fall from single twigs and not evenly. */
-    private fun shown(i: Int): Boolean {
-        val lot = (i * 7919 % 10007) / 10007f
-        val twig = (i / Twigs.LEAVES * 5881 % 1009) / 1009f
-        return lot * 0.55f + twig * 0.45f < foliage.leaves || foliage.leaves >= 1f
+    /** What of the last picture is brighter than white where a display can show it. */
+    val glints: Glints get() = flurry.glints
+
+    /** Words stand in these rectangles of the picture, as left, top, right and bottom in cells: leaves are dark behind them, and no snow is bright. */
+    fun keepClear(cells: IntArray) {
+        clear = cells
+    }
+
+    /** Leaves that get behind a word lose half of their light, over the last cells before it in the steps of the matrix. */
+    private fun dim(columns: Int, rows: Int, out: IntArray) {
+        for (k in clear.indices step 4) {
+            for (r in max(clear[k + 1] - SOFT, 0) until min(clear[k + 3] + SOFT, rows)) for (c in max(clear[k] - SOFT, 0) until min(clear[k + 2] + SOFT, columns)) {
+                val argb = out[r * columns + c]
+                if (argb ushr 24 != 255) continue
+                val off = max(max(clear[k] - c, c - clear[k + 2] + 1), max(clear[k + 1] - r, r - clear[k + 3] + 1))
+                if (off > 0 && off > bayer8(c, r) * (SOFT + 1)) continue
+                out[r * columns + c] = (0xFF000000.toInt()) or ((argb shr 1) and 0x7F7F7F)
+            }
+        }
     }
 
     /**
      * [columns] x [rows] cells of [cellDp] each into [out], 0 where the glass is seen. [fine] samples to a cell.
      */
-    fun paint(view: TreeView, columns: Int, rows: Int, cellDp: Float, fine: Int, light: RoomLight, out: IntArray) {
+    fun paint(view: TreeView, columns: Int, rows: Int, cellDp: Float, fine: Int, light: RoomLight, out: IntArray, snowLight: SnowLight = SnowLight.DAY) {
         this.view = view
         canvas.size(columns, rows, fine)
         canvas.begin(1f / (cellDp * TreeView.DP), view.footX / cellDp, view.footY / cellDp, 0f)
         middles()
         crew.each(PARTS, layPart)
-        if (foliage.leaves > 0f) canvas.draw(leafMesh, foliage.art)
+        if (foliage.leaves > 0f) canvas.draw(leafMesh, Foliage.ART)
+        if (trails.any { it }) canvas.draw(trailMesh, Foliage.ART, isSame = true)
         woodLayer.draw(canvas, view, cellDp)
         meadow.draw(canvas, view, cellDp)
         canvas.finish(LifeLight(light.red, light.green, light.blue, light.key), out)
+        dim(columns, rows, out)
+        flurry.paint(view, columns, rows, cellDp, snowLight, clear, out)
     }
 
     private fun middles() {
@@ -95,10 +123,12 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
         }
     }
 
-    private val layPart: (Int) -> Unit = { part -> lay(twigs.count * part / PARTS, twigs.count * (part + 1) / PARTS) }
+    private val layPart: (Int) -> Unit = { part -> trails[part] = lay(twigs.count * part / PARTS, twigs.count * (part + 1) / PARTS) }
 
-    private fun lay(from: Int, until: Int) {
-        if (foliage.leaves <= 0f) return
+    /** True if one of them has a trail. */
+    private fun lay(from: Int, until: Int): Boolean {
+        if (foliage.leaves <= 0f) return false
+        var isQuick = false
         val mesh = leafMesh
         val s = view.scale * TreeView.DP
         for (t in from until until) {
@@ -118,7 +148,11 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
             val closes = 1f / (1f + 0.45f * hard)
             val trails = 0.36f * hard * hard
             val turns = min(0.03f + 0.30f * hard * hard, 0.55f)
+            // What flaps quicker than a picture is open shows both of its sides at once, and the leaves of a twig run together
+            val blurs = smoothstep(13f, 27f, speed)
             val shivers = if (speed < Twigs.STILL) (if (tree.wind.isKnown) Twigs.BREATHES else 0f) else min(0.10f + speed * 0.03f, 0.34f)
+            val twigKind = (t * 40503 ushr 3 and 1023) / 1024f
+            val twigSide = (t * 7703 % 1019) / 1019f
             var k = firstLeaf[t]
             for (i in t * Twigs.LEAVES until (t + 1) * Twigs.LEAVES) {
                 if (!hung[i]) continue
@@ -152,20 +186,24 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
                 ny *= nl
                 nz *= nl
                 // A shivering leaf shows now one side and now the other, and now its edge
-                val flap = Twigs.flap(twigs.phase[i])
+                val flap = mix(Twigs.flap(twigs.phase[i]), 0.5f, blurs)
                 val isLively = twigs.steady[i] < shivers
                 val turned = turns * (if (isLively) 0.55f + 0.6f * flap else 0.8f)
-                val isUnder = (twigs.steady[i] * 7.3f % 1f) < turned && speed > 1f
+                val runs = (i * 5209 % 1013) / 1013f < blurs
+                val isUnder = (if (runs) twigSide else twigs.steady[i] * 7.3f % 1f) < turned && speed > 1f
                 // Dim inside the crown and under a tuft, whatever shades it there. Neighbors differ by a tone at most
                 val inX = px / 7.2f
                 val inY = (py - 9.4f) / 7.6f
                 val inZ = pz / 7.2f
                 val open = smoothstep(0.35f, 1.0f, sqrt(inX * inX + inY * inY + inZ * inZ)) * 0.5f + smoothstep(-0.8f, 0.6f, py - tuftY[u]) * 0.5f
-                val tone = (open * 6.4f - 1.1f + (i * 2654435 ushr 7 and 255) / 230f + if (isLively && flap > 0.72f) 1f else 0f).toInt().coerceIn(0, Foliage.TONES - 1)
-                val kind = (i * 40503 ushr 4 and 1023) / 1024f
-                val uv = if (isUnder) foliage.under(tone) else foliage.top(kind, tone)
+                val tone = (open * 6.4f - 1.1f + mix((i * 2654435 ushr 7 and 255) / 230f, 0.55f, blurs) + if (isLively && flap > 0.72f) 1f else 0.7f * blurs).toInt().coerceIn(0, Foliage.TONES - 1)
+                val kind = if (runs) twigKind else (i * 40503 ushr 4 and 1023) / 1024f
+                val turning = days.turns[i]
+                val greening = days.greens[i]
+                val isStaying = days.falls[i] < foliage.stays
+                val uv = if (isUnder) foliage.under(turning, greening, isStaying, tone) else foliage.top(kind, turning, greening, isStaying, tone)
                 val near = TreeView.near(pz)
-                val half = twigs.long[i] * 0.5f * near * s
+                val half = twigs.long[i] * 0.5f * foliage.long(isStaying) * near * s
                 // Shorter where it points at the viewer, and never quite gone
                 var sx = gx
                 var sy = -gy
@@ -198,8 +236,45 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
                     mesh.nz[q] = nz
                     mesh.u[q] = uv
                 }
+                // How far it went while the picture was open, m
+                val wentX = (twigs.goesX[t] + twigs.turnsX[t] * l) * Twigs.EXPOSURE
+                val wentY = (twigs.goesY[t] + twigs.turnsY[t] * l) * Twigs.EXPOSURE
+                val went = sqrt(wentX * wentX + wentY * wentY)
+                if (went > Twigs.SHARP) {
+                    isQuick = true
+                    val out = min(went - Twigs.SHARP, Twigs.LONGEST_TRAIL) / went * near * s
+                    trail(v, cx, cy, cz, -wentX * out, wentY * out, wide, uv, tone)
+                } else {
+                    trailMesh.hideKite(k)
+                }
                 k++
             }
+        }
+        return isQuick
+    }
+
+    /** From the leaf at vertex [v] back to where it came from, ([dx], [dy]) away, ever narrower, and a tone lighter as light comes through it. */
+    private fun trail(v: Int, cx: Float, cy: Float, cz: Float, dx: Float, dy: Float, wide: Float, uv: Float, tone: Int) {
+        val mesh = trailMesh
+        val leaf = leafMesh
+        val per = wide * 0.8f / max(sqrt(dx * dx + dy * dy), 1e-6f)
+        mesh.x[v] = cx - dx * 0.2f
+        mesh.y[v] = cy - dy * 0.2f
+        mesh.x[v + 1] = cx + dx * 0.25f - dy * per
+        mesh.y[v + 1] = cy + dy * 0.25f + dx * per
+        mesh.x[v + 2] = cx + dx * 0.25f + dy * per
+        mesh.y[v + 2] = cy + dy * 0.25f - dx * per
+        mesh.x[v + 3] = cx + dx * TAPERS
+        mesh.y[v + 3] = cy + dy * TAPERS
+        for (q in v..v + 3) {
+            mesh.z[q] = cz - BEHIND
+            // Its far end lies on another side of the tuft than the leaf, and has the light of that side
+            val by = (if (q == v + 3) 1f else 0.3f) * LIT_THERE
+            mesh.nx[q] = leaf.nx[v] + dx * by
+            mesh.ny[q] = leaf.ny[v] + dy * by
+            mesh.nz[q] = leaf.nz[v]
+            // Its tones lie side by side, so it goes through the ones between
+            mesh.u[q] = if (q == v + 3) uv + Foliage.TEXEL * min(1, Foliage.TONES - 1 - tone) else uv
         }
     }
 
@@ -210,5 +285,17 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
         /** And how much more as a part of its tuft than of its bough. */
         const val OF_TUFT = 0.66f
         const val PARTS = 8
+
+        /** Cells around a word in which leaves get dark. */
+        const val SOFT = 3
+
+        /** A trail ends in a point, so it looks shorter than it is. */
+        const val TAPERS = 1.15f
+
+        /** What a meter of the canvas away changes of where a surface looks: a tuft is about 1.2 m of the tree wide. */
+        const val LIT_THERE = 40f
+
+        /** A trail lies behind its leaf, in m of the canvas. */
+        const val BEHIND = 0.0003f
     }
 }
