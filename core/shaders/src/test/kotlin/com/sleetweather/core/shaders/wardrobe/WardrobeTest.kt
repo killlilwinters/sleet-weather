@@ -19,10 +19,13 @@ class WardrobeTest {
     private val tall = 352.7f * Clothes.M_PER_DP
     private val pile = Clothes.PILE_DP * Clothes.M_PER_DP
 
-    private val warm = Outfit(WornTop.TSHIRT, isShort = true, hasSunHat = true, hasSunglasses = true)
+    private val warm = Outfit(WornTop.TSHIRT, legs = WornLegs.SHORTS, hasSunHat = true, hasSunglasses = true)
     private val cool = Outfit(WornTop.JACKET)
     private val cold = Outfit(WornTop.COAT, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true)
     private val wet = Outfit(WornTop.RAIN_JACKET, shoes = WornShoes.RAIN_BOOTS, hasUmbrella = true)
+    private val all = listOf(warm, cool, wet, cold) + MORE
+
+    private fun each(outfits: List<Outfit>, look: (Outfit) -> Unit) = outfits.parallelStream().forEach(look)
 
     private fun room(outfit: Outfit, height: Float = tall) = Room(outfit).apply { shape(cell, cell, height, pile) }
 
@@ -48,7 +51,7 @@ class WardrobeTest {
 
     @Test
     fun aSwingLosesEnergyAndNeverGainsIt() {
-        for (outfit in listOf(warm, cool, cold)) {
+        each(all) { outfit ->
             val room = room(outfit)
             repeat(60) { room.advance(2, 0.5f, 0.86f, 0f) }
             room.advance(1, 0f, 1f, 0f)
@@ -70,7 +73,7 @@ class WardrobeTest {
 
     @Test
     fun clothHardlyStretches() {
-        for (outfit in listOf(warm, cool, wet, cold)) {
+        each(all) { outfit ->
             val room = room(outfit)
             var most = 0f
             var usual = 0f
@@ -86,7 +89,7 @@ class WardrobeTest {
 
     @Test
     fun theHangerIsNeverInsideOfTheCloth() {
-        for (outfit in listOf(warm, cool, wet, cold)) {
+        each(all) { outfit ->
             val room = room(outfit)
             var deepest = 0f
             var furthest = 0f
@@ -123,7 +126,7 @@ class WardrobeTest {
 
     @Test
     fun everythingStaysBetweenTheWalls() {
-        for (outfit in listOf(warm, cool, wet, cold)) {
+        each(all) { outfit ->
             val room = room(outfit)
             room.handle {
                 for (c in room.cloths) for (i in 0 until c.count) {
@@ -143,7 +146,7 @@ class WardrobeTest {
 
     @Test
     fun frontAndBackKeepTheirSides() {
-        for (outfit in listOf(warm, cool, wet, cold)) {
+        each(all) { outfit ->
             val room = room(outfit)
             room.handle()
             repeat(150) { room.advance(4, 0f, 1f, 0f) }
@@ -174,7 +177,7 @@ class WardrobeTest {
 
     @Test
     fun leftAloneAllOfItFallsAsleep() {
-        for (outfit in listOf(warm, cool, wet, cold)) {
+        each(all) { outfit ->
             val room = room(outfit)
             repeat(300) { room.advance(4, 0f, 1f, 0f) }
             assertTrue("${outfit.top}", room.isAsleep)
@@ -234,6 +237,8 @@ class WardrobeTest {
         println("As deep as wide: jacket $jacket, coat $coat, rain jacket $rain")
         assertTrue("$jacket", jacket > 0.6f)
         assertTrue("$coat", coat > 0.6f)
+        val parka = roundness(Cuts.PARKA, ParkaLook)
+        assertTrue("$parka", parka > 0.6f)
     }
 
     @Test
@@ -285,7 +290,7 @@ class WardrobeTest {
 
     @Test
     fun foldingBendsClothAndDoesNotStretchIt() {
-        for ((name, cut, look) in listOf(Triple("tee", Cuts.TSHIRT, TShirtLook as TopLook), Triple("jacket", Cuts.JACKET, JacketLook), Triple("coat", Cuts.COAT, CoatLook))) {
+        for ((name, cut, look) in listOf(Triple("tee", Cuts.TSHIRT, TShirtLook as TopLook), Triple("jacket", Cuts.JACKET, JacketLook), Triple("coat", Cuts.COAT, CoatLook), Triple("tank top", Cuts.TANK_TOP, TankTopLook), Triple("long sleeves", Cuts.LONG_SLEEVES, LongSleevesLook), Triple("hoodie", Cuts.HOODIE, HoodieLook), Triple("light jacket", Cuts.LIGHT_JACKET, LightJacketLook), Triple("parka", Cuts.PARKA, ParkaLook))) {
             val c = Top3D(cut, look, 2).cloth
             val goal = Cloth.Goal(c.count)
             val folding = Folding.top(cut, 0.13f, 0.29f)
@@ -354,7 +359,17 @@ class WardrobeTest {
         }
     }
 
-    private companion object {
-        const val DEEP = 0.012f
+    companion object {
+        private const val DEEP = 0.012f
+
+        /** The clothes of the finer steps in between. */
+        internal val MORE = listOf(
+            Outfit(WornTop.TANK_TOP, legs = WornLegs.SHORTS, shoes = WornShoes.SANDALS, hasSunHat = true, hasSunglasses = true),
+            Outfit(WornTop.LONG_SLEEVES),
+            Outfit(WornTop.HOODIE, hasUmbrella = true),
+            Outfit(WornTop.LIGHT_JACKET, under = WornTop.SWEATER),
+            Outfit(WornTop.JACKET, under = WornTop.SWEATER, hasWarmHat = true),
+            Outfit(WornTop.PARKA, legs = WornLegs.WARM_PANTS, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true)
+        )
     }
 }

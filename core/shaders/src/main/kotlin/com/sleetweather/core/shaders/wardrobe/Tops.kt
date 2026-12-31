@@ -37,6 +37,8 @@ internal class TopCut(
     /** A neck like a V, for what opens at the front. */
     val isOpen: Boolean = false
 ) {
+    val hasSleeves get() = sleeve > 0f
+
     /** What keeps front and back from each other for certain. A filling does the rest, and may be pressed down to this. */
     val least get() = if (fabric.fill > 0f) 0.45f else 1f
 
@@ -125,7 +127,7 @@ internal class Top3D(val cut: TopCut, look: TopLook, finer: Int, val hasScarf: B
         val along = (cut.sleeve / SPACING).roundToInt() + 1
         val across = armRows + 1
         val arms = ArrayList<Triple<Panel, Panel, Int>>()
-        for (side in intArrayOf(-1, 1)) {
+        if (cut.hasSleeves) for (side in intArrayOf(-1, 1)) {
             val edge = if (side < 0) 0 else columns - 1
             val drop = cut.sleeveDrop * PI.toFloat() / 180f
             val dx = cos(drop)
@@ -168,7 +170,7 @@ internal class Top3D(val cut: TopCut, look: TopLook, finer: Int, val hasScarf: B
         }
 
         val scarf = if (hasScarf) Scarf(maker, cut) else null
-        maker.cover(arms.flatMap { (f, b, _) -> (across * 3 until across * along).flatMap { listOf(f.node[it], b.node[it]) } }, Relief(listOf(front)), cut.fabric.thickness + 0.004f + 1.4f * cut.fabric.loft)
+        if (arms.isNotEmpty()) maker.cover(arms.flatMap { (f, b, _) -> (across * 3 until across * along).flatMap { listOf(f.node[it], b.node[it]) } }, Relief(listOf(front)), cut.fabric.thickness + 0.004f + 1.4f * cut.fabric.loft)
         val outside = listOf(back, front) + arms.flatMap { (f, b, _) -> listOf(b, f) }
         // Over the coat, and over its sleeves where they come before it
         val under = Relief(outside.drop(1))
@@ -212,7 +214,7 @@ internal class Top3D(val cut: TopCut, look: TopLook, finer: Int, val hasScarf: B
         look.dress(this, front, back, arms, finer)
         // Back and front of the body, then of each sleeve. What has a filling has no sharp sides
         if (cut.fabric.fill > 0f) for (i in 0..2) sheets[i * 2].sew(sheets[i * 2 + 1], if (i == 0) armRows else 1)
-        for ((i, name) in listOf("body, back", "body", "sleeve L, back", "sleeve L", "sleeve R, back", "sleeve R").withIndex()) {
+        for ((i, name) in listOf("body, back", "body", "sleeve L, back", "sleeve L", "sleeve R, back", "sleeve R").withIndex()) if (i < sheets.size) {
             sheets[i].mesh.name = name
         }
         for (i in 1 until outside.size) for (r in listOf(under, relief)) sheets[i].standsOff(r.stands[i - 1])
@@ -426,7 +428,7 @@ private fun Spot.knit(x: Float, y: Float) {
     tone += 0.05f * (0.5f - at * 2f) + 0.03f * (fall - 0.5f)
 }
 
-private fun Spot.ribs(x: Float, wide: Float = 0.012f) {
+internal fun Spot.ribs(x: Float, wide: Float = 0.012f) {
     val at = abs(x / wide - kotlin.math.floor(x / wide) - 0.5f) * 2f
     height += 0.0030f * (1f - at * at)
     tone += 0.07f * (0.4f - at)
@@ -597,5 +599,30 @@ internal object Cuts {
     val TSHIRT = TopCut(
         chest = 0.265f, hem = 0.285f, length = 0.68f, shoulder = 0.225f, shoulderDrop = 0.045f, neck = 0.09f, neckFront = 0.095f, neckBack = 0.022f,
         armhole = 0.22f, sleeve = 0.20f, cuff = 0.175f, sleeveDrop = 38f, fabric = Fabric.JERSEY
+    )
+
+    /** On straps, and open far down at the sides. */
+    val TANK_TOP = TopCut(
+        chest = 0.238f, hem = 0.245f, length = 0.66f, shoulder = 0.158f, shoulderDrop = 0.030f, neck = 0.088f, neckFront = 0.125f, neckBack = 0.070f,
+        armhole = 0.235f, sleeve = 0f, cuff = 0f, sleeveDrop = 0f, fabric = Fabric.JERSEY, hangerWidth = 0.175f
+    )
+    val LONG_SLEEVES = TopCut(
+        chest = 0.245f, hem = 0.245f, length = 0.67f, shoulder = 0.215f, shoulderDrop = 0.045f, neck = 0.095f, neckFront = 0.075f, neckBack = 0.022f,
+        armhole = 0.22f, sleeve = 0.58f, cuff = 0.100f, sleeveDrop = 60f, fabric = Fabric.INTERLOCK, body = 0.030f, arm = 0.058f, elbow = 0.008f, waves = 0.010f
+    )
+    val HOODIE = TopCut(
+        chest = 0.285f, hem = 0.270f, length = 0.68f, shoulder = 0.23f, shoulderDrop = 0.05f, neck = 0.092f, neckFront = 0.065f, neckBack = 0.018f,
+        armhole = 0.24f, sleeve = 0.59f, cuff = 0.115f, sleeveDrop = 61f, fabric = Fabric.FLEECE, body = 0.050f, arm = 0.070f, elbow = 0.010f, waves = 0.008f,
+        hangerWidth = 0.20f, hangerRadius = 0.012f
+    )
+    val LIGHT_JACKET = TopCut(
+        chest = 0.280f, hem = 0.262f, length = 0.63f, shoulder = 0.232f, shoulderDrop = 0.05f, neck = 0.09f, neckFront = 0.115f, neckBack = 0.018f,
+        armhole = 0.24f, sleeve = 0.60f, cuff = 0.115f, sleeveDrop = 61f, fabric = Fabric.DENIM, body = 0.060f, arm = 0.078f, elbow = 0.014f, waves = 0.008f,
+        hangerWidth = 0.21f, hangerRadius = 0.014f, isOpen = true
+    )
+    val PARKA = TopCut(
+        chest = 0.305f, hem = 0.315f, length = 0.92f, shoulder = 0.238f, shoulderDrop = 0.05f, neck = 0.092f, neckFront = 0.12f, neckBack = 0.018f,
+        armhole = 0.265f, sleeve = 0.61f, cuff = 0.135f, sleeveDrop = 62f, fabric = Fabric.EXPEDITION, body = 0.115f, arm = 0.112f, elbow = 0.018f, waves = 0.002f,
+        hangerWidth = 0.205f, hangerRadius = 0.017f, isOpen = true
     )
 }

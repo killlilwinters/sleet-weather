@@ -418,10 +418,15 @@
 
     <string name="card_wave_height">WELLENHÖHE</string>
     <string name="card_wear">WAS ANZIEHEN</string>
+    <string name="wear_tank_top">Tanktop</string>
     <string name="wear_tshirt">T-Shirt</string>
+    <string name="wear_long_sleeves">Langarmshirt</string>
+    <string name="wear_hoodie">Hoodie</string>
     <string name="wear_sweater">Pullover</string>
+    <string name="wear_light_jacket">Leichte Jacke</string>
     <string name="wear_jacket">Jacke</string>
     <string name="wear_coat">Warmer Mantel</string>
+    <string name="wear_parka">Parka</string>
     <string name="wear_rain_jacket">Regenjacke</string>
     <string name="wear_umbrella">Regenschirm</string>
     <string name="wear_rain_boots">Gummistiefel</string>
@@ -433,6 +438,8 @@
     <string name="wear_sunglasses">Sonnenbrille</string>
     <string name="wear_shorts">Kurze Hose</string>
     <string name="wear_pants">Lange Hose</string>
+    <string name="wear_warm_pants">Warme Hose</string>
+    <string name="wear_sandals">Sandalen</string>
     <string name="wear_note_none">Fehlt in der Vorhersage.</string>
     <string name="wear_note_rain_from">Regen ab %1$s.</string>
     <string name="wear_note_rain_from_umbrella">Regen ab %1$s. Schirm mitnehmen.</string>

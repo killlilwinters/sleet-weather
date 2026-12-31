@@ -419,10 +419,15 @@
 
     <string name="card_wave_height">ALTURA DAS ONDAS</string>
     <string name="card_wear">O QUE VESTIR</string>
+    <string name="wear_tank_top">Camisola de alças</string>
     <string name="wear_tshirt">T-shirt</string>
+    <string name="wear_long_sleeves">Manga comprida</string>
+    <string name="wear_hoodie">Sweat com capuz</string>
     <string name="wear_sweater">Camisola</string>
+    <string name="wear_light_jacket">Casaco leve</string>
     <string name="wear_jacket">Casaco</string>
     <string name="wear_coat">Casaco quente</string>
+    <string name="wear_parka">Parka</string>
     <string name="wear_rain_jacket">Impermeável</string>
     <string name="wear_umbrella">Guarda-chuva</string>
     <string name="wear_rain_boots">Galochas</string>
@@ -434,6 +439,8 @@
     <string name="wear_sunglasses">Óculos de sol</string>
     <string name="wear_shorts">Calções</string>
     <string name="wear_pants">Calças</string>
+    <string name="wear_warm_pants">Calças quentes</string>
+    <string name="wear_sandals">Sandálias</string>
     <string name="wear_note_none">Não está na previsão guardada.</string>
     <string name="wear_note_rain_from">Chuva a partir das %1$s.</string>
     <string name="wear_note_rain_from_umbrella">Chuva às %1$s. Leve guarda-chuva.</string>

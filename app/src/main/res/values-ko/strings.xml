@@ -417,10 +417,15 @@
 
     <string name="card_wave_height">파고</string>
     <string name="card_wear">오늘의 옷차림</string>
+    <string name="wear_tank_top">민소매</string>
     <string name="wear_tshirt">티셔츠</string>
+    <string name="wear_long_sleeves">긴팔 티셔츠</string>
+    <string name="wear_hoodie">후드집업</string>
     <string name="wear_sweater">스웨터</string>
+    <string name="wear_light_jacket">얇은 재킷</string>
     <string name="wear_jacket">재킷</string>
     <string name="wear_coat">따뜻한 코트</string>
+    <string name="wear_parka">파카</string>
     <string name="wear_rain_jacket">방수 재킷</string>
     <string name="wear_umbrella">우산</string>
     <string name="wear_rain_boots">장화</string>
@@ -432,6 +437,8 @@
     <string name="wear_sunglasses">선글라스</string>
     <string name="wear_shorts">반바지</string>
     <string name="wear_pants">긴바지</string>
+    <string name="wear_warm_pants">기모 바지</string>
+    <string name="wear_sandals">샌들</string>
     <string name="wear_note_none">저장된 예보에 없습니다.</string>
     <string name="wear_note_rain_from">%1$s부터 비.</string>
     <string name="wear_note_rain_from_umbrella">%1$s부터 비. 우산을 챙기세요.</string>

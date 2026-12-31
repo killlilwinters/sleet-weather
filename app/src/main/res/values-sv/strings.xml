@@ -418,10 +418,15 @@
 
     <string name="card_wave_height">VÅGHÖJD</string>
     <string name="card_wear">VAD SKA JAG HA PÅ MIG</string>
+    <string name="wear_tank_top">Linne</string>
     <string name="wear_tshirt">T-shirt</string>
+    <string name="wear_long_sleeves">Långärmad tröja</string>
+    <string name="wear_hoodie">Huvtröja</string>
     <string name="wear_sweater">Tröja</string>
+    <string name="wear_light_jacket">Tunn jacka</string>
     <string name="wear_jacket">Jacka</string>
     <string name="wear_coat">Vinterjacka</string>
+    <string name="wear_parka">Parkas</string>
     <string name="wear_rain_jacket">Regnjacka</string>
     <string name="wear_umbrella">Paraply</string>
     <string name="wear_rain_boots">Gummistövlar</string>
@@ -433,6 +438,8 @@
     <string name="wear_sunglasses">Solglasögon</string>
     <string name="wear_shorts">Shorts</string>
     <string name="wear_pants">Långbyxor</string>
+    <string name="wear_warm_pants">Varma byxor</string>
+    <string name="wear_sandals">Sandaler</string>
     <string name="wear_note_none">Saknas i den sparade prognosen.</string>
     <string name="wear_note_rain_from">Regn från %1$s.</string>
     <string name="wear_note_rain_from_umbrella">Regn från %1$s. Ta med paraply.</string>

@@ -42,6 +42,12 @@ internal class Layering(private val columns: Int, private val rows: Int, private
         for (t in tops) t.fill(NOBODY)
     }
 
+    /** All has been seen. Only the counts are kept, or a few of these fill the memory of the tests. */
+    private fun close() {
+        depths.clear()
+        for (i in tops.indices) tops[i] = IntArray(0)
+    }
+
     /** Looks at [canvas] once everything has been handed in to it. */
     fun look(canvas: LifeCanvas, pitch: Float) {
         val now = pictures % KEPT
@@ -178,6 +184,7 @@ internal class Layering(private val columns: Int, private val rows: Int, private
                     room.draw(canvas)
                     seen.look(canvas, Room.PITCH)
                 }
+                seen.close()
                 hand.name to seen
             }.toList().toMap()
         }
@@ -186,9 +193,15 @@ internal class Layering(private val columns: Int, private val rows: Int, private
             "hard frost" to Outfit(WornTop.COAT, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true),
             "jacket" to Outfit(WornTop.JACKET),
             "rain" to Outfit(WornTop.RAIN_JACKET, shoes = WornShoes.RAIN_BOOTS, hasUmbrella = true),
-            "hot" to Outfit(WornTop.TSHIRT, isShort = true, hasSunHat = true, hasSunglasses = true),
+            "hot" to Outfit(WornTop.TSHIRT, legs = WornLegs.SHORTS, hasSunHat = true, hasSunglasses = true),
             "sweater" to Outfit(WornTop.SWEATER, hasUmbrella = true),
-            "jacket, later a shirt" to Outfit(WornTop.JACKET, later = WornTop.TSHIRT)
+            "jacket, later a shirt" to Outfit(WornTop.JACKET, later = WornTop.TSHIRT),
+            "hottest" to WardrobeTest.MORE[0],
+            "long sleeves" to WardrobeTest.MORE[1],
+            "hoodie" to WardrobeTest.MORE[2],
+            "light jacket over a sweater" to WardrobeTest.MORE[3],
+            "jacket over a sweater" to WardrobeTest.MORE[4],
+            "polar" to WardrobeTest.MORE[5]
         )
 
         /** Prints the table of all pairs: name of a day or nothing for all of them. */

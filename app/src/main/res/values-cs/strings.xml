@@ -420,10 +420,15 @@
 
     <string name="card_wave_height">VÝŠKA VLN</string>
     <string name="card_wear">CO NA SEBE</string>
+    <string name="wear_tank_top">Tílko</string>
     <string name="wear_tshirt">Tričko</string>
+    <string name="wear_long_sleeves">Dlouhý rukáv</string>
+    <string name="wear_hoodie">Mikina</string>
     <string name="wear_sweater">Svetr</string>
+    <string name="wear_light_jacket">Lehká bunda</string>
     <string name="wear_jacket">Bunda</string>
     <string name="wear_coat">Teplý kabát</string>
+    <string name="wear_parka">Parka</string>
     <string name="wear_rain_jacket">Bunda do deště</string>
     <string name="wear_umbrella">Deštník</string>
     <string name="wear_rain_boots">Holínky</string>
@@ -435,6 +440,8 @@
     <string name="wear_sunglasses">Sluneční brýle</string>
     <string name="wear_shorts">Kraťasy</string>
     <string name="wear_pants">Kalhoty</string>
+    <string name="wear_warm_pants">Teplé kalhoty</string>
+    <string name="wear_sandals">Sandály</string>
     <string name="wear_note_none">V uložené předpovědi chybí.</string>
     <string name="wear_note_rain_from">Déšť od %1$s.</string>
     <string name="wear_note_rain_from_umbrella">Déšť od %1$s. Deštník s sebou.</string>

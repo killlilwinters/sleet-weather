@@ -417,10 +417,15 @@
 
     <string name="card_wave_height">波の高さ</string>
     <string name="card_wear">今日の服装</string>
+    <string name="wear_tank_top">タンクトップ</string>
     <string name="wear_tshirt">Tシャツ</string>
+    <string name="wear_long_sleeves">長袖Tシャツ</string>
+    <string name="wear_hoodie">パーカー</string>
     <string name="wear_sweater">セーター</string>
+    <string name="wear_light_jacket">薄手のジャケット</string>
     <string name="wear_jacket">ジャケット</string>
     <string name="wear_coat">暖かいコート</string>
+    <string name="wear_parka">防寒コート</string>
     <string name="wear_rain_jacket">レインジャケット</string>
     <string name="wear_umbrella">傘</string>
     <string name="wear_rain_boots">長靴</string>
@@ -432,6 +437,8 @@
     <string name="wear_sunglasses">サングラス</string>
     <string name="wear_shorts">ショートパンツ</string>
     <string name="wear_pants">長ズボン</string>
+    <string name="wear_warm_pants">暖かいズボン</string>
+    <string name="wear_sandals">サンダル</string>
     <string name="wear_note_none">保存された予報にありません。</string>
     <string name="wear_note_rain_from">%1$sから雨。</string>
     <string name="wear_note_rain_from_umbrella">%1$sから雨。傘を忘れずに。</string>

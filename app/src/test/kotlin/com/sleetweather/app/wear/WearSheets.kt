@@ -19,8 +19,8 @@ internal object WearSheets {
     private val english = TestAppStrings.english()
     private val SWITCH = english.get(R.string.settings_clothes_title)
 
-    private val named = Top.entries.map { english.get(it.label) to it.grid }.toMutableList().apply { add(3, "Rain jacket" to GarmentIcons.RainJacket) } +
-        listOf(Extra.PANTS, Extra.SHORTS, Extra.UMBRELLA, Extra.RAIN_BOOTS, Extra.SNOW_BOOTS, Extra.HAT, Extra.GLOVES, Extra.SCARF, Extra.SUN_HAT, Extra.SUNGLASSES).map { english.get(it.label) to it.grid }
+    private val named = Top.entries.map { english.get(it.label) to it.grid }.toMutableList().apply { add(Top.JACKET.ordinal, "Rain jacket" to GarmentIcons.RainJacket) } +
+        listOf(Extra.SHORTS, Extra.PANTS, Extra.WARM_PANTS, Extra.SANDALS, Extra.UMBRELLA, Extra.RAIN_BOOTS, Extra.SNOW_BOOTS, Extra.HAT, Extra.GLOVES, Extra.SCARF, Extra.SUN_HAT, Extra.SUNGLASSES).map { english.get(it.label) to it.grid }
 
     private fun write(image: BufferedImage, text: String, left: Int, baseline: Int, px: Float, argb: Int = 0xFFF6FAFF.toInt()) {
         val mask = PreviewOutlines.fill(text, WidgetFace.REGULAR, px, 0f)

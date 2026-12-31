@@ -420,10 +420,15 @@
 
     <string name="card_wave_height">BANGŲ AUKŠTIS</string>
     <string name="card_wear">KĄ APSIRENGTI</string>
+    <string name="wear_tank_top">Be rankovių</string>
     <string name="wear_tshirt">Marškinėliai</string>
+    <string name="wear_long_sleeves">Ilgos rankovės</string>
+    <string name="wear_hoodie">Džemperis</string>
     <string name="wear_sweater">Megztinis</string>
+    <string name="wear_light_jacket">Lengva striukė</string>
     <string name="wear_jacket">Striukė</string>
     <string name="wear_coat">Šiltas paltas</string>
+    <string name="wear_parka">Parka</string>
     <string name="wear_rain_jacket">Lietpaltis</string>
     <string name="wear_umbrella">Skėtis</string>
     <string name="wear_rain_boots">Guminiai batai</string>
@@ -435,6 +440,8 @@
     <string name="wear_sunglasses">Akiniai nuo saulės</string>
     <string name="wear_shorts">Šortai</string>
     <string name="wear_pants">Kelnės</string>
+    <string name="wear_warm_pants">Šiltos kelnės</string>
+    <string name="wear_sandals">Sandalai</string>
     <string name="wear_note_none">Nėra išsaugotoje prognozėje.</string>
     <string name="wear_note_rain_from">Lietus nuo %1$s.</string>
     <string name="wear_note_rain_from_umbrella">Lietus nuo %1$s. Pravers skėtis.</string>

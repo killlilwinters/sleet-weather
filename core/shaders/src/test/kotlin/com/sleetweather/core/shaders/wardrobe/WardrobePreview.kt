@@ -36,7 +36,12 @@ class WardrobePreview {
         tops("rain", Top3D(Cuts.RAIN, RainLook, 3))
         tops("coat", Top3D(Cuts.COAT, CoatLook, 3))
         tops("scarf", Top3D(Cuts.COAT, CoatLook, 3, hasScarf = true))
-        for ((name, cut) in listOf("pants" to Pants3D.CHINOS, "shorts" to Pants3D.SHORTS)) {
+        tops("tank", Top3D(Cuts.TANK_TOP, TankTopLook, 3))
+        tops("long", Top3D(Cuts.LONG_SLEEVES, LongSleevesLook, 3))
+        tops("hoodie", Top3D(Cuts.HOODIE, HoodieLook, 3))
+        tops("light", Top3D(Cuts.LIGHT_JACKET, LightJacketLook, 3))
+        tops("parka", Top3D(Cuts.PARKA, ParkaLook, 3))
+        for ((name, cut) in listOf("padded" to Pants3D.PADDED, "pants" to Pants3D.CHINOS, "shorts" to Pants3D.SHORTS)) {
             val pants = Pants3D(cut, 3, 0.10f)
             repeat(480) { pants.cloth.step() }
             println("$name points ${pants.cloth.count} stretched ${pants.cloth.mostStretched()}, fastest ${pants.cloth.fastest}")
@@ -45,15 +50,25 @@ class WardrobePreview {
     }
 
     private val outfits = linkedMapOf(
-        "hot" to Outfit(WornTop.TSHIRT, isShort = true, hasSunHat = true, hasSunglasses = true),
+        "hot" to Outfit(WornTop.TSHIRT, legs = WornLegs.SHORTS, hasSunHat = true, hasSunglasses = true),
         "mild" to Outfit(WornTop.SWEATER),
         "windy" to Outfit(WornTop.JACKET),
         "rain" to Outfit(WornTop.RAIN_JACKET, shoes = WornShoes.RAIN_BOOTS, hasUmbrella = true),
         "snow" to Outfit(WornTop.COAT, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true),
         "frost" to Outfit(WornTop.COAT, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true),
         "change" to Outfit(WornTop.JACKET, later = WornTop.TSHIRT),
-        "later" to Outfit(WornTop.SWEATER, hasUmbrella = true)
+        "later" to Outfit(WornTop.SWEATER, hasUmbrella = true),
+        "heat" to Outfit(WornTop.TANK_TOP, legs = WornLegs.SHORTS, shoes = WornShoes.SANDALS, hasSunHat = true, hasSunglasses = true),
+        "warm" to Outfit(WornTop.LONG_SLEEVES),
+        "fresh" to Outfit(WornTop.HOODIE),
+        "cool" to Outfit(WornTop.LIGHT_JACKET, under = WornTop.SWEATER),
+        "chilly" to Outfit(WornTop.JACKET, under = WornTop.SWEATER, hasWarmHat = true),
+        "ice" to Outfit(WornTop.COAT, legs = WornLegs.WARM_PANTS, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true),
+        "polar" to Outfit(WornTop.PARKA, legs = WornLegs.WARM_PANTS, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true)
     )
+
+    /** Only those that `WARDROBE_ONLY` names, if it is set. */
+    private val shown = System.getenv("WARDROBE_ONLY")?.split(',')?.let { only -> outfits.filterKeys { it in only } } ?: outfits
 
     /** Pictures side by side, [zoom] pixels to a cell. */
     private class Strip(count: Int, private val columns: Int, private val rows: Int, private val zoom: Int) {
@@ -157,9 +172,9 @@ class WardrobePreview {
         run {
             val columns = (CELL * 2.75f / px).toInt()
             val rows = (high * 2.75f / px).toInt()
-            val strip = Strip(outfits.size, columns, rows, if (px == 5) 3 else 1)
+            val strip = Strip(shown.size, columns, rows, if (px == 5) 3 else 1)
             val cells = IntArray(columns * rows)
-            outfits.values.forEachIndexed { i, outfit ->
+            shown.values.forEachIndexed { i, outfit ->
                 val t0 = System.nanoTime()
                 val clothes = Clothes(outfit)
                 val t1 = System.nanoTime()
@@ -169,7 +184,7 @@ class WardrobePreview {
                 val t2 = System.nanoTime()
                 clothes.picture(columns, rows, 2.75f / px, if (px == 5) 2 else 1)
                 clothes.paint(RoomLight(1f, 1f, 1f, 1f), cells)
-                println("$name $px ${outfits.keys.elementAt(i)}: made ${(t1 - t0) / 1000000} ms, settled ${(t2 - t1) / 1000000} ms, asleep ${clothes.isAsleep} after ${rested} s ${clothes.liveliness()}, painted ${(System.nanoTime() - t2) / 1000} us")
+                println("$name $px ${shown.keys.elementAt(i)}: made ${(t1 - t0) / 1000000} ms, settled ${(t2 - t1) / 1000000} ms, asleep ${clothes.isAsleep} after ${rested} s ${clothes.liveliness()}, painted ${(System.nanoTime() - t2) / 1000} us")
                 strip.put(i, cells, ::over)
             }
             ImageIO.write(strip.image, "png", File(checkNotNull(out), "cards-$name-$px.png"))

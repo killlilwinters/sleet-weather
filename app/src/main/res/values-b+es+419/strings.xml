@@ -419,10 +419,15 @@
 
     <string name="card_wave_height">ALTURA DE LAS OLAS</string>
     <string name="card_wear">QUÉ PONERSE</string>
+    <string name="wear_tank_top">Sin mangas</string>
     <string name="wear_tshirt">Camiseta</string>
+    <string name="wear_long_sleeves">Manga larga</string>
+    <string name="wear_hoodie">Sudadera</string>
     <string name="wear_sweater">Suéter</string>
+    <string name="wear_light_jacket">Chaqueta ligera</string>
     <string name="wear_jacket">Chaqueta</string>
     <string name="wear_coat">Abrigo</string>
+    <string name="wear_parka">Parka</string>
     <string name="wear_rain_jacket">Impermeable</string>
     <string name="wear_umbrella">Paraguas</string>
     <string name="wear_rain_boots">Botas de lluvia</string>
@@ -434,6 +439,8 @@
     <string name="wear_sunglasses">Lentes de sol</string>
     <string name="wear_shorts">Shorts</string>
     <string name="wear_pants">Pantalón largo</string>
+    <string name="wear_warm_pants">Pantalón abrigado</string>
+    <string name="wear_sandals">Sandalias</string>
     <string name="wear_note_none">No está en el pronóstico guardado.</string>
     <string name="wear_note_rain_from">Lluvia desde: %1$s.</string>
     <string name="wear_note_rain_from_umbrella">Lluvia desde: %1$s. Lleva paraguas.</string>

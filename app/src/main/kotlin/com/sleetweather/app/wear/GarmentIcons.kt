@@ -19,6 +19,27 @@ internal object GarmentIcons {
 
     private fun grid(vararg rows: String): List<String> = rows.toList()
 
+    val TankTop = grid(
+        "..JGH......JGH..",
+        "..JGH......JGH..",
+        "..JGH......JGH..",
+        "..JGGH....HGGH..",
+        "..JGGH....HGGH..",
+        "..JGGGH..HGGGH..",
+        "..JGGGGHHGGGGH..",
+        ".JGGGGGGGGGGGGH.",
+        "JGGGGGGGGGGGGGGH",
+        "JGGGGGGGGGGGGGGH",
+        "JGGGGGGGGGGGGGHH",
+        "JGGGGGGGGGGGGGHH",
+        "JGGGGGGGGGGGGGHH",
+        "JGGGGGGGGGGGGGHH",
+        "JGGGGGGGGGGGGHHH",
+        "JGGGGGGGGGGGHHHH",
+        "HHHHHHHHHHHHHHHH",
+        "JGGGGGGGGGGGGHHH"
+    )
+
     val TShirt = grid(
         ".......LMMMMMML.......",
         ".....WWWLMMMMLWWL.....",
@@ -38,6 +59,52 @@ internal object GarmentIcons {
         ".....WWWWWWWWWLLLL....",
         ".....LLLLLLLLLLLLM....",
         ".....MMMMMMMMMMMM....."
+    )
+
+    val LongSleeves = grid(
+        ".......LMMMMMML.......",
+        "......WWLMMMMLWW......",
+        "....WWWWWLLLLWWWWL....",
+        "...WWWWWWWWWWWWWWWL...",
+        "..WNNNNNNNNNNNNNNNNL..",
+        "..WWWWWWWWWWWWWWWWWL..",
+        "..WWWMWWWWWWWWWWMWLL..",
+        ".WNNNMNNNNNNNNNNMNNNL.",
+        ".WWWLMWWWWWWWWWWMWWLL.",
+        ".WWWLMWWWWWWWWWWMWWLL.",
+        ".NNNL.NNNNNNNNNN.NNNL.",
+        ".WWWL.WWWWWWWWWL.WWLL.",
+        "WWWL..WWWWWWWWWL..WWLL",
+        "NNNL..NNNNNNNNNN..NNNL",
+        "WWWL..WWWWWWWWWL..WWLL",
+        "WWWL..WWWWWWWWWL..WWLL",
+        "NNNL..NNNNNNNNNN..NNNL",
+        "WWL...WWWWWWWWLL...WWL",
+        "MMM...WWWWWWWLLL...MMM",
+        "......MMMMMMMMMM......"
+    )
+
+    val Hoodie = grid(
+        "........MMMMMD........",
+        "......MMMMMMMMDD......",
+        ".....MMMDSSSSDMDD.....",
+        ".....MMDSSSSSSDMD.....",
+        ".....MMDSLLLLSDMD.....",
+        "....MMMMDLLLLDMMDD....",
+        "...MMMMMMDWWDMMMMDD...",
+        "..MMMMMMMDWWDMMMMMDD..",
+        "..MMMMMMMDWWDMMMMMMD..",
+        ".MMMMMMMMDWWWDMMMMMDD.",
+        ".MMMDMMMWDWWWDWMMDMMD.",
+        ".MMMDMMMWDWWWDWMMDMMD.",
+        ".MMDMMMMWDWWWDWMMMDMD.",
+        "MMMDMMMMMDWWWWDMMMDMMD",
+        "MMMDMMMMMDWWWWDMMMDMMD",
+        "MMMDMDDDMDWWWWDDDDDMMD",
+        "MMMDMDMMDDWWWWDDMMDMMD",
+        "DDD.MDMMMDWWWWDMMMD.DD",
+        "MMD.DDDDDDWWWWDDDDD.MM",
+        "....MDMDMDLLLLDMDMD..."
     )
 
     val Sweater = grid(
@@ -60,6 +127,28 @@ internal object GarmentIcons {
         "WLM.QRRRRRRRRRRRRP.WLM",
         "....WLWLWLWLWLWLWL....",
         "....LMLMLMLMLMLMLM...."
+    )
+
+    val LightJacket = grid(
+        ".......NSSSSSSN.......",
+        "......BNSSSSSSNB......",
+        "....BBBBNSSSSNBBBN....",
+        "...BBNBBBNSSNBBBNNN...",
+        "..BBNNNBBBNNBBBNNNNN..",
+        "..BNNNNNBBYSBBNNNNNS..",
+        ".BNNNNNNNNNSNNNNNNNNS.",
+        ".BNNNCCCCCNSCCCCCNNNS.",
+        ".BNNSNBBBNYSNBBBNSNNS.",
+        ".BNNSNNBNNNSNNBNNSNNS.",
+        ".BNNSNNNNNNSNNNNNSNNS.",
+        "BNNSBNNNNNYSNNNNNNSNNS",
+        "BNNSBNNCNNNSNNNCNNSNNS",
+        "BNNSBNNCNNNSNNNCNNSNNS",
+        "BNNSBNNNCNYSNNCNNNSNNS",
+        "BNNSBNNNCNNSNNCNNNSNNS",
+        "CCN.BNNNCNNSNNCNNS.CCN",
+        "BNS.SSSSSSSSSSSSSS.BNS",
+        "....BNNNNNYSNNNNNS...."
     )
 
     val Jacket = grid(
@@ -134,6 +223,35 @@ internal object GarmentIcons {
         "....NNNNNNNNNNNNNN...."
     )
 
+    val Parka = grid(
+        "........LWWWWL........",
+        "......LWWWWWWWWL......",
+        ".....WWWLSSSSLWWL.....",
+        ".....WWLSSSSSSLWL.....",
+        ".....WWLSSSSSSLWL.....",
+        "....OWWWLSSSSLWWLK....",
+        "...OKKWWWLSSLWWLKKK...",
+        "..OKKKKWWWLLWWLKKKKP..",
+        ".OKKKKKKWWWWLKKKKKKKP.",
+        ".OKKKKKKKKPOKKKKKKKKP.",
+        ".OKKKPKKKKPYKKKKPKKKP.",
+        ".OKKKPKKKKPOKKKKPKKKP.",
+        "OKKKPOKKKKPOKKKKKPKKKP",
+        "OKKKPOKKKKPYKKKKKPKKKP",
+        "OKKKPSSSSSSSSSSSSPKKKP",
+        "OKKKPOKKKKPOKKKKKPKKKP",
+        "OKKKPOPPPKPYKPPPKPKKKP",
+        "OKKKPOOOKKPOKOOKKPKKKP",
+        "WWWL.OKKKKPOKKKKP.WWWL",
+        "LMLM.OKKKKPYKKKKP.LMLM",
+        ".....OKKKKPOKKKKP.....",
+        ".....OKKKKPOKKKKP.....",
+        ".....OKKKKPYKKKKP.....",
+        ".....OKKKKPOKKKKP.....",
+        ".....OKKKKPOKKKKP.....",
+        ".....PPPPPPPPPPPP....."
+    )
+
     val Trousers = grid(
         "..MMMMMMMMMMMM..",
         "..LLLLLLSLLLLM..",
@@ -157,6 +275,31 @@ internal object GarmentIcons {
         ".LLLLM....LLLMM.",
         ".MMMMM....MMMMM.",
         ".LLLLM....LLLMM."
+    )
+
+    val WarmPants = grid(
+        "..SSSSSSSSSSSSSS..",
+        "..MDDDDDSDDDDDDS..",
+        "..MDDDDDSDDDDDDS..",
+        "..MSSDDDSDDDSSDS..",
+        ".MDDDDDDSDDDDDDDS.",
+        ".MDDDDDDSDDDDDDDS.",
+        ".MDDDDDDSDDDDDDDS.",
+        ".MDDDDDDSDDDDDDDS.",
+        ".MDDDDDSSDDDDDDDS.",
+        ".MMMDDDS.MMMDDDDS.",
+        ".SSSSSSS.SSSSSSSS.",
+        ".MMDDDDS.MMDDDDDS.",
+        ".MDDDDDS.MDDDDDDS.",
+        ".SSSSSSS.SSSSSSSS.",
+        ".MMDDDS..MMDDDDSS.",
+        ".MDDDDS...MDDDDDS.",
+        ".MDDDDS...MDDDDDS.",
+        ".MDDDDS...MDDDDDS.",
+        ".MDDDDS...MDDDDDS.",
+        "WWLWWLW..WWLWWLWWL",
+        "WWLWWLW..WWLWWLWWL",
+        ".MLMMLM..MLMMLMML."
     )
 
     val Shorts = grid(
@@ -291,6 +434,24 @@ internal object GarmentIcons {
         ".......WWWWWL..W.WL.",
         ".......Q.RR.P..Q.R..",
         ".......Q.RR.P......."
+    )
+
+    val Sandals = grid(
+        "..OOOO......OOOO..",
+        ".OOOOOK....OOOOOK.",
+        "OOOOOOOK..OOOOOOOK",
+        "OOOQROOK..OOOQROOK",
+        "OOQRRPOK..OOQRRPOK",
+        "OQRPQRPK..OQRPQRPK",
+        "QRPOOQRP..QRPOOQRP",
+        "QROOOOQP..QROOOOQP",
+        "RPOOOOKP..RPOOOOKP",
+        ".OOOOOK....OOOOOK.",
+        ".OOOOOK....OOOOOK.",
+        ".OOOOOK....OOOOOK.",
+        ".OOOOOK....OOOOOK.",
+        ".OOOOKK....OOOOKK.",
+        "..KKKK......KKKK.."
     )
 
     val SnowBoots = grid(

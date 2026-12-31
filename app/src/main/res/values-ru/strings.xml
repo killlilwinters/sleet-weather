@@ -420,10 +420,15 @@
 
     <string name="card_wave_height">ВЫСОТА ВОЛН</string>
     <string name="card_wear">ЧТО НАДЕТЬ</string>
+    <string name="wear_tank_top">Майка</string>
     <string name="wear_tshirt">Футболка</string>
+    <string name="wear_long_sleeves">Лонгслив</string>
+    <string name="wear_hoodie">Худи</string>
     <string name="wear_sweater">Свитер</string>
+    <string name="wear_light_jacket">Лёгкая куртка</string>
     <string name="wear_jacket">Куртка</string>
     <string name="wear_coat">Тёплое пальто</string>
+    <string name="wear_parka">Парка</string>
     <string name="wear_rain_jacket">Дождевик</string>
     <string name="wear_umbrella">Зонт</string>
     <string name="wear_rain_boots">Резиновые сапоги</string>
@@ -435,6 +440,8 @@
     <string name="wear_sunglasses">Солнечные очки</string>
     <string name="wear_shorts">Шорты</string>
     <string name="wear_pants">Брюки</string>
+    <string name="wear_warm_pants">Тёплые брюки</string>
+    <string name="wear_sandals">Сандалии</string>
     <string name="wear_note_none">Нет в сохранённом прогнозе.</string>
     <string name="wear_note_rain_from">Дождь с %1$s.</string>
     <string name="wear_note_rain_from_umbrella">Дождь с %1$s. Возьмите зонт.</string>

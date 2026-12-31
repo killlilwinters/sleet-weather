@@ -420,10 +420,15 @@
 
     <string name="card_wave_height">ВЫШЫНЯ ХВАЛЬ</string>
     <string name="card_wear">ШТО АПРАНУЦЬ</string>
+    <string name="wear_tank_top">Майка</string>
     <string name="wear_tshirt">Футболка</string>
+    <string name="wear_long_sleeves">Лонгсліў</string>
+    <string name="wear_hoodie">Худзі</string>
     <string name="wear_sweater">Світар</string>
+    <string name="wear_light_jacket">Лёгкая куртка</string>
     <string name="wear_jacket">Куртка</string>
     <string name="wear_coat">Цёплае паліто</string>
+    <string name="wear_parka">Парка</string>
     <string name="wear_rain_jacket">Дажджавік</string>
     <string name="wear_umbrella">Парасон</string>
     <string name="wear_rain_boots">Гумовыя боты</string>
@@ -435,6 +440,8 @@
     <string name="wear_sunglasses">Сонечныя акуляры</string>
     <string name="wear_shorts">Шорты</string>
     <string name="wear_pants">Штаны</string>
+    <string name="wear_warm_pants">Цёплыя штаны</string>
+    <string name="wear_sandals">Сандалі</string>
     <string name="wear_note_none">Няма ў захаваным прагнозе.</string>
     <string name="wear_note_rain_from">Дождж з %1$s.</string>
     <string name="wear_note_rain_from_umbrella">Дождж з %1$s. Вазьміце парасон.</string>

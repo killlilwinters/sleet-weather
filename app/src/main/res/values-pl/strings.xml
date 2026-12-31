@@ -420,10 +420,15 @@
 
     <string name="card_wave_height">WYSOKOŚĆ FAL</string>
     <string name="card_wear">W CO SIĘ UBRAĆ</string>
+    <string name="wear_tank_top">Tank top</string>
     <string name="wear_tshirt">Koszulka</string>
+    <string name="wear_long_sleeves">Długi rękaw</string>
+    <string name="wear_hoodie">Bluza</string>
     <string name="wear_sweater">Sweter</string>
+    <string name="wear_light_jacket">Lekka kurtka</string>
     <string name="wear_jacket">Kurtka</string>
     <string name="wear_coat">Ciepły płaszcz</string>
+    <string name="wear_parka">Parka</string>
     <string name="wear_rain_jacket">Kurtka na deszcz</string>
     <string name="wear_umbrella">Parasol</string>
     <string name="wear_rain_boots">Kalosze</string>
@@ -435,6 +440,8 @@
     <string name="wear_sunglasses">Okulary słoneczne</string>
     <string name="wear_shorts">Szorty</string>
     <string name="wear_pants">Spodnie</string>
+    <string name="wear_warm_pants">Ciepłe spodnie</string>
+    <string name="wear_sandals">Sandały</string>
     <string name="wear_note_none">Brak w zapisanej prognozie.</string>
     <string name="wear_note_rain_from">Deszcz od %1$s.</string>
     <string name="wear_note_rain_from_umbrella">Deszcz od %1$s. Weź parasol.</string>

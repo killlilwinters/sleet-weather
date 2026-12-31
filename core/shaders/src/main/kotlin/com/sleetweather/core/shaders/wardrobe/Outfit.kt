@@ -2,10 +2,12 @@ package com.sleetweather.core.shaders.wardrobe
 
 import com.sleetweather.core.model.WeatherSceneState
 
-/** What is worn above all else. */
-enum class WornTop { TSHIRT, SWEATER, JACKET, RAIN_JACKET, COAT }
+/** What is worn above all else. A hoodie is open, with a T-shirt below it. */
+enum class WornTop { TANK_TOP, TSHIRT, LONG_SLEEVES, HOODIE, SWEATER, LIGHT_JACKET, JACKET, RAIN_JACKET, COAT, PARKA }
 
-enum class WornShoes { SNEAKERS, RAIN_BOOTS, SNOW_BOOTS }
+enum class WornLegs { SHORTS, PANTS, WARM_PANTS }
+
+enum class WornShoes { SANDALS, SNEAKERS, RAIN_BOOTS, SNOW_BOOTS }
 
 /** What lies or hangs in the wardrobe. Which weather asks for what is not known here. */
 data class Outfit(
@@ -13,7 +15,9 @@ data class Outfit(
     val top: WornTop?,
     /** What to change into later: it hangs beside the top, in place of the pants. */
     val later: WornTop? = null,
-    val isShort: Boolean = false,
+    /** What is worn below the top: it hangs there as well, for whoever wears both. */
+    val under: WornTop? = null,
+    val legs: WornLegs = WornLegs.PANTS,
     val shoes: WornShoes = WornShoes.SNEAKERS,
     val hasUmbrella: Boolean = false,
     val hasWarmHat: Boolean = false,

@@ -418,10 +418,15 @@
 
     <string name="card_wave_height">GOLFHOOGTE</string>
     <string name="card_wear">WAT TREK JE AAN</string>
+    <string name="wear_tank_top">Tanktop</string>
     <string name="wear_tshirt">T-shirt</string>
+    <string name="wear_long_sleeves">Longsleeve</string>
+    <string name="wear_hoodie">Hoodie</string>
     <string name="wear_sweater">Trui</string>
+    <string name="wear_light_jacket">Dunne jas</string>
     <string name="wear_jacket">Jas</string>
     <string name="wear_coat">Warme winterjas</string>
+    <string name="wear_parka">Parka</string>
     <string name="wear_rain_jacket">Regenjas</string>
     <string name="wear_umbrella">Paraplu</string>
     <string name="wear_rain_boots">Regenlaarzen</string>
@@ -433,6 +438,8 @@
     <string name="wear_sunglasses">Zonnebril</string>
     <string name="wear_shorts">Korte broek</string>
     <string name="wear_pants">Lange broek</string>
+    <string name="wear_warm_pants">Warme broek</string>
+    <string name="wear_sandals">Sandalen</string>
     <string name="wear_note_none">Ontbreekt in de verwachting.</string>
     <string name="wear_note_rain_from">Regen vanaf %1$s.</string>
     <string name="wear_note_rain_from_umbrella">Regen vanaf %1$s. Paraplu meenemen.</string>

@@ -418,10 +418,15 @@
 
     <string name="card_wave_height">DALGA YÜKSEKLİĞİ</string>
     <string name="card_wear">NE GİYMELİ</string>
+    <string name="wear_tank_top">Kolsuz tişört</string>
     <string name="wear_tshirt">Tişört</string>
+    <string name="wear_long_sleeves">Uzun kollu</string>
+    <string name="wear_hoodie">Kapüşonlu</string>
     <string name="wear_sweater">Kazak</string>
+    <string name="wear_light_jacket">İnce ceket</string>
     <string name="wear_jacket">Ceket</string>
     <string name="wear_coat">Kalın mont</string>
+    <string name="wear_parka">Parka</string>
     <string name="wear_rain_jacket">Yağmurluk</string>
     <string name="wear_umbrella">Şemsiye</string>
     <string name="wear_rain_boots">Yağmur botu</string>
@@ -433,6 +438,8 @@
     <string name="wear_sunglasses">Güneş gözlüğü</string>
     <string name="wear_shorts">Şort</string>
     <string name="wear_pants">Pantolon</string>
+    <string name="wear_warm_pants">Kalın pantolon</string>
+    <string name="wear_sandals">Sandalet</string>
     <string name="wear_note_none">Kayıtlı tahminde yok.</string>
     <string name="wear_note_rain_from">Yağmurun başlangıcı: %1$s.</string>
     <string name="wear_note_rain_from_umbrella">Yağmur: %1$s. Şemsiye alın.</string>
