@@ -28,11 +28,11 @@ internal fun WearPlan.besidesAt(hour: Int): Extra? {
     val h = hours[hour]
     return when {
         // What the sentence says: no umbrella in a strong wind, and a coat does without
-        h.mm >= WearPlan.WET_MM && !h.isSnow -> if (Extra.UMBRELLA in extras) Extra.UMBRELLA else Extra.RAIN_JACKET.takeIf { top != Top.COAT }
+        h.mm >= WearPlan.WET_MM && !h.isSnow -> if (Extra.UMBRELLA in extras) Extra.UMBRELLA else Extra.RAIN_JACKET.takeIf { top != null && top < Top.COAT }
         h.mm >= WearPlan.WET_MM -> Extra.SNOW_BOOTS
         (h.uv ?: 0f) >= WearPlan.UV_STRONG && h.isOpenSky -> Extra.SUN_HAT
         (h.uv ?: 0f) >= WearPlan.UV_PROTECT && h.isOpenSky -> Extra.SUNGLASSES
-        (h.feltC ?: 9f) < WearPlan.HAT_C -> Extra.HAT
+        (h.degree ?: 99f) < WearPlan.HAT_C -> Extra.HAT
         else -> null
     }
 }

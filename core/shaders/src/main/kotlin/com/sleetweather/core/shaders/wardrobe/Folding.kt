@@ -52,9 +52,9 @@ internal class Folding(private val creases: List<Crease>, private val loft: Floa
         /** A top: both sides with the sleeves, then the lower part, once or twice. */
         fun top(cut: TopCut, half: Float, high: Float): Folding {
             val loft = when (cut.fabric) {
-                Fabric.JERSEY -> 0.0045f
-                Fabric.KNIT -> 0.009f
-                Fabric.DOWN -> 0.014f
+                Fabric.JERSEY, Fabric.INTERLOCK -> 0.0045f
+                Fabric.KNIT, Fabric.FLEECE -> 0.009f
+                Fabric.DOWN, Fabric.EXPEDITION -> 0.014f
                 else -> 0.0065f
             }
             val creases = arrayListOf(
@@ -66,7 +66,7 @@ internal class Folding(private val creases: List<Crease>, private val loft: Floa
             var layers = 3.6f
             if (cut.length > 5f * high) {
                 // Long and thick: once more, or its end would look out above the collar
-                creases += Crease(false, 1f, 3f * high, layers, layers, 0.50f, 0.68f)
+                creases += Crease(false, 1f, (if (cut.length > 6.2f * high) 4f else 3f) * high, layers, layers, 0.50f, 0.68f)
                 creases += Crease(false, 1f, 2f * high, layers, layers + 1f, 0.66f, 0.84f)
                 creases += Crease(false, 1f, high, layers, layers + 2f, 0.82f, 1f)
             } else if (cut.length > 2f * high) {

@@ -14,12 +14,15 @@ import org.junit.Test
 /** The words stay free, and whatever a hand has shaken up finds its place again. */
 class WardrobeOrderTest {
     private val outfits = listOf(
-        Outfit(WornTop.TSHIRT, isShort = true, hasSunHat = true, hasSunglasses = true),
+        Outfit(WornTop.TSHIRT, legs = WornLegs.SHORTS, hasSunHat = true, hasSunglasses = true),
         Outfit(WornTop.JACKET),
         Outfit(WornTop.RAIN_JACKET, shoes = WornShoes.RAIN_BOOTS, hasUmbrella = true),
         Outfit(WornTop.COAT, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true)
-    )
+    ) + WardrobeTest.MORE
     private val light = RoomLight(1f, 1f, 1f, 1f)
+
+    /** All at the same time: every one has a wardrobe of its own. */
+    private fun each(outfits: List<Outfit>, look: (Outfit) -> Unit) = outfits.parallelStream().forEach(look)
 
     /** A hard shake of a phone that lies nearly flat or is held upright, another one for each [seed]. */
     private fun shake(seed: Int, isFlat: Boolean, advance: (Float, Float, Float) -> Unit) {
@@ -50,14 +53,14 @@ class WardrobeOrderTest {
             // From where on something is seen, and how far from the left and the right edge
             return seen.first() / columns to listOf(seen.minOf { it % columns }, columns - 1 - seen.maxOf { it % columns })
         }
-        for (outfit in outfits) for (isTall in listOf(true, false)) {
+        each(outfits) { outfit -> for (isTall in listOf(true, false)) {
             val (top, sides) = picture(outfit, WIDE, if (isTall) HIGH else WIDE)
             for (column in listOf(151f, 160f)) {
                 val (narrowTop, narrowSides) = picture(outfit, column, if (isTall) 2 * column + 10f else column)
                 if (isTall) assertTrue("${outfit.top} begins at $narrowTop, else at $top", kotlin.math.abs(narrowTop - top) <= 1)
                 for (i in 0..1) assertTrue("${outfit.top} is $narrowSides from the edges of $column, else $sides", narrowSides[i] >= sides[i] - 2)
             }
-        }
+        } }
     }
 
     @Test
@@ -65,7 +68,7 @@ class WardrobeOrderTest {
         val columns = ceil(WIDE * CELLS).toInt()
         val rows = ceil(HIGH * CELLS).toInt()
         val cells = IntArray(columns * rows)
-        for (outfit in outfits) for (seed in 0..1) {
+        each(outfits) { outfit -> for (seed in 0..1) {
             val clothes = Clothes(outfit)
             clothes.shape(WIDE, WIDE, HIGH)
             clothes.settle()
@@ -83,12 +86,12 @@ class WardrobeOrderTest {
             while (!clothes.isAsleep && frames < MOST_FRAMES) { clothes.advance(2, 0.03f, LITTLE, -0.99f); frames++ }
             assertTrue("Asleep on a table", clothes.isAsleep)
             look()
-        }
+        } }
     }
 
     @Test
     fun heldUprightAgainAllOfItIsInOrder() {
-        for (outfit in outfits) for (seed in 0..3) {
+        each(outfits) { outfit -> for (seed in 0..3) {
             val room = Room(outfit)
             room.shape(WIDE * Clothes.M_PER_DP, WIDE * Clothes.M_PER_DP, HIGH * Clothes.M_PER_DP, Clothes.PILE_DP * Clothes.M_PER_DP)
             shake(seed, isFlat = seed % 2 == 0) { x, y, z -> room.advance(2, x, y, z) }
@@ -100,12 +103,12 @@ class WardrobeOrderTest {
                     assertTrue("${outfit.top}: it faces the viewer, ${thing.turn[8]}", thing.turn[8] > 0.8f)
                 } else assertTrue("${outfit.top}: a shoe is not on its head, ${thing.turn[4]}", thing.turn[4] > -0.2f)
             }
-        }
+        } }
     }
 
     @Test
     fun aShoeOnItsHeadOrItsSideStandsUp() {
-        for (from in listOf(Shoes.turned(0f, PI.toFloat()), Shoes.turned(0f, PI.toFloat() * 0.9f), Shoes.turned(0.3f, PI.toFloat() / 2f))) for (shoe in listOf(Shoes.looseSneaker(1), Shoes.looseBoot(1, true))) {
+        for (from in listOf(Shoes.turned(0f, PI.toFloat()), Shoes.turned(0f, PI.toFloat() * 0.9f), Shoes.turned(0.3f, PI.toFloat() / 2f))) for (shoe in listOf(Shoes.looseSneaker(1), Shoes.looseBoot(1, true), Shoes.looseSandal(1))) {
             shoe.place(0.4f, 0.8f, 0.2f, from)
             val tumble = Tumble(listOf(shoe))
             repeat(600) { tumble.step() }
@@ -145,7 +148,7 @@ class WardrobeOrderTest {
     fun aPileLeavesTheWordsTheirRoom() {
         val columns = ceil(WIDE * CELLS).toInt()
         val cells = IntArray(columns * columns)
-        for (outfit in outfits + outfits.map { it.copy(isShort = false, hasScarf = false, hasSunHat = false) } + Outfit(WornTop.SWEATER) + Outfit(WornTop.JACKET, later = WornTop.TSHIRT)) {
+        for (outfit in outfits + outfits.map { it.copy(legs = WornLegs.PANTS, hasScarf = false, hasSunHat = false) } + Outfit(WornTop.SWEATER) + Outfit(WornTop.JACKET, later = WornTop.TSHIRT)) {
             val clothes = Clothes(outfit)
             clothes.shape(WIDE, WIDE, WIDE)
             clothes.settle()
@@ -161,7 +164,7 @@ class WardrobeOrderTest {
     fun helpersChangeNothing() {
         val columns = ceil(WIDE * CELLS).toInt()
         val rows = ceil(HIGH * CELLS).toInt()
-        val outfit = outfits.last()
+        val outfit = outfits[3]
         val pictures = listOf(0, 2).map { helpers ->
             val clothes = Clothes(outfit, helpers)
             clothes.shape(WIDE, WIDE, HIGH)

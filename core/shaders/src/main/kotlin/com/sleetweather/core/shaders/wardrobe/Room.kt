@@ -50,22 +50,30 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
     private var lastZ = 0f
     val cloths: List<Cloth> get() = garments.map { it.cloth }
 
+    /** Nothing that reaches up to the ankle. */
+    private val isLow = outfit.shoes == WornShoes.SNEAKERS || outfit.shoes == WornShoes.SANDALS
+
     init {
-        val hasLater = outfit.later != null
-        // Boots, or more than one thing for the cold, say more than pants
-        val beside = listOf(outfit.hasWarmHat, outfit.hasGloves, outfit.hasSunHat).count { it }
-        val isBare = outfit.shoes == WornShoes.SNEAKERS && beside < 2
-        val main = outfit.top?.let { garment(it, if (hasLater) TOP_X - 0.030f else if (outfit.hasSunHat) TOP_X + 0.045f else TOP_X, outfit.hasScarf, HANG_Z, BETWEEN, FRONT) }
+        // Either way there are two tops on the pole, with an arrow between them only where one comes after the other
+        val second = outfit.later ?: outfit.under
+        val hasSecond = second != null
+        val hasUnder = hasSecond && outfit.later == null
+        val main = outfit.top?.let { garment(it, if (outfit.later != null) TOP_X - 0.030f else if (hasSecond) TOP_X - UNDER_ASIDE else if (outfit.hasSunHat) TOP_X + 0.045f else TOP_X, outfit.hasScarf, if (hasUnder) HANG_Z + UNDER_DEEP / 2 else HANG_Z, if (hasUnder) BETWEEN + UNDER_DEEP else if (outfit.top == WornTop.TANK_TOP) BETWEEN + APART else BETWEEN, FRONT) }
         main?.let { pile += it }
-        if (outfit.later != null) pile += garment(outfit.later, LATER_X, false, PANTS_Z, 0f, BETWEEN + 0.01f)
-        else if (outfit.top != null) {
-            val cut = if (outfit.isShort) Pants3D.SHORTS else Pants3D.CHINOS
+        if (second != null) pile += garment(second, if (hasUnder) UNDER_X else LATER_X, false, if (hasUnder) PANTS_Z + UNDER_DEEP else PANTS_Z, if (hasUnder) UNDER_DEEP else 0f, (if (hasUnder) UNDER_DEEP else 0f) + BETWEEN + 0.01f)
+        // Behind what is worn together hang the pants. What comes later leaves no room for them
+        if (outfit.top != null && (second == null || hasUnder)) {
+            val cut = when (outfit.legs) {
+                WornLegs.SHORTS -> Pants3D.SHORTS
+                WornLegs.PANTS -> Pants3D.CHINOS
+                WornLegs.WARM_PANTS -> Pants3D.PADDED
+            }
             // Shorts on longer clips, or they would hide behind the shirt
-            val pants = Pants3D(cut, FINER, if (outfit.isShort) 0.36f else 0.125f)
+            val pants = Pants3D(cut, FINER, if (outfit.legs == WornLegs.SHORTS) 0.36f else 0.125f)
             pile += Garment(
-                pants.cloth, Folding.pants(cut, PANTS_HIGH), PANTS_HIGH, 0.255f, TOP_X, ROD_Y, PANTS_Z, pants.hanger.hook, 0.1275f, 0f, pants.follows,
+                pants.cloth, Folding.pants(cut, PANTS_HIGH), PANTS_HIGH, 0.255f, if (hasUnder) TOP_X - UNDER_ASIDE else TOP_X, ROD_Y, if (hasUnder) UNDER_DEEP / 2 else PANTS_Z, pants.hanger.hook, 0.1275f, 0f, pants.follows,
                 { on, hanger -> on.share = hanger; if (hanger > 0f) pants.drawHanger(on); on.share = 1f; pants.draw(on, withHanger = false) }
-            ).also { add(it, 0f, BETWEEN + 0.01f); if (!isBare) pile.remove(it) }
+            ).also { add(it, 0f, if (hasUnder) UNDER_DEEP else BETWEEN + 0.01f) }
         }
         dress()
         tumble = Tumble(stiffs.map { it.body })
@@ -78,7 +86,12 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
 
     private fun garment(what: WornTop, x: Float, hasScarf: Boolean, z: Float, back: Float, front: Float): Garment {
         val (cut, look) = when (what) {
+            WornTop.TANK_TOP -> Cuts.TANK_TOP to TankTopLook
             WornTop.TSHIRT -> Cuts.TSHIRT to TShirtLook
+            WornTop.LONG_SLEEVES -> Cuts.LONG_SLEEVES to LongSleevesLook
+            WornTop.HOODIE -> Cuts.HOODIE to HoodieLook
+            WornTop.LIGHT_JACKET -> Cuts.LIGHT_JACKET to LightJacketLook
+            WornTop.PARKA -> Cuts.PARKA to ParkaLook
             WornTop.SWEATER -> Cuts.SWEATER to SweaterLook
             WornTop.JACKET -> Cuts.JACKET to JacketLook
             WornTop.RAIN_JACKET -> Cuts.RAIN to RainLook
@@ -86,23 +99,26 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         }
         // A hood or a collar lies above the fold: together they are as high as everything else in the pile
         val collar = when (what) {
-            WornTop.TSHIRT -> 0.008f
+            WornTop.TANK_TOP -> 0.004f
+            WornTop.TSHIRT, WornTop.LONG_SLEEVES -> 0.008f
+            WornTop.LIGHT_JACKET -> 0.020f
             WornTop.SWEATER -> 0.014f
             WornTop.JACKET -> 0.024f
-            WornTop.RAIN_JACKET -> 0.050f
-            WornTop.COAT -> 0.055f
+            WornTop.RAIN_JACKET, WornTop.HOODIE -> 0.050f
+            WornTop.COAT, WornTop.PARKA -> 0.055f
         }
         // And a thick one shows its edge below
         val edge = when (what) {
-            WornTop.TSHIRT -> 0.004f
-            WornTop.RAIN_JACKET -> 0.018f
+            WornTop.TANK_TOP, WornTop.TSHIRT, WornTop.LONG_SLEEVES -> 0.004f
+            WornTop.RAIN_JACKET, WornTop.LIGHT_JACKET, WornTop.HOODIE -> 0.018f
             WornTop.JACKET, WornTop.SWEATER -> 0.028f
-            WornTop.COAT -> 0.064f
+            WornTop.COAT, WornTop.PARKA -> 0.064f
         }
         val high = PILE_HIGH - collar - edge
         val top = Top3D(cut, look, if (what == WornTop.COAT) FINER_QUILT else FINER, hasScarf)
-        if (worn == null) worn = top
-        if (what == WornTop.TSHIRT && outfit.hasSunglasses && outfit.top == what) {
+        // The second one's parts have names of their own
+        if (worn == null) worn = top else for (sheet in top.sheets) sheet.mesh.name = "second " + sheet.mesh.name
+        if ((what == WornTop.TSHIRT || what == WornTop.TANK_TOP) && outfit.hasSunglasses && outfit.top == what) {
             glasses = Glasses(top)
         }
         val made = Garment(
@@ -148,9 +164,13 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         left.forEachIndexed { i, put -> put(LEFT_X + 0.13f * i) }
         right.forEachIndexed { i, put -> put((if (outfit.hasUmbrella) RIGHT_X else RIGHT_X - 0.025f) - 0.12f * i) }
 
-        val isBoot = outfit.shoes != WornShoes.SNEAKERS
+        val isBoot = !isLow
         for (side in intArrayOf(-1, 1)) {
-            val shoe = if (isBoot) Shoes.looseBoot(side, outfit.shoes == WornShoes.SNOW_BOOTS) else Shoes.looseSneaker(side)
+            val shoe = when (outfit.shoes) {
+                WornShoes.SANDALS -> Shoes.looseSandal(side)
+                WornShoes.SNEAKERS -> Shoes.looseSneaker(side)
+                else -> Shoes.looseBoot(side, outfit.shoes == WornShoes.SNOW_BOOTS)
+            }
             stiffs += Stiff(shoe, if (isBoot) 0.27f else 0.115f, if (isBoot) onSide else fromAbove, if (isBoot) 0.05f else 0.03f).also {
                 if (!isBoot) it.low = -0.008f
                 // Not quite straight, as somebody puts them down
@@ -347,6 +367,16 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         const val ROD_Y = 0.500f
         private const val TOP_X = 0.394f
         private const val LATER_X = 0.560f
+
+        /** A sweater with its sleeves is wider than what comes later mostly is, and has to be seen up to its edge. */
+        private const val UNDER_X = 0.500f
+        private const val UNDER_ASIDE = 0.046f
+
+        /** And so much further to the front, m: the pants hang behind it. */
+        private const val UNDER_DEEP = 0.050f
+
+        /** So much further from the shorts hangs what is narrow, or both would be seen in the same place. */
+        private const val APART = 0.012f
         private const val SHELF = ROD_Y - 0.014f
         private const val LEFT_X = 0.105f
         private const val RIGHT_X = 0.680f

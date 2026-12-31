@@ -74,11 +74,11 @@ class WearDaysTest {
     @Test
     fun everyPieceStandsThereOnceWithItsHours() {
         val day = hours({ if (it >= 4) 23f else 10f }, uv = 4f)
-        assertEquals(listOf("Jacket" to null, "T-shirt" to "from 12PM", "Pants" to null), day.pieces().take(3).map { it.label to it.time })
+        assertEquals(listOf("Light jacket" to null, "T-shirt" to "from 12PM", "Sweater" to null), day.pieces().take(3).map { it.label to it.time })
         for (plan in all()) {
             val pieces = plan.pieces().map { it.label }
             assertEquals(pieces.distinct(), pieces)
-            assertEquals((listOf(plan.headline) + plan.extras.map { words.say(it.label) }).toSet(), pieces.toSet() - listOfNotNull(plan.change?.second?.let { words.say(it.label) }).minus(plan.headline).toSet())
+            assertEquals((listOf(plan.headline) + (listOfNotNull(plan.under?.label, plan.change?.second?.label) + plan.extras.map { it.label }).map(words::say)).toSet(), pieces.toSet())
             // "Why" names the same things, and none of them twice
             val reasons = plan.reasons().flatMap { it.worn }
             assertEquals(reasons.distinct(), reasons)
@@ -116,7 +116,7 @@ class WearDaysTest {
     fun signsStandWhereSomethingElseIsPutOn() {
         val day = hours({ if (it >= 4) 23f else 10f }, { if (it in 6..7) 1f else 0f })
         assertEquals(listOf(0 to 4, 4 to 12), day.topStretches().map { it.from to it.until })
-        assertEquals(listOf(GarmentIcons.Jacket, GarmentIcons.TShirt), day.topStretches().map { it.grid })
+        assertEquals(listOf(GarmentIcons.LightJacket, GarmentIcons.TShirt), day.topStretches().map { it.grid })
         assertEquals(listOf(Triple(6, 8, GarmentIcons.Umbrella)), day.besidesStretches().map { Triple(it.from, it.until, it.grid) })
         for (plan in all()) {
             // What the chart shows is among the clothes above it, or a garment for less than two hours

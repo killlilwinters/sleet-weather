@@ -25,7 +25,9 @@ internal enum class LabWear(
 ) {
     FORECAST("Forecast"),
     HOT("Hot", WeatherCondition.CLEAR_DAY, 29f, 5.5f, uvPeak = 10f),
+    HEAT("Great heat", WeatherCondition.CLEAR_DAY, 34f, 3f, uvPeak = 9f),
     MILD("Mild", WeatherCondition.PARTLY_CLOUDY_NIGHT, 16.4f, 1.8f, from = 19),
+    CHILLY("Chilly", WeatherCondition.PARTLY_CLOUDY_NIGHT, 9.6f, 1f, from = 19),
     WINDY("Cool, windy", WeatherCondition.CLEAR_DAY, 9.6f, 2f, from = 11, windMs = 9.5f),
     RAIN("Rain", WeatherCondition.HEAVY_RAIN, 16.2f, 1.6f, from = 14, mm = listOf(3.1f, 4.4f, 8.2f, 3f, 0.6f), windMs = 5f),
     SNOW("Snow", WeatherCondition.SNOW, -4.5f, 2.2f, from = 9, mm = listOf(1.1f, 1.4f, 1.6f, 0.9f, 0.4f)),
@@ -46,7 +48,7 @@ internal enum class LabWear(
             },
             ZoneId.of("UTC"), words
         )
-        if (demoHours == null) return WearPlan.of(snapshot, words)
+        if (demoHours == null) return WearMemory.ofTheCard.plan(snapshot, words)
         // The samples of a demo sky know no felt temperature and no hours
         val first = snapshot.hourly.firstOrNull()?.epochSec ?: 0L
         return WearPlan(

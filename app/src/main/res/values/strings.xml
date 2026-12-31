@@ -439,10 +439,18 @@
     <string name="card_wave_height">WAVE HEIGHT</string>
     <string name="card_wear">WHAT TO WEAR</string>
     <!-- What to wear: the names of the clothes, as the headline of the card, in its lists and read aloud -->
+    <string name="wear_tank_top">Tank top</string>
     <string name="wear_tshirt">T-shirt</string>
+    <!-- A thin top with long sleeves, worn by itself -->
+    <string name="wear_long_sleeves">Long sleeves</string>
+    <!-- A hooded top with a zip, worn open over a T-shirt -->
+    <string name="wear_hoodie">Hoodie</string>
     <string name="wear_sweater">Sweater</string>
+    <string name="wear_light_jacket">Light jacket</string>
     <string name="wear_jacket">Jacket</string>
     <string name="wear_coat">Warm coat</string>
+    <!-- Longer and warmer than the coat, for hard frost -->
+    <string name="wear_parka">Parka</string>
     <string name="wear_rain_jacket">Rain jacket</string>
     <string name="wear_umbrella">Umbrella</string>
     <string name="wear_rain_boots">Rain boots</string>
@@ -454,6 +462,8 @@
     <string name="wear_sunglasses">Sunglasses</string>
     <string name="wear_shorts">Shorts</string>
     <string name="wear_pants">Pants</string>
+    <string name="wear_warm_pants">Warm pants</string>
+    <string name="wear_sandals">Sandals</string>
     <!-- The one sentence on that card. It has two short lines. Times are such as 5PM or 17:00 -->
     <string name="wear_note_none">Not in the saved forecast.</string>
     <string name="wear_note_rain_from">Rain from %1$s.</string>

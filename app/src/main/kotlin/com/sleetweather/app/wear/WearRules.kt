@@ -6,6 +6,7 @@ import com.sleetweather.app.R
 import com.sleetweather.core.model.HourlyForecastItem
 import com.sleetweather.core.model.WeatherSnapshot
 import com.sleetweather.core.shaders.wardrobe.Outfit
+import com.sleetweather.core.shaders.wardrobe.WornLegs
 import com.sleetweather.core.shaders.wardrobe.WornShoes
 import com.sleetweather.core.shaders.wardrobe.WornTop
 import java.time.Instant
@@ -13,12 +14,27 @@ import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** What is worn above all else. The warmest is last. */
-internal enum class Top(@param:StringRes val label: Int, val grid: List<String>, val fromC: Float) {
-    TSHIRT(R.string.wear_tshirt, GarmentIcons.TShirt, WearPlan.TSHIRT_C),
-    SWEATER(R.string.wear_sweater, GarmentIcons.Sweater, WearPlan.SWEATER_C),
-    JACKET(R.string.wear_jacket, GarmentIcons.Jacket, WearPlan.JACKET_C),
-    COAT(R.string.wear_coat, GarmentIcons.WinterCoat, -99f)
+/**
+ * What is worn above all else, from the hottest day to the coldest. Each is a little warmer than the one before,
+ * and shares with it all but one piece: up to the sweater one top takes the place of another, and from there on
+ * the sweater stays and something goes over it. [fromC] is the lowest felt temperature it is for.
+ */
+internal enum class Top(@param:StringRes val label: Int, val grid: List<String>, val fromC: Float, val isOverSweater: Boolean = false) {
+    TANK_TOP(R.string.wear_tank_top, GarmentIcons.TankTop, 30f),
+    TSHIRT(R.string.wear_tshirt, GarmentIcons.TShirt, 21f),
+    LONG_SLEEVES(R.string.wear_long_sleeves, GarmentIcons.LongSleeves, 18f),
+    HOODIE(R.string.wear_hoodie, GarmentIcons.Hoodie, 15f),
+    SWEATER(R.string.wear_sweater, GarmentIcons.Sweater, 12f),
+    LIGHT_JACKET(R.string.wear_light_jacket, GarmentIcons.LightJacket, 8f, isOverSweater = true),
+    JACKET(R.string.wear_jacket, GarmentIcons.Jacket, 3f, isOverSweater = true),
+    COAT(R.string.wear_coat, GarmentIcons.WinterCoat, -10f, isOverSweater = true),
+    PARKA(R.string.wear_parka, GarmentIcons.Parka, -99f, isOverSweater = true);
+
+    /** Whether it still will do at [felt], being worn already: a degree beyond its limits nobody changes. */
+    fun stillDoes(felt: Float): Boolean = felt >= fromC - WearPlan.MARGIN_C && (ordinal == 0 || felt < entries[ordinal - 1].fromC + WearPlan.MARGIN_C)
+
+    /** Whether to change into [other] is worth a word. The next step is not, unless something is put on over the sweater or taken off. */
+    fun isFarFrom(other: Top): Boolean = kotlin.math.abs(ordinal - other.ordinal) >= 2 || isOverSweater != other.isOverSweater
 }
 
 /** What goes with it. */
@@ -33,10 +49,21 @@ internal enum class Extra(@param:StringRes val label: Int, val grid: List<String
     SUN_HAT(R.string.wear_sun_hat, GarmentIcons.SunHat),
     SUNGLASSES(R.string.wear_sunglasses, GarmentIcons.Sunglasses),
     SHORTS(R.string.wear_shorts, GarmentIcons.Shorts),
-    PANTS(R.string.wear_pants, GarmentIcons.Trousers)
+    SANDALS(R.string.wear_sandals, GarmentIcons.Sandals),
+    PANTS(R.string.wear_pants, GarmentIcons.Trousers),
+    WARM_PANTS(R.string.wear_warm_pants, GarmentIcons.WarmPants);
+
+    /** They belong to the top, and stand right beside it. */
+    val isForLegs get() = this == SHORTS || this == PANTS || this == WARM_PANTS
 }
 
-internal class WearHour(val epochSec: Long, val feltC: Float?, val mm: Float, val isSnow: Boolean, val windMs: Float, val uv: Float?, val isOpenSky: Boolean)
+/** What a card has said, for the next one: whoever is dressed changes for a real difference and not for a tenth of a degree. */
+internal class WearSaid(val top: Top?, val extras: Set<Extra>)
+
+internal class WearHour(val epochSec: Long, val feltC: Float?, val mm: Float, val isSnow: Boolean, val windMs: Float, val uv: Float?, val isOpenSky: Boolean) {
+    /** Whole degrees decide, as they are shown: 8.6 and 9.1 are both 9, and nobody would know why they differ. */
+    val degree: Float? get() = feltC?.roundToInt()?.toFloat()
+}
 
 /** A row of the large card. */
 internal class WearLine(val grid: List<String>, val label: String, val time: String)
@@ -66,14 +93,24 @@ internal class WearPlan(
     private val zone: ZoneId,
     private val words: WearWords,
     /** For a day that is still to come: it begins in the morning, and nothing about it is now. */
-    val isAhead: Boolean = false
+    val isAhead: Boolean = false,
+    /** What was said of this place a moment ago, if anything. */
+    private val before: WearSaid? = null
 ) {
     private val now = hours.first()
 
-    /** Null without a felt temperature: then nothing is advised. */
-    val top: Top? = now.feltC?.let(::topFor)
+    /** Hour by hour what is worn: the same as in the hour before for as long as that will do. */
+    private val tops: List<Top?> = buildList {
+        for ((i, h) in hours.withIndex()) {
+            val worn = if (i == 0) before?.top else last()
+            add(h.degree?.let { felt -> worn?.takeIf { it.stillDoes(felt) } ?: topFor(felt) })
+        }
+    }
 
-    fun topAt(i: Int): Top? = hours.getOrNull(i)?.feltC?.let(::topFor)
+    /** Null without a felt temperature: then nothing is advised. */
+    val top: Top? = tops.first()
+
+    fun topAt(i: Int): Top? = tops.getOrNull(i)
 
     /** The hours with rain, and those with snow. */
     val wet: List<Int> = hours.indices.filter { hours[it].mm >= WET_MM && !hours[it].isSnow }
@@ -85,7 +122,7 @@ internal class WearPlan(
     private val hardest = wet.maxOfOrNull { hours[it].mm } ?: 0f
 
     /** Raining now, hard enough or with too much wind for an umbrella alone. */
-    val wearsRainJacket: Boolean = 0 in wet && top != null && top != Top.COAT && (isTooWindy || top != Top.TSHIRT && hardest >= MODERATE_MM)
+    val wearsRainJacket: Boolean = 0 in wet && top != null && top < Top.COAT && (isTooWindy || top > Top.TSHIRT && hardest >= MODERATE_MM)
 
     /** The hour up to which the rain jacket stays on: after the last rain that asks for one. */
     private val rainJacketUntil: Int = if (!wearsRainJacket) 0 else {
@@ -102,42 +139,60 @@ internal class WearPlan(
     /** Dry for longer than an hour in between. */
     private val rainBreaks = wet.zipWithNext().any { (one, next) -> next - one > 2 }
 
-    /** The top furthest from the one worn now, if it stays for two hours or longer and is no matter of a single degree. Under a rain jacket nobody changes. */
+    /** How many steps it is at [i] from what is worn now: above 0 for something warmer. */
+    private fun stepsAt(i: Int): Int = topAt(i)?.let { it.ordinal - (top ?: it).ordinal } ?: 0
+
+    /**
+     * The top furthest from the one worn now, if as much or more is needed for two hours or longer. A single
+     * step on the way is only seen in the hours. Under a rain jacket nobody changes.
+     */
     val change: Pair<Int, Top>? = top?.let { worn ->
         (rainJacketUntil.coerceAtLeast(1) until hours.size - 1).mapNotNull { i ->
-            val next = topAt(i)
-            if (next != null && next != worn && topAt(i + 1) == next && isClear(worn, next)) i to next else null
+            val steps = stepsAt(i)
+            val next = topAt(i)?.takeIf { it.isFarFrom(worn) } ?: return@mapNotNull null
+            (i to next).takeIf { isAsFar(i + 1, steps) }
         }.maxWithOrNull(compareBy({ kotlin.math.abs(it.second.ordinal - worn.ordinal) }, { -it.first }))
     }
 
-    /** The hour from which it is too much or too little. */
-    val changeEnds: Int? = change?.let { (from, to) -> (from until hours.size).firstOrNull { topAt(it) != to } }
+    private fun isAsFar(i: Int, steps: Int) = if (steps < 0) stepsAt(i) <= steps else stepsAt(i) >= steps
 
-    private fun isClear(from: Top, to: Top): Boolean {
-        val felt = hours.indices.filter { topAt(it) == to }.mapNotNull { hours[it].feltC }
-        return if (to < from) felt.max() >= to.fromC + MARGIN_C else felt.min() <= Top.entries[to.ordinal - 1].fromC - MARGIN_C
-    }
+    /** The hour from which it is too much or too little. */
+    val changeEnds: Int? = change?.let { (from, _) -> (from until hours.size).firstOrNull { !isAsFar(it, stepsAt(from)) } }
+
+    /** What is worn below the outermost: the sweater stays on when a jacket goes over it. */
+    val under: Top? = top?.let { if (it.isOverSweater) Top.SWEATER else it.takeIf { wearsRainJacket && it >= Top.HOODIE } }
 
     val sunUntil: Int? = hours.indices.lastOrNull { (hours[it].uv ?: 0f).roundToInt() >= UV_PROTECT && hours[it].isOpenSky }?.plus(1)
     private val strongUntil: Int? = hours.indices.lastOrNull { (hours[it].uv ?: 0f).roundToInt() >= UV_STRONG && hours[it].isOpenSky }?.plus(1)
     val uvPeak: Float = hours.filter { it.isOpenSky }.maxOfOrNull { it.uv ?: 0f } ?: 0f
-    private val coldest = hours.take(COLD_HOURS).mapNotNull { it.feltC }.minOrNull() ?: 99f
+    private val coldest = hours.take(COLD_HOURS).mapNotNull { it.degree }.minOrNull() ?: 99f
+
+    /** Colder than [limit], or warmer. What was advised a moment ago stays a degree longer, as a top does. */
+    private fun isBelow(limit: Float, extra: Extra) = coldest < upTo(limit, extra)
+    private fun upTo(limit: Float, extra: Extra) = limit + if (before != null && extra in before.extras) MARGIN_C else 0f
+    private fun isAbove(limit: Float, extra: Extra) = (now.degree ?: 0f) >= limit - if (before != null && extra in before.extras) MARGIN_C else 0f
+
+    /** Below zero nobody stands in sneakers, whether it snows or not. It is no advice, so no words name them. */
+    val isForBoots: Boolean = coldest < BOOTS_C
 
     /** Most needed first. */
     val extras: List<Extra> = if (top == null) emptyList() else buildList {
         if (wet.isNotEmpty() && !isTooWindy) add(Extra.UMBRELLA)
-        if (isTooWindy && !wearsRainJacket && top != Top.COAT) add(Extra.RAIN_JACKET)
+        if (isTooWindy && !wearsRainJacket && top < Top.COAT) add(Extra.RAIN_JACKET)
         if (hardest >= HEAVY_MM) add(Extra.RAIN_BOOTS)
         if (snowy) add(Extra.SNOW_BOOTS)
-        if (coldest < HAT_C) add(Extra.HAT)
-        if (coldest < GLOVES_C) add(Extra.GLOVES)
-        if (coldest < SCARF_C) add(Extra.SCARF)
-        val isHot = (now.feltC ?: 0f) >= SHORTS_C
+        if (isBelow(HAT_C, Extra.HAT)) add(Extra.HAT)
+        if (isBelow(GLOVES_C, Extra.GLOVES)) add(Extra.GLOVES)
+        if (isBelow(SCARF_C, Extra.SCARF)) add(Extra.SCARF)
+        val isHot = isAbove(SHORTS_C, Extra.SHORTS)
         if (isHot) add(Extra.SHORTS)
         if (uvPeak.roundToInt() >= UV_STRONG) add(Extra.SUN_HAT)
         if (uvPeak.roundToInt() >= UV_PROTECT) add(Extra.SUNGLASSES)
-        if (!isHot) add(Extra.PANTS)
+        if (isAbove(SANDALS_C, Extra.SANDALS) && wet.isEmpty()) add(Extra.SANDALS)
+        if (!isHot) add(if (isBelow(WARM_PANTS_C, Extra.WARM_PANTS)) Extra.WARM_PANTS else Extra.PANTS)
     }
+
+    val said: WearSaid get() = WearSaid(top, extras.toSet())
 
     val headline: String = when {
         top == null -> "--"
@@ -181,7 +236,7 @@ internal class WearPlan(
                     else -> words.say(R.string.wear_note_change_by, words.say(to.label), clock(from))
                 }
             }
-            coldest < SCARF_C -> words.say(if (isAhead) R.string.wear_note_cold_day else R.string.wear_note_cold, words.degrees(coldest))
+            coldest < COLD_C -> words.say(if (isAhead) R.string.wear_note_cold_day else R.string.wear_note_cold, words.degrees(coldest))
             snowUntil != null -> words.say(R.string.wear_note_snow_until, clock(snowUntil))
             isWindChilly -> words.say(R.string.wear_note_wind)
             uvPeak.roundToInt() >= UV_STRONG && strongUntil != null -> words.say(R.string.wear_note_sun, clock(strongUntil))
@@ -195,7 +250,7 @@ internal class WearPlan(
      */
     val spoken: String by lazy(LazyThreadSafetyMode.NONE) {
         if (top == null) return@lazy note
-        val names = extras.fold(headline) { said, extra -> words.say(R.string.wear_list, said, words.say(extra.label)) }
+        val names = (listOfNotNull(under?.label) + extras.map { it.label }).fold(headline) { said, label -> words.say(R.string.wear_list, said, words.say(label)) }
         words.say(R.string.wear_card_cd, names, note)
     }
 
@@ -208,12 +263,12 @@ internal class WearPlan(
                 Extra.UMBRELLA, Extra.RAIN_JACKET -> add(extra, span(rainFrom!!, rainUntil))
                 Extra.SUN_HAT -> add(extra, words.say(R.string.wear_until, clock(strongUntil!!)))
                 Extra.SUNGLASSES -> add(extra, words.say(R.string.wear_until, clock(sunUntil!!)))
-                Extra.PANTS, Extra.SHORTS -> Unit
+                Extra.PANTS, Extra.WARM_PANTS, Extra.SHORTS, Extra.SANDALS -> Unit
                 Extra.RAIN_BOOTS -> add(extra, until(rainUntil))
                 Extra.SNOW_BOOTS -> add(extra, until(snowUntil))
-                Extra.HAT -> add(extra, whileBelow(HAT_C))
-                Extra.GLOVES -> add(extra, whileBelow(GLOVES_C))
-                Extra.SCARF -> add(extra, whileBelow(SCARF_C))
+                Extra.HAT -> add(extra, whileBelow(upTo(HAT_C, extra)))
+                Extra.GLOVES -> add(extra, whileBelow(upTo(GLOVES_C, extra)))
+                Extra.SCARF -> add(extra, whileBelow(upTo(SCARF_C, extra)))
             }
         }
     }
@@ -230,8 +285,8 @@ internal class WearPlan(
     }
 
     private fun whileBelow(limit: Float): String {
-        val from = hours.indexOfFirst { (it.feltC ?: 99f) < limit }
-        return span(from, (from until hours.size).firstOrNull { (hours[it].feltC ?: 99f) >= limit })
+        val from = hours.indexOfFirst { (it.degree ?: 99f) < limit }
+        return span(from, (from until hours.size).firstOrNull { (hours[it].degree ?: 99f) >= limit })
     }
 
     /** "12° to 23°", what the next hours feel like. */
@@ -249,9 +304,11 @@ internal class WearPlan(
 
     /** What is worn, from the head of the list down: as many as there is room for. */
     fun outfit(most: Int): List<List<String>> {
-        val chosen = extras.take(most - 1)
-        // Dressed from the middle outwards: pants belong to the top
-        return listOfNotNull(topGrid) + chosen.sortedBy { if (it == Extra.PANTS || it == Extra.SHORTS) 0 else 1 }.map { it.grid }
+        // Dressed from the middle outwards. What is below the outermost is more than pants, which nobody forgets
+        val (legs, others) = extras.partition { it.isForLegs }
+        val hasUnder = under != null && others.size < most - 1
+        val chosen = extras.take((most - if (hasUnder) 2 else 1).coerceAtLeast(0))
+        return listOfNotNull(topGrid, under?.grid.takeIf { hasUnder }) + (chosen.filter { it in legs } + chosen.filter { it in others }).map { it.grid }
     }
 
     /** The local hour at [i], also for the end of the last hour there is. */
@@ -272,6 +329,7 @@ internal class WearPlan(
     fun names(all: List<String>): String? = all.reduceOrNull { said, next -> words.say(R.string.wear_list, said, next) }
 
     fun name(@StringRes label: Int): String = words.say(label)
+    fun name(@StringRes label: Int, vararg args: Any): String = words.say(label, *args)
 
     /** "8AM–8PM", all that is spoken of. */
     val window: String get() = words.span(hourOf(0), hourOf(hours.lastIndex))
@@ -281,14 +339,26 @@ internal class WearPlan(
     fun clock(i: Int): String = words.clock(hourOf(i))
 
     companion object {
-        /** Lowest felt temperature for each top, in °C. */
-        const val TSHIRT_C = 20f
-        const val SWEATER_C = 14f
-        const val JACKET_C = 7f
-        const val SHORTS_C = 26f
-        const val HAT_C = 3f
+        /*
+         * Where each thing begins to be needed, in °C felt. No two are at the same degree, so that one degree
+         * changes one thing. Tops have their limits in [Top].
+         *
+         * Where they are follows from how warm clothes are (ISO 9920: T-shirt 0.09 clo, thin sweater 0.20, thick
+         * one 0.35, light jacket 0.25, jacket 0.35, coat 0.60, parka 0.70, pants 0.25) and lies between what a
+         * walk of 4 km/h asks for and what people were seen to wear outdoors (UTCI clothing model: 0.72 clo at 20,
+         * 1.49 at 0). From 25 on, and below -10, no sum of clothes says it: there it is the lightest and the
+         * warmest that people have. Sandals, the hat and what hands and neck need are judgment.
+         */
+        const val SANDALS_C = 28f
+        const val SHORTS_C = 25f
+        const val HAT_C = 5f
         const val GLOVES_C = 0f
-        const val SCARF_C = -7f
+        const val BOOTS_C = -2f
+        const val SCARF_C = -4f
+        const val WARM_PANTS_C = -7f
+
+        /** From here on the cold itself is the news. */
+        private const val COLD_C = -7f
 
         /** Cold is what the next hours bring and not the night. */
         const val COLD_HOURS = 6
@@ -307,37 +377,29 @@ internal class WearPlan(
         const val UV_PROTECT = 3
         const val UV_STRONG = 6
 
-        /** A change has to go this far past its limit. */
-        private const val MARGIN_C = 1f
+        /** What is worn stays on up to this far past its limit, over the hours of a forecast and from one forecast to the next. */
+        const val MARGIN_C = 1f
         const val HOURS = 13
 
-        fun topFor(felt: Float): Top = when {
-            felt >= TSHIRT_C -> Top.TSHIRT
-            felt >= SWEATER_C -> Top.SWEATER
-            felt >= JACKET_C -> Top.JACKET
-            else -> Top.COAT
-        }
+        fun topFor(felt: Float): Top = Top.entries.first { felt >= it.fromC }
 
         private val OpenSky = setOf(0, 1, 2)
 
         fun hourOf(h: HourlyForecastItem, felt: Float? = h.feelsLikeC) =
             WearHour(h.epochSec, felt, h.precipMm, h.isSnow, h.windExactMs ?: h.windMs.toFloat(), h.uvIndex, h.wmoCode in OpenSky)
 
-        fun of(snapshot: WeatherSnapshot, words: WearWords): WearPlan {
+        fun of(snapshot: WeatherSnapshot, words: WearWords, before: WearSaid? = null): WearPlan {
             // The reading on the page stands for the hour in progress
             val felt = snapshot.current.feelsLikeC?.toFloat()
             val hours = snapshot.hourly.take(HOURS).mapIndexed { i, h -> if (i == 0) hourOf(h, felt) else hourOf(h) }
-            return WearPlan(hours.ifEmpty { listOf(nothingBut(felt)) }, ZoneId.of(snapshot.location.timezoneId), words)
+            return WearPlan(hours.ifEmpty { listOf(nothingBut(felt)) }, ZoneId.of(snapshot.location.timezoneId), words, before = before)
         }
 
         /** A forecast without hours still may know what it feels like now. */
         fun nothingBut(felt: Float?) = WearHour(0L, felt, 0f, isSnow = false, windMs = 0f, uv = null, isOpenSky = false)
 
-        /** From cold to hot: where each thing begins to be needed, and what stands for it beside the chart. */
-        val Bands = listOf(
-            -99f to GarmentIcons.Scarf, SCARF_C to GarmentIcons.Gloves, GLOVES_C to GarmentIcons.WinterCoat, JACKET_C to GarmentIcons.Jacket,
-            SWEATER_C to GarmentIcons.Sweater, TSHIRT_C to GarmentIcons.TShirt, SHORTS_C to GarmentIcons.Shorts
-        )
+        /** From cold to hot: where each top begins to be worn, as the scale beside the chart. */
+        val Bands = Top.entries.reversed().map { it.fromC to it.grid }
     }
 }
 
@@ -349,11 +411,17 @@ internal fun WearPlan.wardrobe() = Outfit(
         else -> top.worn
     },
     later = next?.worn,
-    isShort = Extra.SHORTS in extras,
+    // A coat has hat, gloves and boots around it already
+    under = under?.takeIf { next == null && top != null && top < Top.COAT && !wearsRainJacket }?.worn,
+    legs = when {
+        Extra.SHORTS in extras -> WornLegs.SHORTS
+        Extra.WARM_PANTS in extras -> WornLegs.WARM_PANTS
+        else -> WornLegs.PANTS
+    },
     shoes = when {
-        // Below zero nobody stands in sneakers, whether it snows or not. It is no advice, so no words name them
-        Extra.SNOW_BOOTS in extras || Extra.GLOVES in extras -> WornShoes.SNOW_BOOTS
+        Extra.SNOW_BOOTS in extras || isForBoots -> WornShoes.SNOW_BOOTS
         Extra.RAIN_BOOTS in extras -> WornShoes.RAIN_BOOTS
+        Extra.SANDALS in extras -> WornShoes.SANDALS
         else -> WornShoes.SNEAKERS
     },
     hasUmbrella = Extra.UMBRELLA in extras,
@@ -366,8 +434,13 @@ internal fun WearPlan.wardrobe() = Outfit(
 )
 
 private val Top.worn: WornTop get() = when (this) {
+    Top.TANK_TOP -> WornTop.TANK_TOP
     Top.TSHIRT -> WornTop.TSHIRT
+    Top.LONG_SLEEVES -> WornTop.LONG_SLEEVES
+    Top.HOODIE -> WornTop.HOODIE
     Top.SWEATER -> WornTop.SWEATER
+    Top.LIGHT_JACKET -> WornTop.LIGHT_JACKET
     Top.JACKET -> WornTop.JACKET
     Top.COAT -> WornTop.COAT
+    Top.PARKA -> WornTop.PARKA
 }

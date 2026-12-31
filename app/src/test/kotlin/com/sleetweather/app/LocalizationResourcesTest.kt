@@ -84,7 +84,7 @@ class LocalizationResourcesTest {
             val lang = dir.name.removePrefix("values-").removePrefix("b+").substringBefore('-').substringBefore('+')
             val translated = TestAppStrings.parseStringsXml(File(dir, "strings.xml"))
 
-            val missingStrings = base.strings.keys - translated.strings.keys
+            val missingStrings = base.strings.keys - translated.strings.keys - TestAppStrings.WaitingForTranslation
             val extraStrings = translated.strings.keys - base.strings.keys
             if (missingStrings.isNotEmpty()) errors += "${dir.name}: missing <string> keys: $missingStrings"
             if (extraStrings.isNotEmpty()) errors += "${dir.name}: extra <string> keys: $extraStrings"

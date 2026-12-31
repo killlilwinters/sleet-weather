@@ -18,7 +18,7 @@ internal class TestAppStrings private constructor(
 
     override fun get(id: Int): String {
         val name = stringNames[id] ?: error("Unknown string resource id: $id")
-        return strings[name] ?: error("Missing string '$name' for locale ${locale.toLanguageTag()}")
+        return strings[name] ?: waiting(name) ?: error("Missing string '$name' for locale ${locale.toLanguageTag()}")
     }
 
     override fun get(id: Int, vararg args: Any): String {
@@ -35,7 +35,15 @@ internal class TestAppStrings private constructor(
         return String.format(locale, template, *args).withSingleStop()
     }
 
+    /** English, as Android shows it. */
+    private fun waiting(name: String): String? = if (name in WaitingForTranslation) english().strings[name] else null
+
     companion object {
+        /** New names that are translated once they have been approved. Empty in a release. */
+        val WaitingForTranslation = setOf(
+            "wear_tank_top", "wear_long_sleeves", "wear_hoodie", "wear_light_jacket", "wear_parka", "wear_warm_pants", "wear_sandals"
+        )
+
         private val stringNames: Map<Int, String> by lazy {
             R.string::class.java.fields.associate { it.getInt(null) to it.name }
         }

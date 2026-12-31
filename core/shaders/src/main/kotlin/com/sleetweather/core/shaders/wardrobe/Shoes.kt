@@ -281,8 +281,69 @@ internal object Shoes {
     /** Heavier than any sole is, but so they get up again from their side, slowly. */
     private const val SOLE_BOOT = 0.075f
     private const val SOLE_SNEAKER = 0.045f
+    private const val SOLE_SANDAL = 0.060f
 
     fun looseSneaker(side: Int) = Loose(sneaker(side).named(nameOf(side)), balls(0.11f), 0.38f, floatArrayOf(0.29f, 0.11f, 0.10f), bounce = 0.32f, grip = 0.34f, sole = SOLE_SNEAKER)
+
+    /** A sole with a strap to each side of the foot, held between the toes. */
+    private fun sandal(side: Int): Solid {
+        val thick = 0.024f
+        val bed = Form(44, 6, 0.62f, 0.05f, null, { a, b, to ->
+            outline(a, side, 0f, to)
+            to.x *= b
+            to.z *= b
+            // A little deeper under the heel and the ball
+            to.y = -thick - 0.004f * b * b - spring(to.x)
+        }, isInsideOut = false) { _, b, at ->
+            dye = Dyes.STRAW
+            if (b > 0.90f) { tone -= 0.10f; height += 0.001f }
+            if (hypot(at.x + 0.085f, at.z) < 0.028f || hypot(at.x - 0.045f, at.z) < 0.034f) tone -= 0.09f
+        }
+        val below = Form(44, 4, 0.62f, 0.05f, null, { a, b, to ->
+            outline(a, side, 0f, to)
+            to.x *= b
+            to.z *= b
+            to.y = -spring(to.x)
+        }, isInsideOut = true) { _, _, _ -> dye = Dyes.TAN }
+        val wall = Form(44, 3, 0.62f, thick, null, { a, b, to ->
+            outline(a, side, 0.001f, to)
+            to.y = mixed(-thick - 0.004f, 0f, b) - spring(to.x)
+        }) { _, b, _ -> dye = if (b in 0.35f..0.7f) Dyes.SOLE else Dyes.TAN }
+        val straps = listOf(-1f, 1f).map { to ->
+            val p = Place()
+            val q = Place()
+            fun path(t: Float, at: Place) = at.set(
+                mixed(0.082f, -0.022f, t), -thick - 0.004f - 0.040f * sin((0.16f + 0.84f * t) * PI.toFloat()).coerceAtLeast(0f) - 0.004f * (1f - t), to * 0.046f * kotlin.math.sqrt(t) - side * 0.008f * (1f - t)
+            )
+            Form(10, 14, 0.05f, 0.13f, null, { a, b, at ->
+                val t = b.coerceIn(0f, 1f)
+                path(t, p)
+                path((t + 0.02f).coerceAtMost(1.02f), q)
+                val w = a * 2f * PI.toFloat()
+                // Flat like a ribbon, wider towards the side of the foot
+                val wide = mixed(0.006f, 0.0125f, t)
+                val l = hypot(q.x - p.x, q.z - p.z) + 1e-9f
+                at.set(p.x + cos(w) * wide * (q.z - p.z) / l, p.y + sin(w) * 0.0032f, p.z - cos(w) * wide * (q.x - p.x) / l)
+            }, isInsideOut = to < 0f) { _, _, _ -> dye = Dyes.CANOPY }
+        }
+        return Solid((listOf(bed, below, wall) + straps).onEach { center(it, -0.030f) })
+    }
+
+    fun looseSandal(side: Int): Loose {
+        val up = 0.030f
+        val out = ArrayList<Float>()
+        fun ball(x: Float, y: Float, z: Float, r: Float) { out += listOf(x, y + up, z, r) }
+        for (z in floatArrayOf(-1f, 1f)) {
+            ball(-0.128f, -0.012f, z * 0.020f, 0.012f)
+            ball(-0.03f, -0.012f, z * 0.030f, 0.012f)
+            ball(0.065f, -0.012f, z * 0.040f, 0.012f)
+        }
+        ball(0.128f, -0.020f, 0f, 0.016f)
+        ball(HEEL + 0.018f, -0.018f, 0f, 0.018f)
+        // Higher than its straps are: flat as it is, it would lie well on its head, and none stays like that here
+        ball(0.015f, -0.068f, side * 0.014f, 0.020f)
+        return Loose(sandal(side).named(nameOf(side)), out.toFloatArray(), 0.22f, floatArrayOf(0.29f, 0.06f, 0.10f), bounce = 0.25f, grip = 0.40f, sole = SOLE_SANDAL)
+    }
 
     /** Moves a form so that the center of mass is at 0, 0, 0. */
     private fun center(form: Form, y: Float) {

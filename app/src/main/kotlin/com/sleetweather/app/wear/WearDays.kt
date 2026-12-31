@@ -43,9 +43,12 @@ internal fun WearPlan.pieces(): List<WearPiece> {
     val times = lines.associateBy { it.grid }
     fun timeOf(grid: List<String>) = times[grid]?.time?.takeIf { it != name(R.string.wear_all_the_time) }
     return buildList {
-        add(WearPiece(worn, headline, null))
-        change?.second?.let { add(WearPiece(it.grid, name(it.label), timeOf(it.grid))) }
-        for (extra in extras.sortedBy { if (it == Extra.PANTS || it == Extra.SHORTS) 0 else 1 }) add(WearPiece(extra.grid, name(extra.label), timeOf(extra.grid)))
+        // What is below stays on when the outermost comes off, so it is that one which has an end
+        val comesOff = change?.takeIf { it.second == under }
+        add(WearPiece(worn, headline, comesOff?.let { name(R.string.wear_until, clock(it.first)) }))
+        change?.second?.takeIf { it != under }?.let { add(WearPiece(it.grid, name(it.label), timeOf(it.grid))) }
+        under?.let { add(WearPiece(it.grid, name(it.label), null)) }
+        for (extra in extras.sortedBy { if (it.isForLegs) 0 else 1 }) add(WearPiece(extra.grid, name(extra.label), timeOf(extra.grid)))
     }
 }
 
@@ -83,8 +86,8 @@ internal fun WearPlan.reasons(): List<WearReason> {
     fun named(vararg which: Extra) = which.filter { it in extras }.map { name(it.label) }
     val forRain = listOfNotNull(name(R.string.wear_rain_jacket).takeIf { wearsRainJacket }) + named(Extra.UMBRELLA, Extra.RAIN_JACKET, Extra.RAIN_BOOTS)
     return buildList {
-        val tops = listOfNotNull(top.takeIf { !wearsRainJacket }, change?.second).map { name(it.label) }
-        add(WearReason(WearCause.FELT, tops + named(Extra.PANTS, Extra.SHORTS, Extra.HAT, Extra.GLOVES, Extra.SCARF)))
+        val tops = listOfNotNull(top.takeIf { !wearsRainJacket }, change?.second, under).distinct().map { name(it.label) }
+        add(WearReason(WearCause.FELT, tops + named(Extra.PANTS, Extra.WARM_PANTS, Extra.SHORTS, Extra.SANDALS, Extra.HAT, Extra.GLOVES, Extra.SCARF)))
         if (snowyHours.isNotEmpty()) add(WearReason(WearCause.SNOW, forRain + named(Extra.SNOW_BOOTS)))
         else if (wet.isNotEmpty()) add(WearReason(WearCause.RAIN, forRain))
         if (isWindFelt) add(WearReason(WearCause.WIND, emptyList()))

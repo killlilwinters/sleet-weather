@@ -26,15 +26,20 @@ class WearRulesTest {
         // Also over a T-shirt, or there would be nothing against the rain
         assertEquals("Rain jacket", plan({ 23f }, { 1f }, wind = 12f).headline)
         // A warm coat is enough, and nothing is promised that is not shown
-        assertEquals("Rain from 12PM.", plan({ 4f }, { if (it >= 4) 1f else 0f }, wind = 12f).note)
+        assertEquals("Rain from 12PM.", plan({ 0f }, { if (it >= 4) 1f else 0f }, wind = 12f).note)
         assertEquals("Rain from 12PM. Take an umbrella.", plan({ 16f }, { if (it >= 4) 1f else 0f }).note)
     }
 
     @Test
     fun aChangeHasToLastAndBeClear() {
         assertEquals(null, plan({ if (it == 5) 25f else 18f }).change)
-        assertEquals(null, plan({ if (it in 4..7) 20.4f else 18f }).change)
-        assertEquals(4 to Top.TSHIRT, plan({ if (it in 4..7) 22f else 18f }).change)
+        // Warmer by less than the margin of what is worn is nothing
+        assertEquals(null, plan({ if (it in 4..7) 12.4f else 11f }).change)
+        // The next step is seen in the hours, and is not worth a word
+        assertEquals(null, plan({ if (it in 4..7) 23f else 18f }).change)
+        assertEquals(4 to Top.TSHIRT, plan({ if (it in 4..7) 23f else 16f }).change)
+        // But to take off a jacket is
+        assertEquals(4 to Top.SWEATER, plan({ if (it in 4..7) 14f else 10f }).change)
         assertEquals("Good for the next 12 hours.", plan({ 18f }).note)
     }
 
@@ -57,7 +62,7 @@ class WearRulesTest {
         val known = WearDays.mild.snapshot
         assertEquals("--", WearPlan.of(known.copy(hourly = emptyList(), current = known.current.copy(feelsLikeC = null)), english).headline)
         val now = WearPlan.of(known.copy(hourly = emptyList(), current = known.current.copy(feelsLikeC = 16)), english)
-        assertEquals("Sweater", now.headline)
+        assertEquals("Hoodie", now.headline)
         assertEquals("Good for right now.", now.note)
         // The Display Lab's skies have samples, or none
         assertEquals("--", LabWear.FORECAST.plan(known, emptyList<HourlyForecastItem>(), english).headline)
@@ -96,19 +101,19 @@ class WearRulesTest {
         val day = plan({ if (it >= 2) 10f else 16f }, { listOf(3f, 0.5f, 0f, 3f, 0.5f).getOrElse(it) { 0f } })
         assertEquals(listOf(true, true, true, true, false, false), List(6, day::isInRainJacket))
         assertEquals("Rain jacket, Umbrella", day.wornAt(3))
-        assertEquals("Jacket, Umbrella", day.wornAt(4))
+        assertEquals("Light jacket, Umbrella", day.wornAt(4))
         // It got colder before, but only then is there something to change
-        assertEquals(4 to Top.JACKET, day.change)
+        assertEquals(4 to Top.LIGHT_JACKET, day.change)
         assertEquals(null, plan({ if (it >= 2) 10f else 16f }, { 4f }).change)
         assertFalse(plan({ 16f }, { if (it == 0) 0f else 4f }).isInRainJacket(1))
     }
 
     @Test
     fun itIsReadAloudWithTheNamesOfTheClothes() {
-        assertEquals("Sweater, Umbrella, Pants. Rain from 12PM. Take an umbrella.", plan({ 16f }, { if (it >= 4) 1f else 0f }).spoken)
+        assertEquals("Hoodie, Umbrella, Pants. Rain from 12PM. Take an umbrella.", plan({ 16f }, { if (it >= 4) 1f else 0f }).spoken)
         val day = plan({ if (it >= 4) 23f else 10f }, uv = 4f)
-        assertEquals("Jacket, Sunglasses, Pants. T-shirt by 12PM.", day.spoken)
-        assertEquals("Now: Jacket, Sunglasses, 10°.", day.spokenAt(0, "Now"))
+        assertEquals("Light jacket, Sweater, Sunglasses, Pants. T-shirt by 12PM.", day.spoken)
+        assertEquals("Now: Light jacket, Sunglasses, 10°.", day.spokenAt(0, "Now"))
         assertEquals("12PM: T-shirt, Sunglasses, 23°.", day.spokenAt(4, "Now"))
         assertEquals("12PM: --.", plan({ if (it == 4) null else 10f }).spokenAt(4, "Now"))
     }
@@ -123,18 +128,21 @@ class WearRulesTest {
         assertEquals(day.plan.spoken, LabWear.FORECAST.plan(day.snapshot, null, english).spoken)
     }
 
+    /** From any top to any other that is worth a word. */
+    private val changes = Top.entries.flatMap { now -> Top.entries.filter { it.isFarFrom(now) }.map { feltFor(now) to feltFor(it) } }
+
     /** Every sentence that the card can say, on a clock that takes the most room. */
     private fun sentences(strings: TestAppStrings): List<String> {
         val words = WearWords(strings, is24Hour = true, ::celsius)
         fun later(at: Int) = 1f.let { mm -> { i: Int -> if (i >= at) mm else 0f } }
         return listOf(
-            plan({ null }, words = words), plan({ 4f }, later(4), wind = 12f, words = words), plan({ 16f }, later(4), words = words), plan({ 16f }, later(4), wind = 12f, words = words),
+            plan({ null }, words = words), plan({ 0f }, later(4), wind = 12f, words = words), plan({ 16f }, later(4), words = words), plan({ 16f }, later(4), wind = 12f, words = words),
             plan({ 18f }, { if (it < 5) 1f else 0f }, words = words), plan({ 18f }, { 1f }, words = words), plan({ 18f }, { 1f }, hours = 4, words = words),
             plan({ -18f }, words = words), plan({ 2f }, { if (it < 5) 1f else 0f }, isSnow = true, words = words), plan({ 9f }, wind = 9f, words = words),
             plan({ 18f }, { if (it < 2 || it in 6..7) 1f else 0f }, words = words), plan({ 18f }, { 1f }, words = words, isAhead = true),
             plan({ -18f }, words = words, isAhead = true), plan({ 18f }, words = words, isAhead = true),
             plan({ 30f }, uv = 8f, words = words), plan({ 18f }, words = words), plan({ 18f }, hours = 4, words = words)
-        ).map { it.note } + listOf(10f to 22f, 4f to 16f, 4f to 10f, 22f to 10f, 22f to 16f, 10f to 0f, 22f to 0f).flatMap { (now, then) ->
+        ).map { it.note } + changes.flatMap { (now, then) ->
             listOf(plan({ if (it >= 4) then else now }, words = words), plan({ if (it in 4..8) then else now }, words = words)).map { it.note }
         }
     }

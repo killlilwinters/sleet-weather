@@ -15,7 +15,14 @@ object WardrobeBench {
         val outfits = listOf(
             "T-shirt" to Outfit(WornTop.TSHIRT),
             "jacket" to Outfit(WornTop.JACKET),
-            "coat" to Outfit(WornTop.COAT, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true)
+            "coat" to Outfit(WornTop.COAT, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true),
+            "jacket, later a shirt" to Outfit(WornTop.JACKET, later = WornTop.TSHIRT),
+            "tank top" to Outfit(WornTop.TANK_TOP, legs = WornLegs.SHORTS, shoes = WornShoes.SANDALS, hasSunglasses = true),
+            "long sleeves" to Outfit(WornTop.LONG_SLEEVES),
+            "hoodie" to Outfit(WornTop.HOODIE),
+            "light jacket over a sweater" to Outfit(WornTop.LIGHT_JACKET, under = WornTop.SWEATER),
+            "jacket over a sweater" to Outfit(WornTop.JACKET, under = WornTop.SWEATER, hasWarmHat = true),
+            "parka" to Outfit(WornTop.PARKA, legs = WornLegs.WARM_PANTS, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true)
         )
         val columns = 471 / 5
         val rows = 970 / 5
@@ -55,7 +62,7 @@ object WardrobeBench {
     private fun prove(helpers: Int) {
         val outfits = listOf(
             "T-shirt, pants" to Outfit(WornTop.TSHIRT, hasSunglasses = true),
-            "T-shirt, shorts" to Outfit(WornTop.TSHIRT, isShort = true, hasSunHat = true),
+            "T-shirt, shorts" to Outfit(WornTop.TSHIRT, legs = WornLegs.SHORTS, hasSunHat = true),
             "sweater" to Outfit(WornTop.SWEATER),
             "jacket" to Outfit(WornTop.JACKET),
             "jacket, later a shirt" to Outfit(WornTop.JACKET, later = WornTop.TSHIRT),

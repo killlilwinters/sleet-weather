@@ -13,7 +13,10 @@ internal class PantsCut(
     val hem: Float,
     val fabric: Fabric,
     val dye: Dye, val inside: Dye,
-    val isPressed: Boolean
+    val isPressed: Boolean,
+    /** Its seams across, m below the waist, for what is padded, and how high the fleece is that is turned up at its ends. */
+    val quilted: List<Float> = emptyList(),
+    val turnUp: Float = 0f
 )
 
 /** Pants held by two clips at the waist. */
@@ -86,7 +89,7 @@ internal class Pants3D(val cut: PantsCut, finer: Int, neck: Float) {
         cloth.hanger = hanger
         // Below the crotch, where they are no longer sewn together
         fun around(side: Int) = (crotchRow + 4 until rows).flatMap { r -> (0 until columns).flatMap { c -> listOf(made.getValue(side)[c, r], made.getValue(side + 2)[c, r]) } }.toIntArray()
-        cloth.legs = Cloth.Legs(around(0), around(1), 2 * columns, 0.002f)
+        cloth.legs = Cloth.Legs(around(0), around(1), 2 * columns, 0.002f + cut.fabric.loft)
         val held = ArrayList<IntArray>()
         for ((key, node) in panels) for (c in CLIP_COLUMN - 1..CLIP_COLUMN) held += intArrayOf(node[c], if (key and 1 == 1) 1 else -1, c)
         cloth.held = Cloth.Held(
@@ -96,10 +99,19 @@ internal class Pants3D(val cut: PantsCut, finer: Int, neck: Float) {
         form = HangerForm(hanger, halfWidth, 0.001f, neck, 0f, isBar = true)
         for (key in intArrayOf(2, 3, 0, 1)) {
             val panel = made.getValue(key)
-            sheets += Sheet(panel, finer, paint(panel, key >= 2), cut.inside).also { it.mesh.name = "pants" + (if (key and 1 == 1) " R" else " L") + (if (key >= 2) ", back" else "")
+            sheets += Sheet(panel, finer, paint(panel, key >= 2), cut.inside, swell = if (cut.fabric.loft > 0f) padding() else null).also { it.mesh.name = "pants" + (if (key and 1 == 1) " R" else " L") + (if (key >= 2) ", back" else "")
                 it.yields = (if (key >= 2) 0.008f else 0f) + (if (key and 1 == 1) 0.004f else 0f)
             }
         }
+    }
+
+    /** Held down by the seams across, at the waist and along both sides of a leg. */
+    private fun padding() = { x: Float, y: Float ->
+        val outer = if (y < cut.crotch) mixed(cut.waist, cut.hip, ramp(0f, cut.crotch, y)) else mixed(cut.hip, cut.hem + INNER, ramp(cut.crotch, cut.length, y))
+        val inner = INNER * ramp(cut.crotch, cut.length, y)
+        val across = cushion(minOf(outer - abs(x), if (y < cut.crotch) outer else abs(x) - inner).coerceAtLeast(0f), 0.05f)
+        val along = cushion((cut.quilted + 0.037f).minOf { abs(y - it) }, 0.05f)
+        cut.fabric.loft * across * mixed(0.1f, 1f, along)
     }
 
     private fun paint(panel: Panel, isBack: Boolean): Art {
@@ -119,7 +131,14 @@ internal class Pants3D(val cut: PantsCut, finer: Int, neck: Float) {
                 val d = min(0.06f - abs(a - 0.11f), 0.004f - abs(y - 0.11f))
                 if (d > 0f) tone -= 0.2f
             }
-            seam(cut.length - y, 0.03f, -0.18f)
+            for (at in cut.quilted) seam(y, at, -0.22f)
+            if (cut.turnUp == 0f) seam(cut.length - y, 0.03f, -0.18f)
+            else if (cut.length - y < cut.turnUp) {
+                dye = Dyes.FUR
+                val n = sin(x * 260f + 5f * sin(y * 170f)) * sin(y * 330f + 4f * sin(x * 120f))
+                tone = 0.10f * n
+                height = 0.006f + 0.004f * n
+            }
             // Pressed creases down the middle of each leg
             if (cut.isPressed) {
                 val mid = mixed(cut.hip / 2f, cut.hem / 2f + INNER, y / cut.length)
@@ -148,6 +167,10 @@ internal class Pants3D(val cut: PantsCut, finer: Int, neck: Float) {
         private const val INNER = 0.022f
         private const val CLIP_COLUMN = 5
         val CHINOS = PantsCut(waist = 0.205f, hip = 0.255f, crotch = 0.27f, length = 0.92f, hem = 0.185f, fabric = Fabric.CHINO, dye = Dyes.CHINO, inside = Dyes.CHINO_IN, isPressed = true)
+        val PADDED = PantsCut(
+            waist = 0.21f, hip = 0.265f, crotch = 0.28f, length = 0.92f, hem = 0.205f, fabric = Fabric.PADDED, dye = Dyes.SLATE, inside = Dyes.SLATE_IN, isPressed = false,
+            quilted = listOf(0.44f, 0.58f), turnUp = 0.055f
+        )
         val SHORTS = PantsCut(waist = 0.205f, hip = 0.26f, crotch = 0.27f, length = 0.47f, hem = 0.27f, fabric = Fabric.CHINO, dye = Dyes.SAND, inside = Dyes.SAND_IN, isPressed = false)
     }
 }
