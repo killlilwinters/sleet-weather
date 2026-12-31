@@ -65,15 +65,15 @@ internal class WindTreeCards(private val studio: CardStudio, private val day: Wi
     private val snowLight = SnowLight.of(day.scene)
 
     /** The compass, the line of the gusts as long as it is, and the figures. */
+    private val place = WindTreeStyle.place(WearCards.WIDTH, WearCards.CELL, min(studio.widthOf(gusts(), 15f) / studio.density, WearCards.CELL - 2 * SIDE), 91f)
     private val clear = run {
         val dp = studio.density / studio.cell
-        val line = SIDE + min(studio.widthOf(gusts(), 15f) / studio.density, WearCards.CELL - 2 * SIDE)
-        listOf(36f, 28f, 136f, 136f, SIDE, 146f, line, 160f, SIDE, 185f, 107f, 232f).map { (it * dp).roundToInt() }.toIntArray()
+        place.words.map { (it * dp).roundToInt() }.toIntArray()
     }
 
     private fun gusts() = strings.get(R.string.card_wind_gusts_dir, "${speed(day.gust)} m/s", strings.get(compassShortRes(day.fromDeg)))
 
-    private val view = VIEW.inWind(day.wind(), studio.cell / studio.density)
+    private val view = TreeView(place.footX, place.footY, place.scale).inWind(day.wind(), studio.cell / studio.density)
 
     fun tree(painter: TreePainter) {
         painter.keepClear(clear)

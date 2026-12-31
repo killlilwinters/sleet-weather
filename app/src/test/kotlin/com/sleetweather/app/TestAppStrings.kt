@@ -40,7 +40,7 @@ internal class TestAppStrings private constructor(
 
     companion object {
         /** New names that are translated once they have been approved. Empty in a release. */
-        val WaitingForTranslation = emptySet<String>()
+        val WaitingForTranslation = setOf("settings_tree_title", "settings_tree_summary")
 
         private val stringNames: Map<Int, String> by lazy {
             R.string::class.java.fields.associate { it.getInt(null) to it.name }

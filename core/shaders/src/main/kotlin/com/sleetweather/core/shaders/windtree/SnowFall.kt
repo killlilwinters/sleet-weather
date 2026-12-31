@@ -14,7 +14,7 @@ class SnowHour(val mm: Float, val isSnow: Boolean, val airC: Float, val windMs: 
  * the gusts that what lies on the tree has been through, m/s at 10 m, as they would be for dry snow: it is what they
  * have left, so the same gusts take nothing more.
  */
-class SnowFall(val mmPerHour: Float = 0f, val airC: Float = -5f, val onTree: Float = 0f, val onGround: Float = 0f, val stood: Float = 0f) {
+data class SnowFall(val mmPerHour: Float = 0f, val airC: Float = -5f, val onTree: Float = 0f, val onGround: Float = 0f, val stood: Float = 0f) {
     internal val metersPerSecond: Float get() = mmPerHour / fresh(airC) / 3600f
 
     /** How much better snow holds that is near melting: it freezes to the wood and to itself. By judgment: sources only agree that it does. */

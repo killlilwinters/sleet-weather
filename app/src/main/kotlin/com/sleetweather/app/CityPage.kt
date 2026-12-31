@@ -46,6 +46,8 @@ import com.sleetweather.app.map.WindMapCard
 import com.sleetweather.app.map.fadesBehindMap
 import com.sleetweather.app.wear.WearCard
 import com.sleetweather.app.wear.WearWords
+import com.sleetweather.app.wind.WindTree
+import com.sleetweather.app.wind.treeWeather
 import com.sleetweather.core.model.AppPreferences
 import com.sleetweather.core.model.DetailMetric
 import com.sleetweather.core.model.DetailRequest
@@ -58,6 +60,7 @@ import com.sleetweather.core.model.WeatherCondition
 import com.sleetweather.core.model.WeatherMapLayer
 import com.sleetweather.core.model.WeatherSceneState
 import com.sleetweather.core.model.WeatherSnapshot
+import com.sleetweather.core.model.WindForm
 import com.sleetweather.core.shaders.CardPinLine
 import com.sleetweather.core.shaders.LocalCardPinLine
 import com.sleetweather.app.postcard.PostcardRequest
@@ -274,6 +277,26 @@ internal fun CityPage(
                                     },
                                     scene = remember(snapshot, sceneOf) { sceneOf(snapshot) },
                                     onOpen = { onOpenDetail(DetailRequest(DetailMetric.WEAR)) }
+                                )
+                            }
+                            PageCard.WIND if prefs.windForm == WindForm.TREE -> {
+                                val is24Hour = rememberIs24Hour()
+                                val scene = remember(snapshot, sceneOf) { sceneOf(snapshot) }
+                                val lab = content.tree
+                                // The lab's wind is that of the whole card, or its words would say something else than its tree
+                                val shown = remember(snapshot, lab?.copy(sent = 0)) { lab?.on(snapshot) ?: snapshot }
+                                val tree = remember(shown, lab, scene, is24Hour) {
+                                    WindTree(lab?.weather(snapshot) ?: snapshot.treeWeather(), scene, shown, is24Hour, lab?.sent ?: 0)
+                                }
+                                MetricPageCard(
+                                    card = card,
+                                    snapshot = shown,
+                                    windUnit = prefs.windUnit,
+                                    units = units,
+                                    detailStore = detailStore,
+                                    isSouthernHemisphere = location.latitude < 0.0,
+                                    onOpenDetail = { onOpenDetail(DetailRequest(it)) },
+                                    tree = tree
                                 )
                             }
                             else -> MetricPageCard(

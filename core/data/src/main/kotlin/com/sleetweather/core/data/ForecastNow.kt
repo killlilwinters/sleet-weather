@@ -5,6 +5,7 @@ import com.sleetweather.core.model.CurrentWeatherMetrics
 import com.sleetweather.core.model.FallRate
 import com.sleetweather.core.model.HourlyForecastItem
 import com.sleetweather.core.model.HourlyIconKind
+import com.sleetweather.core.model.PastHour
 import com.sleetweather.core.model.SunEvent
 import com.sleetweather.core.model.WeatherCondition
 import com.sleetweather.core.model.WeatherSnapshot
@@ -95,7 +96,8 @@ fun WeatherSnapshot.readAt(
             sunEvents = sunEvents,
             airQuality = null,
             hourly = emptyList(),
-            daily = emptyList()
+            daily = emptyList(),
+            pastHours = emptyList()
         )
 
     val hour = hourly.getOrNull(moment.hour)
@@ -138,8 +140,16 @@ fun WeatherSnapshot.readAt(
         // Measured once, with the current conditions, and not forecast
         airQuality = airQuality.takeIf { moment.isCurrentFresh },
         hourly = hours,
-        daily = days
+        daily = days,
+        pastHours = pastHoursBefore(moment)
     )
+}
+
+/** What was over at the fetch and what has become so since, a day of it at most. */
+private fun WeatherSnapshot.pastHoursBefore(moment: Moment): List<PastHour> {
+    if (moment.hour == 0) return pastHours
+    val since = hourly.take(moment.hour).mapIndexed { i, item -> PastHour.of(item).copy(epochSec = moment.hourStartSec(item, i)) }
+    return (pastHours + since).takeLast(PastHour.MOST)
 }
 
 /** How long until [readAt] can answer differently: the city's next full hour, or the fetch going stale. */

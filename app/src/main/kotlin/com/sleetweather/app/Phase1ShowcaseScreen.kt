@@ -2,6 +2,7 @@ package com.sleetweather.app
 
 import androidx.compose.foundation.layout.widthIn
 import com.sleetweather.app.wear.LabWear
+import com.sleetweather.app.wind.LabTree
 import com.sleetweather.app.wear.wearDays
 import com.sleetweather.core.shaders.SkyRoom
 import android.appwidget.AppWidgetManager
@@ -284,6 +285,8 @@ internal fun Phase1ShowcaseScreen(
     // Whose day the card of what to wear is for. Without the lab nothing is read, also not what a build with it has stored
     val labContext = LocalContext.current
     var labWear by remember { mutableStateOf(LabWear.first(BuildConfig.HAS_DISPLAY_LAB) { LabWear.stored(labContext) }) }
+    // The same for the wind, season and snow of the tree on the wind card
+    var labTree by remember { mutableStateOf(LabTree.first(BuildConfig.HAS_DISPLAY_LAB) { LabTree.stored(labContext) }) }
     // From the lab, for the ice on the glass only: no figure on screen is made up from it
     var labCold by remember { mutableStateOf<LabCold?>(null) }
     var forecastTab by remember { mutableStateOf(ForecastTab.CONDITIONS) }
@@ -1149,7 +1152,8 @@ internal fun Phase1ShowcaseScreen(
                                 page = if (isPreview) window.sheetPage else window.page,
                                 scene = remember(snap, demoOverride, labFall) { sceneOf(snap) },
                                 skylineOf = remember(loc, allLocations) { LocationList.standsFor(loc, allLocations) ?: loc },
-                                wear = labWear
+                                wear = labWear,
+                                tree = labTree
                             )
                             val assembly = assemblies.rememberPage(pageIdx, pagerState, latest)
                             val content = assembly.content(latest)
@@ -1427,6 +1431,11 @@ internal fun Phase1ShowcaseScreen(
                         LabWear.store(labContext, wear)
                         labFall = null
                         demoOverride = wear.sky
+                    },
+                    tree = labTree,
+                    onTree = {
+                        labTree = it
+                        LabTree.store(labContext, it)
                     },
                     onStrikeBolt = lightning::strikeBolt,
                     onFlashCloud = lightning::flashCloud,

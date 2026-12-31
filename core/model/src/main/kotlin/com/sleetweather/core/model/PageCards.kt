@@ -80,6 +80,20 @@ enum class WearForm(val id: String) {
     }
 }
 
+/** What the large wind card is filled with, as [WaveForm] for the waves. The smaller ones are the same in both. [id] is stored. */
+@Serializable
+enum class WindForm(val id: String) {
+    /** The compass, and a chart of the next hours. */
+    CHART("chart"),
+
+    /** The compass, and a tree that stands in the wind of the forecast. */
+    TREE("tree");
+
+    companion object {
+        fun of(id: String?): WindForm = entries.firstOrNull { it.id == id } ?: CHART
+    }
+}
+
 /** A card in the size the user gave it. */
 @Serializable
 data class SizedCard(val card: PageCard, val size: CardSize = card.standardSize)

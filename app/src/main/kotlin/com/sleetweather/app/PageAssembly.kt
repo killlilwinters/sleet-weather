@@ -23,6 +23,7 @@ import com.sleetweather.app.cards.shape
 import com.sleetweather.app.cards.smallCards
 import com.sleetweather.app.cards.spots
 import com.sleetweather.app.wear.LabWear
+import com.sleetweather.app.wind.LabTree
 import com.sleetweather.core.model.CardLayout
 import com.sleetweather.core.model.CardSize
 import com.sleetweather.core.model.ForecastTab
@@ -137,7 +138,9 @@ internal data class PageContent(
     /** See [HeaderSkyline.place]. */
     val skylineOf: SavedLocation = location,
     /** Which day the card of what to wear is for. Only the Display Lab ever names another than the forecast's. */
-    val wear: LabWear = LabWear.FORECAST
+    val wear: LabWear = LabWear.FORECAST,
+    /** The same for the tree of the wind card, null for the forecast's. */
+    val tree: LabTree? = null
 ) {
     /** False until the city's first forecast: there are no figures to show then, only its sky. */
     val hasWeather: Boolean get() = demoOverride != null || snapshot.isLive

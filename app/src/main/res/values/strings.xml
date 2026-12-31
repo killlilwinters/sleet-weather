@@ -605,6 +605,8 @@
     <string name="settings_water_summary">The wave card is filled with water that moves with your phone.</string>
     <string name="settings_clothes_title">Moving Clothes</string>
     <string name="settings_clothes_summary">What to Wear shows real fabric that moves with your phone.</string>
+    <string name="settings_tree_title">Moving Tree</string>
+    <string name="settings_tree_summary">The large wind card shows a tree in the wind of the forecast.</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_preview_cd">Glass preview</string>
     <string name="settings_preview_title">Preview</string>

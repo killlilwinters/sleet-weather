@@ -79,6 +79,7 @@ import com.sleetweather.core.model.PixelScale
 import com.sleetweather.core.model.TypographyMode
 import com.sleetweather.core.model.WaveForm
 import com.sleetweather.core.model.WearForm
+import com.sleetweather.core.model.WindForm
 import com.sleetweather.core.model.WeatherSceneState
 import com.sleetweather.core.model.shouldShowBackgroundLocationInSettings
 import com.sleetweather.core.shaders.LiquidGlassBackdropState
@@ -204,6 +205,7 @@ internal fun AppSettingsSheet(
                     prefsRepository.setCompassEffects(defaults.compassEffects)
                     prefsRepository.setWaveForm(defaults.waveForm)
                     prefsRepository.setWearForm(defaults.wearForm)
+                    prefsRepository.setWindForm(defaults.windForm)
                     prefsRepository.setHdrEnabled(defaults.hdrEnabled)
                     prefsRepository.setVibrations(defaults.vibrations)
                 }
@@ -694,6 +696,14 @@ private fun ImmersiveEffects(
             caption = stringResource(R.string.settings_clothes_summary),
             checked = prefs.wearForm == WearForm.CLOTHES,
             onCheckedChange = { on -> onStore { setWearForm(if (on) WearForm.CLOTHES else WearForm.ICONS) } },
+            pixelSizePx = prefs.pixelSizePx,
+            tint = tint
+        )
+        SwitchRow(
+            title = stringResource(R.string.settings_tree_title),
+            caption = stringResource(R.string.settings_tree_summary),
+            checked = prefs.windForm == WindForm.TREE,
+            onCheckedChange = { on -> onStore { setWindForm(if (on) WindForm.TREE else WindForm.CHART) } },
             pixelSizePx = prefs.pixelSizePx,
             tint = tint
         )

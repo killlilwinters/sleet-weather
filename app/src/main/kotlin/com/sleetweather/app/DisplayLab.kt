@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sleetweather.app.wear.LabWear
+import com.sleetweather.app.wind.LabTree
 import com.sleetweather.core.designsystem.PixelTheme
 import com.sleetweather.core.designsystem.PixelWeatherPalette
 import com.sleetweather.core.model.AppPreferences
@@ -45,6 +46,7 @@ import com.sleetweather.core.model.WeatherCondition
 import com.sleetweather.core.model.WeatherSceneState
 import com.sleetweather.core.model.WindUnit
 import com.sleetweather.core.shaders.ClothesTimes
+import com.sleetweather.core.shaders.TreeTimes
 import com.sleetweather.core.shaders.GlassTouchState
 import com.sleetweather.core.shaders.PixelLiquidGlassControl
 import com.sleetweather.core.shaders.PixelLiquidGlassPanel
@@ -52,6 +54,9 @@ import com.sleetweather.core.shaders.PixelLiquidGlassSegmentedPill
 import com.sleetweather.core.shaders.PixelLiquidGlassSlider
 import com.sleetweather.core.shaders.ScreenGravity
 import com.sleetweather.core.shaders.trackGlassTouch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.ln
@@ -90,6 +95,8 @@ internal fun ShaderTuningSheet(
     onWaves: (Float?) -> Unit,
     wear: LabWear,
     onWear: (LabWear) -> Unit,
+    tree: LabTree?,
+    onTree: (LabTree?) -> Unit,
     onStrikeBolt: () -> Unit,
     onFlashCloud: () -> Unit,
     motionReducedBySystem: Boolean,
@@ -156,6 +163,7 @@ internal fun ShaderTuningSheet(
             }
 
             LabWearSection(wear, onWear, gravity)
+            LabTreeSection(tree, onTree)
             LabFallSection(fall, onFall, prefs.compassEffects, onCompass, gravity, pose, onPoseChange)
             LabWaterSection(waves, onWaves, gravity)
             LabWallpaperSection()
@@ -461,6 +469,49 @@ private fun ClothesTimesLine() {
     }
     Text(text = text, style = PixelTheme.typography.caption)
 }
+
+/** The large wind card with Moving Tree on: a wind, a day and snow of its own, and how much of a frame the tree takes on this phone. */
+@Composable
+private fun LabTreeSection(tree: LabTree?, onTree: (LabTree?) -> Unit) {
+    val now = tree ?: LabTree()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(text = "WIND TREE (large wind card, Moving Tree on)", style = PixelTheme.typography.cardHeader, modifier = Modifier.semantics { heading() })
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LabChip("Forecast", active = tree == null, onClick = { onTree(null) })
+            LabChip("Own wind", active = tree != null, onClick = { onTree(now) })
+            LabChip("Send a gust", active = false, onClick = { onTree(now.copy(sent = now.sent + 1)) })
+        }
+        LabLine("Wind ${tenths(now.windMs)} m/s", now.windMs / MOST_WIND_MS) {
+            val wind = it * MOST_WIND_MS
+            onTree(now.copy(windMs = wind, gustMs = maxOf(now.gustMs, wind)))
+        }
+        LabLine("Gusts ${tenths(now.gustMs)} m/s", now.gustMs / MOST_GUST_MS) { onTree(now.copy(gustMs = maxOf(it * MOST_GUST_MS, now.windMs))) }
+        LabLine("From ${now.fromDeg.roundToInt()}° ${pointOf(now.fromDeg)}", now.fromDeg / 360f) { onTree(now.copy(fromDeg = it * 360f)) }
+        LabLine(dayOf(now.dayOfYear), (now.dayOfYear - 1) / 364f) { onTree(now.copy(dayOfYear = 1 + (it * 364f).roundToInt())) }
+        LabLine("Snow lies ${(now.lies * 100).roundToInt()}%", now.lies) { onTree(now.copy(lies = (it * 20f).roundToInt() / 20f)) }
+        LabLine("Falls ${tenths(now.fallsMm)} mm/h", now.fallsMm / FallRate.MOST_SNOW) { onTree(now.copy(fallsMm = (it * FallRate.MOST_SNOW * 5f).roundToInt() / 5f)) }
+        TreeTimesLine()
+    }
+}
+
+@Composable
+private fun TreeTimesLine() {
+    var text by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        while (true) {
+            text = with(TreeTimes) {
+                "Tree: move ${tenths(motionMs)} ms, paint ${tenths(paintMs)} ms, a picture every ${tenths(framesEach)} frames, grown in ${firstMs.roundToInt()} ms" + if (isAsleep) ", asleep" else ""
+            }
+            delay(300)
+        }
+    }
+    Text(text = text, style = PixelTheme.typography.caption)
+}
+
+private fun dayOf(dayOfYear: Int): String = LocalDate.ofYearDay(2027, dayOfYear).format(DateTimeFormatter.ofPattern("MMM d", Locale.US))
+
+private const val MOST_WIND_MS = 30f
+private const val MOST_GUST_MS = 45f
 
 private val LabSeas = listOf(null, 0.2f, 1f, 2.5f, 5f)
 

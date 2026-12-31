@@ -7,6 +7,7 @@ import com.sleetweather.core.model.DailyForecastItem
 import com.sleetweather.core.model.DayHours
 import com.sleetweather.core.model.FallRate
 import com.sleetweather.core.model.HourlyForecastItem
+import com.sleetweather.core.model.PastHour
 import com.sleetweather.core.model.SavedLocation
 import com.sleetweather.core.model.WeatherSnapshot
 import kotlinx.coroutines.Dispatchers
@@ -159,7 +160,8 @@ class OpenMeteoClient(
         val offset = forecast.utcOffsetSeconds?.let(ZoneOffset::ofTotalSeconds)
         // Every hour that came, so a stored forecast lasts as long as its days do. See [readAt]
         val hourlyItems = ArrayList<HourlyForecastItem>(hourlyDto.time.size - startIdx)
-        for (i in startIdx until hourlyDto.time.size) {
+        val pastItems = ArrayList<PastHour>(PastHour.MOST)
+        for (i in (startIdx - PastHour.MOST).coerceAtLeast(0) until hourlyDto.time.size) {
             val hCode = hourlyDto.weatherCode.getOrElse(i) { cur.weatherCode }
             val hIsDay = hourlyDto.isDay.getOrElse(i) { cur.isDay } == 1
             val hPrecip = hourlyDto.precipitation.getOrElse(i) { 0f }
@@ -171,33 +173,32 @@ class OpenMeteoClient(
             // "Now" shows what the header shows, not the start of the hour
             val isNow = i == startIdx
             val label = if (isNow) "Now" else formatHourLabel(hourlyDto.time[i])
-            hourlyItems.add(
-                HourlyForecastItem(
-                    time = label,
-                    tempC = (if (isNow) cur.temperature else hourlyDto.temperature.getOrElse(i) { cur.temperature }).roundToInt(),
-                    precipChancePct = hChance.coerceIn(0, 100),
-                    intensityLabel = WmoCodeMapper.precipIntensityLabel(hPrecip, hChance),
-                    windMs = hWind.roundToInt(),
-                    gustMs = hGust.roundToInt(),
-                    windDirDeg = hDir,
-                    icon = if (isNow) mappedCur.icon else mapped.icon,
-                    epochSec = runCatching {
-                        val local = LocalDateTime.parse(hourlyDto.time[i])
-                        offset?.let(local::toEpochSecond) ?: local.atZone(zone).toEpochSecond()
-                    }.getOrDefault(0L),
-                    precipMm = hPrecip,
-                    isSnow = hourlyDto.snowfall.getOrElse(i) { 0f } > 0f,
-                    windExactMs = hWind,
-                    gustExactMs = hGust,
-                    wmoCode = hourlyDto.weatherCode.getOrNull(i),
-                    tempExactC = if (isNow) cur.temperature else hourlyDto.temperature.getOrNull(i),
-                    humidityPct = hourlyDto.humidity.getOrNull(i)?.roundToInt()?.coerceIn(0, 100),
-                    pressureHpa = hourlyDto.pressure.getOrNull(i),
-                    uvIndex = hourlyDto.uvIndex.getOrNull(i),
-                    feelsLikeC = hourlyDto.apparentTemperature.getOrNull(i),
-                    visibilityKm = hourlyDto.visibility.getOrNull(i)?.let { (it / 1000f).coerceAtLeast(0.1f) }
-                )
+            val item = HourlyForecastItem(
+                time = label,
+                tempC = (if (isNow) cur.temperature else hourlyDto.temperature.getOrElse(i) { cur.temperature }).roundToInt(),
+                precipChancePct = hChance.coerceIn(0, 100),
+                intensityLabel = WmoCodeMapper.precipIntensityLabel(hPrecip, hChance),
+                windMs = hWind.roundToInt(),
+                gustMs = hGust.roundToInt(),
+                windDirDeg = hDir,
+                icon = if (isNow) mappedCur.icon else mapped.icon,
+                epochSec = runCatching {
+                    val local = LocalDateTime.parse(hourlyDto.time[i])
+                    offset?.let(local::toEpochSecond) ?: local.atZone(zone).toEpochSecond()
+                }.getOrDefault(0L),
+                precipMm = hPrecip,
+                isSnow = hourlyDto.snowfall.getOrElse(i) { 0f } > 0f,
+                windExactMs = hWind,
+                gustExactMs = hGust,
+                wmoCode = hourlyDto.weatherCode.getOrNull(i),
+                tempExactC = if (isNow) cur.temperature else hourlyDto.temperature.getOrNull(i),
+                humidityPct = hourlyDto.humidity.getOrNull(i)?.roundToInt()?.coerceIn(0, 100),
+                pressureHpa = hourlyDto.pressure.getOrNull(i),
+                uvIndex = hourlyDto.uvIndex.getOrNull(i),
+                feelsLikeC = hourlyDto.apparentTemperature.getOrNull(i),
+                visibilityKm = hourlyDto.visibility.getOrNull(i)?.let { (it / 1000f).coerceAtLeast(0.1f) }
             )
+            if (i < startIdx) pastItems += PastHour.of(item) else hourlyItems += item
         }
 
         val maxPrecipMm = (dailyDto.precipSum.drop(todayIdx).maxOrNull() ?: 1f).coerceAtLeast(1f)
@@ -299,7 +300,8 @@ class OpenMeteoClient(
             astronomy = astronomy,
             airQuality = airQuality,
             hourly = hourlyItems,
-            daily = dailyItems
+            daily = dailyItems,
+            pastHours = pastItems
         )
     }
 

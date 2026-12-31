@@ -237,6 +237,20 @@ data class HourlyForecastItem(
     val visibilityKm: Float? = null
 )
 
+/** What an hour that is over has left behind. [precipMm] is water, also of snow. */
+@Serializable
+data class PastHour(val epochSec: Long, val precipMm: Float, val isSnow: Boolean, val tempC: Float, val windMs: Float, val gustMs: Float) {
+    companion object {
+        /** A day of them. */
+        const val MOST = 24
+
+        fun of(hour: HourlyForecastItem) = PastHour(
+            hour.epochSec, hour.precipMm, hour.isSnow, hour.tempExactC ?: hour.tempC.toFloat(),
+            hour.windExactMs ?: hour.windMs.toFloat(), hour.gustExactMs ?: hour.gustMs.toFloat()
+        )
+    }
+}
+
 /** Sunrise or sunset, to be set among the hours. */
 @Serializable
 data class SunEvent(val epochSec: Long, val isSunrise: Boolean)

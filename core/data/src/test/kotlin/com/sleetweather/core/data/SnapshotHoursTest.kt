@@ -63,6 +63,28 @@ class SnapshotHoursTest {
     }
 
     @Test
+    fun theDayBeforeIsKeptForItsSnow() {
+        val past = snapshot.pastHours
+        assertEquals(24, past.size)
+        assertEquals(snapshot.hourly.first().epochSec - 3600L, past.last().epochSec)
+        assertEquals(past.last().epochSec - 23 * 3600L, past.first().epochSec)
+        assertEquals(listOf(7), past.indices.filter { past[it].isSnow }.map { (13 + it) % 24 })
+        assertEquals(0.4f, past.single { it.isSnow }.precipMm, 0f)
+        assertEquals(6.2f, past.last().gustMs, 0.001f)
+    }
+
+    @Test
+    fun hoursThatHaveGoneByJoinThem() {
+        val later = snapshot.copy(fetchedAtEpochMs = Instant.parse("2026-12-25T11:20:00Z").toEpochMilli())
+            .readAt(Instant.parse("2026-12-25T14:05:00Z").toEpochMilli())
+        assertEquals(24, later.pastHours.size)
+        assertEquals(later.hourly.first().epochSec - 3600L, later.pastHours.last().epochSec)
+        assertEquals(later.pastHours.map { it.epochSec }.sorted().distinct(), later.pastHours.map { it.epochSec })
+        // Once all days are over nothing is known any more
+        assertTrue(snapshot.copy(fetchedAtEpochMs = later.fetchedAtEpochMs).readAt(Instant.parse("2027-02-01T00:00:00Z").toEpochMilli()).pastHours.isEmpty())
+    }
+
+    @Test
     fun sunEventsAreTodaysAndTomorrowsInOrder() {
         val at = Instant.parse("2026-12-25T11:20:00Z")
         val kyiv = SunCalcService().sunEvents(50.45, 30.52, "Europe/Kyiv", at)

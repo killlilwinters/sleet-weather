@@ -1,0 +1,609 @@
+package com.sleetweather.core.shaders
+
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Process
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.sleetweather.core.model.WeatherSceneState
+import com.sleetweather.core.shaders.wardrobe.Crew
+import com.sleetweather.core.shaders.wardrobe.RoomLight
+import com.sleetweather.core.shaders.windtree.Foliage
+import com.sleetweather.core.shaders.windtree.Glints
+import com.sleetweather.core.shaders.windtree.Limbs
+import com.sleetweather.core.shaders.windtree.LivingTree
+import com.sleetweather.core.shaders.windtree.SnowFall
+import com.sleetweather.core.shaders.windtree.SnowLight
+import com.sleetweather.core.shaders.windtree.TreePainter
+import com.sleetweather.core.shaders.windtree.TreeView
+import com.sleetweather.core.shaders.windtree.TreeWind
+import kotlin.math.ceil
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+
+/** What a forecast says of a tree: its wind in m/s and where that comes from, null where it says nothing, its season and its snow. */
+data class TreeWeather(
+    val speedMs: Float?,
+    val gustMs: Float?,
+    val fromDeg: Float?,
+    val latitude: Float,
+    val dayOfYear: Int,
+    val snow: SnowFall = SnowFall.NONE
+) {
+    internal fun wind() = TreeWind(speedMs, gustMs, fromDeg)
+
+    /** The same tree in another wind just goes on swinging. */
+    internal fun isSameTree(other: TreeWeather?) =
+        other != null && latitude == other.latitude && dayOfYear == other.dayOfYear && snow == other.snow
+
+    internal fun isSameWind(other: TreeWeather?) =
+        other != null && speedMs == other.speedMs && gustMs == other.gustMs && fromDeg == other.fromDeg
+}
+
+/** Where the tree stands in a card and what is written there, all in dp from the card's corner. */
+data class TreePlace(
+    /** The side of the card. */
+    val side: Float,
+    val cornerRadius: Float,
+    /** The foot of the trunk. */
+    val footX: Float,
+    val footY: Float,
+    /** Dp for a meter. */
+    val scale: Float,
+    /** Left, top, right and bottom of each piece of text that leaves get behind. */
+    val words: List<Float>
+)
+
+/**
+ * The tree of the wind card, in the [weather] of its city and the light of its [scene]. Lay it over the glass,
+ * as large as the card is, and the words over it. It is painted for the whole of a large card, wherever
+ * [LocalGlassCardFrame] has its sides, so a card that is pulled shows more or less of the same picture.
+ *
+ * It moves while it is seen and [WaterStage.mayMove] says so, on a thread of its own, and sleeps where there is
+ * no wind. How the phone is held means nothing to it, so no sensor listens. Under Reduce Motion there are still
+ * pictures. A higher number of [gusts] than before sends one, for the Display Lab.
+ */
+@Composable
+fun TreeInCard(weather: TreeWeather, scene: WeatherSceneState, place: TreePlace, modifier: Modifier = Modifier, gusts: Int = 0) {
+    val backdrop = LocalGlassBackdrop.current
+    val stage = LocalWaterStage.current
+    val isStill = LocalAccessibilityStyle.current.reduceMotion || stage == null
+    val density = LocalDensity.current.density
+    val frame = LocalGlassCardFrame.current
+    val pin = LocalCardPin.current
+    val hdr = LocalHdrLight.current
+    val host = remember(frame) { TreeHost(frame) }
+    host.weather = weather
+    host.light = remember(scene) { TreeLight(RoomLight.of(scene), SnowLight.of(scene)) }
+    host.place = place
+    host.density = density
+    host.cellPx = (backdrop?.pixelSizePx ?: 2f).coerceAtLeast(1f)
+    host.gusts = gusts
+    DisposableEffect(host) {
+        val follower = { corner: Offset, _: Float, size: Size -> host.settle(corner, size) }
+        frame?.follow(follower)
+        onDispose {
+            frame?.unfollow(follower)
+            host.close()
+        }
+    }
+    LaunchedEffect(host, isStill, stage) { if (isStill) host.runStill() else host.run(checkNotNull(stage)) }
+    val shown = animateFloatAsState(if (host.isUpToDate) 1f else 0f, tween(CHANGES_MS), label = "tree")
+    // Only snow glints above white, and only a display with room for it needs the shader
+    val hasRoom by remember(hdr) { derivedStateOf { hdr.headroom > 1f } }
+    val glow = remember(hasRoom && weather.snow.isAny) { if (hasRoom && weather.snow.isAny) GlintsAboveWhite() else null }
+    Spacer(
+        modifier
+            .onGloballyPositioned { host.place(it) }
+            .graphicsLayer {
+                alpha = shown.value
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            }
+            .drawBehind { host.draw(this, pin, glow, hdr) }
+    )
+}
+
+private const val CHANGES_MS = 240
+
+/** How long the last pictures of the tree took, as [ClothesTimes] has it for the clothes. */
+object TreeTimes {
+    /** For a sixtieth of a second of motion, ms. */
+    @Volatile
+    var motionMs = 0f
+        internal set
+
+    @Volatile
+    var paintMs = 0f
+        internal set
+
+    /** How many sixtieths of a second went by from one picture to the next. */
+    @Volatile
+    var framesEach = 0f
+        internal set
+
+    /** Until a new tree was grown and could be seen, ms. */
+    @Volatile
+    var firstMs = 0f
+        internal set
+
+    @Volatile
+    var isAsleep = true
+        internal set
+}
+
+internal class TreeLight(val room: RoomLight, val snow: SnowLight)
+
+/** The tree of one card, between the main thread, which says what is wanted and shows pictures, and [TreeThread]. After [ClothesView]. */
+@Stable
+internal class TreeHost(private val frame: GlassCardFrame?) {
+    var weather by mutableStateOf<TreeWeather?>(null)
+    var light by mutableStateOf<TreeLight?>(null)
+    var place by mutableStateOf<TreePlace?>(null)
+    var density by mutableStateOf(1f)
+    var cellPx by mutableStateOf(1f)
+    var gusts by mutableStateOf(0)
+
+    private var picture by mutableStateOf<TreePicture?>(null)
+    private var isStill by mutableStateOf(false)
+
+    /** The picture is of this tree, and under Reduce Motion in this wind. */
+    val isUpToDate: Boolean
+        get() {
+            val now = weather
+            val seen = picture?.weather ?: return false
+            return now != null && now.isSameTree(seen) && (!isStill || now.isSameWind(seen))
+        }
+    private var isSeen by mutableStateOf(false)
+    private var isBeside by mutableStateOf(false)
+    private var window = IntSize(1, 1)
+
+    private var clock = 0L
+    private var frameAt = 0L
+    private var orderedAt = 0L
+    private val pace = ClothesPace()
+    private val maker = TreeMaker()
+    private val order = TreeOrder()
+
+    @Volatile
+    private var isBusy = false
+    private val work = Runnable {
+        maker.make(order)
+        isBusy = false
+    }
+
+    fun place(coordinates: LayoutCoordinates) {
+        window = coordinates.findRootCoordinates().size
+        // While it moves its layout only says how much room there is
+        if (frame?.isLive == true) return
+        settle(coordinates.positionInRoot(), Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
+    }
+
+    fun settle(corner: Offset, size: Size) {
+        val isOnPage = corner.x < window.width && corner.x + size.width > 0f
+        val isInHeight = corner.y < window.height && corner.y + size.height > 0f
+        isSeen = isOnPage && isInHeight
+        isBeside = !isSeen && isInHeight || isOnPage
+    }
+
+    fun close() = TreeThread.post { maker.close() }
+
+    suspend fun run(stage: WaterStage) {
+        isStill = false
+        snapshotFlow {
+            when {
+                isSeen && stage.mayMove() -> MOVES
+                // A page comes in with its tree, and one that is covered takes up what is new on it
+                isSeen || isBeside -> WAITS
+                else -> RESTS
+            } to weather
+        }.collectLatest { (now, _) ->
+            when (now) {
+                MOVES -> move()
+                WAITS -> {
+                    delay(LATER_MS)
+                    standStill()
+                }
+            }
+        }
+    }
+
+    /** A still picture, and another one for each thing that changes. */
+    suspend fun runStill() {
+        isStill = true
+        snapshotFlow { listOf(weather, light, place, density, cellPx) }.collectLatest { standStill() }
+    }
+
+    private suspend fun move() {
+        restart()
+        while (true) {
+            if (maker.isAsleep && !isBusy && maker.made == null && order.isLike(this)) {
+                snapshotFlow { order.isLike(this) }.first { !it }
+                restart()
+            }
+            withFrameNanos(::frame)
+        }
+    }
+
+    private fun restart() {
+        clock = 0L
+        frameAt = 0L
+    }
+
+    private fun frame(nanos: Long) {
+        val dt = if (frameAt == 0L) 0f else ((nanos - frameAt) / 1e9f).coerceIn(0f, LONGEST_FRAME_S)
+        frameAt = nanos
+        pace.frame(dt * 1000f)
+        if (picture == null || (maker.made?.dueAt ?: 0L) <= nanos) take()
+        if (isBusy) return
+        if (maker.isTimed) pace.worked(maker.steps, maker.motionMs, maker.paintMs)
+        maker.isTimed = false
+        val lasts = ((pace.each - 0.5f) * pace.frameMs * 1e6f).toLong()
+        if (nanos < orderedAt + lasts) return
+        if (clock == 0L) clock = nanos
+        val steps = ((nanos - clock) / STEP_NS).toFloat().roundToInt()
+        clock += (steps * STEP_NS).roundToLong()
+        if (steps <= 0 && picture != null) return
+        // It is shown when the next one is begun, also if it is done sooner, so that all of them last as long
+        order.dueAt = nanos + lasts
+        if (ask(steps.coerceIn(0, MOST_STEPS))) orderedAt = nanos
+    }
+
+    private suspend fun standStill() {
+        awaitDone()
+        take()
+        if (isUpToDate && order.isLike(this) && order.isStill == isStill) return
+        if (!ask(0)) return
+        awaitDone()
+        take()
+    }
+
+    private suspend fun awaitDone() {
+        while (isBusy) delay(POLL_MS)
+    }
+
+    private fun ask(steps: Int): Boolean {
+        if (weather == null || light == null || place == null) return false
+        order.weather = weather
+        order.light = light
+        order.place = place
+        order.density = density
+        order.cellPx = cellPx
+        order.gusts = gusts
+        order.steps = steps
+        order.isStill = isStill
+        isBusy = true
+        TreeThread.post(work)
+        return true
+    }
+
+    private fun take() {
+        val made = maker.made ?: return
+        maker.made = null
+        picture = made
+    }
+
+    private fun TreeOrder.isLike(of: TreeHost): Boolean =
+        weather == of.weather && light === of.light && place == of.place && density == of.density && cellPx == of.cellPx && gusts == of.gusts
+
+    fun draw(scope: DrawScope, pin: CardPinState?, glow: GlintsAboveWhite?, hdr: HdrLight) = with(scope) {
+        val picture = picture ?: return@with
+        val card = frame.sizeOr(size)
+        val cell = picture.cellPx
+        // Below the title of a card that slides under the page's header, as whatever else is on a card
+        val padding = pin?.headerPadding?.toPx() ?: 0f
+        val shift = pin?.headerShift(padding) ?: 0f
+        val from = if (shift > 0f) shift + padding / 2f + pin!!.headerHeightPx else cell
+        if (from >= card.height - cell) return@with
+        clipRect(cell, from, (card.width - cell).coerceAtLeast(cell), card.height - cell) {
+            // With the words on a card that gives way, or they would come apart
+            translate(frame?.contentX ?: 0f, frame?.contentY ?: 0f) {
+                val side = picture.side
+                val shown = (side * cell).roundToInt()
+                drawImage(picture.image, IntOffset.Zero, IntSize(side, side), IntOffset.Zero, IntSize(shown, shown), filterQuality = FilterQuality.None)
+                glow?.draw(this, picture, hdr)
+            }
+        }
+    }
+
+    private companion object {
+        const val RESTS = 0
+        const val WAITS = 1
+        const val MOVES = 2
+        const val STEP_NS = Limbs.STEP * 1e9
+        const val LONGEST_FRAME_S = 0.05f
+
+        /** More time than this is not made up for after a frame that was late: a tenth of a second, the slowest pace there is. */
+        const val MOST_STEPS = 12
+
+        /** A page has other things to do at first. */
+        const val LATER_MS = 500L
+        const val POLL_MS = 16L
+    }
+}
+
+/** What the main thread wants. Left alone until it is made. */
+internal class TreeOrder {
+    var weather: TreeWeather? = null
+    var light: TreeLight? = null
+    var place: TreePlace? = null
+    var density = 1f
+    var cellPx = 1f
+    var gusts = 0
+    var steps = 0
+    var isStill = false
+
+    /** Not before this frame it is to be seen, ns. */
+    var dueAt = 0L
+}
+
+/** A picture with one pixel for a cell, and the few cells of it that shine above white. */
+internal class TreePicture(val image: ImageBitmap, val bitmap: Bitmap) {
+    var weather: TreeWeather? = null
+    var side = 0
+    var cellPx = 1f
+    var dueAt = 0L
+    var glints = 0
+    var glintAt = IntArray(Glints.MOST)
+    var glintColor = IntArray(Glints.MOST)
+    var glintLevel = FloatArray(Glints.MOST)
+
+    fun copyOf() = TreePicture(image, bitmap).also {
+        it.glintAt = glintAt
+        it.glintColor = glintColor
+        it.glintLevel = glintLevel
+    }
+}
+
+/** Grows, moves and paints the tree of one card, on [TreeThread]. */
+internal class TreeMaker {
+    private var tree: LivingTree? = null
+    private var painter: TreePainter? = null
+    private var crew: Crew? = null
+    private var weather: TreeWeather? = null
+    private var light: TreeLight? = null
+    private var place: TreePlace? = null
+    private var cellPx = 0f
+    private var density = 0f
+    private var gusts = 0
+    private var isStill = false
+
+    // One is on the screen, the one before may still be read by the renderer, and one is being made
+    private var pictures = emptyArray<TreePicture>()
+    private var next = 0
+    private var cells = IntArray(0)
+    private var view = TreeView(0f, 0f, 1f)
+    private var isLaidOut = false
+
+    /** The last picture, until somebody takes it. */
+    @Volatile
+    var made: TreePicture? = null
+
+    @Volatile
+    var isAsleep = false
+        private set
+
+    /** What the last picture took, for whoever sees that it is done. */
+    var isTimed = false
+    var steps = 0
+        private set
+    var motionMs = 0f
+        private set
+    var paintMs = 0f
+        private set
+
+    fun make(order: TreeOrder) {
+        val wanted = order.weather ?: return
+        val began = System.nanoTime()
+        val isSameWind = wanted.isSameWind(weather)
+        // A still picture is always of a tree that has just been left alone
+        val isNew = tree == null || !wanted.isSameTree(weather) || isStill != order.isStill || order.isStill && !isSameWind
+        var tree = tree
+        if (tree == null || isNew) {
+            tree = LivingTree(wanted.wind(), Foliage.of(wanted.latitude, wanted.dayOfYear), wanted.snow)
+            tree.isFlurrySeen = !order.isStill
+            this.tree = tree
+            painter = TreePainter(tree, crew ?: Crew(HELPERS).also { crew = it })
+            isLaidOut = false
+            gusts = order.gusts
+        } else if (!isSameWind) {
+            tree.wind = wanted.wind()
+            isLaidOut = false
+        }
+        val isLit = light === order.light && place == order.place && cellPx == order.cellPx && density == order.density
+        val wasAsleep = !isNew && isSameWind && tree.isResting
+        weather = wanted
+        isStill = order.isStill
+        if (isNew) tree.settle(FIRST_S)
+        if (order.gusts != gusts) {
+            gusts = order.gusts
+            tree.wind.send(GUST_IN_S, WHOLE_GUST)
+        }
+        if (order.steps > 0) tree.advance(order.steps)
+        val moved = System.nanoTime()
+        isAsleep = tree.isResting
+        TreeTimes.isAsleep = isAsleep
+        if (wasAsleep && isAsleep && isLit) return
+        if (!isLit) isLaidOut = false
+        light = order.light
+        place = order.place
+        cellPx = order.cellPx
+        density = order.density
+        made = paint(checkNotNull(painter), order)
+        val done = System.nanoTime()
+        if (isNew) TreeTimes.firstMs = (done - began) / 1e6f
+        if (isNew || order.steps == 0) return
+        steps = order.steps
+        motionMs = (moved - began) / 1e6f
+        paintMs = (done - moved) / 1e6f
+        isTimed = true
+        val frames = order.steps / 2f
+        with(TreeTimes) {
+            motionMs += ((moved - began) / 1e6f / frames - motionMs) * AVERAGED
+            paintMs += ((done - moved) / 1e6f - paintMs) * AVERAGED
+            framesEach += (frames - framesEach) * AVERAGED
+        }
+    }
+
+    private fun paint(painter: TreePainter, order: TreeOrder): TreePicture {
+        val place = checkNotNull(order.place)
+        val light = checkNotNull(order.light)
+        val cell = order.cellPx
+        val cellDp = cell / order.density
+        val side = ceil(place.side / cellDp).toInt()
+        if (!isLaidOut) {
+            view = TreeView(place.footX, place.footY, place.scale).inWind(checkNotNull(tree).wind, cellDp)
+            painter.keepClear(IntArray(place.words.size) { (place.words[it] / cellDp).roundToInt() })
+            isLaidOut = true
+        }
+        if (cells.size != side * side) {
+            cells = IntArray(side * side)
+            pictures = Array(PICTURES) {
+                val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+                TreePicture(bitmap.asImageBitmap(), bitmap)
+            }
+        }
+        // Coarse cells are looked at more often, as with the clothes
+        painter.paint(view, side, side, cellDp, if (cell < 4f) 1 else if (cell < 7f) 2 else 3, light.room, cells, light.snow)
+        roundCorners(cells, side, (place.cornerRadius / cellDp).roundToInt())
+        val picture = pictures[next].copyOf()
+        next = (next + 1) % pictures.size
+        picture.bitmap.setPixels(cells, 0, side, 0, 0, side, side)
+        picture.weather = order.weather
+        picture.side = side
+        picture.cellPx = cell
+        picture.dueAt = order.dueAt
+        val glints = painter.glints
+        var n = 0
+        for (i in 0 until glints.count) {
+            val color = cells[glints.cell[i]]
+            if (color == 0) continue
+            picture.glintAt[n] = glints.cell[i]
+            picture.glintColor[n] = color
+            picture.glintLevel[n++] = glints.level[i]
+        }
+        picture.glints = n
+        return picture
+    }
+
+    fun close() {
+        crew?.close()
+        crew = null
+        tree = null
+        painter = null
+        weather = null
+        pictures = emptyArray()
+        cells = IntArray(0)
+    }
+
+    internal companion object {
+        const val PICTURES = 4
+        const val AVERAGED = 0.05f
+
+        /** How long a new tree stands unseen, s: so long the wood needs to lean into a wind that was not there before. */
+        const val FIRST_S = 3f
+
+        /** The Display Lab's gust comes once its drawer can be away, and is as strong as the forecast says. */
+        const val GUST_IN_S = 1.5f
+        const val WHOLE_GUST = 1.2f
+
+        /** As for the clothes: never all the cores there are. */
+        val HELPERS = (Runtime.getRuntime().availableProcessors() / 2 - 1).coerceIn(0, 2)
+
+        /** Flakes fly as far as the glass goes, and that has round corners. */
+        fun roundCorners(cells: IntArray, side: Int, radius: Int) {
+            for (r in 0 until radius) for (c in 0 until radius) {
+                val dx = radius - c - 0.5f
+                val dy = radius - r - 0.5f
+                if (dx * dx + dy * dy <= (radius - 0.5f) * (radius - 0.5f)) continue
+                for (row in intArrayOf(r, side - 1 - r)) {
+                    cells[row * side + c] = 0
+                    cells[row * side + side - 1 - c] = 0
+                }
+            }
+        }
+    }
+}
+
+/** Puts the glints of a picture over it once more, above white as far as the display has room. Nothing of it exists without HDR. */
+internal class GlintsAboveWhite {
+    private val shader = hdrAwareShader(GLINT_AGSL)
+    private val brush = ShaderBrush(shader)
+
+    fun draw(scope: DrawScope, picture: TreePicture, hdr: HdrLight) {
+        val room = hdr.headroom
+        if (room <= 1f) return
+        val cell = picture.cellPx
+        for (i in 0 until picture.glints) {
+            val gain = LightLevel.shown(picture.glintLevel[i], room, hdr.intensity)
+            if (gain <= 1f) continue
+            val color = picture.glintColor[i]
+            shader.setFloatUniform("uLight", lit(color shr 16 and 255, gain), lit(color shr 8 and 255, gain), lit(color and 255, gain))
+            val at = picture.glintAt[i]
+            scope.drawRect(brush, Offset(at % picture.side * cell, at / picture.side * cell), Size(cell, cell))
+        }
+    }
+
+    internal companion object {
+        /** A part of a color with [gain] times its light, encoded as in sRGB, which goes on above 1. */
+        fun lit(part: Int, gain: Float): Float {
+            val c = part / 255f
+            val light = gain * if (c <= 0.04045f) c / 12.92f else ((c + 0.055f) / 1.055f).pow(2.4f)
+            return if (light <= 0.0031308f) 12.92f * light else LightThroughGlass.encoded(light)
+        }
+
+        private const val GLINT_AGSL = """
+uniform float3 uLight;
+half4 main(float2 p) {
+    return half4(half3(uLight), 1.0);
+}
+"""
+    }
+}
+
+/** The one thread all trees are worked out on, started with the first of them. Beside that of the clothes, so that both can live on one page. */
+internal object TreeThread {
+    private val handler: Handler by lazy {
+        Handler(HandlerThread("tree", Process.THREAD_PRIORITY_DEFAULT).apply { start() }.looper)
+    }
+
+    fun post(work: Runnable) {
+        handler.post(work)
+    }
+}

@@ -23,6 +23,7 @@ import com.sleetweather.core.model.PressureUnit
 import com.sleetweather.core.model.TypographyMode
 import com.sleetweather.core.model.WaveForm
 import com.sleetweather.core.model.WearForm
+import com.sleetweather.core.model.WindForm
 import com.sleetweather.core.model.WindUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -56,6 +57,7 @@ class PreferencesRepository(private val context: Context) {
     private val keyWaveCard = booleanPreferencesKey("wave_card_everywhere")
     private val keyWaveForm = stringPreferencesKey("wave_form")
     private val keyWearForm = stringPreferencesKey("wear_form")
+    private val keyWindForm = stringPreferencesKey("wind_form")
     private val keyPostcardStyle = stringPreferencesKey("postcard_style")
     private val keyPostcardShape = stringPreferencesKey("postcard_shape")
     private val keyCompassEffects = booleanPreferencesKey("compass_effects")
@@ -97,6 +99,7 @@ class PreferencesRepository(private val context: Context) {
             cardLayout = CardLayout.of(p[keyCards], keepsWaves = p[keyWaveCard] ?: true),
             waveForm = WaveForm.of(p[keyWaveForm]),
             wearForm = WearForm.of(p[keyWearForm]),
+            windForm = WindForm.of(p[keyWindForm]),
             compassEffects = p[keyCompassEffects] ?: false,
             postcardStyle = PostcardStyle.of(p[keyPostcardStyle]),
             postcardShape = PostcardShape.of(p[keyPostcardShape])
@@ -204,6 +207,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setWearForm(form: WearForm) {
         context.applicationContext.weatherPrefsStore.edit { it[keyWearForm] = form.id }
+    }
+
+    suspend fun setWindForm(form: WindForm) {
+        context.applicationContext.weatherPrefsStore.edit { it[keyWindForm] = form.id }
     }
 
     suspend fun setPostcard(style: PostcardStyle, shape: PostcardShape) {

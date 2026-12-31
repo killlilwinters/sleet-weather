@@ -19,6 +19,7 @@ import com.sleetweather.app.cards.NextHours
 import com.sleetweather.app.cards.arrangedByActions
 import com.sleetweather.app.detail.DetailStore
 import com.sleetweather.app.detail.UnitFormat
+import com.sleetweather.app.wind.WindTree
 import com.sleetweather.core.designsystem.PixelTheme
 import com.sleetweather.core.designsystem.PixelTinyIcon
 import com.sleetweather.core.designsystem.PixelWeatherPalette
@@ -36,7 +37,9 @@ internal fun MetricPageCard(
     units: UnitFormat,
     detailStore: DetailStore,
     isSouthernHemisphere: Boolean,
-    onOpenDetail: (DetailMetric) -> Unit
+    onOpenDetail: (DetailMetric) -> Unit,
+    /** Of the wind card, if it has one. */
+    tree: WindTree? = null
 ) {
     fun opens(metric: DetailMetric) = Modifier.quietClickable { onOpenDetail(metric) }
     val metrics = snapshot.current
@@ -47,7 +50,7 @@ internal fun MetricPageCard(
     when (card) {
         PageCard.AIR_QUALITY -> snapshot.airQuality?.let { AirQualityBentoCard(it, units, opens(DetailMetric.AIR_QUALITY)) } ?: Box(Modifier)
         PageCard.FEELS_LIKE -> FeelsLikeBentoCard(metrics, units, hours, opens(DetailMetric.CONDITIONS))
-        PageCard.WIND -> WindBentoCard(metrics, windUnit, units, hours, opens(DetailMetric.WIND))
+        PageCard.WIND -> WindBentoCard(metrics, windUnit, units, hours, opens(DetailMetric.WIND), tree)
         PageCard.MOON -> MoonPhaseBentoCard(snapshot.astronomy, location.timezoneId, isSouthernHemisphere, opens(DetailMetric.MOON))
         PageCard.SUN -> SunPathBentoCard(snapshot.astronomy, snapshot.sunEvents, location, opens(DetailMetric.SUN))
         PageCard.UV -> UvIndexBentoCard(

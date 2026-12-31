@@ -181,7 +181,12 @@ data class WeatherSnapshot(
      * forecast. Set only on a snapshot read for a later moment, which is never stored.
      */
     val isOutdated: Boolean = false,
-    val waves: WaveForecast? = null
+    val waves: WaveForecast? = null,
+    /**
+     * The hours before the first of [hourly], the oldest first and a day of them at most, for what is still
+     * there of their weather, as snow is. Empty in forecasts stored by older versions.
+     */
+    val pastHours: List<PastHour> = emptyList()
 ) {
     fun toSceneState(lightningFlash: Float = 0f): WeatherSceneState = WeatherSceneState(
         condition = current.condition,
@@ -270,6 +275,8 @@ data class AppPreferences(
     val waveForm: WaveForm = WaveForm.ORIGINAL,
     /** What the card that says what to wear is filled with. */
     val wearForm: WearForm = WearForm.ICONS,
+    /** What the large wind card is filled with. */
+    val windForm: WindForm = WindForm.CHART,
     /** Rain, snow and fog stand around the viewer, and the phone looks into them. Only with [gravityEffects]. */
     val compassEffects: Boolean = false,
     /** The postcard that was looked at last. */

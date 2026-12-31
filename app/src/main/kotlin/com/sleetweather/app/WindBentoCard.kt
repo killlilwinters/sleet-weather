@@ -22,15 +22,22 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sleetweather.app.cards.CardFace
 import com.sleetweather.app.cards.CardFigure
+import com.sleetweather.app.cards.FaceArea
+import com.sleetweather.app.cards.LocalBoardCard
 import com.sleetweather.app.cards.NextHours
 import com.sleetweather.app.cards.SquareCardColumn
 import com.sleetweather.app.cards.hourFaces
 import com.sleetweather.app.cards.spanFigures
 import com.sleetweather.app.detail.NO_VALUE
 import com.sleetweather.app.detail.UnitFormat
+import com.sleetweather.app.wind.TreeBehind
+import com.sleetweather.app.wind.WindTree
+import com.sleetweather.app.wind.WindTreeWords
 import com.sleetweather.core.designsystem.PixelTheme
 import com.sleetweather.core.designsystem.PixelWeatherPalette
+import com.sleetweather.core.model.CardSize
 import com.sleetweather.core.model.CurrentWeatherMetrics
 import com.sleetweather.core.model.WindUnit
 import com.sleetweather.core.shaders.FinePixels
@@ -87,7 +94,9 @@ internal fun WindBentoCard(
     windUnit: WindUnit,
     units: UnitFormat,
     hours: Lazy<NextHours>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** For the large card in place of its chart, or null. */
+    tree: WindTree? = null
 ) {
     val typo = PixelTheme.typography
     val px = LocalGlassBackdrop.current?.pixelSizePx ?: 2f
@@ -102,6 +111,12 @@ internal fun WindBentoCard(
     } else {
         stringResource(R.string.card_wind_cd, speed, gusts)
     }
+    val gustLine = if (dir != null) {
+        stringResource(R.string.card_wind_gusts_dir, gusts, dir)
+    } else {
+        stringResource(R.string.card_wind_gusts, gusts)
+    }
+    val item = LocalBoardCard.current
     val cardinals = listOf(
         stringResource(R.string.compass_short_n),
         stringResource(R.string.compass_short_e),
@@ -116,12 +131,18 @@ internal fun WindBentoCard(
                 contentDescription = spoken
             }
     ) {
+        // Only on a large card, or one that is just becoming one
+        if (tree != null && item != null && CardSize.LARGE in item.faces) TreeBehind(tree, gustLine, item)
         SquareCardColumn(
             // The title at the height of the cards beside it; the compass hangs from the lower edge
             padding = PaddingValues(start = CardPadding, top = MetricCardStyle.Top, end = CardPadding, bottom = MetricCardStyle.Bottom),
             headerPadding = MetricCardStyle.FoldedPadding,
             faces = hourFaces(hours, NextHours::windChart) { next ->
                 spanFigures(next.wind, units::speed) + CardFigure(stringResource(R.string.card_figure_gust), units.speed(next.gusts?.high))
+            }.let { faces ->
+                if (tree == null || item == null) faces
+                else faces.filter { it.size != CardSize.LARGE } +
+                    CardFace(CardSize.LARGE, FaceArea.WHOLE) { if (CardSize.LARGE in item.faces) WindTreeWords(tree, hours.value, units, item) }
             },
             header = { BentoHeader(iconType = "wind", title = stringResource(R.string.card_wind_title)) }
         ) {
@@ -173,11 +194,6 @@ internal fun WindBentoCard(
                     maxLines = 1,
                     modifier = Modifier.centredAt(cx, cy + card * 0.053f)
                 )
-                val gustLine = if (dir != null) {
-                    stringResource(R.string.card_wind_gusts_dir, gusts, dir)
-                } else {
-                    stringResource(R.string.card_wind_gusts, gusts)
-                }
                 Text(
                     text = gustLine,
                     style = MetricText.note.fittedTo(gustLine, maxWidth),

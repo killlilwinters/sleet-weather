@@ -28,6 +28,9 @@ class PageCardsTest {
         assertEquals(WearForm.ICONS, WearForm.of(null))
         assertEquals(WearForm.ICONS, AppPreferences().wearForm)
         for (form in WearForm.entries) assertEquals(form, WearForm.of(form.id))
+        assertEquals(WindForm.CHART, WindForm.of(null))
+        assertEquals(WindForm.CHART, AppPreferences().windForm)
+        for (form in WindForm.entries) assertEquals(form, WindForm.of(form.id))
     }
 
     @Test
