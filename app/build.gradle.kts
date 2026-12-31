@@ -20,8 +20,8 @@ android {
         applicationId = "com.sleetweather.app"
         minSdk = 33
         targetSdk = 37
-        versionCode = 30
-        versionName = "1.9.1"
+        versionCode = 31
+        versionName = "1.10"
         // Not a test suite: reports HDR on a real display, see HdrCheck
         testInstrumentationRunner = "com.sleetweather.app.HdrCheck"
     }
