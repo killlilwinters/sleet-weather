@@ -20,24 +20,26 @@ internal object GarmentIcons {
     private fun grid(vararg rows: String): List<String> = rows.toList()
 
     val TankTop = grid(
-        "..JGH......JGH..",
-        "..JGH......JGH..",
-        "..JGH......JGH..",
-        "..JGGH....HGGH..",
-        "..JGGH....HGGH..",
-        "..JGGGH..HGGGH..",
-        "..JGGGGHHGGGGH..",
-        ".JGGGGGGGGGGGGH.",
-        "JGGGGGGGGGGGGGGH",
-        "JGGGGGGGGGGGGGGH",
-        "JGGGGGGGGGGGGGHH",
-        "JGGGGGGGGGGGGGHH",
-        "JGGGGGGGGGGGGGHH",
-        "JGGGGGGGGGGGGGHH",
-        "JGGGGGGGGGGGGHHH",
-        "JGGGGGGGGGGGHHHH",
-        "HHHHHHHHHHHHHHHH",
-        "JGGGGGGGGGGGGHHH"
+        "..JGH....JGH..",
+        "..JGH....JGH..",
+        "..JGH....JGH..",
+        "..JGGH..HGGH..",
+        "..JGGH..HGGH..",
+        "..JGGGHHGGGH..",
+        ".JGGGGGGGGGGH.",
+        "JGGGGGGGGGGGGH",
+        "JGGGGGGGGGGGGH",
+        "JGGGGGGGGGGGHH",
+        "JGGGGGGGGGGGHH",
+        "JGGGGGGGGGGGHH",
+        "JGGGGGGGGGGGHH",
+        "JGGGGGGGGGGGHH",
+        "JGGGGGGGGGGGHH",
+        "JGGGGGGGGGGGHH",
+        "JGGGGGGGGGGHHH",
+        "JGGGGGGGGGHHHH",
+        "HHHHHHHHHHHHHH",
+        "JGGGGGGGGGGHHH"
     )
 
     val TShirt = grid(
