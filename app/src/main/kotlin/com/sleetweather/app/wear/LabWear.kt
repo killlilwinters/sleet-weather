@@ -25,7 +25,7 @@ internal enum class LabWear(
 ) {
     FORECAST("Forecast"),
     HOT("Hot", WeatherCondition.CLEAR_DAY, 29f, 5.5f, uvPeak = 10f),
-    HEAT("Great heat", WeatherCondition.CLEAR_DAY, 34f, 3f, uvPeak = 9f),
+    HEAT("Great heat", WeatherCondition.CLEAR_DAY, 36f, 3f, uvPeak = 9f),
     MILD("Mild", WeatherCondition.PARTLY_CLOUDY_NIGHT, 16.4f, 1.8f, from = 19),
     CHILLY("Chilly", WeatherCondition.PARTLY_CLOUDY_NIGHT, 9.6f, 1f, from = 19),
     WINDY("Cool, windy", WeatherCondition.CLEAR_DAY, 9.6f, 2f, from = 11, windMs = 9.5f),

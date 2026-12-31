@@ -419,10 +419,15 @@
 
     <string name="card_wave_height">ALTEZZA DELLE ONDE</string>
     <string name="card_wear">COSA INDOSSARE</string>
+    <string name="wear_tank_top">Canottiera</string>
     <string name="wear_tshirt">Maglietta</string>
+    <string name="wear_long_sleeves">Maniche lunghe</string>
+    <string name="wear_hoodie">Felpa</string>
     <string name="wear_sweater">Maglione</string>
+    <string name="wear_light_jacket">Giacca leggera</string>
     <string name="wear_jacket">Giacca</string>
     <string name="wear_coat">Cappotto</string>
+    <string name="wear_parka">Parka</string>
     <string name="wear_rain_jacket">Impermeabile</string>
     <string name="wear_umbrella">Ombrello</string>
     <string name="wear_rain_boots">Stivali da pioggia</string>
@@ -434,6 +439,8 @@
     <string name="wear_sunglasses">Occhiali da sole</string>
     <string name="wear_shorts">Pantaloncini</string>
     <string name="wear_pants">Pantaloni</string>
+    <string name="wear_warm_pants">Pantaloni pesanti</string>
+    <string name="wear_sandals">Sandali</string>
     <string name="wear_note_none">Non è nelle previsioni salvate.</string>
     <string name="wear_note_rain_from">Pioggia dalle %1$s.</string>
     <string name="wear_note_rain_from_umbrella">Pioggia dalle %1$s. Prendi l’ombrello.</string>

@@ -20,7 +20,7 @@ import kotlin.math.roundToInt
  * the sweater stays and something goes over it. [fromC] is the lowest felt temperature it is for.
  */
 internal enum class Top(@param:StringRes val label: Int, val grid: List<String>, val fromC: Float, val isOverSweater: Boolean = false) {
-    TANK_TOP(R.string.wear_tank_top, GarmentIcons.TankTop, 30f),
+    TANK_TOP(R.string.wear_tank_top, GarmentIcons.TankTop, 33f),
     TSHIRT(R.string.wear_tshirt, GarmentIcons.TShirt, 21f),
     LONG_SLEEVES(R.string.wear_long_sleeves, GarmentIcons.LongSleeves, 18f),
     HOODIE(R.string.wear_hoodie, GarmentIcons.Hoodie, 15f),
@@ -347,7 +347,8 @@ internal class WearPlan(
          * one 0.35, light jacket 0.25, jacket 0.35, coat 0.60, parka 0.70, pants 0.25) and lies between what a
          * walk of 4 km/h asks for and what people were seen to wear outdoors (UTCI clothing model: 0.72 clo at 20,
          * 1.49 at 0). From 25 on, and below -10, no sum of clothes says it: there it is the lightest and the
-         * warmest that people have. Sandals, the hat and what hands and neck need are judgment.
+         * warmest that people have. A tank top is for great heat alone, so that the T-shirt has all of summer.
+         * Sandals, the hat and what hands and neck need are judgment.
          */
         const val SANDALS_C = 28f
         const val SHORTS_C = 25f

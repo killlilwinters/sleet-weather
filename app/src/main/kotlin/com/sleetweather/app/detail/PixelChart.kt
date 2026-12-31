@@ -238,7 +238,7 @@ internal fun PixelChart(
                                 if (sign.from > 0f) drawDown(ChartRaster.GRID, columnPx(sign.from), cell, high * row, if (row == 0) plotBottom.toFloat() else high * (row + 1))
                                 // In the middle of a short stretch, and at the beginning of a long one
                                 val room = min(slotPx(sign.until) - x, SignRoom.toPx())
-                                drawSign(sign, x + room / 2f, high * (row + 0.5f))
+                                drawSign(sign, x + room / 2f, high * (row + 0.5f), below = high * row + cell)
                             }
                         }
                         glyphs.forEach { (bitmap, x) ->
@@ -351,10 +351,11 @@ private fun DrawScope.pixelDot(x: Float, y: Float, radius: Int, cell: Float, col
 
 private val SignRoom = 34.dp
 
-private fun DrawScope.drawSign(sign: ChartSign, x: Float, y: Float) {
+/** With its middle at [x] and [y], but never over the rule that ends at [below]: a parka is a little higher than its row. */
+private fun DrawScope.drawSign(sign: ChartSign, x: Float, y: Float, below: Float) {
     val dot = (sign.dot * density).roundToInt().coerceAtLeast(1)
     val size = IntSize(sign.image.width * dot, sign.image.height * dot)
-    val at = IntOffset((x - size.width / 2f).roundToInt(), (y - size.height / 2f).roundToInt())
+    val at = IntOffset((x - size.width / 2f).roundToInt(), (y - size.height / 2f).coerceAtLeast(below).roundToInt())
     drawImage(sign.image, dstOffset = at, dstSize = size, filterQuality = FilterQuality.None)
 }
 

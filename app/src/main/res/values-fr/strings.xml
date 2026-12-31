@@ -419,10 +419,15 @@
 
     <string name="card_wave_height">HAUTEUR DES VAGUES</string>
     <string name="card_wear">COMMENT S’HABILLER</string>
+    <string name="wear_tank_top">Débardeur</string>
     <string name="wear_tshirt">T-shirt</string>
+    <string name="wear_long_sleeves">Manches longues</string>
+    <string name="wear_hoodie">Sweat à capuche</string>
     <string name="wear_sweater">Pull</string>
+    <string name="wear_light_jacket">Veste légère</string>
     <string name="wear_jacket">Veste</string>
     <string name="wear_coat">Manteau chaud</string>
+    <string name="wear_parka">Parka</string>
     <string name="wear_rain_jacket">Imperméable</string>
     <string name="wear_umbrella">Parapluie</string>
     <string name="wear_rain_boots">Bottes de pluie</string>
@@ -434,6 +439,8 @@
     <string name="wear_sunglasses">Lunettes de soleil</string>
     <string name="wear_shorts">Short</string>
     <string name="wear_pants">Pantalon</string>
+    <string name="wear_warm_pants">Pantalon chaud</string>
+    <string name="wear_sandals">Sandales</string>
     <string name="wear_note_none">Absent des prévisions.</string>
     <string name="wear_note_rain_from">Pluie dès %1$s.</string>
     <string name="wear_note_rain_from_umbrella">Pluie dès %1$s. Prenez un parapluie.</string>

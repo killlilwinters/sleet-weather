@@ -418,10 +418,15 @@
 
     <string name="card_wave_height">BØLGEHØYDE</string>
     <string name="card_wear">HVA DU TAR PÅ DEG</string>
+    <string name="wear_tank_top">Singlet</string>
     <string name="wear_tshirt">T-skjorte</string>
+    <string name="wear_long_sleeves">Tynn genser</string>
+    <string name="wear_hoodie">Hettegenser</string>
     <string name="wear_sweater">Genser</string>
+    <string name="wear_light_jacket">Lett jakke</string>
     <string name="wear_jacket">Jakke</string>
     <string name="wear_coat">Vinterjakke</string>
+    <string name="wear_parka">Parkas</string>
     <string name="wear_rain_jacket">Regnjakke</string>
     <string name="wear_umbrella">Paraply</string>
     <string name="wear_rain_boots">Gummistøvler</string>
@@ -433,6 +438,8 @@
     <string name="wear_sunglasses">Solbriller</string>
     <string name="wear_shorts">Shorts</string>
     <string name="wear_pants">Langbukse</string>
+    <string name="wear_warm_pants">Varm bukse</string>
+    <string name="wear_sandals">Sandaler</string>
     <string name="wear_note_none">Mangler i det lagrede varselet.</string>
     <string name="wear_note_rain_from">Regn fra %1$s.</string>
     <string name="wear_note_rain_from_umbrella">Regn fra %1$s. Ta med paraply.</string>

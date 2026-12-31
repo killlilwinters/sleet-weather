@@ -102,7 +102,7 @@ internal fun WearScreen(days: List<DressedDay>, units: UnitFormat, is24Hour: Boo
         verticalAlignment = Alignment.Top
     ) { page ->
         val each = shown.getOrNull(page)?.plan ?: return@HorizontalPager
-        val spec = remember(each, units, range, strips, is24Hour) { each.dayChart(units, range, strips, is24Hour) }
+        val spec = remember(each, units, range, strips, is24Hour) { each.dayChart(units, range, is24Hour, each.signs(strips)) }
         Box(Modifier.fillMaxWidth().padding(horizontal = SheetMargin)) {
             PixelChart(spec, scrub, plotHeight = PlotHeight, description = each.spokenHours(stringResource(R.string.time_now)))
         }
@@ -185,7 +185,7 @@ private fun Reasons(plan: WearPlan, units: UnitFormat) {
     }
 }
 
-private val WearCause.icon: String get() = when (this) {
+internal val WearCause.icon: String get() = when (this) {
     WearCause.FELT -> "thermo"
     WearCause.RAIN -> "drop"
     WearCause.SNOW -> "snow"
@@ -193,7 +193,7 @@ private val WearCause.icon: String get() = when (this) {
     WearCause.UV -> "uv"
 }
 
-private val WearCause.label: Int get() = when (this) {
+internal val WearCause.label: Int get() = when (this) {
     WearCause.FELT -> R.string.wear_feels_like
     WearCause.RAIN -> R.string.precip_row_rain
     // Rain and snow, in mm of water
@@ -227,13 +227,19 @@ private fun WearPlan.readingAt(position: Float, units: UnitFormat): Headline {
 /** Every few hours in words, for whoever cannot see the chart. */
 private fun WearPlan.spokenHours(now: String): String = WearArt.HOURS.filter { it < hours.size }.joinToString(" ") { "${spokenAt(it, now)}." }
 
-/** What it feels like from the first hour to the last, under the tops and what is needed besides, each from where it begins. */
-private fun WearPlan.dayChart(units: UnitFormat, range: Pair<Float, Float>, strips: Int, is24Hour: Boolean): ChartSpec {
+/** The tops and what is needed besides, each over the chart from where it begins. */
+private fun WearPlan.signs(strips: Int) = ChartTop.Signs(
+    listOf(topStretches(), besidesStretches()).take(strips).map { all ->
+        all.map { ChartSign(it.from.toFloat(), it.until.toFloat(), it.grid.trimmed().toImage(), WearArt.SIGN_DOT_DP) }
+    }
+)
+
+/** What it feels like from the first hour to the last, under [top]. */
+internal fun WearPlan.dayChart(units: UnitFormat, range: Pair<Float, Float>, is24Hour: Boolean, top: ChartTop?): ChartSpec {
     val felt = feltValues(units)
     val axis = temperatureAxis(range.first, range.second, units.useFahrenheit)
     val color = { value: Float -> temperatureColor(if (units.useFahrenheit) (value - 32f) * 5f / 9f else value) }
     val stops = IntArray(9) { withAlpha(color(axis.max + (axis.min - axis.max) * it / 8f), 0x73) }
-    fun signs(stretches: List<WearStretch>) = stretches.map { ChartSign(it.from.toFloat(), it.until.toFloat(), it.grid.trimmed().toImage(), WearArt.SIGN_DOT_DP) }
     return ChartSpec(
         slots = (hours.size - 1).coerceAtLeast(1),
         min = axis.min,
@@ -241,7 +247,7 @@ private fun WearPlan.dayChart(units: UnitFormat, range: Pair<Float, Float>, stri
         lines = listOf(ChartLine(felt, color, fill = ChartFill(stops, absolute = true))),
         yTicks = axis.ticks { "${it.roundToInt()}°" },
         xTicks = (0 until hours.size - 1 step 3).map { ChartTick(it.toFloat(), hourTick(hourOf(it), is24Hour)) },
-        top = ChartTop.Signs(listOf(topStretches(), besidesStretches()).take(strips).map(::signs)),
+        top = top,
         // The present is where the chart of today begins
         markers = if (isAhead || felt[0].isNaN()) emptyList() else listOf(ChartMarker(0f, felt[0], color = color(felt[0]))),
         axisWidth = AxisWidth

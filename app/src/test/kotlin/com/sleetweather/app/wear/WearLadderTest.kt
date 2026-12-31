@@ -10,7 +10,7 @@ import org.junit.Test
 
 /** A felt temperature in the middle of what [top] is for. */
 internal fun feltFor(top: Top): Float = when (top) {
-    Top.TANK_TOP -> 33f
+    Top.TANK_TOP -> 36f
     Top.PARKA -> -14f
     else -> (top.fromC + Top.entries[top.ordinal - 1].fromC) / 2
 }
@@ -94,7 +94,7 @@ class WearLadderTest {
 
     @Test
     fun aRenewedForecastDoesNotTurnTheCardToAndFro() {
-        for (limit in -12..32) {
+        for (limit in -12..35) {
             val memory = WearMemory()
             // It goes to and fro between two degrees, and the clothes change once at most
             val said = List(8) { memory.at(limit - it % 2, hour = it / 4).worn() }
@@ -111,6 +111,8 @@ class WearLadderTest {
         assertEquals("Jacket", memory.at(8).headline)
         // Asked again it says the same
         assertEquals("Jacket", memory.at(8).headline)
+        // The same in great heat
+        assertEquals(listOf("Tank top", "Tank top", "T-shirt", "T-shirt", "Tank top"), listOf(33, 32, 31, 33, 34).map { memory.at(it, place = "hot").headline })
         // Another place has its own, and after some hours somebody looks anew
         assertEquals("Light jacket", memory.at(8, place = "there").headline)
         assertEquals("Light jacket", memory.at(8, hour = 4).headline)

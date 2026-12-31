@@ -40,9 +40,7 @@ internal class TestAppStrings private constructor(
 
     companion object {
         /** New names that are translated once they have been approved. Empty in a release. */
-        val WaitingForTranslation = setOf(
-            "wear_tank_top", "wear_long_sleeves", "wear_hoodie", "wear_light_jacket", "wear_parka", "wear_warm_pants", "wear_sandals"
-        )
+        val WaitingForTranslation = emptySet<String>()
 
         private val stringNames: Map<Int, String> by lazy {
             R.string::class.java.fields.associate { it.getInt(null) to it.name }

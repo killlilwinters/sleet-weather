@@ -419,10 +419,15 @@
 
     <string name="card_wave_height">VIĻŅU AUGSTUMS</string>
     <string name="card_wear">KO VILKT MUGURĀ</string>
+    <string name="wear_tank_top">Bezroku krekls</string>
     <string name="wear_tshirt">T-krekls</string>
+    <string name="wear_long_sleeves">Garas piedurknes</string>
+    <string name="wear_hoodie">Hūdijs</string>
     <string name="wear_sweater">Džemperis</string>
+    <string name="wear_light_jacket">Viegla jaka</string>
     <string name="wear_jacket">Jaka</string>
     <string name="wear_coat">Silts mētelis</string>
+    <string name="wear_parka">Parka</string>
     <string name="wear_rain_jacket">Lietus jaka</string>
     <string name="wear_umbrella">Lietussargs</string>
     <string name="wear_rain_boots">Gumijas zābaki</string>
@@ -434,6 +439,8 @@
     <string name="wear_sunglasses">Saulesbrilles</string>
     <string name="wear_shorts">Šorti</string>
     <string name="wear_pants">Bikses</string>
+    <string name="wear_warm_pants">Siltas bikses</string>
+    <string name="wear_sandals">Sandales</string>
     <string name="wear_note_none">Nav saglabātajā prognozē.</string>
     <string name="wear_note_rain_from">Lietus no %1$s.</string>
     <string name="wear_note_rain_from_umbrella">Lietus no %1$s. Noderēs lietussargs.</string>

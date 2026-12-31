@@ -417,10 +417,15 @@
 
     <string name="card_wave_height">浪高</string>
     <string name="card_wear">穿什么</string>
+    <string name="wear_tank_top">背心</string>
     <string name="wear_tshirt">T恤</string>
+    <string name="wear_long_sleeves">长袖T恤</string>
+    <string name="wear_hoodie">连帽衫</string>
     <string name="wear_sweater">毛衣</string>
+    <string name="wear_light_jacket">薄外套</string>
     <string name="wear_jacket">夹克</string>
     <string name="wear_coat">厚大衣</string>
+    <string name="wear_parka">派克大衣</string>
     <string name="wear_rain_jacket">雨衣</string>
     <string name="wear_umbrella">雨伞</string>
     <string name="wear_rain_boots">雨靴</string>
@@ -432,6 +437,8 @@
     <string name="wear_sunglasses">太阳镜</string>
     <string name="wear_shorts">短裤</string>
     <string name="wear_pants">长裤</string>
+    <string name="wear_warm_pants">厚裤子</string>
+    <string name="wear_sandals">凉鞋</string>
     <string name="wear_note_none">已保存的预报中没有。</string>
     <string name="wear_note_rain_from">%1$s 起有雨。</string>
     <string name="wear_note_rain_from_umbrella">从 %1$s 起有雨，请带好雨伞。</string>

@@ -418,10 +418,15 @@
 
     <string name="card_wave_height">LAINEKÕRGUS</string>
     <string name="card_wear">MIDA SELGA PANNA</string>
+    <string name="wear_tank_top">Maika</string>
     <string name="wear_tshirt">T-särk</string>
+    <string name="wear_long_sleeves">Õhuke pluus</string>
+    <string name="wear_hoodie">Pusa</string>
     <string name="wear_sweater">Kampsun</string>
+    <string name="wear_light_jacket">Kerge jope</string>
     <string name="wear_jacket">Jope</string>
     <string name="wear_coat">Soe mantel</string>
+    <string name="wear_parka">Parka</string>
     <string name="wear_rain_jacket">Vihmajope</string>
     <string name="wear_umbrella">Vihmavari</string>
     <string name="wear_rain_boots">Kummikud</string>
@@ -433,6 +438,8 @@
     <string name="wear_sunglasses">Päikeseprillid</string>
     <string name="wear_shorts">Lühikesed püksid</string>
     <string name="wear_pants">Pikad püksid</string>
+    <string name="wear_warm_pants">Soojad püksid</string>
+    <string name="wear_sandals">Sandaalid</string>
     <string name="wear_note_none">Puudub salvestatud prognoosist.</string>
     <string name="wear_note_rain_from">Vihm alates %1$s.</string>
     <string name="wear_note_rain_from_umbrella">Vihm alates %1$s. Võta vihmavari.</string>

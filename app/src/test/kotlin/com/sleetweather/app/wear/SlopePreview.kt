@@ -103,7 +103,7 @@ class SlopePreview {
     internal class Real(val file: String, val city: String, val label: String, val latitude: Double, val longitude: Double, val zone: String, val at: String)
 
     internal companion object {
-        val DEGREES = listOf(-22, -11, -7, -3, 1, 4, 6, 10, 13, 16, 19, 23, 26, 29, 33)
+        val DEGREES = listOf(-22, -11, -7, -3, 1, 4, 6, 10, 13, 16, 19, 23, 26, 29, 31, 33)
         val DAYS = listOf(
             Real("london", "London", "Mild, wet winter: London", 51.51, -0.13, "Europe/London", "2026-01-13T08:10"),
             Real("calgary", "Calgary", "Cold, dry winter: Calgary", 51.05, -114.07, "America/Edmonton", "2026-01-22T08:10"),

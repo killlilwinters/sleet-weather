@@ -418,10 +418,15 @@
 
     <string name="card_wave_height">ТОЛҚЫН БИІКТІГІ</string>
     <string name="card_wear">НЕ КИЮ КЕРЕК</string>
+    <string name="wear_tank_top">Майка</string>
     <string name="wear_tshirt">Футболка</string>
+    <string name="wear_long_sleeves">Лонгслив</string>
+    <string name="wear_hoodie">Худи</string>
     <string name="wear_sweater">Свитер</string>
+    <string name="wear_light_jacket">Жеңіл күртке</string>
     <string name="wear_jacket">Күртке</string>
     <string name="wear_coat">Жылы пальто</string>
+    <string name="wear_parka">Парка</string>
     <string name="wear_rain_jacket">Плащ</string>
     <string name="wear_umbrella">Қолшатыр</string>
     <string name="wear_rain_boots">Резеңке етік</string>
@@ -433,6 +438,8 @@
     <string name="wear_sunglasses">Күн көзілдірігі</string>
     <string name="wear_shorts">Шорты</string>
     <string name="wear_pants">Шалбар</string>
+    <string name="wear_warm_pants">Жылы шалбар</string>
+    <string name="wear_sandals">Сандал</string>
     <string name="wear_note_none">Сақталған болжамда жоқ.</string>
     <string name="wear_note_rain_from">Жаңбыр: %1$s бастап.</string>
     <string name="wear_note_rain_from_umbrella">%1$s бастап жаңбыр. Қолшатыр алыңыз.</string>
