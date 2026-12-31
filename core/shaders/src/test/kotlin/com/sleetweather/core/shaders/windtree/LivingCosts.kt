@@ -41,19 +41,22 @@ class LivingCosts {
             val quick = TreePainter(storm)
             report("tree, storm with trails, px $px", { storm.advance(2) }) { quick.paint(TreeView(238f, 287f, 11.0f), n, n, cell, fine, light, cells) }
             // New snow for every round, or it would be gone after the first
-            var snowy = LivingTree(TreeWind(5f, 17f, 270f), Foliage.WINTER, SnowFall(0f, -7f, 0.9f, 0.16f))
-            var veil = TreePainter(snowy)
-            var most = 0
-            report("tree, veil of snow, px $px", {
-                snowy.advance(2)
-                most = maxOf(most, snowy.flurry.flying)
-            }, before = {
-                snowy = LivingTree(TreeWind(5f, 17f, 270f), Foliage.WINTER, SnowFall(0f, -7f, 0.9f, 0.16f))
-                snowy.wind.send(1f)
-                snowy.settle(3.4f)
-                veil = TreePainter(snowy)
-            }) { veil.paint(TreeView(238f, 287f, 11.0f), n, n, cell, fine, light, cells) }
-            println(">> with up to $most flakes")
+            for ((name, speed, gust) in listOf(Triple("a gust in 5 m/s", 5f, 17f), Triple("12 m/s", 12f, 18f), Triple("a storm of 25 m/s", 25f, 37.5f))) {
+                fun snowy() = LivingTree(TreeWind(speed, gust, 270f), Foliage.WINTER, SnowFall(0f, -7f, 0.9f, 0.16f))
+                var tree = snowy()
+                var veil = TreePainter(tree)
+                var most = 0
+                report("tree, snow blown off by $name, px $px", {
+                    tree.advance(2)
+                    most = maxOf(most, tree.flurry.flying)
+                }, before = {
+                    tree = snowy()
+                    tree.wind.send(1f)
+                    tree.settle(3.4f)
+                    veil = TreePainter(tree)
+                }) { veil.paint(TreeView(238f, 287f, 11.0f), n, n, cell, fine, light, cells) }
+                println(">> with up to $most flakes")
+            }
             val coat = Outfit(WornTop.COAT, shoes = WornShoes.SNOW_BOOTS, hasWarmHat = true, hasGloves = true, hasScarf = true)
             for ((name, outfit) in listOf("clothes, jacket" to Outfit(WornTop.JACKET), "clothes, coat and all" to coat)) {
                 val clothes = Clothes(outfit, helpers = 0)
@@ -99,7 +102,7 @@ class LivingCosts {
             moved = minOf(moved, a / 1e6 / FRAMES)
             painted = minOf(painted, b / 1e6 / FRAMES)
         }
-        println(">> %-32s move %.2f ms, paint %.2f ms".format(Locale.ROOT, name, moved, painted))
+        println(">> %-52s move %.2f ms, paint %.2f ms".format(Locale.ROOT, name, moved, painted))
     }
 
     private companion object {

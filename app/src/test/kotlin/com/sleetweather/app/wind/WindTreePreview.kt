@@ -12,6 +12,7 @@ import com.sleetweather.core.model.SavedLocation
 import com.sleetweather.core.shaders.LightLevel
 import com.sleetweather.core.shaders.wardrobe.Clothes
 import com.sleetweather.core.shaders.wardrobe.RoomLight
+import com.sleetweather.core.shaders.windtree.LivingTree
 import com.sleetweather.core.shaders.windtree.SnowFall
 import com.sleetweather.core.shaders.windtree.TreePainter
 import org.junit.Assume.assumeTrue
@@ -66,12 +67,12 @@ class WindTreePreview {
         "autumn" to WindDay(chicago, LocalDateTime.of(2026, 10, 20, 13, 0), 10f, 16f, 280f),
         "winter-gust" to WindDay(chicago, LocalDateTime.of(2027, 1, 20, 12, 0), 14f, 21f, 270f, listOf(0), 2),
         "swing" to WindDay(la, noon, 14f, 21f, 270f, listOf(2), swing = 1.8f),
-        "snow-low-sun" to WindDay(chicago, LocalDateTime.of(2027, 1, 14, 16, 5), 5f, 17f, 270f, listOf(0), -7, snow = SnowFall(0f, -7f, 0.9f, 0.16f)),
-        "snow-moon" to WindDay(chicago, LocalDateTime.of(2027, 1, 22, 21, 0), 5f, 17f, 270f, listOf(0), -9, snow = SnowFall(0f, -9f, 0.9f, 0.16f)),
-        "snow-closed" to WindDay(chicago, LocalDateTime.of(2027, 1, 14, 12, 0), 5f, 17f, 270f, listOf(3), -5, cloud = 1f, snow = SnowFall(0f, -5f, 0.9f, 0.16f)),
+        "snow-low-sun" to WindDay(chicago, LocalDateTime.of(2027, 1, 14, 16, 5), 14f, 21f, 270f, listOf(0), -7, snow = SnowFall(0f, -7f, 0.9f, 0.16f)),
+        "snow-moon" to WindDay(chicago, LocalDateTime.of(2027, 1, 22, 21, 0), 14f, 21f, 270f, listOf(0), -9, snow = SnowFall(0f, -9f, 0.9f, 0.16f)),
+        "snow-closed" to WindDay(chicago, LocalDateTime.of(2027, 1, 14, 12, 0), 14f, 21f, 270f, listOf(3), -5, cloud = 1f, snow = SnowFall(0f, -5f, 0.9f, 0.16f)),
         // 30 mm an hour is fifteen times a usual snowfall: only so is a film of it short
         "snow-gathers" to WindDay(chicago, LocalDateTime.of(2027, 1, 14, 12, 0), 3f, 16f, 270f, listOf(73), -5, listOf(2f), 1f, SnowFall(30f, -5f)),
-        "snow-day" to WindDay(chicago, LocalDateTime.of(2027, 1, 14, 12, 0), 5f, 17f, 270f, listOf(0), -5, snow = SnowFall(0f, -5f, 0.9f, 0.16f)),
+        "snow-day" to WindDay(chicago, LocalDateTime.of(2027, 1, 14, 12, 0), 14f, 21f, 270f, listOf(0), -5, snow = SnowFall(0f, -5f, 0.9f, 0.16f)),
         "winter" to WindDay(chicago, LocalDateTime.of(2027, 1, 20, 12, 0), 7f, 11f, 300f, listOf(0), -4),
         "snow" to WindDay(chicago, LocalDateTime.of(2027, 1, 14, 11, 0), 4f, 7f, 330f, listOf(73), -5, listOf(1.4f), 1f, SnowFall(1.4f, -5f, 0.8f, 0.14f))
     )
@@ -222,9 +223,9 @@ class WindTreePreview {
         "autumn" to Film("autumn", 10, 2f),
         "winter-gust" to Film("winter-gust", 8, 2f),
         "swing" to Film("swing", 12, 2.5f),
-        "snow-low-sun" to Film("snow-low-sun", 14, 3f),
-        "snow-moon" to Film("snow-moon", 14, 3f),
-        "snow-closed" to Film("snow-closed", 14, 3f),
+        "snow-low-sun" to Film("snow-low-sun", 16, 3f, settles = 0f),
+        "snow-moon" to Film("snow-moon", 16, 3f, settles = 0f),
+        "snow-closed" to Film("snow-closed", 16, 3f, settles = 0f),
         "snow-gathers" to Film("snow-gathers", 28, 17f, settles = 1f)
     )
 
@@ -235,43 +236,117 @@ class WindTreePreview {
         films.entries.filter { wants(it.key) }.chunked(4).forEach { some -> some.parallelStream().forEach { (name, film) -> film(name, film) } }
     }
 
-    private fun film(name: String, film: Film) {
-        // The video's storm would tear a real tree apart; its course over a wind that is only strong is what is compared
-        val day = days[film.day] ?: WindDay(la, noon, 9f, 27f, 270f, listOf(2))
-        val studio = CardStudio(1080, 2160)
-        studio.sky(day.scene, day.place.name.hashCode())
-        val side = studio.px(WearCards.WIDTH)
-        val left = 55
-        val top = 825
-        studio.glass(left, top, side, side)
-        val glass = studio.pixels.copyOf()
-        val card = WindTreeCards(studio, day, left, top)
-        val words = Overlay(studio) { card.words() }
-        val margin = 30
+    /** Five winds on the same full tree, each with gusts of its own, and what is left of the snow. */
+    @Test
+    fun winds() {
+        assumeTrue(out != null && wants("winds"))
+        val stages = listOf(5f, 8f, 12f, 17f, 25f).map { speed ->
+            val day = WindDay(chicago, LocalDateTime.of(2027, 1, 14, 15, 10), speed, speed * 1.5f, 270f, listOf(0), -7, snow = SnowFall(0f, -7f, 0.9f, 0.16f))
+            Stage(day, day.tree())
+        }
+        val one = stages[0].wide
+        val high = one + CAPTION
+        val file = File(checkNotNull(out), "films/five-winds.mp4").apply { checkNotNull(parentFile).mkdirs() }
+        encode(file, one * stages.size, high, 30, "scale=iw*3/5:-2:flags=area") { to ->
+            val row = IntArray(one * stages.size * high)
+            repeat(30 * 30) {
+                stages.indices.toList().parallelStream().forEach { i ->
+                    stages[i].step(4)
+                    stages[i].copy(row, i * one, one * stages.size)
+                }
+                to(row)
+            }
+        }
+    }
+
+    /** A card with its living tree, and below it how hard it blows at that moment and what is left of the snow. */
+    private inner class Stage(private val day: WindDay, val tree: LivingTree, val hasCaption: Boolean = true) {
+        private val studio = CardStudio(1080, 2160)
+        private val side = studio.px(WearCards.WIDTH)
+        private val left = 55
+        private val top = 825
+        private val margin = 30
         val wide = (side + 2 * margin) / 2 * 2
-        val tree = day.tree()
-        tree.settle(film.settles)
-        val painter = TreePainter(tree)
-        val file = File(checkNotNull(out), "films/$name.mp4").apply { checkNotNull(parentFile).mkdirs() }
+        private val glass: IntArray
+        private val card = WindTreeCards(studio, day, left, top)
+        private val words: Overlay
+        private val painter = TreePainter(tree)
+        private val caption = BufferedImage(wide, CAPTION, BufferedImage.TYPE_INT_ARGB)
+        private var said = ""
+        private var now = tree.wind.now()
+
+        init {
+            studio.sky(day.scene, day.place.name.hashCode())
+            studio.glass(left, top, side, side)
+            glass = studio.pixels.copyOf()
+            words = Overlay(studio) { card.words() }
+        }
+
+        fun step(steps: Int) {
+            tree.advance(steps)
+            // The mean of about a second, as nobody can read a figure that is never the same
+            now += (tree.wind.now() - now) * steps / 120f
+            glass.copyInto(studio.pixels)
+            card.tree(painter)
+            words.draw()
+            if (hasCaption) say()
+        }
+
+        private fun say() {
+            val gust = day.gust ?: day.speed
+            val isGust = now > day.speed + 0.35f * (gust - day.speed)
+            val text = String.format(java.util.Locale.ROOT, "Now %.0f m/s%s|Snow left %.0f%%", now, if (isGust) ", gust" else "", tree.snowLeft * 100)
+            if (text == said) return
+            said = text
+            val g = caption.createGraphics()
+            g.color = Color(0x10161F)
+            g.fillRect(0, 0, wide, CAPTION)
+            g.dispose()
+            val (wind, snow) = text.split("|")
+            write(caption, wind, margin, 72, 50f, if (isGust) 0xFFFFD27A.toInt() else 0xFFF6FAFF.toInt())
+            write(caption, snow, wide / 2 + 40, 72, 50f)
+        }
+
+        fun copy(to: IntArray, x: Int, width: Int) {
+            for (y in 0 until wide) System.arraycopy(studio.pixels, (top - margin + y) * studio.width + left - margin, to, y * width + x, wide)
+            if (hasCaption) caption.getRGB(0, 0, wide, CAPTION, to, wide * width + x, width)
+        }
+    }
+
+    private fun encode(file: File, wide: Int, high: Int, rate: Int, filter: String?, draw: ((IntArray) -> Unit) -> Unit) {
         val ffmpeg = ProcessBuilder(
-            "ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", "${wide}x$wide", "-r", "60", "-i", "-",
-            "-c:v", "libx264", "-crf", "14", "-preset", "fast", "-pix_fmt", "yuv420p", "-movflags", "+faststart", file.path
+            listOf("ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", "${wide}x$high", "-r", "$rate", "-i", "-") +
+                (filter?.let { listOf("-vf", it) } ?: emptyList()) +
+                listOf("-c:v", "libx264", "-crf", if (filter == null) "14" else "21", "-preset", "fast", "-pix_fmt", "yuv420p", "-movflags", "+faststart", file.path)
         ).redirectError(ProcessBuilder.Redirect.INHERIT).start()
-        val bytes = ByteBuffer.allocate(wide * wide * 4).order(ByteOrder.LITTLE_ENDIAN)
+        val bytes = ByteBuffer.allocate(wide * high * 4).order(ByteOrder.LITTLE_ENDIAN)
         ffmpeg.outputStream.use { to ->
-            for (frame in 0 until film.seconds * 60) {
-                for (at in film.sends) if (frame == ((at - 1f) * 60).toInt()) tree.wind.send(1f)
-                tree.advance(2)
-                glass.copyInto(studio.pixels)
-                card.tree(painter)
-                words.draw()
+            draw { pixels ->
                 bytes.clear()
-                val ints = bytes.asIntBuffer()
-                for (y in 0 until wide) ints.put(studio.pixels, (top - margin + y) * studio.width + left - margin, wide)
+                bytes.asIntBuffer().put(pixels, 0, wide * high)
                 to.write(bytes.array())
             }
         }
         check(ffmpeg.waitFor() == 0)
+    }
+
+    private fun film(name: String, film: Film) {
+        // The video's storm would tear a real tree apart; its course over a wind that is only strong is what is compared
+        val day = days[film.day] ?: WindDay(la, noon, 9f, 27f, 270f, listOf(2))
+        val tree = day.tree()
+        tree.settle(film.settles)
+        val stage = Stage(day, tree, hasCaption = name.startsWith("snow"))
+        val high = stage.wide + if (stage.hasCaption) CAPTION else 0
+        val file = File(checkNotNull(out), "films/$name.mp4").apply { checkNotNull(parentFile).mkdirs() }
+        encode(file, stage.wide, high, 60, null) { to ->
+            val picture = IntArray(stage.wide * high)
+            for (frame in 0 until film.seconds * 60) {
+                for (at in film.sends) if (frame == ((at - 1f) * 60).toInt()) tree.wind.send(1f)
+                stage.step(2)
+                stage.copy(picture, 0, stage.wide)
+                to(picture)
+            }
+        }
     }
 
     /** What [draw] puts on a card, found once by drawing it over black and over white, so that a film need not fill letters anew. */
@@ -334,5 +409,10 @@ class WindTreePreview {
             val toY = baseline - mask.baseline + y
             if (at > 0 && toX in 0 until image.width && toY in 0 until image.height) image.setRGB(toX, toY, WidgetCanvas.over(image.getRGB(toX, toY), WidgetCanvas.faded(argb, at)))
         }
+    }
+
+    private companion object {
+        /** px of the line below a card in a film. */
+        const val CAPTION = 110
     }
 }

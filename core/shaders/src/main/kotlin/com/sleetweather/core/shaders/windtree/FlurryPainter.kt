@@ -48,7 +48,20 @@ internal class FlurryPainter(private val tree: LivingTree) {
             if (isOverTree && flurry.z[i] < BEHIND) continue
             val shows = flurry.shows(i) * mix(0.55f, 1f, ((flurry.z[i] + 8f) / 14f).coerceIn(0f, 1f))
             val flash = faces(flurry.turn[i], WIDTH) * mix(0.3f, 1.05f, flurry.lot[i])
-            put(c, r, wide, shows * (0.5f + 0.5f * flurry.lot[(i * 7 + 1) % Flurry.MOST]) * if (isOverTree) OVER_TREE else 1f, shows * flash)
+            val body = shows * (0.5f + 0.5f * flurry.lot[(i * 7 + 1) % Flurry.MOST]) * if (isOverTree) OVER_TREE else 1f
+            // What is quick is drawn out along the way it has come, and its light with it
+            val per = near * view.scale * STREAK_S / cellDp
+            val backX = -flurry.velX[i] * per
+            val backY = flurry.velY[i] * per
+            val long = max(abs(backX), abs(backY)).toInt() / wide
+            val thin = 1f / (1f + 0.15f * long)
+            put(c, r, wide, body * thin, shows * flash)
+            for (k in 1..long) {
+                val tc = c + (backX * k / long).roundToInt()
+                val tr = r + (backY * k / long).roundToInt()
+                if (tc < 1 || tr < 1 || tc >= columns - wide || tr >= rows - wide) break
+                put(tc, tr, wide, body * thin * (1f - 0.7f * k / long), shows * flash * STREAK_SHINES)
+            }
         }
         finish(light, clear, out)
     }
@@ -111,7 +124,8 @@ internal class FlurryPainter(private val tree: LivingTree) {
             val tone = (much * TONES + step).toInt() / TONES.toFloat()
             var argb = out[at]
             if (tone > 0f) argb = over(argb, light.body, min(tone, 1f) * quiet)
-            val spark = (flash * light.flashes * SPARKS + step * 0.6f).toInt() / SPARKS.toFloat()
+            // What may be above white is as good as white without it
+            val spark = if (flash > ABOVE_FROM) light.flashes else (flash * light.flashes * SPARKS + step * 0.6f).toInt() / SPARKS.toFloat()
             if (spark > 0f) argb = over(argb, light.glint, min(spark, 1f) * quiet)
             out[at] = argb
             if (flash > ABOVE_FROM && quiet == 1f && light.above > 1f) {
@@ -136,11 +150,17 @@ internal class FlurryPainter(private val tree: LivingTree) {
     private companion object {
         const val FLAKE_DP = 1.9f
 
+        /** s that are drawn out into a streak: a cell or two in a strong wind, and nothing in a breeze. */
+        const val STREAK_S = 0.11f
+
+        /** Less than what glows by itself or goes above white: that is the flake's own place alone. */
+        const val STREAK_SHINES = 0.36f
+
         /** m: further away than this it is behind most of the crown. */
         const val BEHIND = -0.8f
 
         /** Among the boughs flakes are only a haze with glints in it: as bright as over the glass they would be noise. */
-        const val OVER_TREE = 0.42f
+        const val OVER_TREE = 0.32f
 
         /** Of a turn, to both sides: so long a face throws its light. */
         const val WIDTH = 0.11f

@@ -2,9 +2,10 @@ package com.sleetweather.core.shaders.windtree
 
 import com.sleetweather.core.shaders.FastRandom
 import com.sleetweather.core.shaders.SkyMath.mix
+import com.sleetweather.core.shaders.SkyMath.smoothstep
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.sqrt
@@ -12,7 +13,8 @@ import kotlin.math.sqrt
 /**
  * The snow that is blown off the tree: a veil of single flakes, each with a share of the snow that lay there.
  * They begin at the bough that is shaken, are carried by the air at their place, spread in its small eddies, sink
- * and are gone one by one. Each turns about itself, so it throws the light to the viewer for a moment now and then.
+ * and are gone one by one. The wind decides all of that: a light one lets clumps sift down below the branch, a storm
+ * breaks them into fine grains that shoot off flat. Each turns about itself, so it throws the light to the viewer for a moment now and then.
  */
 internal class Flurry(private val wood: Wood, private val limbs: Limbs, seed: Int) {
     private val random = FastRandom(seed * 7841 + 101)
@@ -20,8 +22,8 @@ internal class Flurry(private val wood: Wood, private val limbs: Limbs, seed: In
     val x = FloatArray(MOST)
     val y = FloatArray(MOST)
     val z = FloatArray(MOST)
-    private val velX = FloatArray(MOST)
-    private val velY = FloatArray(MOST)
+    val velX = FloatArray(MOST)
+    val velY = FloatArray(MOST)
     private val velZ = FloatArray(MOST)
     private val airX = FloatArray(MOST)
     private val airY = FloatArray(MOST)
@@ -90,19 +92,21 @@ internal class Flurry(private val wood: Wood, private val limbs: Limbs, seed: In
         x[i] = (limbs.x[piece] + limbs.dirX[piece] * d).toFloat() + random.range(-0.3f, 0.3f)
         y[i] = (limbs.y[piece] + limbs.dirY[piece] * d).toFloat() + random.range(-0.05f, 0.35f)
         z[i] = (limbs.z[piece] + limbs.dirZ[piece] * d).toFloat() + random.range(-0.3f, 0.3f)
-        velX[i] = limbs.velX[piece].toFloat()
-        velY[i] = limbs.velY[piece].toFloat() + random.range(0f, 1.6f)
-        velZ[i] = limbs.velZ[piece].toFloat()
         airX[i] = limbs.windX[piece].toFloat()
         airY[i] = limbs.windY[piece].toFloat()
         airZ[i] = limbs.windZ[piece].toFloat()
-        swirlX[i] = normal() * SWIRLS
-        swirlY[i] = normal() * SWIRLS * 0.7f
-        swirlZ[i] = normal() * SWIRLS
-        // Single crystals and bits of them sink slower than the flakes that fell
-        sinks[i] = random.range(0.25f, 0.85f)
-        // Some are gone soon and a few stay long: so the veil dies away softly
-        lives[i] = mix(3f, 9f, random.next() * random.next())
+        val air = hypot(airX[i], airZ[i])
+        val fine = fine(air)
+        val eddies = eddies(air)
+        velX[i] = limbs.velX[piece].toFloat()
+        velY[i] = limbs.velY[piece].toFloat() + random.range(0f, eddies)
+        velZ[i] = limbs.velZ[piece].toFloat()
+        swirlX[i] = normal() * eddies
+        swirlY[i] = normal() * eddies * 0.7f
+        swirlZ[i] = normal() * eddies
+        sinks[i] = mix(CLUMPS_SINK, GRAINS_SINK, fine) * random.range(0.65f, 1.35f)
+        // Some are gone soon and a few stay long: so the veil dies away softly. Clumps don't get far
+        lives[i] = mix(mix(2.2f, 3f, fine), mix(5f, 9f, fine), random.next() * random.next())
         age[i] = 0f
         turn[i] = random.next()
         spin[i] = random.range(0.35f, 1.15f)
@@ -124,15 +128,17 @@ internal class Flurry(private val wood: Wood, private val limbs: Limbs, seed: In
                 // Small eddies, that the wind of the tree is too coarse for: each flake's own path through them (Langevin)
                 val dt = LOOKS * h
                 val keeps = 1f - dt / SWIRL_S
-                val kick = SWIRLS * sqrt(1f - keeps * keeps) * (0.6f + 0.05f * (abs(wind.x) + abs(wind.z)))
+                val kick = eddies(hypot(wind.x, wind.z)) * sqrt(1f - keeps * keeps)
                 swirlX[i] = swirlX[i] * keeps + normal() * kick
                 swirlY[i] = swirlY[i] * keeps + normal() * kick * 0.7f
                 swirlZ[i] = swirlZ[i] * keeps + normal() * kick
             }
             val k = h * FOLLOWS
-            velX[i] += (airX[i] * DRIFTS + swirlX[i] - velX[i]) * k
-            velY[i] += (airY[i] * DRIFTS + swirlY[i] + RISES * (abs(airX[i]) + abs(airZ[i])) * (1f - age[i] / lives[i]) - sinks[i] - velY[i]) * k
-            velZ[i] += (airZ[i] * DRIFTS + swirlZ[i] - velZ[i]) * k
+            val air = hypot(airX[i], airZ[i])
+            val drifts = drifts(air)
+            velX[i] += (airX[i] * drifts + swirlX[i] - velX[i]) * k
+            velY[i] += (airY[i] * drifts + swirlY[i] + RISES * air * (1f - age[i] / lives[i]) - sinks[i] - velY[i]) * k
+            velZ[i] += (airZ[i] * drifts + swirlZ[i] - velZ[i]) * k
             x[i] += velX[i] * h
             y[i] += velY[i] * h
             z[i] += velZ[i] * h
@@ -154,24 +160,34 @@ internal class Flurry(private val wood: Wood, private val limbs: Limbs, seed: In
     }
 
     companion object {
-        /** So many fly at most. A strong gust in a full tree takes about that many. */
+        /** So many fly at most. A storm in a full tree takes about that many. */
         const val MOST = 5000
 
         /** m³ of loose snow to a flake: far more than a real one has, of which there would be millions. */
-        const val FLAKE_M3 = 0.00026f
+        const val FLAKE_M3 = 0.00016f
 
         /** Flakes look up their air in turns, every so many steps. */
         private const val LOOKS = 8
         private const val FOLLOWS = 7f
 
-        /** Of the wind's speed. At all of it the veil would be out of the card within a second, before anybody has seen it. */
-        private const val DRIFTS = 0.20f
+        /**
+         * Of the wind's speed. Not to scale: at all of it the veil would be out of the card within a second, before anybody
+         * has seen it. A light wind is slowed down more, so that a light and a strong one are told apart at sight.
+         */
+        fun drifts(air: Float): Float = mix(0.16f, 0.30f, smoothstep(4f, 20f, air))
+
+        /** 0..1: how fine the wind breaks up what it takes. Drifting snow is fragments of flakes (Clifton and others 2006), a light wind only tips clumps over. */
+        private fun fine(air: Float): Float = smoothstep(4f, 20f, air)
+
+        /** m/s in still air: flakes that hang together fall at 0.4 to 1.2, and fragments slower. */
+        private const val CLUMPS_SINK = 1.1f
+        private const val GRAINS_SINK = 0.35f
 
         /** Behind a bough the air turns up, and takes fresh powder along for a while: so much of the wind's speed. By judgment. */
-        private const val RISES = 0.075f
+        private const val RISES = 0.02f
 
-        /** The small eddies, m/s, and how long one lasts, s. */
-        private const val SWIRLS = 0.85f
+        /** The small eddies, m/s, which are as strong as the wind that makes them, and how long one lasts, s. */
+        private fun eddies(air: Float): Float = 0.10f + 0.30f * air * drifts(air)
         private const val SWIRL_S = 0.8f
         private const val AWAY = 24f
         private const val NEAREST = 14f

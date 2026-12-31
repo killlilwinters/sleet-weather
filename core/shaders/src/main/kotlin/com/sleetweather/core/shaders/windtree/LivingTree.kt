@@ -34,6 +34,9 @@ class LivingTree(wind: TreeWind, internal val foliage: Foliage = Foliage.SUMMER,
     /** False under Reduce Motion, where snow only goes and is not seen flying. */
     var isFlurrySeen: Boolean by flurry::isSeen
 
+    /** 0..1: how much still lies of all the snow that has lain on it, 1 without any. */
+    val snowLeft: Float get() = lying?.let { if (it.gathered > 0) (it.lies() / it.gathered).toFloat() else 1f } ?: 1f
+
     private fun give() {
         limbs.gives = 1.0 + (swing - 1.0) * smoothstep(8f, 15f, wind.mean)
     }
@@ -41,6 +44,7 @@ class LivingTree(wind: TreeWind, internal val foliage: Foliage = Foliage.SUMMER,
     init {
         give()
         shelter()
+        lying?.lay(cover)
         feel()
     }
 

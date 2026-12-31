@@ -84,7 +84,10 @@ class TreeWind(speed: Float?, gust: Float?, val fromDeg: Float?, seed: Int = 5) 
         next = (next + 1) % GUSTS
     }
 
-    /** Has a gust of [share] of the strongest meet the trunk in [inSeconds], for pictures and films. */
+    /**
+     * Has a gust meet the trunk in [inSeconds], for pictures and films. A [share] of 1 is about the strongest that
+     * comes by lot, and it takes 1.2 for one that reaches what the forecast calls the gusts by itself.
+     */
     fun send(inSeconds: Float, share: Float = 1f) {
         for (i in 0 until GUSTS) if (begins[i] > seconds - 2 && begins[i] < seconds + SPREAD_S) begins[i] = -1e6
         begins[next] = seconds + inSeconds
@@ -101,6 +104,12 @@ class TreeWind(speed: Float?, gust: Float?, val fromDeg: Float?, seed: Int = 5) 
         seconds += by
         drifted += by * travels
         if (above > 0f) while (last < seconds + SPREAD_S) add()
+    }
+
+    /** How hard it blows just now where the tree stands, m/s at 10 m, as the forecast's figures are measured. */
+    fun now(): Float {
+        at(0f, 10f, 0f)
+        return sqrt(x * x + z * z)
     }
 
     /** The wind at a place, m, into [x], [y] and [z]. [cover] is how much of it the crown to the windward has taken, 0..1. */
@@ -120,7 +129,7 @@ class TreeWind(speed: Float?, gust: Float?, val fromDeg: Float?, seed: Int = 5) 
         along += rough * eddies.along
         val across = rough * 0.75f * eddies.across
         val up = rough * 0.5f * eddies.up
-        val shelter = profile * (1f - 0.42f * cover)
+        val shelter = profile * sheltered(cover)
         along = max(along, mean * 0.12f) * shelter
         x = along * toX - across * shelter * toZ
         y = up * shelter
@@ -154,6 +163,9 @@ class TreeWind(speed: Float?, gust: Float?, val fromDeg: Float?, seed: Int = 5) 
 
         /** The wind near the ground is slowed down by it, by the logarithm of the height (WMO: measured at 10 m). */
         fun height(y: Float): Float = ln((max(y, 0f) + ROUGH_M) / ROUGH_M) / LN_10M
+
+        /** What gets through to a place of which the crown to the windward takes [cover]. */
+        fun sheltered(cover: Float): Float = 1f - 0.42f * cover
         private val LN_10M = ln((10f + ROUGH_M) / ROUGH_M)
     }
 }
