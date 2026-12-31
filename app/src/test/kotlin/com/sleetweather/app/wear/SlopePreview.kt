@@ -79,8 +79,8 @@ class SlopePreview {
         val base = WearDays.mild.snapshot
         for (t in DEGREES) {
             val day = WearDay("$t", "$t", base.copy(hourly = base.hourly.map { it.copy(feelsLikeC = t.toFloat(), uvIndex = if (t >= 24) 5f else 1f) }, current = base.current.copy(feelsLikeC = t)))
-            for (size in listOf(WearPreview.Size.SMALL, WearPreview.Size.TALL)) save("icons-${size.name.lowercase()}-$t", WearPreview().card(day, size = size))
-            for (size in listOf(WearPreview.Hung.SMALL, WearPreview.Hung.TALL)) save("cloth-${size.name.lowercase()}-$t", WearPreview().wardrobe(day, size))
+            for (size in WearPreview.Size.entries) save("icons-${size.name.lowercase()}-$t", WearPreview().card(day, size = size))
+            for (size in WearPreview.Hung.entries) save("cloth-${size.name.lowercase()}-$t", WearPreview().wardrobe(day, size))
         }
     }
 
