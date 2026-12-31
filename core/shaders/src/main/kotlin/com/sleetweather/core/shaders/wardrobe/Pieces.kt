@@ -111,6 +111,7 @@ internal class Stiff(val body: Loose, override val wide: Float, private val lyin
 
     /** The same on a [floor], which moves as the card gets taller: what stands on it keeps its place over it. */
     fun fold(folded: Float, floor: Float) {
+        body.solid.foldedBy = folded
         if (folded <= 0f) {
             if (isTaken) {
                 isTaken = false

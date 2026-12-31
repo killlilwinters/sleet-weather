@@ -79,6 +79,7 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         tumble = Tumble(stiffs.map { it.body })
         tumble.back = SHOES_BACK
         tumble.front = DEEP
+        tumble.beforeClothes = FRONT
         for (g in garments) follows += g.follows
         for (s in stiffs) follows += s.body::follow
         glasses?.let { follows += it::follow }
@@ -158,7 +159,7 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         val right = ArrayList<(Float) -> Unit>()
         if (outfit.hasSunHat) left += { x -> hang(Extras.hanging("hat", Extras.sunHat(), 0.10f, floatArrayOf(0f, Extras.SUN_HAT_Y, 0.02f), floatArrayOf(0.32f, 0.32f, 0.10f), floatArrayOf(-0.12f, Extras.SUN_HAT_Y, 0.02f, 0.03f, 0.12f, Extras.SUN_HAT_Y, 0.02f, 0.03f, 0f, 0.245f, 0.02f, 0.03f), floatArrayOf(0f, Extras.SUN_HAT_Y, 0.02f, 0.13f), 0f), x + 0.115f, 0.300f, flat, 0.02f, true) }
         if (outfit.hasWarmHat) left += { x -> hang(Extras.hanging("hat", Extras.warmHat(), 0.12f, floatArrayOf(0f, 0.15f, 0f), floatArrayOf(0.20f, 0.20f, 0.16f), floatArrayOf(-0.055f, 0.19f, 0f, 0.05f, 0.055f, 0.19f, 0f, 0.05f), floatArrayOf(-0.084f, 0.225f, 0f, 0.025f, 0.084f, 0.225f, 0f, 0.025f, 0f, 0.225f, -0.062f, 0.025f, 0f, 0.225f, 0.062f, 0.025f, 0f, 0.03f, 0f, 0.032f), 0f), x, 0.205f, Shoes.turned(0f, 0.10f), 0.07f, true) }
-        if (outfit.hasUmbrella) right += { x -> hang(Extras.hanging("umbrella", Extras.umbrella(isShort = true), 0.38f, floatArrayOf(0.022f, 0.19f, 0f), floatArrayOf(0.07f, 0.34f, 0.07f), floatArrayOf(0.022f, 0.12f, 0f, 0.034f, 0.022f, 0.24f, 0f, 0.022f), floatArrayOf(0.022f, 0.12f, 0f, 0.040f, 0.022f, 0.305f, 0f, 0.020f), 0.2f), x, 0.160f, Shoes.turned(0f, 0.55f), 0.05f, true, low = 0.036f) }
+        if (outfit.hasUmbrella) right += { x -> hang(Extras.umbrella(), x, 0.160f, Shoes.turned(0f, 0.55f), 0.05f, true, low = 0.036f) }
         if (outfit.hasGloves) right += { x -> hang(Extras.hanging("gloves", Extras.gloves(), 0.10f, floatArrayOf(0f, 0.15f, 0f), floatArrayOf(0.17f, 0.20f, 0.05f), floatArrayOf(-0.045f, 0.18f, 0f, 0.035f, 0.045f, 0.18f, 0f, 0.035f), floatArrayOf(-0.125f, 0.165f, 0f, 0.022f, 0.105f, 0.165f, 0f, 0.022f, 0f, 0.225f, 0f, 0.025f), 0f), x, 0.170f, flat, 0.05f, true) }
         if (isPair && !outfit.hasSunHat && !outfit.hasWarmHat && outfit.shoes == WornShoes.SNEAKERS) left += { x -> hang(Extras.hanging("socks", Extras.socksOnClip(), 0.07f, floatArrayOf(0.02f, 0.16f, 0f), floatArrayOf(0.15f, 0.24f, 0.04f), floatArrayOf(0f, 0.10f, 0f, 0.03f, 0.05f, 0.22f, 0f, 0.03f), floatArrayOf(-0.025f, 0.08f, 0f, 0.022f, 0.125f, 0.235f, 0f, 0.025f), 0f), x, 0.140f, flat, 0f, false) }
         left.forEachIndexed { i, put -> put(LEFT_X + 0.13f * i) }
@@ -199,6 +200,7 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         tumble.bottom = floorOf(height)
         tumble.left = CORNER
         tumble.right = width - CORNER
+        tumble.besideWords = column - CORNER
         for (g in garments) g.cloth.right = column + 0.02f
         for (g in garments) g.cloth.left = 0f
         // A shelf lies above the pole: whatever is thrown up in a shake stays out of the words. A pile lies higher and has none

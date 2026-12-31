@@ -24,7 +24,11 @@ internal class Loose(
     /** What of it meets the shelf above the pole, as [balls]: a hat that swings up is wider there than where it touches the wall. */
     private val high: FloatArray = balls,
     /** How far below its middle the weight of its sole is, m: like a toy that rolls and always stands up again. */
-    val sole: Float = 0f
+    val sole: Float = 0f,
+    /** It reaches down in front of all the clothes to the shoes, and has to stay out of them. */
+    val isLong: Boolean = false,
+    /** 1/s²: how fast the loop it hangs by turns it back for each radian. */
+    val loop: Float = LOOP
 ) {
     /** The peg. */
     var pegX = 0f
@@ -127,9 +131,12 @@ internal class Loose(
 
     val energy get() = 0.5f * kg * (vx * vx + vy * vy + vz * vz)
 
-    private companion object {
+    companion object {
         /** A turn is seen by what is this far from the middle, m. */
-        const val TURNS_M = 0.1f
+        private const val TURNS_M = 0.1f
+
+        /** The [loop] of something small. Its weight does some seventy. */
+        const val LOOP = 9f
     }
 }
 
@@ -149,6 +156,10 @@ internal class Tumble(val things: List<Loose>) {
     var bottom = 1f
     var back = 0f
     var front = 0.3f
+
+    /** Where the clothes end to the front, and where the part of the card with them ends: what is long goes no further. */
+    var beforeClothes = 0f
+    var besideWords = 1f
 
     /** m/s of the walls, for those that a finger moves. */
     var leftSpeed = 0f
@@ -206,6 +217,8 @@ internal class Tumble(val things: List<Loose>) {
         for (n in things.indices) {
             val b = things[n]
             if (b.isCarried) continue
+            val right = if (b.isLong) min(right, besideWords) else right
+            val back = if (b.isLong) beforeClothes else back
             repeat(PASSES) { pass ->
                 if (b.hold != null) hang(b, b.hold)
                 var k = 0
@@ -231,8 +244,11 @@ internal class Tumble(val things: List<Loose>) {
                 }
             }
         }
-        for (i in things.indices) for (j in i + 1 until things.size) if (things[i].isFree && things[j].isFree) meet(i, j)
+        for (i in things.indices) for (j in i + 1 until things.size) if (meets(things[i], things[j])) meet(i, j)
     }
+
+    /** Shoes meet each other, and what is long meets everything. */
+    private fun meets(a: Loose, b: Loose) = a.isFree && b.isFree || (a.isLong || b.isLong) && !a.isCarried && !b.isCarried
 
     /** Keeps what hangs on its peg: a joint that turns with a little friction, and rather swings than spins. */
     private fun hang(b: Loose, hold: FloatArray) {
@@ -243,7 +259,13 @@ internal class Tumble(val things: List<Loose>) {
         b.wx *= PEG
         b.wz *= PEG
         // The loop is a band and wants to face the viewer
-        b.wy = b.wy * PEG_SPIN - m[2] * FACES
+        if (!b.isLong) b.wy = b.wy * PEG_SPIN - m[2] * FACES else {
+            // A crook holds on to the pole. Turned around itself, a long one would get caught behind a boot
+            val by = -m[2] * CROOK_FACES - (b.wx * m[1] + b.wy * m[4] + b.wz * m[7])
+            b.wx += m[1] * by
+            b.wy += m[4] * by
+            b.wz += m[7] * by
+        }
         for (axis in 0..2) {
             val nx = if (axis == 0) 1f else 0f
             val ny = if (axis == 1) 1f else 0f
@@ -277,7 +299,7 @@ internal class Tumble(val things: List<Loose>) {
         } else {
             x /= l; y /= l; z /= l
         }
-        val by = angle * LOOP * dt
+        val by = angle * b.loop * dt
         b.wx += x * by
         b.wy += y * by
         b.wz += z * by
@@ -339,6 +361,9 @@ internal class Tumble(val things: List<Loose>) {
     private fun meet(i: Int, j: Int) {
         val a = things[i]
         val b = things[j]
+        // Two on the pole keep their order, or gloves would swing past an umbrella and get caught on its other side
+        val areBeside = a.hold != null && b.hold != null
+        val side = if (a.pegX < b.pegX) 1f else -1f
         var k = 0
         while (k < a.at.size) {
             val ax = a.x + a.at[k]
@@ -351,7 +376,11 @@ internal class Tumble(val things: List<Loose>) {
                 val dz = b.z + b.at[l + 2] - az
                 val most = a.at[k + 3] + b.at[l + 3]
                 val d2 = dx * dx + dy * dy + dz * dz
-                if (d2 < most * most && d2 > 1e-10f) {
+                if (areBeside) {
+                    // How far one is into the side of the other, however far before or behind it
+                    val deep = if (dy * dy < most * most) sqrt(most * most - dy * dy) - dx * side else 0f
+                    if (deep > 0f) contact(a, b, i, k, l, side, 0f, 0f, deep)
+                } else if (d2 < most * most && d2 > 1e-10f) {
                     val d = sqrt(d2)
                     contact(a, b, i, k, l, dx / d, dy / d, dz / d, most - d)
                 }
@@ -361,7 +390,15 @@ internal class Tumble(val things: List<Loose>) {
         }
     }
 
+    /**
+     * A shoe gives nothing to the umbrella, or the two could hold each other up between the walls: the shoe falls
+     * as if it were alone, and the umbrella swings out of its way.
+     */
     private fun contact(a: Loose, b: Loose, i: Int, k: Int, l: Int, nx: Float, ny: Float, nz: Float, deep: Float) {
+        val givesA = if (a.isFree && !b.isFree) 0f else 1f
+        val givesB = if (b.isFree && !a.isFree) 0f else 1f
+        val la = a.lightness * givesA
+        val lb = b.lightness * givesB
         val ra = a.at[k + 3]
         val rb = b.at[l + 3]
         val ax = a.at[k] + nx * ra
@@ -376,9 +413,9 @@ internal class Tumble(val things: List<Loose>) {
         val un = ux * nx + uy * ny + uz * nz
         if (un < 0f) {
             val hits = if (un < -QUIET) (a.bounce + b.bounce) / 2f else 0f
-            val j = -(1f + hits) * un / (a.lightness + b.lightness + spin(a, ax, ay, az, nx, ny, nz) + spin(b, bx, by, bz, nx, ny, nz))
-            push(b, bx, by, bz, nx * j, ny * j, nz * j)
-            push(a, ax, ay, az, -nx * j, -ny * j, -nz * j)
+            val j = -(1f + hits) * un / (la + lb + givesA * spin(a, ax, ay, az, nx, ny, nz) + givesB * spin(b, bx, by, bz, nx, ny, nz))
+            if (givesB > 0f) push(b, bx, by, bz, nx * j, ny * j, nz * j)
+            if (givesA > 0f) push(a, ax, ay, az, -nx * j, -ny * j, -nz * j)
             if (un < -QUIET) bumped?.bump(i, j, -un)
             var tx = ux - un * nx
             var ty = uy - un * ny
@@ -386,18 +423,18 @@ internal class Tumble(val things: List<Loose>) {
             val t = sqrt(tx * tx + ty * ty + tz * tz)
             if (t > 1e-5f) {
                 tx /= t; ty /= t; tz /= t
-                val f = -min(t / (a.lightness + b.lightness + spin(a, ax, ay, az, tx, ty, tz) + spin(b, bx, by, bz, tx, ty, tz)), min(a.grip, b.grip) * j)
-                push(b, bx, by, bz, tx * f, ty * f, tz * f)
-                push(a, ax, ay, az, -tx * f, -ty * f, -tz * f)
+                val f = -min(t / (la + lb + givesA * spin(a, ax, ay, az, tx, ty, tz) + givesB * spin(b, bx, by, bz, tx, ty, tz)), min(a.grip, b.grip) * j)
+                if (givesB > 0f) push(b, bx, by, bz, tx * f, ty * f, tz * f)
+                if (givesA > 0f) push(a, ax, ay, az, -tx * f, -ty * f, -tz * f)
             }
         }
-        val out = min(deep, 0.004f) * OUT / (a.lightness + b.lightness)
-        a.x -= nx * out * a.lightness
-        a.y -= ny * out * a.lightness
-        a.z -= nz * out * a.lightness
-        b.x += nx * out * b.lightness
-        b.y += ny * out * b.lightness
-        b.z += nz * out * b.lightness
+        val out = min(deep, 0.004f) * OUT / (la + lb)
+        a.x -= nx * out * la
+        a.y -= ny * out * la
+        a.z -= nz * out * la
+        b.x += nx * out * lb
+        b.y += ny * out * lb
+        b.z += nz * out * lb
     }
 
     /** How much of a push along n at r goes into turning. */
@@ -474,8 +511,8 @@ internal class Tumble(val things: List<Loose>) {
         private const val PEG_SPIN = 0.99f
         private const val FACES = 0.010f
 
-        /** 1/s²: how fast the loop of what hangs turns it back for each radian. Its weight does some seventy. */
-        private const val LOOP = 9f
+        /** 1/s: how fast a crook comes back to where it faces the viewer. */
+        private const val CROOK_FACES = 8f
 
         /** So much of the way from its peg is down at least, or it does not hang. */
         private const val HANGS = 0.7f

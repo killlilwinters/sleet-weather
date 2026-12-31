@@ -96,32 +96,62 @@ internal class Form(
 
 /**
  * A thing that keeps its form: shoes, boots, an umbrella. Its [forms] are in its own meters around its
- * center of mass; [turn] puts them where it is.
+ * center of mass; [turn] puts them where it is. One that gets smaller in the pile is [folded] there: that has the
+ * same points in other places, and the way from one to the other is straight.
  */
-internal class Solid(val forms: List<Form>) {
+internal class Solid(val forms: List<Form>, private val folded: Solid? = null) {
+    /** 0 as it is, to 1 as [folded]. */
+    var foldedBy = 0f
+
+    fun foldingTo(folded: Solid?) = if (folded == null) this else Solid(forms, folded)
+
+    fun moved(x: Float, y: Float, z: Float) = apply {
+        for (form in forms) for (i in form.mesh.x.indices) {
+            form.mesh.x[i] += x
+            form.mesh.y[i] += y
+            form.mesh.z[i] += z
+        }
+    }
+
     private val placed = forms.map { LifeMesh(it.mesh.x.size, it.mesh.triangles) }.onEachIndexed { i, m ->
         forms[i].mesh.u.copyInto(m.u)
         forms[i].mesh.v.copyInto(m.v)
         forms[i].mesh.corner.copyInto(m.corner)
     }
 
-    fun named(name: String) = apply { for (m in placed) m.name = name }
+    fun named(name: String): Solid = apply { for (m in placed) m.name = name; folded?.named(name) }
 
     /** [m] is a rotation, row by row. Nothing of it is drawn above [highest], m. */
     fun turn(m: FloatArray, px: Float, py: Float, pz: Float, highest: Float = -10f) {
+        // Nearer to the other one it is that one which is drawn, with what is painted on it
+        if (folded != null && foldedBy > 0.5f) folded.put(this, 1f - foldedBy, m, px, py, pz, highest)
+        else put(folded, foldedBy, m, px, py, pz, highest)
+    }
+
+    /** [share] of the way to [other]. */
+    private fun put(other: Solid?, share: Float, m: FloatArray, px: Float, py: Float, pz: Float, highest: Float) {
         for (k in forms.indices) {
             val a = forms[k].mesh
+            val c = if (share > 0f) other?.forms?.get(k)?.mesh else null
             val b = placed[k]
             for (i in a.x.indices) {
-                val x = a.x[i]
-                val y = a.y[i]
-                val z = a.z[i]
+                var x = a.x[i]
+                var y = a.y[i]
+                var z = a.z[i]
+                var nx = a.nx[i]
+                var ny = a.ny[i]
+                var nz = a.nz[i]
+                if (c != null) {
+                    x = mixed(x, c.x[i], share)
+                    y = mixed(y, c.y[i], share)
+                    z = mixed(z, c.z[i], share)
+                    nx = mixed(nx, c.nx[i], share)
+                    ny = mixed(ny, c.ny[i], share)
+                    nz = mixed(nz, c.nz[i], share)
+                }
                 b.x[i] = m[0] * x + m[1] * y + m[2] * z + px
                 b.y[i] = max(highest, m[3] * x + m[4] * y + m[5] * z + py)
                 b.z[i] = m[6] * x + m[7] * y + m[8] * z + pz
-                val nx = a.nx[i]
-                val ny = a.ny[i]
-                val nz = a.nz[i]
                 b.nx[i] = m[0] * nx + m[1] * ny + m[2] * nz
                 b.ny[i] = m[3] * nx + m[4] * ny + m[5] * nz
                 b.nz[i] = m[6] * nx + m[7] * ny + m[8] * nz
@@ -130,6 +160,7 @@ internal class Solid(val forms: List<Form>) {
     }
 
     fun draw(on: LifeCanvas, lift: Float = 0f) {
+        if (folded != null && foldedBy > 0.5f) return folded.draw(on, lift)
         for (k in forms.indices) on.draw(placed[k], forms[k].art, forms[k].inside, lift)
     }
 }
