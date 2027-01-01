@@ -30,6 +30,22 @@ class CrownTest {
         assertEquals("every leaf draws lots of its own", full.leaves, full.lot.toSet().size)
     }
 
+    /** What flies off is as large as what hangs there, also if the crown's leaves get another size. */
+    @Test
+    fun tornLeavesAreAsLargeAsThoseOnTheTree() {
+        for (crown in listOf(Crown.FIRST, Crown.FULL)) {
+            val tree = LivingTree(TreeWind(20f, 45f, 270f), crown = crown)
+            tree.settle(3f)
+            tree.wind.send(1f, 1.2f)
+            tree.settle(1.5f)
+            val torn = (0 until Adrift.MOST).filter { tree.adrift.isThere[it] }.map { tree.adrift.long[it] }
+            assertTrue("${torn.size} in the air", torn.size > 20)
+            val hanging = tree.twigs.long
+            assertTrue(torn.all { it >= hanging.min() && it <= hanging.max() })
+            assertEquals(hanging.average(), torn.average(), 0.02)
+        }
+    }
+
     @Test
     fun theWoodMovesAsBefore() {
         val trees = listOf(Crown.FIRST, Crown.FULL).map { LivingTree(TreeWind(14f, 21f, 270f), crown = it).apply { settle(2f) } }

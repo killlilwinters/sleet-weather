@@ -37,6 +37,9 @@ internal class Adrift(private val twigs: Twigs, private val foliage: Foliage, se
     val turn = FloatArray(MOST)
     val heading = FloatArray(MOST)
     val lot = FloatArray(MOST)
+
+    /** How long each is, m: as long as the leaf of its twig that it was. */
+    val long = FloatArray(MOST)
     private val spin = FloatArray(MOST)
     private val veers = FloatArray(MOST)
     private var next = 0
@@ -140,6 +143,7 @@ internal class Adrift(private val twigs: Twigs, private val foliage: Foliage, se
         spin[i] = random.range(0.7f, 1.5f)
         veers[i] = random.range(-0.5f, 0.5f)
         lot[i] = random.next()
+        long[i] = twigs.long[t * twigs.each + (lot[i] * twigs.each).toInt().coerceAtMost(twigs.each - 1)] * foliage.long(false)
     }
 
     companion object {
