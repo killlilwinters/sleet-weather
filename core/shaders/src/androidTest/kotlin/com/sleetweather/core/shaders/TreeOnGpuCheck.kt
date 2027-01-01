@@ -1,0 +1,159 @@
+package com.sleetweather.core.shaders
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.graphics.Bitmap
+import android.os.Bundle
+import com.sleetweather.core.shaders.wardrobe.Crew
+import com.sleetweather.core.shaders.wardrobe.RoomLight
+import com.sleetweather.core.shaders.windtree.Foliage
+import com.sleetweather.core.shaders.windtree.Gl
+import com.sleetweather.core.shaders.windtree.Glints
+import com.sleetweather.core.shaders.windtree.GpuTreePainter
+import com.sleetweather.core.shaders.windtree.LivingTree
+import com.sleetweather.core.shaders.windtree.SnowFall
+import com.sleetweather.core.shaders.windtree.SnowLight
+import com.sleetweather.core.shaders.windtree.TreePainter
+import com.sleetweather.core.shaders.windtree.TreeView
+import com.sleetweather.core.shaders.windtree.TreeWind
+import com.sleetweather.core.shaders.windtree.TreeWorkshop
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * Holds the wind tree that the GPU paints against the one that Kotlin paints, the same tree at the same moment, on a real
+ * GPU. The shaders repeat the Kotlin code, and no test on a computer can run them, so run this after any change to either:
+ *
+ *     ./gradlew :core:shaders:installDebugAndroidTest
+ *     adb shell am instrument -w com.sleetweather.core.shaders.test/com.sleetweather.core.shaders.TreeOnGpuCheck
+ *
+ * It says how many cells differ, by how much, and whether that is more than is known to be harmless. `-e only leaf,snow`
+ * and `-e pxs 5,2` take some of it, `-e films 60` goes on for so many pictures, and `-e save true` leaves all pictures in the
+ * files of the test app.
+ */
+class TreeOnGpuCheck : Instrumentation() {
+    private class Scene(val name: String, val day: Int, val wind: Float, val snow: SnowFall = SnowFall.NONE, val light: RoomLight = RoomLight(1f, 1f, 1f, 1f), val low: Float = 0f)
+
+    private lateinit var arguments: Bundle
+    private var isGood = true
+
+    override fun onCreate(arguments: Bundle?) {
+        super.onCreate(arguments)
+        this.arguments = arguments ?: Bundle()
+        start()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val only = arguments.getString("only")?.split(",")
+        val pxs = arguments.getString("pxs")?.split(",")?.map { it.toFloat() } ?: listOf(2f, 3f, 5f, 8f)
+        val films = arguments.getString("films")?.toInt() ?: 1
+        val folder = if (arguments.getString("save") == "true") File(context.getExternalFilesDir(null), "tree").apply { mkdirs() } else null
+        val gl = Gl.open()
+        if (gl == null) say("This phone paints the tree without its GPU") else {
+            val shop = TreeWorkshop(gl)
+            val crew = Crew(2)
+            for (scene in SCENES) if (only == null || scene.name in only) for (px in pxs) compare(gl, shop, crew, scene, px, films, folder)
+            crew.close()
+            shop.close()
+            say(if (isGood) "\nAll as it should be" else "\nMORE DIFFERS THAN SHOULD")
+        }
+        finish(if (isGood) Activity.RESULT_OK else Activity.RESULT_CANCELED, Bundle())
+    }
+
+    private fun compare(gl: Gl, shop: TreeWorkshop, crew: Crew, scene: Scene, px: Float, films: Int, folder: File?) {
+        val cellDp = px / DENSITY
+        val side = ceil(CARD_DP / cellDp).toInt()
+        val fine = TreeMaker.fine(px)
+        val corner = (CORNER_DP / cellDp).roundToInt()
+        val tree = LivingTree(TreeWind(scene.wind, scene.wind * 2.1f, 270f), Foliage.of(41.9f, scene.day), scene.snow)
+        tree.settle(4f)
+        val words = IntArray(WORDS.size) { (WORDS[it] / cellDp).roundToInt() }
+        val view = VIEW.inWind(tree.wind, cellDp)
+        val window = checkNotNull(TreeWindow.open(gl, side))
+        gl.goTo(window.window)
+        val gpu = GpuTreePainter(tree, shop)
+        val cpu = TreePainter(tree, crew)
+        gpu.keepClear(words)
+        cpu.keepClear(words)
+        gpu.isShutterOpen = TreePainter.isBlurred(px)
+        cpu.isShutterOpen = gpu.isShutterOpen
+        val cells = IntArray(side * side)
+        for (n in 0 until films) {
+            if (n > 0) tree.advance(STEPS)
+            check(window.hasRoom() && gpu.paint(view, side, side, cellDp, fine, scene.light, SnowLight.DAY, scene.low, corner, hasRoom = true))
+            // Like the Kotlin painter's picture on its way through a bitmap, so that both have been premultiplied
+            val got = awaitPicture(window)
+            gpu.readGlints(IntArray(Glints.MOST))
+            cpu.paint(view, side, side, cellDp, fine, scene.light, cells, SnowLight.DAY, scene.low)
+            TreeMaker.roundCorners(cells, side, corner)
+            val want = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888).also { it.setPixels(cells, 0, side, 0, 0, side, side) }
+            val name = "${scene.name}_${px.toInt()}" + if (films > 1) "_%03d".format(n) else ""
+            tell(name, got, want, side)
+            val same = (0 until gpu.glints.count).count { k -> (0 until cpu.glints.count).any { cpu.glints.cell[it] == gpu.glints.cell[k] } }
+            if (cpu.glints.count > 0) say("   glints above white: $same of ${cpu.glints.count} the same")
+            folder?.let {
+                File(it, "${name}_gpu.png").outputStream().use { file -> got.compress(Bitmap.CompressFormat.PNG, 100, file) }
+                File(it, "${name}_cpu.png").outputStream().use { file -> want.compress(Bitmap.CompressFormat.PNG, 100, file) }
+            }
+        }
+        gpu.close()
+        window.close()
+    }
+
+    private fun awaitPicture(window: TreeWindow): Bitmap {
+        val done = CountDownLatch(1)
+        var got: Bitmap? = null
+        check(window.show { bitmap, number ->
+            got = bitmap?.copy(Bitmap.Config.ARGB_8888, false)
+            window.taken = number + MOST_PICTURES
+            done.countDown()
+        })
+        done.await()
+        return checkNotNull(got)
+    }
+
+    private fun tell(name: String, got: Bitmap, want: Bitmap, side: Int) {
+        val a = IntArray(side * side).also { got.getPixels(it, 0, side, 0, 0, side, side) }
+        val b = IntArray(side * side).also { want.getPixels(it, 0, side, 0, 0, side, side) }
+        var any = 0
+        var differ = 0
+        var far = 0
+        for (i in a.indices) if (a[i] or b[i] != 0) {
+            any++
+            val d = intArrayOf(0, 8, 16, 24).maxOf { abs((a[i] ushr it and 255) - (b[i] ushr it and 255)) }
+            if (d > 1) differ++
+            if (d > FAR) far++
+        }
+        val farShare = 100f * far / max(any, 1)
+        val isFine = farShare < MOST_FAR
+        if (!isFine) isGood = false
+        say("%s: of %d cells %.2f%% differ, %.2f%% by more than %d%s".format(name, any, 100f * differ / max(any, 1), farShare, FAR, if (isFine) "" else "  <- TOO MANY"))
+    }
+
+    private fun say(line: String) = sendStatus(0, Bundle().apply { putString(REPORT_KEY_STREAMRESULT, line + "\n") })
+
+    private companion object {
+        val SCENES = listOf(
+            Scene("leaf", 197, 21f), Scene("bare", 15, 21f), Scene("autumn", 290, 12f), Scene("calm", 197, 3f),
+            Scene("snow", 15, 14f, SnowFall(0f, -5f, 1f, 0.2f)), Scene("dusk", 197, 21f, light = RoomLight(0.95f, 0.72f, 0.6f, 0.8f), low = 0.8f)
+        )
+        const val DENSITY = 2.75f
+        const val CARD_DP = 363.6f
+        const val CORNER_DP = 28f
+        val VIEW = TreeView(238f, 287f, 11f)
+        val WORDS = intArrayOf(12, 12, 100, 90, 12, 130, 120, 200, 12, 290, 350, 350)
+        const val STEPS = 4
+        const val MOST_PICTURES = 3
+
+        /** Of 255: more than a tone. */
+        const val FAR = 40
+
+        /** Percent of the cells that may differ so much: where two leaves are equally near, or a thing ends right between two cells. */
+        const val MOST_FAR = 0.7f
+    }
+}

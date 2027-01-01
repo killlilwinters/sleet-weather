@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
+import android.util.Log
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
@@ -43,18 +44,23 @@ import com.sleetweather.core.shaders.wardrobe.Crew
 import com.sleetweather.core.shaders.wardrobe.LifeSpace
 import com.sleetweather.core.shaders.wardrobe.RoomLight
 import com.sleetweather.core.shaders.windtree.Foliage
+import com.sleetweather.core.shaders.windtree.Gl
 import com.sleetweather.core.shaders.windtree.Glints
+import com.sleetweather.core.shaders.windtree.GpuTreePainter
 import com.sleetweather.core.shaders.windtree.Limbs
 import com.sleetweather.core.shaders.windtree.LivingTree
 import com.sleetweather.core.shaders.windtree.SnowFall
 import com.sleetweather.core.shaders.windtree.SnowLight
 import com.sleetweather.core.shaders.windtree.TreePainter
 import com.sleetweather.core.shaders.windtree.TreeView
+import com.sleetweather.core.shaders.windtree.TreeWorkshop
 import com.sleetweather.core.shaders.windtree.TreeWind
 import kotlin.math.ceil
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -129,6 +135,7 @@ fun TreeInCard(weather: TreeWeather, scene: WeatherSceneState, place: TreePlace,
     val shown = animateFloatAsState(if (host.isUpToDate) 1f else 0f, tween(CHANGES_MS), label = "tree")
     // Only snow glints above white, and only a display with room for it needs the shader
     val hasRoom by remember(hdr) { derivedStateOf { hdr.headroom > 1f } }
+    host.hasRoom = hasRoom && weather.snow.isAny
     val glow = remember(hasRoom && weather.snow.isAny) { if (hasRoom && weather.snow.isAny) GlintsAboveWhite() else null }
     Spacer(
         modifier
@@ -185,6 +192,10 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
     var cellPx by mutableStateOf(1f)
     var gusts by mutableStateOf(0)
 
+    /** Glints of its snow can be shown above white. */
+    @Volatile
+    var hasRoom = false
+
     private var picture by mutableStateOf<TreePicture?>(null)
     private var isStill by mutableStateOf(false)
 
@@ -202,9 +213,12 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
     private var clock = 0L
     private var frameAt = 0L
     private var orderedAt = 0L
-    private val pace = ClothesPace()
+    private val pace = TreePace()
     private val maker = TreeMaker()
     private val order = TreeOrder()
+
+    /** When each of the pictures that the GPU has been asked for should be seen, ns. */
+    private val dues = ArrayDeque<Long>()
 
     @Volatile
     private var isBusy = false
@@ -261,7 +275,7 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
     private suspend fun move() {
         restart()
         while (true) {
-            if (maker.isAsleep && !isBusy && maker.made == null && order.isLike(this)) {
+            if (maker.isAsleep && !isBusy && !maker.isAwaited && maker.made.isEmpty() && order.isLike(this)) {
                 snapshotFlow { order.isLike(this) }.first { !it }
                 restart()
             }
@@ -277,8 +291,8 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
     private fun frame(nanos: Long) {
         val dt = if (frameAt == 0L) 0f else ((nanos - frameAt) / 1e9f).coerceIn(0f, LONGEST_FRAME_S)
         frameAt = nanos
-        pace.frame(dt * 1000f)
-        if (picture == null || (maker.made?.dueAt ?: 0L) <= nanos) take()
+        pace.frame(nanos, dt * 1000f)
+        takeDue(nanos)
         if (isBusy) return
         if (maker.isTimed) pace.worked(maker.steps, maker.motionMs, maker.paintMs)
         maker.isTimed = false
@@ -289,21 +303,23 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
         clock += (steps * STEP_NS).roundToLong()
         if (steps <= 0 && picture != null) return
         // It is shown when the next one is begun, also if it is done sooner, so that all of them last as long
-        order.dueAt = nanos + lasts
-        if (ask(steps.coerceIn(0, MOST_STEPS))) orderedAt = nanos
+        order.dueAt = nanos + if (maker.isOnGpu) ((maxOf(pace.each, GPU_FRAMES) - 0.5f) * pace.frameMs * 1e6f).toLong() else lasts
+        if (!ask(steps.coerceIn(0, MOST_STEPS))) return
+        orderedAt = nanos
+        if (maker.isOnGpu) dues.addLast(order.dueAt)
     }
 
     private suspend fun standStill() {
         awaitDone()
-        take()
+        takeAll()
         if (isUpToDate && order.isLike(this) && order.isStill == isStill && (isStill || maker.isOpen || maker.isAsleep)) return
         if (!ask(0)) return
         awaitDone()
-        take()
+        takeAll()
     }
 
     private suspend fun awaitDone() {
-        while (isBusy) delay(POLL_MS)
+        while (isBusy || maker.isAwaited) delay(POLL_MS)
     }
 
     private fun ask(steps: Int): Boolean {
@@ -316,14 +332,30 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
         order.gusts = gusts
         order.steps = steps
         order.isStill = isStill
+        order.hasRoom = hasRoom
         isBusy = true
         TreeThread.post(work)
         return true
     }
 
+    /** Takes the picture that should be seen in this frame, or the first there is. */
+    private fun takeDue(nanos: Long) {
+        while (true) {
+            val next = maker.made.peek()
+            if (picture != null && maker.isOnGpu && dues.isNotEmpty() && dues.first() <= nanos) pace.due(next != null)
+            if (next == null || (picture != null && next.dueAt > nanos)) return
+            take()
+        }
+    }
+
+    private fun takeAll() {
+        while (maker.made.isNotEmpty()) take()
+    }
+
     private fun take() {
-        val made = maker.made ?: return
-        maker.made = null
+        val made = maker.made.poll() ?: return
+        made.window?.taken = made.number
+        while (dues.isNotEmpty() && dues.first() <= made.dueAt) dues.removeFirst()
         picture = made
     }
 
@@ -363,6 +395,12 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
         /** A page has other things to do at first. */
         const val LATER_MS = 500L
         const val POLL_MS = 16L
+
+        /**
+         * A GPU gets two frames for a picture. It has most of its time for the page, whose frame may be before it, and both
+         * frames together hold two of each. So a picture is as old as one that is made in every other frame, but there are twice as many.
+         */
+        const val GPU_FRAMES = 2
     }
 }
 
@@ -376,26 +414,39 @@ internal class TreeOrder {
     var gusts = 0
     var steps = 0
     var isStill = false
+    var hasRoom = false
 
     /** Not before this frame it is to be seen, ns. */
     var dueAt = 0L
 }
 
 /** A picture with one pixel for a cell, and the few cells of it that shine above white. */
-internal class TreePicture(val image: ImageBitmap, val bitmap: Bitmap) {
-    var weather: TreeWeather? = null
-    var side = 0
-    var cellPx = 1f
-    var dueAt = 0L
-    var glints = 0
-    var glintAt = IntArray(Glints.MOST)
-    var glintColor = IntArray(Glints.MOST)
-    var glintLevel = FloatArray(Glints.MOST)
+internal class TreePicture(val image: ImageBitmap, val bitmap: Bitmap, glints: Int = Glints.MOST) {
+    /** What it shows, of how many cells a side and how large they are, and when it should be seen, ns. */
+    class About(val weather: TreeWeather?, val side: Int, val cellPx: Float, val dueAt: Long)
 
-    fun copyOf() = TreePicture(image, bitmap).also {
+    var about = NOTHING
+    val weather get() = about.weather
+    val side get() = about.side
+    val cellPx get() = about.cellPx
+    val dueAt get() = about.dueAt
+    var glints = 0
+    var glintAt = IntArray(glints)
+    var glintColor = IntArray(glints)
+    var glintLevel = FloatArray(glints)
+
+    /** Of one that the GPU paints: where it is from, and which one of those. */
+    var window: TreeWindow? = null
+    var number = 0
+
+    fun copyOf() = TreePicture(image, bitmap, 0).also {
         it.glintAt = glintAt
         it.glintColor = glintColor
         it.glintLevel = glintLevel
+    }
+
+    private companion object {
+        val NOTHING = About(null, 0, 1f, 0L)
     }
 }
 
@@ -403,6 +454,14 @@ internal class TreePicture(val image: ImageBitmap, val bitmap: Bitmap) {
 internal class TreeMaker {
     private var tree: LivingTree? = null
     private var painter: TreePainter? = null
+    private var gpuPainter: GpuTreePainter? = null
+    private var window: TreeWindow? = null
+    private var shop: TreeWorkshop? = null
+
+    /** The GPU paints it, and not the processor. */
+    @Volatile
+    var isOnGpu = false
+        private set
     private var crew: Crew? = null
     private var weather: TreeWeather? = null
     private var light: TreeLight? = null
@@ -424,9 +483,12 @@ internal class TreeMaker {
     private var view = TreeView(0f, 0f, 1f)
     private var isLaidOut = false
 
-    /** The last picture, until somebody takes it. */
-    @Volatile
-    var made: TreePicture? = null
+    /** The last pictures, until somebody takes them: one from the processor, and up to three from the GPU. */
+    val made = ConcurrentLinkedQueue<TreePicture>()
+    private val awaited = AtomicInteger()
+
+    /** The GPU is still at one or more. */
+    val isAwaited: Boolean get() = awaited.get() > 0
 
     @Volatile
     var isAsleep = false
@@ -452,9 +514,9 @@ internal class TreeMaker {
             tree = LivingTree(wanted.wind(), Foliage.of(wanted.latitude, wanted.dayOfYear), wanted.snow)
             tree.isFlurrySeen = !order.isStill
             this.tree = tree
-            if (!isOpen) TreeThread.space.open()
+            if (!isOpen) TreeThread.open()
             isOpen = true
-            painter = TreePainter(tree, crew ?: Crew(HELPERS).also { crew = it }, TreeThread.space)
+            dropPainter()
             isLaidOut = false
             gusts = order.gusts
         } else if (!isSameWind) {
@@ -480,7 +542,7 @@ internal class TreeMaker {
         place = order.place
         cellPx = order.cellPx
         density = order.density
-        made = paint(checkNotNull(painter), order)
+        if (!paint(tree, order)) return
         val done = System.nanoTime()
         if (isNew) TreeTimes.firstMs = (done - began) / 1e6f
         if (isNew || order.steps == 0) return
@@ -496,31 +558,93 @@ internal class TreeMaker {
         }
     }
 
-    private fun paint(painter: TreePainter, order: TreeOrder): TreePicture {
+    /** With the GPU, and if there is none for that, or it fails, without. False if this one has to be left out. */
+    private fun paint(tree: LivingTree, order: TreeOrder): Boolean {
+        val place = checkNotNull(order.place)
+        val cellDp = order.cellPx / order.density
+        val side = ceil(place.side / cellDp).toInt()
+        val shop = TreeThread.workshop()
+        if (shop !== this.shop) {
+            dropPainter()
+            this.shop = shop
+        }
+        val words = if (isLaidOut) null else IntArray(place.words.size) { (place.words[it] / cellDp).roundToInt() }
+        if (words != null) view = TreeView(place.footX, place.footY, place.scale).inWind(tree.wind, cellDp)
+        isLaidOut = true
+        isOnGpu = shop != null
+        if (shop != null) {
+            try {
+                return paintOnGpu(tree, shop, order, side, cellDp, words)
+            } catch (e: IllegalStateException) {
+                Log.w("Sleet", "The tree is painted without the GPU for now", e)
+                dropPainter()
+                TreeThread.dropWorkshop()
+                this.shop = null
+                return paint(tree, order)
+            }
+        }
+        val painter = painter ?: TreePainter(tree, crew ?: Crew(HELPERS).also { crew = it }, TreeThread.space).also { painter = it }
+        if (words != null) painter.keepClear(words)
+        made += paintByHand(painter, order, side, cellDp)
+        return true
+    }
+
+    private fun paintOnGpu(tree: LivingTree, shop: TreeWorkshop, order: TreeOrder, side: Int, cellDp: Float, words: IntArray?): Boolean {
+        val light = checkNotNull(order.light)
+        val cell = order.cellPx
+        if (window?.side != side) {
+            window?.close()
+            window = null
+        }
+        val window = window ?: checkNotNull(TreeWindow.open(shop.gl, side)).also { window = it }
+        if (!window.hasRoom()) {
+            if (words != null) isLaidOut = false
+            return false
+        }
+        check(shop.gl.goTo(window.window))
+        val painter = gpuPainter ?: GpuTreePainter(tree, shop).also { gpuPainter = it }
+        if (words != null) painter.keepClear(words)
+        painter.isShutterOpen = TreePainter.isBlurred(cell)
+        check(painter.paint(view, side, side, cellDp, fine(cell), light.room, light.snow, light.low, (checkNotNull(order.place).cornerRadius / cellDp).roundToInt(), order.hasRoom))
+        // The order is filled anew before the GPU is done
+        val about = TreePicture.About(order.weather, side, cell, order.dueAt)
+        val colors = IntArray(if (order.hasRoom) Glints.MOST else 0)
+        if (order.hasRoom) painter.readGlints(colors)
+        val many = if (order.hasRoom) painter.glints.count else 0
+        val cells = painter.glints.cell.copyOf(many)
+        val levels = painter.glints.level.copyOf(many)
+        awaited.incrementAndGet()
+        val isShown = window.show { bitmap, number ->
+            if (bitmap != null) made += TreePicture(bitmap.asImageBitmap(), bitmap, 0).also {
+                it.window = window
+                it.number = number
+                it.about = about
+                it.glints = many
+                it.glintAt = cells
+                it.glintColor = colors
+                it.glintLevel = levels
+            }
+            awaited.decrementAndGet()
+        }
+        if (!isShown) awaited.decrementAndGet()
+        check(isShown)
+        return true
+    }
+
+    private fun paintByHand(painter: TreePainter, order: TreeOrder, side: Int, cellDp: Float): TreePicture {
         val place = checkNotNull(order.place)
         val light = checkNotNull(order.light)
         val cell = order.cellPx
-        val cellDp = cell / order.density
-        val side = ceil(place.side / cellDp).toInt()
-        if (!isLaidOut) {
-            view = TreeView(place.footX, place.footY, place.scale).inWind(checkNotNull(tree).wind, cellDp)
-            painter.keepClear(IntArray(place.words.size) { (place.words[it] / cellDp).roundToInt() })
-            isLaidOut = true
-        }
         val cells = TreeThread.space.cells(side * side)
-        // Coarse cells are looked at more often, as with the clothes
         painter.isShutterOpen = TreePainter.isBlurred(cell)
-        painter.paint(view, side, side, cellDp, if (cell < 4f) 1 else if (cell < 7f) 2 else 3, light.room, cells, light.snow, light.low)
+        painter.paint(view, side, side, cellDp, fine(cell), light.room, cells, light.snow, light.low)
         roundCorners(cells, side, (place.cornerRadius / cellDp).roundToInt())
         val kept = pictures[next]?.takeIf { it.bitmap.width == side } ?: Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
             .let { TreePicture(it.asImageBitmap(), it) }.also { pictures[next] = it }
         val picture = kept.copyOf()
         next = (next + 1) % pictures.size
         picture.bitmap.setPixels(cells, 0, side, 0, 0, side, side)
-        picture.weather = order.weather
-        picture.side = side
-        picture.cellPx = cell
-        picture.dueAt = order.dueAt
+        picture.about = TreePicture.About(order.weather, side, cell, order.dueAt)
         val glints = painter.glints
         var n = 0
         for (i in 0 until glints.count) {
@@ -534,14 +658,31 @@ internal class TreeMaker {
         return picture
     }
 
+    private fun dropPainter() {
+        painter = null
+        gpuPainter?.close()
+        gpuPainter = null
+        // It went with its GPU, if that is gone
+        if (shop?.gl?.isOpen == false) {
+            window?.close()
+            window = null
+        }
+        isLaidOut = false
+    }
+
     fun close() {
         crew?.close()
         crew = null
         tree = null
-        painter = null
+        if (isOpen) {
+            dropPainter()
+            window?.close()
+            window = null
+            shop = null
+        }
         weather = null
         pictures.fill(null)
-        if (isOpen) TreeThread.space.close()
+        if (isOpen) TreeThread.close()
         isOpen = false
     }
 
@@ -558,6 +699,9 @@ internal class TreeMaker {
 
         /** As for the clothes: never all the cores there are. */
         val HELPERS = (Runtime.getRuntime().availableProcessors() / 2 - 1).coerceIn(0, 2)
+
+        /** Samples to a cell. Coarse cells are looked at more often, as with the clothes. */
+        fun fine(cellPx: Float) = if (cellPx < 4f) 1 else if (cellPx < 7f) 2 else 3
 
         /** Flakes fly as far as the glass goes, and that has round corners. */
         fun roundCorners(cells: IntArray, side: Int, radius: Int) {
@@ -616,8 +760,47 @@ internal object TreeThread {
         Handler(HandlerThread("tree", Process.THREAD_PRIORITY_DEFAULT).apply { start() }.looper)
     }
 
-    /** Where all trees are painted, one after the other. Only for this thread. */
+    /** Where all trees are painted without a GPU, one after the other. Only for this thread, as all that follows. */
     val space = LifeSpace()
+    private var workshop: TreeWorkshop? = null
+    private var users = 0
+    private var failures = 0
+
+    fun open() {
+        users++
+        space.open()
+    }
+
+    /** With the last tree all of it goes. */
+    fun close() {
+        space.close()
+        if (--users > 0) return
+        users = 0
+        dropWorkshop(hasFailed = false)
+    }
+
+    /** What the GPU paints with, or null where it cannot, or has failed too often. Made with the first tree. */
+    fun workshop(): TreeWorkshop? {
+        workshop?.let { return it }
+        if (failures >= MOST_FAILURES) return null
+        workshop = try {
+            Gl.open()?.let { TreeWorkshop(it) }
+        } catch (e: IllegalStateException) {
+            Log.w("Sleet", "No GPU for the tree", e)
+            null
+        }
+        if (workshop == null) failures = MOST_FAILURES
+        return workshop
+    }
+
+    /** All trees have to begin anew. In the background Android may take the GPU away, so that is no reason to give up at once. */
+    fun dropWorkshop(hasFailed: Boolean = true) {
+        if (hasFailed) failures++
+        workshop?.close()
+        workshop = null
+    }
+
+    private const val MOST_FAILURES = 3
 
     fun post(work: Runnable) {
         handler.post(work)

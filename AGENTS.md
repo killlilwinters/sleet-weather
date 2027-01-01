@@ -456,6 +456,13 @@ A living tree for the large Wind card, in `core/shaders`, package `windtree`. Se
 - **Room** is made by where the tree stands (`TreeView.inWind`: a few whole cells aside in strong wind, by the mean and the gusts, none in a calm) and by dim leaves behind words (`keepClear`), never by a smaller or other crown.
 - **`swing`** is one number for how far it gives in a strong wind. 1 is the approved movement and the default.
 - The meadow is a proposal.
+- **Cost.** The tree has a new picture for every frame, like the water in the wave card, and the GPU paints it (`GpuTreePainter`, `TreeShaders`): 50,000 leaves are too much for a processor to do 60 times a second.
+  - **Only what moves goes over**, some ten thousand numbers: how each twig stands, and the corners of the wood, which `WoodLayer` and `MeadowLayer` lay for both painters. The leaves lie in the GPU's memory. It hangs them at their twigs, draws them with a depth buffer and then does what `LifeCanvas` and `Smear` do, stage by stage: mean depths, shade, cells, blur, torn leaves, snow, and what is dim behind words.
+  - **`TreePainter` is the same in Kotlin**, for tests, previews, and phones without such a GPU (`Gl.open` goes by what the driver reports, never by a model). Change one and you change the other: `TreeLeaves` has what they share, and the numbers in the shaders come from the Kotlin constants. A test on a computer cannot run the shaders, so `TreeOnGpuCheck` holds both against each other on a phone. They differ in some 1% of the cells at most, where two leaves are equally near or a thing ends right between two cells.
+  - **It has a context of its own**, on the tree's thread, which all trees share with its programs and textures (`TreeWorkshop`). It goes with the last tree, and if Android takes it away it is made anew.
+  - **Pictures stay in the GPU's memory** (`TreeWindow`): nothing is uploaded. Android hands one over only once it is done, and lets whoever asks wait, so a thread does that which does nothing else. Each is shown two frames after its order, which is as long as the motion took before.
+  - `TreePace` asks for a picture in every frame, and for every other one only where the GPU is mostly late.
+  - At rest, unseen and under Reduce Motion there is one still picture, and nothing runs.
 - Look at a change offline first: `TreePreview` (`TREE_PREVIEW_OUT`, `TREE_PREVIEW_PX`, `TREE_PREVIEW_ONLY`, `TREE_PREVIEW_FILM`) has the tree alone, and `WindTreePreview` in `app` the card, sheets and films (`WIND_TREE_OUT`, `WIND_TREE_ONLY`, `WIND_TREE_SHOTS`, `WIND_TREE_FILMS`). Its `gales` films one storm at any size of cells, side by side or at a quarter of its speed. `LivingCosts` with `LIVING_COSTS=1` measures it beside the clothes and the water.
 
 ## Data and wording
