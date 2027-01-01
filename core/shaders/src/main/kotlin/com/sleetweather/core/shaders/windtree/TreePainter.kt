@@ -66,8 +66,8 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
     private val flurry = FlurryPainter(tree)
     private var clear = IntArray(0)
 
-    /** False for a picture without any blur: only for comparing. */
-    internal var isShutterOpen = true
+    /** False for pictures of a single instant, in which nothing is blurred, however quick it is: see [isBlurred]. */
+    var isShutterOpen = true
     private var view = TreeView(0f, 0f, 1f)
 
     /** What of the last picture is brighter than white where a display can show it. */
@@ -111,9 +111,9 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
         woodLayer.draw(canvas, view, cellDp)
         meadow.draw(canvas, view, cellDp)
         canvas.finish(room, out, if (isShutterOpen) LONGEST_WAY * view.scale * TreeView.DP else 0f)
-        meadow.fly(view, cellDp, space.smear, room, out)
+        if (isShutterOpen) meadow.fly(view, cellDp, space.smear, room, out) else meadow.flySharp(view, cellDp, canvas, columns, rows, room, out)
         dim(columns, rows, out)
-        flurry.paint(view, columns, rows, cellDp, snowLight, clear, out)
+        flurry.paint(view, columns, rows, cellDp, snowLight, clear, out, isShutterOpen)
     }
 
     /** The lower the sun, the flatter its light comes in, always from the left, as everywhere in the app. */
@@ -338,6 +338,14 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
     }
 
     companion object {
+        /**
+         * Only fine cells are blurred, up to 1.5x. Coarse ones have softened the picture already, and a blur on top of that
+         * leaves nothing of the leaves.
+         */
+        fun isBlurred(cellPx: Float): Boolean = cellPx <= BLURRED_TO_PX
+
+        private const val BLURRED_TO_PX = 3f
+
         /** 0..1: how low the sun of a scene is, 1 at the horizon. Its light comes in flatter then. A moon always stands high, as the whole night is seen by it. */
         fun low(scene: WeatherSceneState): Float = if (SkyDisc.isMoon(scene)) 0f else 1f - smoothstep(4f, 32f, scene.solarElevationDeg)
 

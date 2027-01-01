@@ -292,10 +292,13 @@ class WindTreePreview {
             val isSlow = name.endsWith("-slow")
             val stages = name.removeSuffix("-slow").split("+").map { one ->
                 val day = days.getValue(one.substringBeforeLast("-"))
-                val cell = one.substringAfterLast("-").toInt()
-                val size = mapOf(2 to "1x", 5 to "2.5x", 8 to "4x")[cell] ?: "$cell px a cell"
+                // `5b` is blurred and `5s` is not, whatever the app does at that size
+                val look = one.substringAfterLast("-")
+                val cell = look.trimEnd('b', 's').toInt()
+                val isBlurred = if (look.last().isDigit()) TreePainter.isBlurred(cell.toFloat()) else look.last() == 'b'
+                val size = (if (cell == 1) "1 px a cell" else "${if (cell % 2 == 0) "${cell / 2}" else "${cell / 2f}"}x") + if (isBlurred) ", blur" else ", no blur"
                 // A storm would have blown the snow off before the film begins
-                Stage(day, day.tree().apply { if ("snow" !in one) settle(12f) }, cell, if (isSlow) "$size, 1/4 speed" else "$size, real time")
+                Stage(day, day.tree().apply { if ("snow" !in one) settle(12f) }, cell, if (isSlow) "$size, 1/4 speed" else size, isBlurred = isBlurred)
             }
             val one = stages[0].wide
             val high = one + CAPTION
@@ -324,7 +327,7 @@ class WindTreePreview {
     }
 
     /** A card with its living tree, and below it how hard it blows at that moment and what is left of the snow. */
-    private inner class Stage(val day: WindDay, val tree: LivingTree, val cell: Int = 5, private val note: String? = null, val hasCaption: Boolean = true) {
+    private inner class Stage(val day: WindDay, val tree: LivingTree, val cell: Int = 5, private val note: String? = null, val hasCaption: Boolean = true, private val isBlurred: Boolean = TreePainter.isBlurred(cell.toFloat())) {
         private val studio = CardStudio(1080, 2160, cell = cell)
         private val side = studio.px(WearCards.WIDTH)
         private val left = 55 / cell * cell
@@ -351,7 +354,7 @@ class WindTreePreview {
             // The mean of about a second, as nobody can read a figure that is never the same
             now += (tree.wind.now() - now) * steps / 120f
             glass.copyInto(studio.pixels)
-            card.tree(painter)
+            card.tree(painter, isBlurred)
             words.draw()
             if (hasCaption) say()
         }

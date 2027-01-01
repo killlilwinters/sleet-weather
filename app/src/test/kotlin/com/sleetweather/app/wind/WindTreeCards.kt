@@ -76,7 +76,8 @@ internal class WindTreeCards(private val studio: CardStudio, private val day: Wi
 
     private val view = TreeView(place.footX, place.footY, place.scale).inWind(day.wind(), studio.cell / studio.density)
 
-    fun tree(painter: TreePainter) {
+    fun tree(painter: TreePainter, isBlurred: Boolean = TreePainter.isBlurred(studio.cell.toFloat())) {
+        painter.isShutterOpen = isBlurred
         painter.keepClear(clear)
         painter.paint(view, columns, columns, studio.cell / studio.density, if (studio.cell < 4) 1 else if (studio.cell < 7) 2 else 3, light, cells, snowLight, TreePainter.low(day.scene))
         for (r in 0 until columns) for (c in 0 until columns) {

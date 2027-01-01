@@ -732,6 +732,9 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
         leaveSpace()
     }
 
+    /** After [finish], and until anybody else paints in the same space: true if nothing in the middle of this cell is nearer than [near]. */
+    fun isFree(column: Int, row: Int, near: Float): Boolean = space.depth[(row * fine + fine / 2) * columns * fine + column * fine + fine / 2] <= near
+
     // What is being worked at, for all who help
     private var x0 = 0
     private var y0 = 0
@@ -1006,7 +1009,7 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
         smear.quick(o, depth[i], way, long, r * each * room.red * room.red, g * each * room.green * room.green, b * each * room.blue * room.blue, covered / (f * f).toFloat() * (meshes[shows[i] ushr MESH_SHIFT]?.covers ?: 1f), argb, band)
     }
 
-    private fun lit(argb: Int, room: LifeLight): Int {
+    fun lit(argb: Int, room: LifeLight): Int {
         val r = min(255, ((argb shr 16 and 0xFF) * room.red).toInt())
         val g = min(255, ((argb shr 8 and 0xFF) * room.green).toInt())
         val b = min(255, ((argb and 0xFF) * room.blue).toInt())

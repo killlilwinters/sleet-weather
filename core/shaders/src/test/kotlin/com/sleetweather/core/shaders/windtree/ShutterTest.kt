@@ -15,10 +15,10 @@ import kotlin.math.sqrt
 class ShutterTest {
     private val day = RoomLight(1f, 1f, 1f, 1f)
 
-    private fun picture(tree: LivingTree, isOpen: Boolean, crew: Crew? = null): IntArray {
+    private fun picture(tree: LivingTree, isOpen: Boolean, crew: Crew? = null, side: Int = SIDE, px: Int = 5): IntArray {
         val painter = TreePainter(tree, crew)
         painter.isShutterOpen = isOpen
-        return IntArray(SIDE * SIDE).also { painter.paint(VIEW, SIDE, SIDE, CELL, 2, day, it) }
+        return IntArray(side * side).also { painter.paint(VIEW, side, side, px / 2.75f, if (px < 4) 1 else 2, day, it) }
     }
 
     private fun stormy(foliage: Foliage = Foliage.SUMMER) = LivingTree(TreeWind(20f, 45f, 270f), foliage).apply {
@@ -56,31 +56,64 @@ class ShutterTest {
     /** The shade of a tree on the glass has the same time as the tree. */
     @Test
     fun theShadeOnTheGlassIsBlurredToo() {
+        // The coarsest cells that are blurred
+        val px = 3
+        val side = SIDE * 5 / px
         val tree = stormy()
-        val mean = FloatArray(SIDE * SIDE)
-        val isGlass = BooleanArray(SIDE * SIDE) { true }
+        val mean = FloatArray(side * side)
+        val isGlass = BooleanArray(side * side) { true }
         fun shade(cells: IntArray, i: Int) = if (cells[i] and 0xFFFFFF == SHADE) (cells[i] ushr 24) / 255f else 0f
         repeat(Past.STEPS) {
             tree.advance(1)
-            val one = picture(tree, false)
+            // Torn leaves throw none, and would only hide some of it
+            tree.adrift.isThere.fill(false)
+            val one = picture(tree, false, side = side, px = px)
             for (i in one.indices) {
                 if (one[i] != 0 && one[i] and 0xFFFFFF != SHADE) isGlass[i] = false
                 mean[i] += shade(one, i) / Past.STEPS
             }
         }
-        val sharp = picture(tree, false)
-        val blurred = picture(tree, true)
+        val sharp = picture(tree, false, side = side, px = px)
+        val blurred = picture(tree, true, side = side, px = px)
+        fun isBare(cell: Int) = cell == 0 || cell and 0xFFFFFF == SHADE
         fun off(cells: IntArray): Double {
             var sum = 0.0
-            for (r in 1 until SIDE - 1) for (c in 1 until SIDE - 1) {
-                val around = (0..8).map { (r - 1 + it / 3) * SIDE + c - 1 + it % 3 }
+            for (r in 1 until side - 1) for (c in 1 until side - 1) {
+                val around = (0..8).map { (r - 1 + it / 3) * side + c - 1 + it % 3 }
                 // Only where neither the tree nor a leaf has come by
-                if (around.all { isGlass[it] && (cells[it] == 0 || cells[it] and 0xFFFFFF == SHADE) }) sum += abs(around.sumOf { (mean[it] - shade(cells, it)).toDouble() }) / 9
+                if (around.all { isGlass[it] && isBare(sharp[it]) && isBare(blurred[it]) }) sum += abs(around.sumOf { (mean[it] - shade(cells, it)).toDouble() }) / 9
             }
             return sum
         }
         println("the shade is ${off(sharp)} from the mean of its time without a shutter and ${off(blurred)} with it")
-        assertTrue("${off(blurred)} ${off(sharp)}", off(blurred) < 0.8 * off(sharp))
+        // What lies behind the crown cannot be spread, so it is softer but hardly nearer to the truth
+        assertTrue("${off(blurred)} ${off(sharp)}", off(blurred) < 1.1 * off(sharp))
+        fun hard(cells: IntArray): Double {
+            var sum = 0.0
+            for (i in 3 until side * side - 3) if ((i - 3..i + 3).all { isGlass[it] && isBare(sharp[it]) && isBare(blurred[it]) }) {
+                sum += abs(shade(cells, i + 1) + shade(cells, i + 2) + shade(cells, i + 3) - shade(cells, i - 1) - shade(cells, i - 2) - shade(cells, i - 3))
+            }
+            return sum
+        }
+        println("its edges are ${hard(sharp)} hard without a shutter and ${hard(blurred)} with it")
+        assertTrue("${hard(blurred)} ${hard(sharp)}", hard(blurred) < hard(sharp))
+    }
+
+    /** Coarse cells are not blurred: there a torn leaf is as solid as the crown, and the glass has no more shade for it. */
+    @Test
+    fun withoutAShutterATornLeafIsSharp() {
+        val tree = stormy()
+        val some = picture(tree, false)
+        tree.adrift.isThere.fill(false)
+        val none = picture(tree, false)
+        val leaves = some.indices.filter { some[it] != none[it] }
+        assertTrue("${leaves.size}", leaves.size > 40)
+        assertTrue(leaves.all { some[it] ushr 24 == 255 })
+    }
+
+    @Test
+    fun onlyFineCellsAreBlurred() {
+        assertEquals(listOf(true, true, false, false, false), listOf(2f, 3f, 4f, 5f, 8f).map { TreePainter.isBlurred(it) })
     }
 
     @Test
@@ -236,7 +269,6 @@ class ShutterTest {
 
     private companion object {
         const val SIDE = 194
-        const val CELL = 5 / 2.75f
         const val WHITE = 0xFFFFFFFF.toInt()
         const val SHADE = 0x0A1220
         const val DARK = 0xFF204020.toInt()

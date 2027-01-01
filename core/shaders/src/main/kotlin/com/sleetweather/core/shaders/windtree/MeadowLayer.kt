@@ -11,6 +11,7 @@ import com.sleetweather.core.shaders.wardrobe.LifeMesh
 import com.sleetweather.core.shaders.wardrobe.Smear
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -218,6 +219,36 @@ internal class MeadowLayer(private val tree: LivingTree, private val shade: Crow
         val shine = (adrift.normX * room.x - adrift.normY * room.y + face * (room.z + 1f)) * half
         val glint = if (adrift.face > 0f) smoothstep(0.94f, 0.99f, shine) * room.key else 0f
         return (0.3f + 0.42f * abs(sun)) * (0.55f + 0.45f * smoothstep(0f, 0.35f, face)) + 0.5f * glint
+    }
+
+    /**
+     * The same for a picture of a single instant: each is as sharp as the crown, in whole cells and in the one color that
+     * its side has just now. It throws no shade either, which would be all that is seen of a leaf of two cells.
+     */
+    fun flySharp(view: TreeView, cellDp: Float, canvas: LifeCanvas, columns: Int, rows: Int, room: LifeLight, out: IntArray) {
+        if (!adrift.any) return
+        val per = view.scale / cellDp
+        for (i in 0 until Adrift.MOST) if (adrift.isThere[i] && isQuick(i, view, cellDp)) {
+            val near = TreeView.near(adrift.z[i])
+            val cells = near * per
+            val x = view.footX / cellDp + adrift.x[i] * cells
+            val y = view.footY / cellDp + (TreeView.EYE * (near - 1f) - adrift.y[i] * near) * per
+            val depth = TreeView.deep(adrift.z[i]) * view.scale * TreeView.DP + TreeView.OFF_THE_GLASS
+            val half = half(i, view, cellDp) * cells
+            adrift.pose(i, 0f)
+            val at = look(i, room)
+            val tone = Foliage.LIGHTER[at] + lit(room)
+            val argb = canvas.lit(Foliage.COLORS[at].tones[(tone.coerceIn(0f, 1f) * (Dye.TONES - 1) + 0.5f).toInt()], room)
+            val alongs = max((half * 2f * 1.3f).toInt(), 2)
+            val acrosses = max((half * LEAF_WIDE * 2.6f).toInt(), 1)
+            for (a in 0 until alongs) for (w in 0 until acrosses) {
+                val u = ((a + 0.5f) / alongs * 2f - 1f) * half
+                val v = ((w + 0.5f) / acrosses * 2f - 1f) * half * LEAF_WIDE * (1f - abs(u) / half)
+                val c = floor(x + adrift.longX * u + adrift.wideX * v).toInt()
+                val r = floor(y - adrift.longY * u - adrift.wideY * v).toInt()
+                if (c in 0 until columns && r in 0 until rows && canvas.isFree(c, r, depth)) out[r * columns + c] = argb
+            }
+        }
     }
 
     /** Half of the length of leaf [i], m. Never smaller than a cell, or it would come and go. */

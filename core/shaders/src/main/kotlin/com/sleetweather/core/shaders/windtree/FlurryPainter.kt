@@ -25,7 +25,7 @@ internal class FlurryPainter(private val tree: LivingTree) {
     val glints = Glints()
 
     /** [clear] has the rectangles in which words stand, as left, top, right and bottom in cells: there it is only faint. */
-    fun paint(view: TreeView, columns: Int, rows: Int, cellDp: Float, light: SnowLight, clear: IntArray, out: IntArray) {
+    fun paint(view: TreeView, columns: Int, rows: Int, cellDp: Float, light: SnowLight, clear: IntArray, out: IntArray, isBlurred: Boolean = true) {
         glints.clear()
         val lying = tree.lying ?: return
         this.columns = columns
@@ -53,7 +53,7 @@ internal class FlurryPainter(private val tree: LivingTree) {
             val per = near * view.scale * STREAK_S / cellDp
             val backX = -flurry.velX[i] * per
             val backY = flurry.velY[i] * per
-            val long = max(abs(backX), abs(backY)).toInt() / wide
+            val long = if (isBlurred) max(abs(backX), abs(backY)).toInt() / wide else 0
             val thin = 1f / (1f + 0.15f * long)
             put(c, r, wide, body * thin, shows * flash)
             for (k in 1..long) {

@@ -509,6 +509,7 @@ internal class TreeMaker {
         }
         val cells = TreeThread.space.cells(side * side)
         // Coarse cells are looked at more often, as with the clothes
+        painter.isShutterOpen = TreePainter.isBlurred(cell)
         painter.paint(view, side, side, cellDp, if (cell < 4f) 1 else if (cell < 7f) 2 else 3, light.room, cells, light.snow, light.low)
         roundCorners(cells, side, (place.cornerRadius / cellDp).roundToInt())
         val kept = pictures[next]?.takeIf { it.bitmap.width == side } ?: Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
