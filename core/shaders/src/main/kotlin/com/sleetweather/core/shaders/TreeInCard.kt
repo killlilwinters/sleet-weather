@@ -47,6 +47,7 @@ import com.sleetweather.core.shaders.windtree.Foliage
 import com.sleetweather.core.shaders.windtree.Gl
 import com.sleetweather.core.shaders.windtree.Glints
 import com.sleetweather.core.shaders.windtree.GpuTreePainter
+import com.sleetweather.core.shaders.windtree.GrownTree
 import com.sleetweather.core.shaders.windtree.Limbs
 import com.sleetweather.core.shaders.windtree.LivingTree
 import com.sleetweather.core.shaders.windtree.SnowFall
@@ -219,10 +220,7 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
     /** The last order and the one before it. With the GPU the next one may be given while the last is still worked at, so a picture that takes a little longer costs none. */
     private val orders = Array(2) { TreeOrder() }
     private val works = Array(2) { i ->
-        Runnable {
-            maker.make(orders[i])
-            asked.decrementAndGet()
-        }
+        Runnable { maker.make(orders[i]) { asked.decrementAndGet() } }
     }
     private var last = 0
     private val order get() = orders[last]
@@ -300,7 +298,7 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
         pace.frame(nanos, dt * 1000f)
         pace.isOnGpu = maker.isOnGpu
         takeDue(nanos)
-        if (asked.get() >= if (maker.isOnGpu) orders.size else 1) {
+        if (asked.get() >= if (maker.isOnGpu && !maker.isAtNew) orders.size else 1) {
             late(maker.isOnGpu)
             return
         }
@@ -486,6 +484,8 @@ internal class TreeMaker {
     private var place: TreePlace? = null
     private var cellPx = 0f
     private var density = 0f
+    /** What is known of a new [tree], until there is a painter for it. */
+    private var grown: GrownTree? = null
     private var gusts = 0
     private var isStill = false
 
@@ -508,7 +508,7 @@ internal class TreeMaker {
     /** The GPU is still at one or more. */
     val isAwaited: Boolean get() = awaited.get() > 0
 
-    /** A tree is being made that was not there before, or is painted for the first time at this size. */
+    /** A tree is being grown or is painted for the first time at this size. Until that is done an order that comes after it is left out. */
     @Volatile
     var isAtNew = false
         private set
@@ -526,37 +526,73 @@ internal class TreeMaker {
     var paintMs = 0f
         private set
 
-    fun make(order: TreeOrder) {
-        makeIt(order)
-        isAtNew = false
+    /** How often it has been closed, so that a tree that was still grown for it then is not taken. */
+    private var closed = 0
+    private var isGrowing = false
+
+    /** [done] comes once there is a picture, or there will be none. */
+    fun make(order: TreeOrder, done: () -> Unit) {
+        val wanted = order.weather
+        if (wanted == null || isGrowing) return done()
+        // A still picture is always of a tree that has just been left alone
+        val isNew = tree == null || !wanted.isSameTree(weather) || isStill != order.isStill || order.isStill && !wanted.isSameWind(weather)
+        if (!isNew) {
+            makeIt(order, wanted, null, System.nanoTime())
+            isAtNew = false
+            return done()
+        }
+        isAtNew = true
+        isGrowing = true
+        if (!isOpen) TreeThread.open()
+        isOpen = true
+        val began = System.nanoTime()
+        val isForGpu = TreeThread.workshop() != null
+        val round = closed
+        TreeNursery.post {
+            val tree = grow(order, wanted)
+            val grown = if (isForGpu) GrownTree(tree).also { lightUp(it, order) } else null
+            TreeThread.post {
+                isGrowing = false
+                if (round == closed) {
+                    dropPainter()
+                    this.tree = tree
+                    this.grown = grown
+                    makeIt(order, wanted, tree, began)
+                }
+                isAtNew = false
+                done()
+            }
+        }
     }
 
-    private fun makeIt(order: TreeOrder) {
-        val wanted = order.weather ?: return
-        val began = System.nanoTime()
+    private fun grow(order: TreeOrder, wanted: TreeWeather): LivingTree {
+        val tree = LivingTree(wanted.wind(), Foliage.of(wanted.latitude, wanted.dayOfYear), wanted.snow)
+        tree.isFlurrySeen = !order.isStill
+        tree.settle(FIRST_S)
+        return tree
+    }
+
+    private fun lightUp(grown: GrownTree, order: TreeOrder) {
+        val light = order.light ?: return
+        val cellDp = order.cellPx / order.density
+        grown.light(light.room, light.low, viewOf(order.place ?: return, grown.tree, cellDp), cellDp)
+    }
+
+    private fun viewOf(place: TreePlace, tree: LivingTree, cellDp: Float) = TreeView(place.footX, place.footY, place.scale).inWind(tree.wind, cellDp)
+
+    private fun makeIt(order: TreeOrder, wanted: TreeWeather, new: LivingTree?, began: Long) {
+        val isNew = new != null
         val isSameWind = wanted.isSameWind(weather)
-        // A still picture is always of a tree that has just been left alone
-        val isNew = tree == null || !wanted.isSameTree(weather) || isStill != order.isStill || order.isStill && !isSameWind
         val isLit = light === order.light && place == order.place && cellPx == order.cellPx && density == order.density
-        isAtNew = isNew || !isLit
-        var tree = tree
-        if (tree == null || isNew) {
-            tree = LivingTree(wanted.wind(), Foliage.of(wanted.latitude, wanted.dayOfYear), wanted.snow)
-            tree.isFlurrySeen = !order.isStill
-            this.tree = tree
-            if (!isOpen) TreeThread.open()
-            isOpen = true
-            dropPainter()
-            isLaidOut = false
-            gusts = order.gusts
-        } else if (!isSameWind) {
+        if (!isLit) isAtNew = true
+        val tree = checkNotNull(tree)
+        if (isNew) gusts = order.gusts else if (!isSameWind) {
             tree.wind = wanted.wind()
             isLaidOut = false
         }
         val wasAsleep = !isNew && isSameWind && tree.isResting
         weather = wanted
         isStill = order.isStill
-        if (isNew) tree.settle(FIRST_S)
         if (order.gusts != gusts) {
             gusts = order.gusts
             tree.wind.send(GUST_IN_S, WHOLE_GUST)
@@ -598,7 +634,7 @@ internal class TreeMaker {
             this.shop = shop
         }
         val words = if (isLaidOut) null else IntArray(place.words.size) { (place.words[it] / cellDp).roundToInt() }
-        if (words != null) view = TreeView(place.footX, place.footY, place.scale).inWind(tree.wind, cellDp)
+        if (words != null) view = viewOf(place, tree, cellDp)
         isLaidOut = true
         isOnGpu = shop != null
         if (shop != null) {
@@ -631,7 +667,10 @@ internal class TreeMaker {
             return false
         }
         check(shop.gl.goTo(window.window))
-        val painter = gpuPainter ?: GpuTreePainter(tree, shop).also { gpuPainter = it }
+        val painter = gpuPainter ?: GpuTreePainter(grown ?: GrownTree(tree), shop).also {
+            gpuPainter = it
+            grown = null
+        }
         if (words != null) painter.keepClear(words)
         painter.isShutterOpen = TreePainter.isBlurred(cell)
         check(painter.paint(view, side, side, cellDp, fine(cell), light.room, light.snow, light.low, (checkNotNull(order.place).cornerRadius / cellDp).roundToInt(), order.hasRoom))
@@ -700,9 +739,11 @@ internal class TreeMaker {
     }
 
     fun close() {
+        closed++
         crew?.close()
         crew = null
         tree = null
+        grown = null
         if (isOpen) {
             dropPainter()
             window?.close()
@@ -830,6 +871,18 @@ internal object TreeThread {
     }
 
     private const val MOST_FAILURES = 3
+
+    fun post(work: Runnable) {
+        handler.post(work)
+    }
+}
+
+/**
+ * Where trees are grown. It takes a phone half a second, in which [TreeThread] would move none of the others: a page gets
+ * its tree while the one beside it is looked at.
+ */
+private object TreeNursery {
+    private val handler: Handler by lazy { Handler(HandlerThread("tree nursery", Process.THREAD_PRIORITY_DEFAULT).apply { start() }.looper) }
 
     fun post(work: Runnable) {
         handler.post(work)

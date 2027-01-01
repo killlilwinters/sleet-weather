@@ -10,6 +10,7 @@ import com.sleetweather.core.shaders.windtree.Foliage
 import com.sleetweather.core.shaders.windtree.Gl
 import com.sleetweather.core.shaders.windtree.Glints
 import com.sleetweather.core.shaders.windtree.GpuTreePainter
+import com.sleetweather.core.shaders.windtree.GrownTree
 import com.sleetweather.core.shaders.windtree.LivingTree
 import com.sleetweather.core.shaders.windtree.SnowFall
 import com.sleetweather.core.shaders.windtree.SnowLight
@@ -76,7 +77,7 @@ class TreeOnGpuCheck : Instrumentation() {
         val view = VIEW.inWind(tree.wind, cellDp)
         val window = checkNotNull(TreeWindow.open(gl, side))
         gl.goTo(window.window)
-        val gpu = GpuTreePainter(tree, shop)
+        val gpu = GpuTreePainter(GrownTree(tree), shop)
         val cpu = TreePainter(tree, crew)
         gpu.keepClear(words)
         cpu.keepClear(words)

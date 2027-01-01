@@ -21,13 +21,14 @@ import kotlin.math.sqrt
  *
  * [TreePainter] is the one that tests and previews look at, and that works where there is no such GPU.
  */
-internal class GpuTreePainter(private val tree: LivingTree, private val shop: TreeWorkshop) {
+internal class GpuTreePainter(grown: GrownTree, private val shop: TreeWorkshop) {
+    private val tree = grown.tree
     private val foliage = tree.foliage
     private val twigs = tree.twigs
     private val wood = tree.wood
-    private val known = TreeLeaves(tree)
-    private val woodLayer = WoodLayer(tree, known.around)
-    private val meadow = MeadowLayer(tree, known.around)
+    private val known = grown.leaves
+    private val woodLayer = grown.wood
+    private val meadow = grown.meadow
     private val flurry = FlurryPainter(tree)
     private val meshes = Meshes()
     private val leaves = TreeWorkshop.buffer()
