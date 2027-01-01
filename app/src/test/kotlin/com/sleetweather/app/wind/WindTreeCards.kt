@@ -60,14 +60,14 @@ internal class WindTreeCards(private val studio: CardStudio, private val day: Wi
     private val strings = TestAppStrings.english()
     private fun x(dp: Float) = left + studio.px(dp)
     private fun y(dp: Float) = top + studio.px(dp)
-    private val columns = studio.px(WearCards.WIDTH) / studio.cell
+    val columns = studio.px(WearCards.WIDTH) / studio.cell
     private val cells = IntArray(columns * columns)
     private val light = RoomLight.of(day.scene)
     private val snowLight = SnowLight.of(day.scene)
 
     /** The compass, the line of the gusts as long as it is, and the figures. */
     private val place = WindTreeStyle.place(WearCards.WIDTH, WearCards.CELL, min(studio.widthOf(gusts(), 15f) / studio.density, WearCards.CELL - 2 * SIDE), 91f)
-    private val clear = run {
+    val clear = run {
         val dp = studio.density / studio.cell
         place.words.map { (it * dp).roundToInt() }.toIntArray()
     }
@@ -76,10 +76,16 @@ internal class WindTreeCards(private val studio: CardStudio, private val day: Wi
 
     private val view = TreeView(place.footX, place.footY, place.scale).inWind(day.wind(), studio.cell / studio.density)
 
-    fun tree(painter: TreePainter, isBlurred: Boolean = TreePainter.isBlurred(studio.cell.toFloat())) {
+    /** The cells of the tree alone, until the next picture. */
+    fun paint(painter: TreePainter, isBlurred: Boolean = TreePainter.isBlurred(studio.cell.toFloat())): IntArray {
         painter.isShutterOpen = isBlurred
         painter.keepClear(clear)
         painter.paint(view, columns, columns, studio.cell / studio.density, if (studio.cell < 4) 1 else if (studio.cell < 7) 2 else 3, light, cells, snowLight, TreePainter.low(day.scene))
+        return cells
+    }
+
+    fun tree(painter: TreePainter, isBlurred: Boolean = TreePainter.isBlurred(studio.cell.toFloat())) {
+        paint(painter, isBlurred)
         for (r in 0 until columns) for (c in 0 until columns) {
             val argb = cells[r * columns + c]
             if (argb != 0) studio.rect(left + c * studio.cell, top + r * studio.cell, studio.cell, studio.cell, argb)

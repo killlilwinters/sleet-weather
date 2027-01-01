@@ -64,6 +64,14 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
     var isShutterOpen = true
     private var view = TreeView(0f, 0f, 1f)
 
+    /** What the last picture lets through of a light behind it, for [Backlight]. Found only for whoever has asked for it with [seeThrough]. */
+    var behind: ThroughCrown? = null
+        private set
+
+    fun seeThrough() {
+        if (behind == null) behind = ThroughCrown()
+    }
+
     /** What of the last picture is brighter than white where a display can show it. */
     val glints: Glints get() = flurry.glints
 
@@ -100,6 +108,7 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
         woodLayer.draw(canvas, view, cellDp)
         meadow.draw(canvas, view, cellDp)
         canvas.finish(room, out, if (isShutterOpen) LONGEST_WAY * view.scale * TreeView.DP else 0f)
+        behind?.find(canvas, leaves.takeIf { foliage.leaves > 0f }, grain, woodLayer, columns, rows, fine, fine / (cellDp * TreeView.DP), cellDp, isShutterOpen)
         if (isShutterOpen) meadow.fly(view, cellDp, space.smear, room, out) else meadow.flySharp(view, cellDp, canvas, columns, rows, room, out)
         dim(columns, rows, out)
         flurry.paint(view, columns, rows, cellDp, snowLight, clear, out, isShutterOpen)

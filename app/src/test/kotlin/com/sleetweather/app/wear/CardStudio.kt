@@ -7,6 +7,7 @@ import com.sleetweather.core.model.WeatherSceneState
 import com.sleetweather.core.shaders.StillSky
 import com.sleetweather.core.shaders.StillSkyView
 import java.awt.image.BufferedImage
+import java.util.stream.IntStream
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.exp
@@ -73,9 +74,8 @@ internal class CardStudio(val width: Int, val height: Int, val density: Float = 
     fun glass(left: Int, top: Int, w: Int, h: Int, radius: Float = 28f * density) = glass(left, top, w, h, radius) { x, y, out -> blurred.at(x, y, out) }
 
     fun glass(left: Int, top: Int, w: Int, h: Int, radius: Float, behind: (Int, Int, FloatArray) -> Unit) {
-        val rgb = FloatArray(3)
         val step = cell.toFloat()
-        for (y in 0 until h) for (x in 0 until w) {
+        IntStream.range(0, h).parallel().forEach { y -> val rgb = FloatArray(3); for (x in 0 until w) {
             if (left + x !in 0 until width || top + y !in 0 until height) continue
             val cx = (floor(x / step) + 0.5f) * step - w / 2f
             val cy = (floor(y / step) + 0.5f) * step - h / 2f
@@ -115,7 +115,7 @@ internal class CardStudio(val width: Int, val height: Int, val density: Float = 
             g = 0.95f * rim + g * (1f - rim)
             b = rim + b * (1f - rim)
             pixels[(top + y) * width + left + x] = argb(r, g, b)
-        }
+        } }
     }
 
     // What is on it

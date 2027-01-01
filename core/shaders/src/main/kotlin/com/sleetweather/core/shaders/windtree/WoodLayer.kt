@@ -20,8 +20,8 @@ internal class WoodLayer(private val tree: LivingTree, private val shade: CrownS
     private val wood = tree.wood
     private val limbs = tree.limbs
     private val twigs = tree.twigs
-    private val woodMesh = strips(wood.pieces + TRUNK_CUTS + ROOTS, ACROSS).mayBeQuick()
-    private val twigMesh = strips(wood.twigs * SHOOTS, 2).mayBeQuick()
+    val woodMesh = strips(wood.pieces + TRUNK_CUTS + ROOTS, ACROSS).mayBeQuick()
+    val twigMesh = strips(wood.twigs * SHOOTS, 2).mayBeQuick()
     private var shadeEdition = 0
 
     init {
@@ -31,7 +31,7 @@ internal class WoodLayer(private val tree: LivingTree, private val shade: CrownS
         }
     }
 
-    private val snowMesh = if (lying != null) strips(wood.pieces + wood.twigs, 2).mayBeQuick() else null
+    val snowMesh = if (lying != null) strips(wood.pieces + wood.twigs, 2).mayBeQuick() else null
 
     /** 0..1 for each twig: how much of it is seen between its leaves. */
     private val bare = FloatArray(wood.twigs) { t ->
