@@ -18,8 +18,8 @@ internal class Spot {
  * it. [left] and [top] are where it begins on the pattern, in meters.
  */
 internal class Art(
-    private val left: Float,
-    private val top: Float,
+    val left: Float,
+    val top: Float,
     width: Float,
     height: Float,
     private val texel: Float = TEXEL_M,

@@ -8,6 +8,7 @@ import com.sleetweather.core.shaders.wardrobe.Dye
 import com.sleetweather.core.shaders.wardrobe.LifeCanvas
 import com.sleetweather.core.shaders.wardrobe.LifeLight
 import com.sleetweather.core.shaders.wardrobe.LifeMesh
+import com.sleetweather.core.shaders.wardrobe.LifeTarget
 import com.sleetweather.core.shaders.wardrobe.Smear
 import kotlin.math.abs
 import kotlin.math.cos
@@ -21,7 +22,7 @@ import kotlin.math.sqrt
 internal class MeadowLayer(private val tree: LivingTree, private val shade: CrownShade? = null) {
     private val foliage = tree.foliage
     private val meadow = tree.meadow
-    private val adrift = tree.adrift
+    val adrift = tree.adrift
     private val blades = LifeMesh(Meadow.COUNT * Meadow.BLADES * 5, Meadow.COUNT * Meadow.BLADES * 3).mayBeQuick().also { mesh ->
         for (k in 0 until Meadow.COUNT * Meadow.BLADES) for ((n, c) in intArrayOf(0, 1, 3, 0, 3, 2, 2, 3, 4).withIndex()) mesh.corner[k * 9 + n] = k * 5 + c
     }
@@ -85,7 +86,7 @@ internal class MeadowLayer(private val tree: LivingTree, private val shade: Crow
         }
     }
 
-    fun draw(canvas: LifeCanvas, view: TreeView, cellDp: Float) {
+    fun draw(canvas: LifeTarget, view: TreeView, cellDp: Float) {
         if (shade != null && shade.edition != shadeEdition) shadeBy(shade)
         val s = view.scale * TreeView.DP
         white = smoothstep(0.004f, COVERS_M, tree.lying?.ground ?: 0f)
@@ -119,7 +120,7 @@ internal class MeadowLayer(private val tree: LivingTree, private val shade: Crow
     }
 
     /** True for a leaf that goes too fast to be seen as one: [fly] draws it. */
-    private fun isQuick(i: Int, view: TreeView, cellDp: Float): Boolean {
+    fun isQuick(i: Int, view: TreeView, cellDp: Float): Boolean {
         val x = adrift.velX[i]
         val y = adrift.velY[i]
         val cells = Past.SECONDS * view.scale / cellDp
@@ -164,8 +165,25 @@ internal class MeadowLayer(private val tree: LivingTree, private val shade: Crow
      */
     fun fly(view: TreeView, cellDp: Float, smear: Smear, room: LifeLight, out: IntArray) {
         if (!adrift.any) return
-        val per = view.scale / cellDp
         smear.beginAir()
+        eachMoment(view, cellDp, room) { x, y, half, alongs, acrosses, depth, rgb, share ->
+            smear.dye(rgb, room)
+            for (a in 0 until alongs) for (w in 0 until acrosses) {
+                val u = ((a + 0.5f) / alongs * 2f - 1f) * half
+                // A leaf is widest in its middle
+                val v = ((w + 0.5f) / acrosses * 2f - 1f) * half * LEAF_WIDE * (1f - abs(u) / half)
+                smear.lay(x + adrift.longX * u + adrift.wideX * v, y - adrift.longY * u - adrift.wideY * v, depth, share)
+            }
+        }
+        smear.finishAir(out)
+    }
+
+    /**
+     * Poses each leaf that goes by as it was at each moment of its way, and says where its middle was, in cells, half its
+     * length, in how many dots it is laid down, how near it is, its color and how much of a cell each dot covers.
+     */
+    inline fun eachMoment(view: TreeView, cellDp: Float, room: LifeLight, use: (x: Float, y: Float, half: Float, alongs: Int, acrosses: Int, depth: Float, rgb: Int, share: Float) -> Unit) {
+        val per = view.scale / cellDp
         for (i in 0 until Adrift.MOST) if (adrift.isThere[i] && isQuick(i, view, cellDp)) {
             val near = TreeView.near(adrift.z[i])
             val cells = near * per
@@ -182,22 +200,17 @@ internal class MeadowLayer(private val tree: LivingTree, private val shade: Crow
             for (m in 0 until moments) {
                 val ago = opens * m / (moments - 1)
                 adrift.pose(i, ago)
-                val cx = x - adrift.velX[i] * ago * cells
-                val cy = y + adrift.velY[i] * ago * cells
                 val area = max(abs(adrift.face), THIN) * half * half * LEAF_WIDE * 2f
-                val at = look(i, room)
-                val tone = Foliage.LIGHTER[at] + lit(room)
-                smear.dye(Foliage.COLORS[at].tones[(tone.coerceIn(0f, 1f) * (Dye.TONES - 1) + 0.5f).toInt()], room)
-                val share = area / (alongs * acrosses * moments) * SEEN
-                for (a in 0 until alongs) for (w in 0 until acrosses) {
-                    val u = ((a + 0.5f) / alongs * 2f - 1f) * half
-                    // A leaf is widest in its middle
-                    val v = ((w + 0.5f) / acrosses * 2f - 1f) * half * LEAF_WIDE * (1f - abs(u) / half)
-                    smear.lay(cx + adrift.longX * u + adrift.wideX * v, cy - adrift.longY * u - adrift.wideY * v, depth, share)
-                }
+                use(x - adrift.velX[i] * ago * cells, y + adrift.velY[i] * ago * cells, half, alongs, acrosses, depth, colorOf(i, room), area / (alongs * acrosses * moments) * SEEN)
             }
         }
-        smear.finishAir(out)
+    }
+
+    /** The color of leaf [i] as it was last posed. */
+    fun colorOf(i: Int, room: LifeLight): Int {
+        val at = look(i, room)
+        val tone = Foliage.LIGHTER[at] + lit(room)
+        return Foliage.COLORS[at].tones[(tone.coerceIn(0f, 1f) * (Dye.TONES - 1) + 0.5f).toInt()]
     }
 
     /** Which of the colors of [Foliage] leaf [i] has as it was last posed: pale from below, and yellower with the sun behind it. */
@@ -227,20 +240,8 @@ internal class MeadowLayer(private val tree: LivingTree, private val shade: Crow
      */
     fun flySharp(view: TreeView, cellDp: Float, canvas: LifeCanvas, columns: Int, rows: Int, room: LifeLight, out: IntArray) {
         if (!adrift.any) return
-        val per = view.scale / cellDp
-        for (i in 0 until Adrift.MOST) if (adrift.isThere[i] && isQuick(i, view, cellDp)) {
-            val near = TreeView.near(adrift.z[i])
-            val cells = near * per
-            val x = view.footX / cellDp + adrift.x[i] * cells
-            val y = view.footY / cellDp + (TreeView.EYE * (near - 1f) - adrift.y[i] * near) * per
-            val depth = TreeView.deep(adrift.z[i]) * view.scale * TreeView.DP + TreeView.OFF_THE_GLASS
-            val half = half(i, view, cellDp) * cells
-            adrift.pose(i, 0f)
-            val at = look(i, room)
-            val tone = Foliage.LIGHTER[at] + lit(room)
-            val argb = canvas.lit(Foliage.COLORS[at].tones[(tone.coerceIn(0f, 1f) * (Dye.TONES - 1) + 0.5f).toInt()], room)
-            val alongs = max((half * 2f * 1.3f).toInt(), 2)
-            val acrosses = max((half * LEAF_WIDE * 2.6f).toInt(), 1)
+        eachSharp(view, cellDp, room) { x, y, half, alongs, acrosses, depth, rgb ->
+            val argb = canvas.lit(rgb, room)
             for (a in 0 until alongs) for (w in 0 until acrosses) {
                 val u = ((a + 0.5f) / alongs * 2f - 1f) * half
                 val v = ((w + 0.5f) / acrosses * 2f - 1f) * half * LEAF_WIDE * (1f - abs(u) / half)
@@ -251,8 +252,24 @@ internal class MeadowLayer(private val tree: LivingTree, private val shade: Crow
         }
     }
 
+    /** As [eachMoment], for the one in which a sharp picture is taken. */
+    inline fun eachSharp(view: TreeView, cellDp: Float, room: LifeLight, use: (x: Float, y: Float, half: Float, alongs: Int, acrosses: Int, depth: Float, rgb: Int) -> Unit) {
+        val per = view.scale / cellDp
+        for (i in 0 until Adrift.MOST) if (adrift.isThere[i] && isQuick(i, view, cellDp)) {
+            val near = TreeView.near(adrift.z[i])
+            val cells = near * per
+            val half = half(i, view, cellDp) * cells
+            adrift.pose(i, 0f)
+            use(
+                view.footX / cellDp + adrift.x[i] * cells, view.footY / cellDp + (TreeView.EYE * (near - 1f) - adrift.y[i] * near) * per, half,
+                max((half * 2f * 1.3f).toInt(), 2), max((half * LEAF_WIDE * 2.6f).toInt(), 1),
+                TreeView.deep(adrift.z[i]) * view.scale * TreeView.DP + TreeView.OFF_THE_GLASS, colorOf(i, room)
+            )
+        }
+    }
+
     /** Half of the length of leaf [i], m. Never smaller than a cell, or it would come and go. */
-    private fun half(i: Int, view: TreeView, cellDp: Float) = max(adrift.long[i] * 0.5f, cellDp / view.scale * 0.72f)
+    fun half(i: Int, view: TreeView, cellDp: Float) = max(adrift.long[i] * 0.5f, cellDp / view.scale * 0.72f)
 
     private fun layGround(ground: LifeMesh, s: Float, texel: Float, above: Float) {
         for (k in 0..RIM) {
@@ -334,7 +351,7 @@ internal class MeadowLayer(private val tree: LivingTree, private val shade: Crow
         }
     }
 
-    private companion object {
+    internal companion object {
         /** The meadow lies nearer to the glass than the tree: so its shade is short, and the roots are seen on it, m. */
         const val LOW = 1.5f
         const val RIM = 28

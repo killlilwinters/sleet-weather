@@ -37,31 +37,25 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
     private val foliage = tree.foliage
     private val wood = tree.wood
     private val twigs = tree.twigs
-    private val days = tree.days
     private val canvas = LifeCanvas(crew, space)
+    private val known = TreeLeaves(tree, showAll)
+    private val woodLayer = WoodLayer(tree, known.around)
+    private val meadow = MeadowLayer(tree, known.around)
+    internal val drawn get() = known.drawn
+    private val leaves = LifeFlats(known.drawn)
 
-    /** A bare tree has no layers of leaves, and no shade between them. */
-    private val layers = if (foliage.leaves > 0f && (tree.crown.each > Crown.FIRST_LEAVES || tree.crown.shading.isNotEmpty())) CrownLayers(tree) else null
-    private val shade = if (layers != null && tree.crown.shading.isNotEmpty()) CrownShade(tree, layers) else null
-    private val woodLayer = WoodLayer(tree, shade.takeIf { Shading.SKY in tree.crown.shading })
-    private val meadow = MeadowLayer(tree, shade.takeIf { Shading.SKY in tree.crown.shading })
-
-    /** The leaves that are drawn: all that hang, or only those that are ever seen. */
-    private val hung = (if (showAll) null else layers?.hidden()).let { hides -> BooleanArray(twigs.leaves) { tree.days.falls[it] < foliage.leaves && hides?.get(it) != true } }
-    internal val drawn = hung.count { it }
-    private val leaves = LifeFlats(drawn)
-    private val firstLeaf = IntArray(twigs.count + 1).also { all -> for (t in 0 until twigs.count) all[t + 1] = all[t] + (0 until twigs.each).count { hung[t * twigs.each + it] } }
-
-    // The middles of tufts and boughs, for where their leaves look
-    private val tuftX = FloatArray(wood.tufts + 1)
-    private val tuftY = FloatArray(wood.tufts + 1)
-    private val tuftZ = FloatArray(wood.tufts + 1)
-    private val tuftOf = FloatArray(wood.tufts + 1)
-    private val boughX = FloatArray(wood.boughs + 1)
-    private val boughY = FloatArray(wood.boughs + 1)
-    private val boughZ = FloatArray(wood.boughs + 1)
-    private val boughOf = FloatArray(wood.boughs + 1)
-    private val middles = arrayOf(tuftX, tuftY, tuftZ, tuftOf, boughX, boughY, boughZ, boughOf)
+    /** What each of them looks like in the light of now. */
+    private val sees = FloatArray(known.drawn)
+    private val gets = FloatArray(known.drawn)
+    private val flecked = FloatArray(known.drawn)
+    private val litFrom = FloatArray(known.drawn)
+    private val green = FloatArray(known.drawn)
+    private val through = FloatArray(known.drawn)
+    private val grain = FloatArray(known.drawn)
+    private val tones = FloatArray(known.drawn)
+    private val tops = ShortArray(known.drawn)
+    private val unders = ShortArray(known.drawn)
+    private var edition = 0
 
     private val flurry = FlurryPainter(tree)
     private var clear = IntArray(0)
@@ -96,16 +90,11 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
      */
     fun paint(view: TreeView, columns: Int, rows: Int, cellDp: Float, fine: Int, light: RoomLight, out: IntArray, snowLight: SnowLight = SnowLight.DAY, low: Float = 0f) {
         this.view = view
-        val room = lamp(light, low)
-        if (shade != null) {
-            val before = shade.edition
-            shade.light(room.x, -room.y, room.z)
-            if (shade.edition != before) findLit(room)
-        }
-        hard = smoothstep(0.35f, 1f, light.key)
+        val room = known.lamp(light, low)
+        if (known.edition != edition) findLooks(room)
         canvas.size(columns, rows, fine)
         canvas.begin(1f / (cellDp * TreeView.DP), view.footX / cellDp, view.footY / cellDp, 0f)
-        middles()
+        known.findMiddles()
         crew.each(PARTS, layPart)
         if (foliage.leaves > 0f) canvas.draw(leaves)
         woodLayer.draw(canvas, view, cellDp)
@@ -116,62 +105,24 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
         flurry.paint(view, columns, rows, cellDp, snowLight, clear, out, isShutterOpen)
     }
 
-    /** The lower the sun, the flatter its light comes in, always from the left, as everywhere in the app. */
-    private fun lamp(light: RoomLight, low: Float): LifeLight {
-        if (tree.crown.shading.isEmpty() || low <= 0f) return LifeLight(light.red, light.green, light.blue, light.key)
-        val t = (low * HEIGHTS).roundToInt() / HEIGHTS.toFloat()
-        val x = mix(LifeCanvas.LIGHT_X, LOW_X, t)
-        val y = mix(LifeCanvas.LIGHT_Y, LOW_Y, t)
-        val z = mix(LifeCanvas.LIGHT_Z, LOW_Z, t)
-        val l = 1f / sqrt(x * x + y * y + z * z)
-        return LifeLight(light.red, light.green, light.blue, light.key, x = x * l, y = y * l, z = z * l)
-    }
-
-    /** For each leaf how much light shines through it if the sun gets there, or below 0 if its lit side is the one that is seen. */
-    private val behind = FloatArray(if (Shading.THROUGH in tree.crown.shading) twigs.leaves else 0)
-
-    private fun findLit(room: LifeLight) {
-        for (i in behind.indices) {
-            // Where its flat side looks: across the way it points
-            val a = (twigs.lot[i] * 9973 ushr 5 and 1023) / 1024f * 6.2832f
-            val up = 0.25f + 0.55f * twigs.steady[i]
-            val out = sqrt(1f - up * up)
-            val toEye = out * sin(a)
-            val toSun = (out * cos(a) * room.x - up * room.y + toEye * room.z)
-            behind[i] = if (toEye * toSun < 0f) THROUGH * (0.35f + 0.65f * abs(toSun)) else -1f
-        }
-    }
-
-    /** 0..1: how much of the light comes from the sun or moon itself. */
-    private var hard = 1f
-
-    private fun middles() {
-        for (sums in middles) sums.fill(0f)
+    private fun findLooks(room: LifeLight) {
+        edition = known.edition
+        val look = TreeLeaves.Look()
         for (t in 0 until twigs.count) {
-            val l = wood.twigLength[t] * 0.6f
-            val x = twigs.x[t] + twigs.dirX[t] * l
-            val y = twigs.y[t] + twigs.dirY[t] * l
-            val z = twigs.z[t] + twigs.dirZ[t] * l
-            val u = wood.twigTuft[t]
-            val b = wood.twigBough[t]
-            tuftX[u] += x
-            tuftY[u] += y
-            tuftZ[u] += z
-            tuftOf[u]++
-            boughX[b] += x
-            boughY[b] += y
-            boughZ[b] += z
-            boughOf[b]++
-        }
-        for (u in tuftOf.indices) if (tuftOf[u] > 0f) {
-            tuftX[u] /= tuftOf[u]
-            tuftY[u] /= tuftOf[u]
-            tuftZ[u] /= tuftOf[u]
-        }
-        for (b in boughOf.indices) if (boughOf[b] > 0f) {
-            boughX[b] /= boughOf[b]
-            boughY[b] /= boughOf[b]
-            boughZ[b] /= boughOf[b]
+            var k = known.first[t]
+            for (i in t * twigs.each until (t + 1) * twigs.each) if (known.hung[i]) {
+                known.look(t, i, room, look)
+                sees[k] = look.sees
+                gets[k] = look.gets
+                flecked[k] = look.flecked
+                litFrom[k] = look.litFrom
+                green[k] = look.green
+                through[k] = look.through
+                grain[k] = look.grain
+                tones[k] = look.tone
+                tops[k] = look.top.toShort()
+                unders[k++] = look.under.toShort()
+            }
         }
     }
 
@@ -184,13 +135,16 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
         val was = past.all
         val n = past.stride
         val s = view.scale * TreeView.DP
-        val shade = shade
-        val isDeep = Shading.SUN in tree.crown.shading || Shading.SKY in tree.crown.shading
+        val isDeep = known.isDeep
         val own = if (isDeep) OWN_LIT else OWN
-        val hasSun = Shading.SUN in tree.crown.shading
-        val hasSky = Shading.SKY in tree.crown.shading
-        val hasThrough = Shading.THROUGH in tree.crown.shading
-        val hasTints = Shading.TINTS in tree.crown.shading
+        val hung = known.hung
+        val hasShade = known.shade != null
+        val tuftX = known.tuftX
+        val tuftY = known.tuftY
+        val tuftZ = known.tuftZ
+        val boughX = known.boughX
+        val boughY = known.boughY
+        val boughZ = known.boughZ
         for (t in from until until) {
             val u = wood.twigTuft[t]
             val b = wood.twigBough[t]
@@ -227,10 +181,9 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
             val beforeOpens = was[m + 8 * n] - was[o + 8 * n]
             val turns = min(0.03f + 0.30f * hard * hard, 0.55f)
             val shivers = if (speed < Twigs.STILL) (if (tree.wind.isKnown) Twigs.BREATHES else 0f) else min(0.10f + speed * 0.03f, 0.34f)
-            var k = firstLeaf[t]
+            var k = known.first[t]
             for (i in t * twigs.each until (t + 1) * twigs.each) {
                 if (!hung[i]) continue
-                val lot = twigs.lot[i]
                 val l = twigs.at[i] * wood.twigLength[t]
                 val trail = twigs.steady[i]
                 val px = twigs.x[t] + dx * l + twigs.besideX[i] * closes + trailsX * trail
@@ -265,7 +218,6 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
                 val isLively = twigs.steady[i] < shivers
                 val turned = turns * (if (isLively) 0.55f + 0.6f * flap else 0.8f)
                 val isUnder = twigs.steady[i] * 7.3f % 1f < turned && speed > 1f
-                val grain = (lot * 2654435 ushr 7 and 255) / 230f
                 val lively = if (isLively && flap > 0.72f) 1f else 0f
                 val tone = if (!isDeep) {
                     // Dim inside the crown and under a tuft, whatever shades it there. Neighbors differ by a tone at most
@@ -273,32 +225,16 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
                     val inY = (py - 9.4f) / 7.6f
                     val inZ = pz / 7.2f
                     val open = smoothstep(0.35f, 1.0f, sqrt(inX * inX + inY * inY + inZ * inZ)) * 0.5f + smoothstep(-0.8f, 0.6f, py - tuftY[u]) * 0.5f
-                    (open * 6.4f - 1.1f + grain + lively).toInt().coerceIn(0, Foliage.TONES - 1)
-                } else (2.3f + grain * 2.2f + lively).toInt()
-                var kind = (lot * 40503 ushr 4 and 1023) / 1024f
-                val turning = days.turns[i]
-                val greening = days.greens[i]
-                val isStaying = days.falls[i] < foliage.stays
-                var isLit = false
-                if (shade != null) {
-                    val gets = if (hasSun) shade.sun[i] else 1f
-                    val sees = if (hasSky) shade.sky[i] else 1f
-                    val fleck = (lot * 7561 ushr 3 and 1023) / 1024f
-                    val sun = mix(sees, mix(gets, if (gets > fleck) 1f else 0f, FLECKS), hard)
-                    all.sun[k] = sun
-                    all.sky[k] = SHADED + (1.1f - SHADED) * sees
-                    if (!isUnder && foliage.isGreen(turning, greening, isStaying)) {
-                        // How it hangs, and not how it is turned now: or a whole tree would change color in a gust
-                        val through = if (hasThrough) behind[i] else -1f
-                        isLit = through >= 0f && gets * hard > LIT_FROM + LIT_OVER * fleck
-                        // What is young is at the outside, and yellower. In the shade is the blue of the sky
-                        if (hasTints) kind = (kind * 0.5f + (u * 5077 % 1021) / 1021f * 0.3f + 0.3f * twigs.at[i] - 0.05f + 0.25f * (sun - 0.5f)).let { if (it < 0.27f) 0.6f else if (it < 0.66f) 0f else 0.9f }
-                    }
-                    all.through[k] = if (isLit) behind[i] else -1f
-                }
-                val look = if (isUnder) foliage.underAt(turning, greening, isStaying, tone) else if (isLit) Foliage.LIT_AT * Foliage.TONES + tone else foliage.topAt(kind, turning, greening, isStaying, tone)
+                    (open * 6.4f - 1.1f + grain[k] + lively).toInt().coerceIn(0, Foliage.TONES - 1)
+                } else (tones[k] + lively).toInt()
+                val sun = mix(sees[k], flecked[k], hard)
+                all.sun[k] = sun
+                all.sky[k] = if (hasShade) SHADED + (1.1f - SHADED) * sees[k] else 1f
+                val isLit = !isUnder && gets[k] * hard > litFrom[k]
+                all.through[k] = if (isLit) through[k] else -1f
+                val look = tone + if (isUnder) unders[k].toInt() else if (isLit) TreeLeaves.LIT else if (green[k] < TreeLeaves.NEVER) TreeLeaves.greenAt(green[k], sun) else tops[k].toInt()
                 val near = TreeView.near(pz)
-                val half = twigs.long[i] * 0.5f * foliage.long(isStaying) * near * s
+                val half = twigs.long[i] * 0.5f * foliage.long(tree.days.falls[i] < foliage.stays) * near * s
                 // Shorter where it points at the viewer, and never quite gone
                 var sx = gx
                 var sy = -gy

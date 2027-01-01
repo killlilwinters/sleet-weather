@@ -68,8 +68,8 @@ internal class Twigs(private val wood: Wood, private val limbs: Limbs, seed: Int
 
     /** 0..1: a leaf with a low number is hung so that it begins to shiver, and to turn over, in the least wind. */
     val steady = FloatArray(leaves)
-    private val phase = FloatArray(leaves)
-    private val pace = FloatArray(leaves)
+    val phase = FloatArray(leaves)
+    val pace = FloatArray(leaves)
 
     /** For how long the leaves of each twig have shivered by now, and how long any leaf has turned in a calm: in seconds of their own [pace]. */
     private val shivered = DoubleArray(count)
@@ -213,6 +213,11 @@ internal class Twigs(private val wood: Wood, private val limbs: Limbs, seed: Int
         val p = phase[i] + pace[i] * if (air[t] < STILL && steady[i] < BREATHES) shivered[t] + breathed else shivered[t]
         return (p - p.toLong()).toFloat()
     }
+
+    /** The same for whoever works the phase out by itself, in seconds of a leaf's own pace. */
+    fun shivered(t: Int): Float = shivered[t].toFloat()
+
+    fun breathed(): Float = breathed.toFloat()
 
     fun fastest(): Float {
         var most = 0f

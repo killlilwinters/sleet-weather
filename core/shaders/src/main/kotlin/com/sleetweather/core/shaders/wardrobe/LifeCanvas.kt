@@ -125,6 +125,19 @@ internal class LifeFlats(val count: Int) {
     }
 }
 
+/** Whoever draws meshes: a [LifeCanvas], or the GPU. */
+internal interface LifeTarget {
+    /** 0..1: how much of the next things is there, as cells of the Bayer matrix. */
+    var share: Float
+
+    /**
+     * Draws [mesh]. With [inside], what looks away from the viewer shows that and not [art]; without, it is left
+     * out. With [isSame] both sides are alike. It gives way to
+     * whatever is no more than [yields] deeper, m, and its inside to more: only which of two is seen goes by that. It is only noted here, and must stay as it is until [finish].
+     */
+    fun draw(mesh: LifeMesh, art: Art, inside: Dye? = null, lift: Float = 0f, isSame: Boolean = false, yields: Float = 0f, insideYields: Float = yields)
+}
+
 /** The light of the room: that of the city's sky, weak enough for white words over it. */
 internal class LifeLight(
     /** What the tones of every dye are multiplied by, red, green and blue. */
@@ -152,7 +165,7 @@ internal class LifeLight(
  * whatever is done in parts gives the very same picture as one after the other. Others on the same thread may
  * work in the same [space], which is only held from the beginning of [finish] to its end.
  */
-internal class LifeCanvas(private val crew: Crew? = null, private val space: LifeSpace = LifeSpace()) {
+internal class LifeCanvas(private val crew: Crew? = null, private val space: LifeSpace = LifeSpace()) : LifeTarget {
     var columns = 0
         private set
     var rows = 0
@@ -256,8 +269,7 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
 
     private val extents = Array(BANDS) { Extent() }
 
-    /** 0..1: how much of the next things is there, as cells of the Bayer matrix. */
-    var share = 1f
+    override var share = 1f
 
     // What has been handed in for this picture, and which triangle of it each sample shows
     private val meshes = arrayOfNulls<LifeMesh>(MOST_MESHES)
@@ -274,12 +286,7 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
     private var handedIn = 0
     private var shows = IntArray(0)
 
-    /**
-     * Draws [mesh]. With [inside], what looks away from the viewer shows that and not [art]; without, it is left
-     * out. With [isSame] both sides are alike. It gives way to
-     * whatever is no more than [yields] deeper, m, and its inside to more: only which of two is seen goes by that. It is only noted here, and must stay as it is until [finish].
-     */
-    fun draw(mesh: LifeMesh, art: Art, inside: Dye? = null, lift: Float = 0f, isSame: Boolean = false, yields: Float = 0f, insideYields: Float = yields) {
+    override fun draw(mesh: LifeMesh, art: Art, inside: Dye?, lift: Float, isSame: Boolean, yields: Float, insideYields: Float) {
         if (handedIn == MOST_MESHES || share <= 0f) return
         val n = handedIn++
         if (mesh.gets != null) hasShaded = true
@@ -696,21 +703,7 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
             sumsA = FloatArray(w)
             sumsB = FloatArray(w)
         }
-        val lx = LIGHT_X
-        val ly = LIGHT_Y
-        val lz = LIGHT_Z
-        val flat = sqrt(lx * lx + ly * ly)
-        // Towards the light, in samples and meters
-        val stepS = max(1f, SHADOW_STEP_M * scale)
-        val rise = stepS / scale * lz / flat
-        var steps = 0
-        for (k in 1..SHADOW_STEPS) {
-            shiftX[k - 1] = (lx / flat * stepS * k).toInt()
-            shiftY[k - 1] = (ly / flat * stepS * k).toInt()
-            higher[k - 1] = rise * k
-            softer[k - 1] = 1f / (SOFT_M * (0.6f + 0.5f * k))
-            steps = k
-        }
+        val steps = shadeSteps(scale, shiftX, shiftY, higher, softer)
         // Whole cells, with room for the shade that is thrown to the lower right
         val x0 = max(0, fromX - 1) / fine * fine
         val y0 = max(0, fromY - 1) / fine * fine
@@ -1009,12 +1002,7 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
         smear.quick(o, depth[i], way, long, r * each * room.red * room.red, g * each * room.green * room.green, b * each * room.blue * room.blue, covered / (f * f).toFloat() * (meshes[shows[i] ushr MESH_SHIFT]?.covers ?: 1f), argb, band)
     }
 
-    fun lit(argb: Int, room: LifeLight): Int {
-        val r = min(255, ((argb shr 16 and 0xFF) * room.red).toInt())
-        val g = min(255, ((argb shr 8 and 0xFF) * room.green).toInt())
-        val b = min(255, ((argb and 0xFF) * room.blue).toInt())
-        return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-    }
+    fun lit(argb: Int, room: LifeLight): Int = litBy(argb, room)
 
     private var sumsA = FloatArray(0)
     private var sumsB = FloatArray(0)
@@ -1058,6 +1046,27 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
     }
 
     companion object {
+        fun litBy(argb: Int, room: LifeLight): Int {
+            val r = min(255, ((argb shr 16 and 0xFF) * room.red).toInt())
+            val g = min(255, ((argb shr 8 and 0xFF) * room.green).toInt())
+            val b = min(255, ((argb and 0xFF) * room.blue).toInt())
+            return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        }
+
+        /** How far to go towards the light for each step of a shade, in samples of which there are [scale] to a meter, how much higher something there has to be and how soft its shade is. */
+        fun shadeSteps(scale: Float, shiftX: IntArray, shiftY: IntArray, higher: FloatArray, softer: FloatArray): Int {
+            val flat = sqrt(LIGHT_X * LIGHT_X + LIGHT_Y * LIGHT_Y)
+            val stepS = max(1f, SHADOW_STEP_M * scale)
+            val rise = stepS / scale * LIGHT_Z / flat
+            for (k in 1..SHADOW_STEPS) {
+                shiftX[k - 1] = (LIGHT_X / flat * stepS * k).toInt()
+                shiftY[k - 1] = (LIGHT_Y / flat * stepS * k).toInt()
+                higher[k - 1] = rise * k
+                softer[k - 1] = 1f / (SOFT_M * (0.6f + 0.5f * k))
+            }
+            return SHADOW_STEPS
+        }
+
         private const val NOTHING = -1e9f
         private val NO_NUMBERS = FloatArray(0)
         private val NO_DYES = arrayOfNulls<Dye>(0)
@@ -1084,18 +1093,18 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
         private val HALF_X = LIGHT_X / HALF
         private val HALF_Y = LIGHT_Y / HALF
         private val HALF_Z = (LIGHT_Z + 1f) / HALF
-        private const val AMBIENT = 0.34f
-        private const val KEY = 0.72f
+        const val AMBIENT = 0.34f
+        const val KEY = 0.72f
 
-        private const val CREASE_M = 0.012f
-        private const val LAYER_M = 0.045f
-        private const val CREASES = 45f
-        private const val LAYERS = 14f
+        const val CREASE_M = 0.012f
+        const val LAYER_M = 0.045f
+        const val CREASES = 45f
+        const val LAYERS = 14f
         private const val SHADOW_STEP_M = 0.011f
-        private const val SHADOW_STEPS = 7
+        const val SHADOW_STEPS = 7
         private const val SOFT_M = 0.012f
-        private const val WALL_SHADE = 0.42f
-        private const val SHADE_TONES = 7
-        private const val GRAIN = 0.5f
+        const val WALL_SHADE = 0.42f
+        const val SHADE_TONES = 7
+        const val GRAIN = 0.5f
     }
 }

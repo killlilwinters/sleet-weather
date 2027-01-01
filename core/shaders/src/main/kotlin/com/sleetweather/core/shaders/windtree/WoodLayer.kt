@@ -3,8 +3,8 @@ package com.sleetweather.core.shaders.windtree
 import com.sleetweather.core.shaders.SkyMath.mix
 import com.sleetweather.core.shaders.SkyMath.smoothstep
 import com.sleetweather.core.shaders.wardrobe.Art
-import com.sleetweather.core.shaders.wardrobe.LifeCanvas
 import com.sleetweather.core.shaders.wardrobe.LifeMesh
+import com.sleetweather.core.shaders.wardrobe.LifeTarget
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
@@ -50,7 +50,7 @@ internal class WoodLayer(private val tree: LivingTree, private val shade: CrownS
         for (i in 1 until wood.pieces) if (wood.along[i] == 1f && wood.order[i] == wood.order[wood.parent[i]]) next[wood.parent[i]] = i
     }
 
-    fun draw(canvas: LifeCanvas, view: TreeView, cellDp: Float) {
+    fun draw(canvas: LifeTarget, view: TreeView, cellDp: Float) {
         this.view = view
         this.cellDp = cellDp
         layWood()

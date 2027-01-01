@@ -19,6 +19,9 @@ internal class Past(private val rough: Array<FloatArray> = emptyArray(), private
     /** And those of half as long ago: what whips may have come back since, so its way is two stretches. */
     val middle: Int get() = (next + STEPS / 2) % STEPS * each
 
+    /** Value [v] of all things as it is now, of the rough ones. */
+    fun now(v: Int): FloatArray = rough[v]
+
     fun keep() {
         // Before the first step everything stood where it stands
         do {

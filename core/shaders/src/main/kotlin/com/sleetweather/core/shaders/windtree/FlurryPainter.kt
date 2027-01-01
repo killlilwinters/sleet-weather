@@ -15,9 +15,9 @@ import kotlin.math.roundToInt
  * and never flashes as a whole. The snow that still lies has a few such faces too, which move with the wood alone.
  */
 internal class FlurryPainter(private val tree: LivingTree) {
-    private val flurry = tree.flurry
-    private val limbs = tree.limbs
-    private val wood = tree.wood
+    val flurry = tree.flurry
+    val limbs = tree.limbs
+    val wood = tree.wood
     private var veil = FloatArray(0)
     private var shine = FloatArray(0)
     private var columns = 0
@@ -36,44 +36,57 @@ internal class FlurryPainter(private val tree: LivingTree) {
         }
         veil.fill(0f)
         shine.fill(0f)
-        val wide = max(1, (FLAKE_DP / cellDp).roundToInt())
-        facets(view, cellDp, lying, out)
-        if (flurry.flying > 0) for (i in 0 until Flurry.MOST) if (flurry.isThere[i]) {
-            val near = TreeView.near(flurry.z[i])
-            val c = ((view.footX + flurry.x[i] * near * view.scale) / cellDp).toInt()
-            val r = ((view.footY + (TreeView.EYE * (near - 1f) - flurry.y[i] * near) * view.scale) / cellDp).toInt()
-            if (c < 1 || r < 1 || c >= columns - wide || r >= rows - wide) continue
+        val wide = wide(cellDp)
+        eachFacet(view, columns, rows, cellDp, lying) { c, r, flash ->
+            // Only where the snow itself is seen, which is the brightest thing on the tree
+            val under = out[r * columns + c]
+            if (under ushr 24 == 255 && (under and 255) > 0x90) put(c, r, 1, 0f, flash)
+        }
+        eachFlake(view, columns, rows, cellDp) { c, r, isBehind, whole, flash, backX, backY ->
             // What is behind the crown is seen between its boughs only
             val isOverTree = out[r * columns + c] ushr 24 == 255
-            if (isOverTree && flurry.z[i] < BEHIND) continue
-            val shows = flurry.shows(i) * mix(0.55f, 1f, ((flurry.z[i] + 8f) / 14f).coerceIn(0f, 1f))
-            val flash = faces(flurry.turn[i], WIDTH) * mix(0.3f, 1.05f, flurry.lot[i])
-            val body = shows * (0.5f + 0.5f * flurry.lot[(i * 7 + 1) % Flurry.MOST]) * if (isOverTree) OVER_TREE else 1f
-            // What is quick is drawn out along the way it has come, and its light with it
-            val per = near * view.scale * STREAK_S / cellDp
-            val backX = -flurry.velX[i] * per
-            val backY = flurry.velY[i] * per
+            if (isOverTree && isBehind) return@eachFlake
+            val body = whole * if (isOverTree) OVER_TREE else 1f
             val long = if (isBlurred) max(abs(backX), abs(backY)).toInt() / wide else 0
             val thin = 1f / (1f + 0.15f * long)
-            put(c, r, wide, body * thin, shows * flash)
+            put(c, r, wide, body * thin, flash)
             for (k in 1..long) {
                 val tc = c + (backX * k / long).roundToInt()
                 val tr = r + (backY * k / long).roundToInt()
                 if (tc < 1 || tr < 1 || tc >= columns - wide || tr >= rows - wide) break
-                put(tc, tr, wide, body * thin * (1f - 0.7f * k / long), shows * flash * STREAK_SHINES)
+                put(tc, tr, wide, body * thin * (1f - 0.7f * k / long), flash * STREAK_SHINES)
             }
         }
         finish(light, clear, out)
     }
 
+    /** How many cells wide a flake is. */
+    fun wide(cellDp: Float) = max(1, (FLAKE_DP / cellDp).roundToInt())
+
+    /** Each flake in the air: its cell, whether it is behind most of the crown, how much it is seen, how bright it flashes, and the way it has come, in cells. */
+    inline fun eachFlake(view: TreeView, columns: Int, rows: Int, cellDp: Float, use: (c: Int, r: Int, isBehind: Boolean, body: Float, flash: Float, backX: Float, backY: Float) -> Unit) {
+        val wide = wide(cellDp)
+        if (flurry.flying > 0) for (i in 0 until Flurry.MOST) if (flurry.isThere[i]) {
+            val near = TreeView.near(flurry.z[i])
+            val c = ((view.footX + flurry.x[i] * near * view.scale) / cellDp).toInt()
+            val r = ((view.footY + (TreeView.EYE * (near - 1f) - flurry.y[i] * near) * view.scale) / cellDp).toInt()
+            if (c < 1 || r < 1 || c >= columns - wide || r >= rows - wide) continue
+            val shows = flurry.shows(i) * mix(0.55f, 1f, ((flurry.z[i] + 8f) / 14f).coerceIn(0f, 1f))
+            val flash = faces(flurry.turn[i], WIDTH) * mix(0.3f, 1.05f, flurry.lot[i])
+            // What is quick is drawn out along the way it has come, and its light with it
+            val per = near * view.scale * STREAK_S / cellDp
+            use(c, r, flurry.z[i] < BEHIND, shows * (0.5f + 0.5f * flurry.lot[(i * 7 + 1) % Flurry.MOST]), shows * flash, -flurry.velX[i] * per, flurry.velY[i] * per)
+        }
+    }
+
     /** 0..1: how much a face that is turned by [turn], of 0..1, looks where the light goes to the viewer. */
-    private fun faces(turn: Float, width: Float): Float {
+    fun faces(turn: Float, width: Float): Float {
         val t = max(0f, 1f - abs(turn - 0.5f) / width)
         return t * t * (3f - 2f * t)
     }
 
-    /** Faces in the snow on the boughs. They are frozen in, so they sparkle as the wood sways and are still when it is. */
-    private fun facets(view: TreeView, cellDp: Float, lying: LyingSnow, out: IntArray) {
+    /** Faces in the snow on the boughs that shine just now. They are frozen in, so they sparkle as the wood sways and are still when it is. */
+    inline fun eachFacet(view: TreeView, columns: Int, rows: Int, cellDp: Float, lying: LyingSnow, use: (c: Int, r: Int, flash: Float) -> Unit) {
         for (i in 0 until wood.pieces) {
             val much = lying.share(i)
             if (much < 0.2f) continue
@@ -88,9 +101,7 @@ internal class FlurryPainter(private val tree: LivingTree) {
                 val c = ((view.footX + (limbs.x[i] + limbs.dirX[i] * d).toFloat() * near * view.scale) / cellDp).toInt()
                 val r = ((view.footY + (TreeView.EYE * (near - 1f) - ((limbs.y[i] + limbs.dirY[i] * d).toFloat() + wood.radius[i] + 0.1f) * near) * view.scale) / cellDp).toInt()
                 if (c < 1 || r < 1 || c >= columns - 1 || r >= rows - 1) continue
-                // Only where the snow itself is seen, which is the brightest thing on the tree
-                val under = out[r * columns + c]
-                if (under ushr 24 == 255 && (under and 255) > 0x90) put(c, r, 1, 0f, bright * 0.9f)
+                use(c, r, bright * 0.9f)
             }
         }
     }
@@ -147,7 +158,7 @@ internal class FlurryPainter(private val tree: LivingTree) {
         return ((whole * 255f + 0.5f).toInt() shl 24) or part(16) or part(8) or part(0)
     }
 
-    private companion object {
+    internal companion object {
         const val FLAKE_DP = 1.9f
 
         /** s that are drawn out into a streak: a cell or two in a strong wind, and nothing in a breeze. */
