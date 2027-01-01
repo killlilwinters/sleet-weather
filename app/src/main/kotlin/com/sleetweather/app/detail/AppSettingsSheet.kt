@@ -108,10 +108,12 @@ internal fun AppSettingsSheet(
     location: LocationControl,
     hasMyLocationWidget: Boolean,
     isMyLocationInWallpaperOnly: Boolean,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onCoveringChange: (Boolean) -> Unit
 ) {
     BackHandler(enabled = visible, onBack = onDismiss)
     val sheet = rememberDetailSheetState(onDismiss)
+    ReportCovering(sheet, onCoveringChange)
     var shown by remember { mutableStateOf(false) }
 
     // Held out here so that a write started as the sheet leaves is not cancelled with its content

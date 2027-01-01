@@ -64,10 +64,12 @@ internal fun UnitsSheet(
     visible: Boolean,
     prefs: AppPreferences,
     prefsRepository: PreferencesRepository,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onCoveringChange: (Boolean) -> Unit
 ) {
     BackHandler(enabled = visible, onBack = onDismiss)
     val sheet = rememberDetailSheetState(onDismiss)
+    ReportCovering(sheet, onCoveringChange)
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(visible) {
         if (visible) {

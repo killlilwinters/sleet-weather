@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import com.sleetweather.app.map.MapOrigin
 import com.sleetweather.app.wear.DressedDay
@@ -59,9 +58,7 @@ internal fun WeatherDetailHost(
             sheet.animateTo(1f) { shown = null }
         }
     }
-    LaunchedEffect(sheet) {
-        snapshotFlow { sheet.isCovering }.collect { onCoveringChange(it) }
-    }
+    ReportCovering(sheet, onCoveringChange)
 
     val current = shown ?: return
     // The live snapshot while open; the one it was opened with if the city changes during the close

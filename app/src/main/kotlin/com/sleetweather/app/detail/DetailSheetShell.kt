@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -34,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
@@ -178,6 +180,13 @@ internal fun DetailSheetState.KeepUp(onDismiss: () -> Unit) {
     this.onDismiss = { currentDismiss() }
     reduceMotion = LocalAccessibilityStyle.current.reduceMotion
     dismissVelocityPx = with(LocalDensity.current) { 750.dp.toPx() }
+}
+
+/** Tells when the sheet is fully open, so that what is behind it need not be drawn, see [drawnAboveSheet]. */
+@Composable
+internal fun ReportCovering(state: DetailSheetState, onChange: (Boolean) -> Unit) {
+    val report by rememberUpdatedState(onChange)
+    LaunchedEffect(state) { snapshotFlow { state.isCovering }.collect { report(it) } }
 }
 
 /**

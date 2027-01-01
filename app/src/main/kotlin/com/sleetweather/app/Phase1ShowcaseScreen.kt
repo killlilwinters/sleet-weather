@@ -305,6 +305,12 @@ internal fun Phase1ShowcaseScreen(
     val mapMorph = rememberMapMorph()
     val dockMapOrigin = remember { MapOrigin(30.dp) }
     var detailCovering by remember { mutableStateOf(false) }
+    // The same for the other sheets. Apart, as only the one with details takes the light of HDR from the sky:
+    // Settings shows it in its preview
+    var settingsCovering by remember { mutableStateOf(false) }
+    var unitsCovering by remember { mutableStateOf(false) }
+    var postcardCovering by remember { mutableStateOf(false) }
+    val sheetCovering = detailCovering || settingsCovering || unitsCovering || postcardCovering
     val detailStore = remember(context) { DetailStore.get(context) }
     var mapLayer by remember { mutableStateOf<WeatherMapLayer?>(null) }
     var mapCovering by remember { mutableStateOf(false) }
@@ -1016,7 +1022,7 @@ internal fun Phase1ShowcaseScreen(
                 modifier = Modifier
                     // Not taken away: the layers of a whole page made anew are a late frame as the map closes
                     .graphicsLayer { alpha = if (mapCovering) 0f else 1f }
-                    .drawnAboveSheet(window, statusBarPad) { detailCovering }
+                    .drawnAboveSheet(window, statusBarPad) { sheetCovering }
                     // A screen reader stays in the sheet
                     .then(if (detailCovering) Modifier.clearAndSetSemantics {} else Modifier)
                     // Both screens at once, so the drawer's glass stays right while one turns into the other
@@ -1029,7 +1035,7 @@ internal fun Phase1ShowcaseScreen(
                 pixelSizePx = prefs.pixelSizePx,
                 tintAmount = prefs.tintAmount,
                 sceneOf = listScene,
-                isListCovered = { detailCovering || mapCovering },
+                isListCovered = { sheetCovering || mapCovering },
                 sidebar = sidebar,
                 onListBusy = { listBusy[0] = it },
                 onSelectLocation = { idx, locId ->
@@ -1072,7 +1078,7 @@ internal fun Phase1ShowcaseScreen(
                     tintAmount = prefs.tintAmount,
                     isDark = true,
                     modifier = Modifier.fillMaxSize(),
-                    isPaused = detailCovering || mapCovering || !transitionState.showDetailLayer,
+                    isPaused = sheetCovering || mapCovering || !transitionState.showDetailLayer,
                     isUnseen = { transitionState.isPageUnseen },
                     isMoving = { pagerState.isScrollInProgress || mapMorph.isOnItsWay || transitionState.isUnsettled || sidebar.isMoving },
                     isFading = { mapMorph.isPageFaded },
@@ -1312,7 +1318,8 @@ internal fun Phase1ShowcaseScreen(
                 visible = showUnits,
                 prefs = prefs,
                 prefsRepository = prefsRepo,
-                onDismiss = { showUnits = false }
+                onDismiss = { showUnits = false },
+                onCoveringChange = { unitsCovering = it }
             )
 
             AppSettingsSheet(
@@ -1323,7 +1330,8 @@ internal fun Phase1ShowcaseScreen(
                 location = locationControl,
                 hasMyLocationWidget = hasMyLocationWidget,
                 isMyLocationInWallpaperOnly = isMyLocationInWallpaperOnly,
-                onDismiss = { showSettings = false }
+                onDismiss = { showSettings = false },
+                onCoveringChange = { settingsCovering = it }
             )
 
             BackgroundLocationSheet(
@@ -1344,7 +1352,8 @@ internal fun Phase1ShowcaseScreen(
                 prefs = prefs,
                 allLocations = allLocations,
                 onRemember = { style, shape -> scope.launch { prefsRepo.setPostcard(style, shape) } },
-                onDismiss = { postcard = null }
+                onDismiss = { postcard = null },
+                onCoveringChange = { postcardCovering = it }
             )
 
             IssueMailSheet(
