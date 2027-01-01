@@ -517,8 +517,9 @@ $LIQUID_GLASS_BODY_AGSL
 """
 
 /**
- * Up to [RESTING_GLASS_PIECES] pieces of frosted glass that nobody touches, in one pass over the area they
- * lie in, from one copy of what is behind them. Each has its own cells, counted from its own corner.
+ * Up to [RESTING_GLASS_PIECES] pieces of frosted glass that nobody touches, each in its slot of a [GlassAtlas] and
+ * at one pixel to a cell: counted from its own corner, all of a piece goes by its cells. What is behind them lies
+ * in the same layer, below the slots and as small as it was blurred.
  */
 internal val RESTING_GLASS_AGSL = """
 uniform shader uSharp;
@@ -526,9 +527,11 @@ uniform float uDensity;
 uniform float uPixelSize;
 uniform float uFoldStrength;
 uniform float uIsDark;
-uniform int uCount;
-uniform float4 uPieces[$RESTING_GLASS_PIECES];  // Corner and size
-uniform float2 uSeen[$RESTING_GLASS_PIECES];    // Left and right end of what its row shows of it
+uniform float uSlotsEnd;     // Below this row lies only what is behind them
+uniform float4 uFrost;       // Corner and size of that
+uniform float uShrunk;       // How many times smaller it is
+uniform float4 uSlots[$RESTING_GLASS_PIECES];   // Corner and size, in cells
+uniform float4 uPieces[$RESTING_GLASS_PIECES];  // Corner, from that of what is behind, and size in px
 uniform float4 uLooks[$RESTING_GLASS_PIECES];   // Radius, bevel, ceiling, rim
 uniform float4 uTints[$RESTING_GLASS_PIECES];   // sRGB, straight alpha
 const float uPreBlurred = 1.0;
@@ -543,27 +546,29 @@ const float uSoftness = 0.0;
 const float uMilk = 0.0;
 const float uBlurScale = 0.0;
 $LIQUID_GLASS_TOOLS_AGSL
-half4 behindPiece(float2 origin, float2 p) { return uSharp.eval(origin + p); }
+half4 behindPiece(float2 origin, float2 p) {
+    return uSharp.eval(uFrost.xy + clamp((origin + p) / uShrunk, float2(0.5), uFrost.zw - float2(0.5)));
+}
 
 half4 main(float2 layerCoord) {
+    if (layerCoord.y >= uSlotsEnd) return half4(0.0);
+    float4 slot = float4(0.0);
     float4 piece = float4(0.0);
     float4 look = float4(0.0);
     float4 uCustomTint = float4(0.0);
     for (int i = 0; i < $RESTING_GLASS_PIECES; i++) {
-        if (i >= uCount) break;
-        float4 r = uPieces[i];
-        float2 at = layerCoord - r.xy;
-        if (at.x >= 0.0 && at.y >= 0.0 && at.x < r.z && at.y < r.w) {
-            if (layerCoord.x >= uSeen[i].x && layerCoord.x < uSeen[i].y) piece = r;
+        float2 at = layerCoord - uSlots[i].xy;
+        if (at.x >= 0.0 && at.y >= 0.0 && at.x < uSlots[i].z && at.y < uSlots[i].w) {
+            slot = uSlots[i];
+            piece = uPieces[i];
             look = uLooks[i];
             uCustomTint = uTints[i];
-            break;
         }
     }
     if (piece.z <= 0.0) return half4(0.0);
     float2 uOrigin = piece.xy;
     float2 uSize = piece.zw;
-    float2 fragCoord = layerCoord - uOrigin;
+    float2 fragCoord = (floor(layerCoord - slot.xy) + 0.5) * uPixelSize;
     float uRadiusPx = look.x;
     float uGradRadiusPx = min(look.x * (5.0 / 3.0), 0.5 * min(uSize.x, uSize.y));
     float uBevelPx = look.y;
@@ -579,6 +584,21 @@ internal const val RESTING_GLASS_PIECES = 24
 internal fun createCardGlassOverlayShader(): RuntimeShader = hdrAwareShader(CARD_GLASS_OVERLAY_AGSL)
 internal fun createPixelTextQuantizeShader(): RuntimeShader = RuntimeShader(PIXEL_TEXT_QUANTIZE_AGSL)
 internal fun createPixelLiquidGlassShader(): RuntimeShader = hdrAwareShader(PIXEL_LIQUID_GLASS_AGSL)
+/**
+ * Enlarges glass of one pixel to a cell. Beyond its edge there is nothing, as with glass that is worked out at the
+ * full size: one that is stretched ends within a pixel, and would fill all of that otherwise.
+ */
+internal const val GLASS_ENLARGING_AGSL = """
+uniform shader uCells;
+uniform float uPixelSize;
+uniform float2 uSize;
+half4 main(float2 fragCoord) {
+    float2 corner = floor(fragCoord);
+    if (corner.x < 0.0 || corner.y < 0.0 || corner.x >= uSize.x || corner.y >= uSize.y) return half4(0.0);
+    return uCells.eval(floor(fragCoord / uPixelSize) + 0.5);
+}
+"""
+
 /**
  * The selector of [PIXEL_SEGMENTED_LENS_AGSL] while nobody touches it: its track, the veil of its thumb and
  * the rim, without what lies on them. Drawn under the icons, or over the bar of a slider, it gives the same picture.

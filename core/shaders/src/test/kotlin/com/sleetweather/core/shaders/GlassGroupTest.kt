@@ -2,6 +2,7 @@ package com.sleetweather.core.shaders
 
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,11 +39,23 @@ class GlassGroupTest {
     }
 
     @Test
-    fun theAreaIsWholePixelsAndLittleMoreThanWhatIsSeen() {
-        val cutOff = piece(Rect(-60f, 10f, 40f, 50f), seen = Rect(0f, 10f, 40f, 50f))
-        val between = piece(Rect(200.4f, 20.6f, 300.4f, 60.6f))
-        // As far beyond the cut as glass bends at most, and never beyond the piece itself
-        assertEquals(Rect(-20f, 10f, 301f, 61f), neededArea(listOf(cutOff, between)))
+    fun everyPieceHasASlotOfItsOwn() {
+        val pieces = listOf(IntSize(40, 18), IntSize(7, 7), IntSize(120, 24), IntSize(33, 18), IntSize(7, 30), IntSize(64, 18), IntSize(1, 1))
+        val atlas = GlassAtlas.of(pieces)
+        val slots = pieces.mapIndexed { i, size -> IntRect(atlas.slots[i], size) }
+        slots.forEachIndexed { i, slot ->
+            assertTrue(slot.left >= 0 && slot.top >= 0 && slot.right <= atlas.size.width && slot.bottom <= atlas.size.height)
+            // Not even side by side
+            slots.drop(i + 1).forEach { assertFalse(slot.inflate(1).overlaps(it)) }
+        }
+        assertEquals(IntSize.Zero, GlassAtlas.of(emptyList()).size)
+    }
+
+    @Test
+    fun aScreenFullOfChipsIsPackedTightly() {
+        val chips = List(RESTING_GLASS_PIECES) { IntSize(20 + it * 7 % 31, 18) }
+        val atlas = GlassAtlas.of(chips)
+        assertTrue(atlas.size.width * atlas.size.height < 1.4f * chips.sumOf { it.width * it.height })
     }
 
     @Test

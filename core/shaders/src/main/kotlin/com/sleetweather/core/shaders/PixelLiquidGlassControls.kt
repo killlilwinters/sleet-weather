@@ -137,8 +137,11 @@ class FrostedBackdrop internal constructor(
     internal val frostPx: Float,
     /** Where the controls are that can be seen, in root coordinates. Outlives a change of the frost. */
     internal val controls: SnapshotStateMap<Any, Rect>,
-    private val draw: DrawScope.() -> Unit
+    private val frost: GlassFrost
 ) {
+    /** Corner of what is blurred, in root coordinates. A state, as whoever draws [drawSmall] counts from it. */
+    internal var origin by mutableStateOf(Offset.Zero)
+
     /** How many controls draw themselves right now, each with a look of its own at [layer]. */
     internal var singles by mutableIntStateOf(0)
 
@@ -146,8 +149,10 @@ class FrostedBackdrop internal constructor(
     internal var halved by mutableStateOf<GraphicsLayer?>(null)
     internal var panel by mutableStateOf(Rect.Zero)
 
-    /** In root coordinates. */
-    internal fun DrawScope.drawFrost() = draw()
+    /** As small as it was blurred: [shrunk] times smaller, [smallSize] large and with its corner at [origin]. */
+    internal fun DrawScope.drawSmall() = with(frost) { draw(shrunk) }
+    internal val shrunk get() = frost.shrunk
+    internal val smallSize get() = frost.copySize
 }
 
 /** What has to be blurred for [controls], with [room] for the blur to see past the edges. */
@@ -166,11 +171,8 @@ private fun SharedFrost(source: LiquidGlassBackdropState, content: @Composable (
     val frost = rememberGlassFrost()
     val layer = rememberGraphicsLayer()
     val controls = remember { mutableStateMapOf<Any, Rect>() }
-    val origin = remember { FrostOrigin() }
     val shared = remember(frost, layer, frostPx) {
-        FrostedBackdrop(layer, frostPx, controls) {
-            translate(origin.at.x, origin.at.y) { with(frost) { draw() } }
-        }
+        FrostedBackdrop(layer, frostPx, controls, frost)
     }
     Box(
         propagateMinConstraints = true,
@@ -179,7 +181,7 @@ private fun SharedFrost(source: LiquidGlassBackdropState, content: @Composable (
             val halved = shared.halved?.takeIf { shared.panel.holds(wanted) }
             val area = frostedSteps(wanted, if (halved != null) shared.panel else Rect(source.rootOrigin, source.sceneLayer.size.toSize()))
                 ?: return@drawBehind
-            origin.at = area.topLeft
+            shared.origin = area.topLeft
             with(frost) {
                 record(
                     size = IntSize(area.width.toInt(), area.height.toInt()),
@@ -193,16 +195,12 @@ private fun SharedFrost(source: LiquidGlassBackdropState, content: @Composable (
                 }
             }
             layer.record(size = IntSize(area.right.toInt().coerceAtLeast(1), area.bottom.toInt().coerceAtLeast(1))) {
-                with(shared) { drawFrost() }
+                translate(area.left, area.top) { with(frost) { draw() } }
             }
         }
     ) {
         CompositionLocalProvider(LocalFrostedBackdrop provides shared, content = content)
     }
-}
-
-private class FrostOrigin {
-    var at = Offset.Zero
 }
 
 private fun Rect.holds(other: Rect) =

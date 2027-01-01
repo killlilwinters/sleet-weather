@@ -89,6 +89,13 @@ How it works:
 - With the screen turned towards the ground, rain and snow come out of the picture and land on the inside of the glass (`DropTilt`, `GlassHits`, `GlassDrops`): see Water on the glass below.
 - Cards are cheap frosted glass over the shared blurred sky. Their sky, frost and light are layers of their own: a card that only moves is not recorded again. Floating controls refract the full scene, so text and icons bend at their rims.
 - Glass outside that host needs a backdrop: `RecordedBackdropProvider` with `recordBackdropOnce`. Several small controls side by side share one blur (`FrostedBackdrop`, `rememberSoftBackdrop`), since the number of blurs costs more than their size.
+- **What glass costs, and how it is kept cheap.** Android goes through everything behind a piece of glass again for each look that is taken at it, and gives every effect two more passes at the full size. With a screen full of chips that was most of a frame, and far more than the shaders themselves. So:
+  - **Many controls are one look.** Chips and buttons on a long panel lie in a `PixelGlassColumn`. What nobody touches there is drawn by its `GlassGroup` in one pass, like Apple's `GlassEffectContainer`: at one pixel to a cell, side by side in a small picture (`GlassAtlas`), and then each is enlarged into its place. So the long shader runs only where there is glass. What is touched, pulled or in a stretched row draws itself, by the same shader, so nobody sees it change over. What is out of sight is not drawn at all.
+  - **At rest no effect.** Selectors and sliders bend nothing until they are touched, so `LensLook.drawResting` only draws their glass. A new control must do the same.
+  - **A wide blur is worked out small** (`GlassFrost`): halved by the very steps that Android's own blur takes, without its two passes at the full size. The picture is the same. A panel and the controls on it share the first of these steps.
+  - **Large glass is worked out at one pixel to a cell** (`CellGlass`) and then enlarged, since all of it goes by cells anyway.
+  - After a change here, compare with pictures from before, dot by dot: at 1x, 2.5x and 4x, clear and milky, by day and at night, held and at rest. Single dots that are off by a step or two of 255 are the rounding of another pass; a line, an edge or an area is a mistake.
+  - **Mind the memory.** The renderer holds about ten screens' worth of textures. If those in use leave no room for what a frame needs besides, it stops sorting its work and draws the screen in a dozen pieces, each of which the GPU loads and stores as a whole; an open menu once did that to the whole app. So blurred pictures stay as small as they were blurred (`GlassMenuAtlas`), and a page that nobody sees lets go of its large ones (`isUnseen`).
 - Glass must never sample itself.
 - The resting edge of cards and of the selector's track is only ever light. A dark contour there reads as a black outline on a bright sky.
 - Buttons, capsules and menus are told from what is behind them by their lighter body (`clearGlass`, the curve measured on the iPhone), not by a bright border: their edge (`glassEdge`) is only a faint glint along the top and the bottom. The PDF says diagonal and a weaker bend; `GlassClearStyle` follows a screenshot of the iPhone instead.
@@ -98,7 +105,7 @@ How it works:
 - Touched glass lights up evenly as if from behind, and gives elastically towards the finger (`TouchShine.kt`). A panel with text gives far less than a button, by a few dp whatever its size (`PanelGive`), and not for what a list on it scrolls by. Its text keeps its shape.
 - Whatever depends on how the phone is held asks the one `ScreenGravity` (`rememberScreenGravity`): `listen(this, true)` only while it is needed, then `read(frameNanos)` once a frame. Don't register sensors yourself. The Display Lab sets a pose in place of the sensor.
 - `AppPreferences.tintAmount` is the user's glass opacity: 0 (default) is clear, 1 is milky. New glass must follow it; see `GlassClearStyle`, `GlassControlStyle` and `GlassPanelStyle`.
-- Compiling a shader takes milliseconds. Never do it while drawing, and share one between elements that come in numbers (`SharedGlass`).
+- Compiling a shader takes milliseconds. Never do it while drawing, and share one between elements that come in numbers (`SharedGlass`). All glass does, so set every uniform before each use, or one is left over from another control (`LensLook`).
 - Create shaders with `hdrAwareShader(...)`, not `RuntimeShader(...)`, unless they only move pixels around.
 
 ### Real stars

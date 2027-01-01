@@ -1035,7 +1035,7 @@ fun PixelLiquidGlassSurface(
                         modifier = Modifier
                             .matchParentSize()
                             .graphicsLayer {
-                                renderEffect = SharedGlass.enlarged(CellGlass.gridOf(size, cellPx), cellPx)
+                                renderEffect = SharedGlass.enlarged(size, cellPx)
                                 clip = true
                             }
                             .drawBehind {
@@ -1090,13 +1090,13 @@ internal object SharedGlass {
     val switch by lazy(LazyThreadSafetyMode.NONE) { hdrAwareShader(GLASS_SWITCH_AGSL) }
     val switchBrush by lazy(LazyThreadSafetyMode.NONE) { ShaderBrush(switch) }
     val menu by lazy(LazyThreadSafetyMode.NONE) { createGlassMenuShader() }
-    private val upscale by lazy(LazyThreadSafetyMode.NONE) { RuntimeShader(NEAREST_UPSCALE_AGSL) }
+    private val enlarging by lazy(LazyThreadSafetyMode.NONE) { RuntimeShader(GLASS_ENLARGING_AGSL) }
 
-    /** Enlarges a picture of one pixel to a cell, without smoothing it. */
-    fun enlarged(grid: IntSize, cellPx: Float): androidx.compose.ui.graphics.RenderEffect {
-        upscale.setFloatUniform("uPixelSize", cellPx)
-        upscale.setFloatUniform("uGridSize", grid.width.toFloat(), grid.height.toFloat())
-        return RenderEffect.createRuntimeShaderEffect(upscale, "uLowRes").asComposeRenderEffect()
+    /** Enlarges a picture of one pixel to a cell to [size] px, without smoothing it. */
+    fun enlarged(size: Size, cellPx: Float): androidx.compose.ui.graphics.RenderEffect {
+        enlarging.setFloatUniform("uPixelSize", cellPx)
+        enlarging.setFloatUniform("uSize", size.width, size.height)
+        return RenderEffect.createRuntimeShaderEffect(enlarging, "uCells").asComposeRenderEffect()
     }
 
     val cardOverlay by lazy(LazyThreadSafetyMode.NONE) { createCardGlassOverlayShader() }

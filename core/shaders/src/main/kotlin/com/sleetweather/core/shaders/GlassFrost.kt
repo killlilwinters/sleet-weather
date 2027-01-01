@@ -57,13 +57,17 @@ internal class GlassFrost(
 ) {
     private var halvings = 0
     private var radius = -1f
-    private lateinit var result: GraphicsLayer
+    private var result: GraphicsLayer? = null
 
     /** The first step, where there is another after it. */
     val halved: GraphicsLayer? get() = steps[0].takeIf { halvings > 1 }
 
     /** How many times smaller the copy is than what it shows. */
     val shrunk: Float get() = (1 shl halvings).toFloat()
+
+    /** The size of the copy. */
+    var copySize = IntSize.Zero
+        private set
 
     /**
      * Takes [size] px of what [behind] draws, blurred by [frostPx]. What lies beyond that has no part in it.
@@ -126,12 +130,14 @@ internal class GlassFrost(
         val last = steps[halvings.coerceAtLeast(1) - 1]
         if (isShared) copy.record(size = stepSize) { drawLayer(last) }
         result = if (isShared) copy else last
+        copySize = stepSize
     }
 
-    /** Draws the copy in its full size, or [shrink] times smaller. */
+    /** Draws the copy in its full size, or [shrink] times smaller. Nothing before the first [record]. */
     fun DrawScope.draw(shrink: Float = 1f) {
+        val copied = result ?: return
         val enlarged = shrunk / shrink
-        scale(enlarged, enlarged, Offset.Zero) { drawLayer(result) }
+        scale(enlarged, enlarged, Offset.Zero) { drawLayer(copied) }
     }
 }
 
