@@ -251,7 +251,7 @@ class Backlight {
             sum += bright * open
         }
         // Less, the further it has come
-        return SHAFTS * sum / STEPS * exp(-d / 2.6f) * min(d + 0.35f, 1f)
+        return SHAFTS * sum / STEPS * exp(-d / 2.6f) * min(d + CORE, 1f)
     }
 
     /** A gap in front of the disc shines, and four short rays go out from it. */
@@ -309,6 +309,9 @@ class Backlight {
         internal const val STEPS = 24
         internal const val DISC_TO = 1.15f
         internal const val SHAFTS = 0.8f
+
+        /** The glass shows the disc itself already: that much of the light in the air lies over its middle, so that it is neither hollow nor there twice. */
+        internal const val CORE = 0.65f
         internal const val RAY_DP = 4f
         internal const val DOT_DP = 2.2f
         internal const val BEHIND_WORDS = 0.35f

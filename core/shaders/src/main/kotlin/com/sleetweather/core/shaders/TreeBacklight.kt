@@ -96,7 +96,7 @@ float shafts(float2 p, float2 to, float d, float grain) {
         }
         sum += ramp(${Backlight.DISC_TO}, 0.75, from) * open;
     }
-    return ${Backlight.SHAFTS} * sum / ${Backlight.STEPS}.0 * exp(-d / 2.6) * min(d + 0.35, 1.0);
+    return ${Backlight.SHAFTS} * sum / ${Backlight.STEPS}.0 * exp(-d / 2.6) * min(d + ${Backlight.CORE}, 1.0);
 }
 
 float pin(float2 p) {
@@ -130,49 +130,56 @@ half4 main(float2 at) {
     float2 to = uDisc.xy - p;
     float d = length(to) / uDisc.z;
     if (d >= ${Backlight.REACH}) return tree;
-    float3 first = one(p);
-    float3 second = two(p);
     float grain = bayer8(cell);
     float quiets = quiet(cell);
-    float a = float(tree.a);
-    // Light is added as light: the square of what is in a picture
-    float3 rgb = a > 0.0 ? float3(tree.rgb) / a : float3(0.0);
-    rgb *= rgb;
-
     float fades = ramp(${Backlight.REACH}, ${Backlight.REACH * 0.6f}, d);
-    float e = d / uLight.w;
-    float falls = (mix(0.72, 0.52, uLight.y) * exp(-e * e / mix(2.4, 4.5, uLight.y)) + 0.42 * exp(-e / 2.3)) * fades;
+    float a = float(tree.a);
+    float3 rgb = float3(0.0);
+    float3 first = uHasTree > 0.0 ? one(p) : float3(0.0, 0.0, 1.0);
     float gap = first.z;
-    float wood = second.y;
-    float3 passes = float3(first.xy, second.x);
-    passes = mix(float3(dot(passes, float3(0.3, 0.6, 0.1))), passes, uColor.w);
+    // Nothing of this is for the empty glass, which is half of the card
+    if (a > 0.0 || gap < 1.0) {
+        // Light is added as light: the square of what is in a picture
+        if (a > 0.0) rgb = float3(tree.rgb) / a;
+        rgb *= rgb;
+        float e = d / uLight.w;
 
-    // The eye goes by the light: what is thick gets dark around it
-    float blinds = uLight.x * quiets * exp(-e * e / 6.0) * fades;
-    float keeps = 1.0 - ${Backlight.DARKENS} * blinds;
-    rgb *= keeps;
-    // A shade that the lamp of the room throws on the glass is gone where light comes from behind it
-    if (a < 1.0) a *= 1.0 - min(blinds * 1.2, 1.0);
+        // The eye goes by the light: what is thick gets dark around it
+        float blinds = uLight.x * quiets * exp(-e * e / 6.0) * fades;
+        float keeps = 1.0 - ${Backlight.DARKENS} * blinds;
+        rgb *= keeps;
+        // A shade that the lamp of the room throws on the glass is gone where light comes from behind it
+        if (a < 1.0) a *= 1.0 - min(blinds * 1.2, 1.0);
 
-    if (uHasTree > 0.0) {
-        float3 light = passes * ${Backlight.LEAF};
-        if (wood > 0.3) light += rim(p, to / (d * uDisc.z + 0.01), d) * wood;
-        if (a > 0.5 && gap > 0.5) {
-            // Something thin that flies by with nothing behind it: a leaf shines in its own color, a flake is white
-            light += ${Backlight.FLIES} * gap * rgb / keeps / (max(rgb.r, max(rgb.g, rgb.b)) / keeps + 0.04);
-        }
-        light *= uLight.x * falls * quiets * uColor.rgb;
-        float much = dot(light, float3(0.3, 0.6, 0.1));
-        if (much > 0.0) {
-            // In a few tones, from nothing on, so that no cell ever starts to shine at once
-            float tone = dither(sqrt(much), ${Backlight.TONES}, grain);
-            rgb += light * (tone * tone / much);
-            a = max(a, min((1.0 - gap - wood) * 1.4, 1.0) * min(tone * 2.5, 1.0));
+        // A torn leaf may fly where nothing else is
+        if (gap < 1.0 || a > 0.5) {
+            float3 second = two(p);
+            float wood = second.y;
+            float3 passes = float3(first.xy, second.x);
+            passes = mix(float3(dot(passes, float3(0.3, 0.6, 0.1))), passes, uColor.w);
+            float3 light = passes * ${Backlight.LEAF};
+            if (wood > 0.3) light += rim(p, to / (d * uDisc.z + 0.01), d) * wood;
+            if (a > 0.5 && gap > 0.5) {
+                // Something thin that flies by with nothing behind it: a leaf shines in its own color, a flake is white
+                light += ${Backlight.FLIES} * gap * rgb / keeps / (max(rgb.r, max(rgb.g, rgb.b)) / keeps + 0.04);
+            }
+            float falls = (mix(0.72, 0.52, uLight.y) * exp(-e * e / mix(2.4, 4.5, uLight.y)) + 0.42 * exp(-e / 2.3)) * fades;
+            light *= uLight.x * falls * quiets * uColor.rgb;
+            float much = dot(light, float3(0.3, 0.6, 0.1));
+            if (much > 0.0) {
+                // In a few tones, from nothing on, so that no cell ever starts to shine at once
+                float tone = dither(sqrt(much), ${Backlight.TONES}, grain);
+                rgb += light * (tone * tone / much);
+                a = max(a, min((1.0 - gap - wood) * 1.4, 1.0) * min(tone * 2.5, 1.0));
+            }
         }
     }
 
     // Light in the air and sparkles lie over everything
-    float veil = min(shafts(p, to, d, grain) * uLight.x * uLight.z * fades * quiets, 0.6);
+    float most = uLight.x * uLight.z * fades * quiets;
+    // Far from the disc even an open way would not make a tone of it, so nobody looks along it
+    float could = most * ${Backlight.SHAFTS} * (${Backlight.DISC_TO} / d + ${1f / Backlight.STEPS}) * exp(-d / 2.6);
+    float veil = could * ${Backlight.VEIL_TONES * Backlight.FAINT} + grain < 1.0 ? 0.0 : min(shafts(p, to, d, grain) * most, 0.6);
     veil = dither(veil, veil * ${Backlight.VEIL_TONES} < 1.0 ? ${Backlight.VEIL_TONES * Backlight.FAINT} : ${Backlight.VEIL_TONES}, grain);
     float shines = 0.0;
     if (uHasTree > 0.0 && uLight.y < 1.0 && d < 1.25) {
@@ -184,6 +191,21 @@ half4 main(float2 at) {
     return half4(half3(min(sqrt(rgb), float3(1.0)) * a * (1.0 - hides) + air * veil * (1.0 - shines) + spark * shines), half(1.0 - (1.0 - a) * (1.0 - hides)));
 }
 """
+
+/** Becomes the brightest that [lights] has for a tree, and says which one that is. Null if there is none. */
+internal fun BackLightSource.take(lights: SkyLights): SkyLights.Light? {
+    none()
+    if (lights.revision < 0) return null
+    // A flash in the clouds outshines whatever else is up there
+    val flash = lights.lightning.level
+    if (flash > 0f && flash >= lights.discShare) {
+        flash(minOf(flash, 1f))
+        return lights.lightning
+    }
+    if (lights.discShare <= 0f) return null
+    if (lights.discIsSun) sun(lights.discShare, lights.warmth, lights.cover) else moon(lights.discShare, lights.moonShare, lights.cover)
+    return lights.disc
+}
 
 /** The light behind one card in this frame: what it is like, and where it is in cells from the corner of the tree's picture. */
 internal class LightBehindTree {
@@ -202,23 +224,12 @@ internal class LightBehindTree {
     /** Looks at the sky of [backdrop] from a picture with its corner at [origin] of the window. Read while drawing, so a light that changes has the card drawn anew. */
     fun look(backdrop: LiquidGlassBackdropState, origin: Offset, cellPx: Float) {
         val lights = backdrop.lights
-        source.none()
-        if (lights.revision < 0) return
-        // A flash in the clouds outshines whatever else is up there
-        val flash = lights.lightning.level
-        val isFlash = flash > 0f && flash >= lights.discShare
-        val light = if (isFlash) lights.lightning else lights.disc
-        when {
-            isFlash -> source.flash(minOf(flash, 1f))
-            lights.discShare <= 0f -> return
-            lights.discIsSun -> source.sun(lights.discShare, lights.warmth, lights.cover)
-            else -> source.moon(lights.discShare, lights.moonShare, lights.cover)
-        }
+        val light = source.take(lights) ?: return
         level = light.level
         x = (light.x * backdrop.blurScaleX * SKY_BLUR_W - origin.x) / cellPx
         y = (light.y * backdrop.blurScaleY * SKY_BLUR_H - origin.y) / cellPx
         // The disc that is seen is a little smaller than its edge, which is soft
-        radius = (if (isFlash) maxOf(light.radius, SkyDisc.RADIUS) else light.radius * SEEN).coerceAtLeast(0.001f) * backdrop.blurScaleY * SKY_BLUR_H / cellPx
+        radius = (if (light === lights.lightning) maxOf(light.radius, SkyDisc.RADIUS) else light.radius * SEEN).coerceAtLeast(0.001f) * backdrop.blurScaleY * SKY_BLUR_H / cellPx
     }
 
     /** In radii, from a picture of [side] cells. Far away if there is no light. */

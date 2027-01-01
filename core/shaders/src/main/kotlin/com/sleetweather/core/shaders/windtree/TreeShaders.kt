@@ -1,5 +1,6 @@
 package com.sleetweather.core.shaders.windtree
 
+import com.sleetweather.core.shaders.wardrobe.Dye
 import com.sleetweather.core.shaders.wardrobe.LifeCanvas
 import com.sleetweather.core.shaders.wardrobe.Smear
 
@@ -266,8 +267,7 @@ void main() {
     // What is blurred has one sample to a cell
     ${if (hasWays) "at -= aWay.xy * uBack.x + aWay.zw * uBack.y;" else ""}
     gl_Position = vec4(at / uSize * 2.0 - 1.0, 0.0, 1.0);
-    int dye = int(aIs.z * 255.0 + 0.5);
-    vec3 takes = vec3(texelFetch(uDyes, ivec2(2, dye), 0).a, texelFetch(uDyes, ivec2(3, dye), 0).a, texelFetch(uDyes, ivec2(4, dye), 0).a);
+    vec3 takes = texelFetch(uDyes, ivec2(${Dye.TONES}, int(aIs.z * 255.0 + 0.5)), 0).rgb;
     vTakes = vec4(takes, ${ThroughCrown.ONCE}) * (aIs.w * uShare);
 }
 """
@@ -305,22 +305,23 @@ void main() {
 }
 """
 
-    /** What of each color gets through a cell of [fine] x [fine] samples, and how much of it is open and how much wood. */
-    fun through(fine: Int) = HEAD + """
+    /** What of each color gets through a cell of [fine] x [fine] samples, and how much of it is open and how much wood, over so many [moments]. */
+    fun through(fine: Int, moments: Int) = HEAD + """
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(rgba8, binding = 0) writeonly uniform image2D uOne;
 layout(rgba8, binding = 1) writeonly uniform image2D uTwo;
-uniform sampler2D uTaken;
-uniform sampler2D uWoods;
+uniform ivec2 uFrom;
+uniform ivec2 uTo;
+${(0 until moments).joinToString("\n") { "uniform sampler2D uTaken$it;\nuniform sampler2D uWoods$it;" }}
 void main() {
-    ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
-    if (any(greaterThanEqual(cell, imageSize(uOne)))) return;
+    ivec2 cell = uFrom + ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(cell, uTo))) return;
     vec3 passes = vec3(0.0);
     vec2 rest = vec2(0.0);
     for (int y = 0; y < $fine; y++) for (int x = 0; x < $fine; x++) {
         ivec2 p = cell * $fine + ivec2(x, y);
-        vec4 taken = texelFetch(uTaken, p, 0);
-        float open = 1.0 - texelFetch(uWoods, p, 0).r;
+        vec4 taken = ${(0 until moments).joinToString(" + ") { "texelFetch(uTaken$it, p, 0)" }};
+        float open = 1.0 - min(${(0 until moments).joinToString(" + ") { "texelFetch(uWoods$it, p, 0).r" }}, 1.0);
         float free = open * max(1.0 - taken.a, 0.0);
         passes += max(open * exp(-taken.rgb) - free, vec3(0.0));
         rest += vec2(free, 1.0 - open);
@@ -332,20 +333,28 @@ void main() {
 }
 """
 
-    /** The widest place of each small gap. */
-    const val GAPS = HEAD + """
+    /** Only a gap before the disc shines, so gaps are looked for in the cells from [uFrom] up to [uTo] alone. */
+    private const val NEAR_THE_DISC = """
+uniform ivec2 uFrom;
+uniform ivec2 uTo;
+bool isFar(ivec2 p) { return any(lessThan(p, uFrom)) || any(greaterThanEqual(p, uTo)); }
+"""
+
+    /** The widest place of each small gap, as a number that is higher for a wider one and, of two alike, for the later one ([ThroughCrown.numberOf]). */
+    const val GAPS = HEAD + NEAR_THE_DISC + """
 layout(local_size_x = 8, local_size_y = 8) in;
-layout(r32f, binding = 0) writeonly uniform image2D uGaps;
+layout(r32ui, binding = 0) writeonly uniform highp uimage2D uGaps;
 uniform sampler2D uOne;
 uniform int uRing;
 float gap(ivec2 p) { return texelFetch(uOne, p, 0).b; }
 void main() {
-    ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 cell = uFrom + ivec2(gl_GlobalInvocationID.xy);
     ivec2 size = imageSize(uGaps);
-    if (any(greaterThanEqual(cell, size))) return;
-    float pin = 0.0;
+    if (isFar(cell)) return;
+    uint number = 0u;
     float here = gap(cell);
-    if (here >= ${ThroughCrown.PIN_FROM} && all(greaterThanEqual(cell, ivec2(uRing))) && all(lessThan(cell, size - uRing))) {
+    // The first look is at the cell to the right: under the open sky it is as wide, and that is all
+    if (here >= ${ThroughCrown.PIN_FROM} && all(greaterThanEqual(cell, ivec2(uRing))) && all(lessThan(cell, size - uRing)) && gap(cell + ivec2(1, 0)) < here) {
         float around = 0.0;
         bool isBest = true;
         for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
@@ -355,37 +364,50 @@ void main() {
             if (beside > here || beside == here && dy * 2 + dx > 0) isBest = false;
         }
         around /= 8.0;
-        if (isBest && around <= ${ThroughCrown.OPEN_AT})
-            pin = min((here - ${ThroughCrown.PIN_FROM}) / ${1f - ThroughCrown.PIN_FROM} * 1.5, 1.0) * min((${ThroughCrown.OPEN_AT} - around) / 0.25, 1.0);
+        float pin = min((here - ${ThroughCrown.PIN_FROM}) / ${1f - ThroughCrown.PIN_FROM} * 1.5, 1.0) * min((${ThroughCrown.OPEN_AT} - around) / 0.25, 1.0);
+        if (isBest && pin > 0.0) number = (max(uint(pin * ${ThroughCrown.WIDTHS}.0 + 0.5), 1u) << ${2 * ThroughCrown.PLACE_BITS}) | uint(cell.y << ${ThroughCrown.PLACE_BITS} | cell.x);
     }
-    imageStore(uGaps, cell, vec4(pin));
+    imageStore(uGaps, cell, uvec4(number));
 }
 """
 
-    /** Of those near each other only the widest stays. */
-    const val GAPS_APART = HEAD + """
+    /** The widest gap so far to the left and right, as the number that [GAPS] gives it. */
+    const val GAPS_BESIDE = HEAD + NEAR_THE_DISC + """
 layout(local_size_x = 8, local_size_y = 8) in;
-layout(r32f, binding = 0) writeonly uniform image2D uStays;
-uniform sampler2D uGaps;
+layout(r32ui, binding = 0) writeonly uniform highp uimage2D uWidest;
+uniform usampler2D uGaps;
 uniform int uApart;
 void main() {
-    ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size = imageSize(uStays);
-    if (any(greaterThanEqual(cell, size))) return;
-    float here = texelFetch(uGaps, cell, 0).r;
-    if (here > 0.0) {
-        ivec2 to = min(cell + uApart, size - 1);
-        for (int y = max(cell.y - uApart, 0); y <= to.y && here > 0.0; y++) for (int x = max(cell.x - uApart, 0); x <= to.x; x++) {
-            float other = texelFetch(uGaps, ivec2(x, y), 0).r;
-            if (other > here || other == here && (y > cell.y || y == cell.y && x > cell.x)) { here = 0.0; break; }
-        }
+    ivec2 cell = uFrom + ivec2(gl_GlobalInvocationID.xy);
+    if (isFar(cell)) return;
+    uint most = 0u;
+    int to = min(cell.x + uApart, uTo.x - 1);
+    for (int x = max(cell.x - uApart, uFrom.x); x <= to; x++) most = max(most, texelFetch(uGaps, ivec2(x, cell.y), 0).r);
+    imageStore(uWidest, cell, uvec4(most));
+}
+"""
+
+    /** Of those near each other only the widest stays: above, below and beside it there is none with a higher number. */
+    const val GAPS_APART = HEAD + NEAR_THE_DISC + """
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(r32f, binding = 0) writeonly uniform image2D uStays;
+uniform usampler2D uGaps;
+uniform usampler2D uWidest;
+uniform int uApart;
+void main() {
+    ivec2 cell = uFrom + ivec2(gl_GlobalInvocationID.xy);
+    if (isFar(cell)) return;
+    uint here = texelFetch(uGaps, cell, 0).r;
+    if (here > 0u) {
+        int to = min(cell.y + uApart, uTo.y - 1);
+        for (int y = max(cell.y - uApart, uFrom.y); y <= to; y++) if (texelFetch(uWidest, ivec2(cell.x, y), 0).r > here) { here = 0u; break; }
     }
-    imageStore(uStays, cell, vec4(here));
+    imageStore(uStays, cell, vec4(float(here >> ${2 * ThroughCrown.PLACE_BITS}) / ${ThroughCrown.WIDTHS}.0));
 }
 """
 
     /** Lets sparkles come and go in their own time. */
-    const val SPARKLES = HEAD + """
+    const val SPARKLES = HEAD + NEAR_THE_DISC + """
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(r32f, binding = 0) writeonly uniform image2D uNow;
 uniform sampler2D uGaps;
@@ -393,22 +415,29 @@ uniform sampler2D uBefore;
 uniform int uNear;
 uniform int uIsNew;
 uniform vec2 uTurns; // how much brighter one may have got, and how much darker
+uniform ivec2 uWasFrom;
+uniform ivec2 uWasTo;
+bool wasFar(ivec2 p) { return any(lessThan(p, uWasFrom)) || any(greaterThanEqual(p, uWasTo)); }
+float wasAt(ivec2 p) { return wasFar(p) ? 0.0 : texelFetch(uBefore, p, 0).r; }
 void main() {
-    ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 cell = uFrom + ivec2(gl_GlobalInvocationID.xy);
     ivec2 size = imageSize(uNow);
-    if (any(greaterThanEqual(cell, size))) return;
+    if (isFar(cell)) return;
     float here = texelFetch(uGaps, cell, 0).r;
+    float before = wasAt(cell);
     float now = here;
-    if (uIsNew == 0) {
+    // Almost every cell has none and had none, and looks no further
+    // and where nobody has looked before, all are as they are at once
+    if (uIsNew == 0 && here + before > 0.0 && !wasFar(cell)) {
         float most = 0.0;
         bool isBeside = false;
         ivec2 to = min(cell + uNear, size - 1);
         for (int y = max(cell.y - uNear, 0); y <= to.y; y++) for (int x = max(cell.x - uNear, 0); x <= to.x; x++) {
-            most = max(most, texelFetch(uBefore, ivec2(x, y), 0).r);
-            if (texelFetch(uGaps, ivec2(x, y), 0).r > 0.0) isBeside = true;
+            most = max(most, wasAt(ivec2(x, y)));
+            if (!isFar(ivec2(x, y)) && texelFetch(uGaps, ivec2(x, y), 0).r > 0.0) isBeside = true;
         }
         now = here > most ? min(here, most + uTurns.x) : here > 0.0 ? max(here, most - uTurns.y)
-            : isBeside ? 0.0 : max(texelFetch(uBefore, cell, 0).r - uTurns.y, 0.0);
+            : isBeside ? 0.0 : max(before - uTurns.y, 0.0);
     }
     imageStore(uNow, cell, vec4(now));
 }
@@ -428,11 +457,14 @@ uniform ivec2 uRadius;
 void main() {
     ivec2 p = ivec2(gl_GlobalInvocationID.xy);
     if (isOutside(p)) return;
-    int last = textureSize(uDepth, 0).x - 1;
+    vec2 per = 1.0 / vec2(textureSize(uDepth, 0));
     vec2 sum = vec2(0.0);
-    for (int k = -uRadius.y; k <= uRadius.y; k++) {
-        float z = near(ivec2(clamp(p.x + k, 0, last), p.y));
-        sum += vec2(abs(k) <= uRadius.x ? z : 0.0, z);
+    // Two at a time: the places between two samples and two rows, of which the upper counts
+    for (int k = -uRadius.y; k <= uRadius.y; k += 2) {
+        vec2 d = textureGather(uDepth, vec2(p + ivec2(k + 1, 1)) * per).wz;
+        vec2 z = vec2(d.x > 0.0 ? d.x * 1.25 - 0.25 : 0.0, d.y > 0.0 && k < uRadius.y ? d.y * 1.25 - 0.25 : 0.0);
+        sum += vec2(abs(k) <= uRadius.x ? z.x : 0.0, z.x);
+        sum += vec2(abs(k + 1) <= uRadius.x ? z.y : 0.0, z.y);
     }
     imageStore(uMeans, p, uvec4(packUnorm2x16(sum / vec2(2 * uRadius + 1) * 2.0)));
 }
@@ -490,10 +522,13 @@ float litAt(ivec2 p, float z) {
 }
 float lightAt(ivec2 p, float z, float lit, vec4 kind) {
     vec2 mean = vec2(0.0);
-    int last = textureSize(uMeans, 0).y - 1;
-    for (int k = -uRadius.y; k <= uRadius.y; k++) {
-        vec2 row = unpackUnorm2x16(texelFetch(uMeans, ivec2(p.x, clamp(p.y + k, 0, last)), 0).r);
+    vec2 per = 1.0 / vec2(textureSize(uMeans, 0));
+    for (int k = -uRadius.y; k <= uRadius.y; k += 2) {
+        uvec2 m = textureGather(uMeans, vec2(p + ivec2(1, k + 1)) * per).wx;
+        vec2 row = unpackUnorm2x16(m.x);
         mean += vec2(abs(k) <= uRadius.x ? row.x : 0.0, row.y);
+        row = k < uRadius.y ? unpackUnorm2x16(m.y) : vec2(0.0);
+        mean += vec2(abs(k + 1) <= uRadius.x ? row.x : 0.0, row.y);
     }
     mean *= 0.5 / vec2(2 * uRadius + 1);
     float open = (1.0 - clamp((mean.x - z) * ${LifeCanvas.CREASES}, 0.0, 0.65)) * (1.0 - clamp((mean.y - z) * ${LifeCanvas.LAYERS}, 0.0, 0.6));
@@ -602,11 +637,13 @@ uniform sampler2D uWays;
     /** The shade of what moves, over the way that its thrower has come: [Smear.finishShade]. */
     const val SPREAD_SHADE = HEAD + READ_DEPTH + GRAIN + SUMS + QUICK + LONG + """
 layout(local_size_x = 8, local_size_y = 8) in;
+uniform ivec2 uFrom;
+uniform ivec2 uTo;
 const float ONE = 65536.0;
 void main() {
-    ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 cell = uFrom + ivec2(gl_GlobalInvocationID.xy);
     ivec2 size = textureSize(uQuick, 0);
-    if (any(greaterThanEqual(cell, size)) || isThere(cell)) return;
+    if (any(greaterThanEqual(cell, uTo)) || isThere(cell)) return;
     float dim = texelFetch(uQuick, cell, 0).r;
     if (dim == 0.0) return;
     int at = (cell.y * size.x + cell.x) * 2;
@@ -648,10 +685,12 @@ void main() {
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(r32ui, binding = 0) writeonly uniform uimage2D uCells;
 uniform vec3 uShade;
+uniform ivec2 uFrom;
+uniform ivec2 uTo;
 void main() {
-    ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 cell = uFrom + ivec2(gl_GlobalInvocationID.xy);
     ivec2 size = imageSize(uCells);
-    if (any(greaterThanEqual(cell, size))) return;
+    if (any(greaterThanEqual(cell, uTo))) return;
     int at = (cell.y * size.x + cell.x) * 2;
     if (sums[at] == 0u && sums[at + 1] == 0u) return;
     if (sums[at + 1] > 0u && !isThere(cell)) {
@@ -683,6 +722,8 @@ void leave(int at) { for (int k = 0; k < 4; k++) sums[at * 4 + k] = 0u; }
     /** Lays each cell that is quick down along its way: [Smear.finish]. */
     const val SPREAD = HEAD + READ_DEPTH + SUMS + QUICK + LAY + LONG + """
 layout(local_size_x = 8, local_size_y = 8) in;
+uniform ivec2 uFrom;
+uniform ivec2 uTo;
 ivec2 size;
 float over;
 vec3 rgb;
@@ -693,9 +734,9 @@ void lay(int column, int row, float share) {
     add(row * size.x + column, rgb, share);
 }
 void main() {
-    ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 cell = uFrom + ivec2(gl_GlobalInvocationID.xy);
     size = textureSize(uQuick, 0);
-    if (any(greaterThanEqual(cell, size)) || !isThere(cell)) return;
+    if (any(greaterThanEqual(cell, uTo)) || !isThere(cell)) return;
     vec4 ways = texelFetch(uWays, cell, 0);
     if (ways == vec4(0.0)) return;
     vec4 quick = texelFetch(uQuick, cell, 0);
@@ -1020,6 +1061,10 @@ ${if (seesThrough) """
 uniform sampler2D uOne;
 uniform sampler2D uTwo;
 uniform sampler2D uSparkles;
+uniform ivec2 uFrom;
+uniform ivec2 uTo;
+uniform ivec2 uBoxFrom; // outside of it is nothing but glass
+uniform ivec2 uBoxTo;
 """ else ""}
 layout(location = 0) out vec4 oColor;
 void main() {
@@ -1027,9 +1072,14 @@ void main() {
     int rows = textureSize(uKept, 0).y;
     p.y = ${if (seesThrough) "rows * ${ThroughCrown.PICTURES}" else "rows"} - 1 - p.y;
 ${if (seesThrough) """
+    ivec2 there = ivec2(p.x, p.y % rows);
+    if (p.y >= rows && (any(lessThan(there, uBoxFrom)) || any(greaterThanEqual(there, uBoxTo)))) {
+        oColor = vec4(0.0, 0.0, p.y < rows * 2 ? 1.0 : 0.0, 1.0);
+        return;
+    }
     if (p.y >= rows * 2) {
         p.y -= rows * 2;
-        oColor = vec4(texelFetch(uTwo, p, 0).rg, texelFetch(uSparkles, p, 0).r, 1.0);
+        oColor = vec4(texelFetch(uTwo, p, 0).rg, any(lessThan(p, uFrom)) || any(greaterThanEqual(p, uTo)) ? 0.0 : texelFetch(uSparkles, p, 0).r, 1.0);
         return;
     }
     if (p.y >= rows) {

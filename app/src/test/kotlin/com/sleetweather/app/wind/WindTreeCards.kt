@@ -72,6 +72,9 @@ internal class WindTreeCards(private val studio: CardStudio, private val day: Wi
         place.words.map { (it * dp).roundToInt() }.toIntArray()
     }
 
+    /** Where a light behind the tree is held back: there, and along the hours. */
+    val clearOfLight = clear + place.beside.map { (it * studio.density / studio.cell).roundToInt() }
+
     private fun gusts() = strings.get(R.string.card_wind_gusts_dir, "${speed(day.gust)} m/s", strings.get(compassShortRes(day.fromDeg)))
 
     private val view = TreeView(place.footX, place.footY, place.scale).inWind(day.wind(), studio.cell / studio.density)

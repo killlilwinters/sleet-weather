@@ -2,6 +2,7 @@ package com.sleetweather.core.shaders
 
 import com.sleetweather.core.model.WeatherCondition
 import com.sleetweather.core.model.WeatherSceneState
+import com.sleetweather.core.shaders.windtree.BackLightSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -92,5 +93,36 @@ class SkyLightsTest {
         assertEquals(1f, SkyLights.moonShare(0.5f), 0f)
         assertEquals(0.25f, SkyLights.moonShare(0f), 0f)
         assertEquals(SkyLights.moonShare(0.3f), SkyLights.moonShare(0.7f), 1e-5f)
+    }
+
+    private fun BackLightSource.numbers() = listOf(level, red, green, blue, colors, soft, hazy, wide)
+
+    /** A tree in the app gets the light that its pictures on a computer have, with or without room above white. */
+    @Test
+    fun aTreeIsLitByTheSameDiscAsInItsPreviews() {
+        for (condition in WeatherCondition.entries) for (cover in listOf(0f, 0.3f, 0.8f)) {
+            val scene = condition.toSceneState().copy(cloudCover = cover)
+            val want = BackLightSource.of(scene)
+            for (headroom in listOf(1f, 3f)) {
+                val got = BackLightSource()
+                val light = got.take(SkyLights().at(scene, headroom))
+                if (want == null || want.level <= 0f) {
+                    assertEquals("$condition", 0f, got.level, 0f)
+                    continue
+                }
+                assertTrue("$condition", light != null)
+                want.numbers().zip(got.numbers()).forEachIndexed { n, (a, b) -> assertEquals("$condition $cover, number $n", a, b, 0.003f) }
+            }
+        }
+    }
+
+    @Test
+    fun aFlashOutshinesTheDiscAndIsNeverAboveWhite() {
+        val got = BackLightSource()
+        val lights = lights(WeatherCondition.THUNDERSTORM, headroom = 3f, strike = bolt(1f))
+        assertTrue(got.take(lights) === lights.lightning)
+        assertTrue("${got.level}", got.level in 0.1f..1f)
+        // It has no edge that leaves could make sparkles of
+        assertEquals(1f, got.soft, 0f)
     }
 }

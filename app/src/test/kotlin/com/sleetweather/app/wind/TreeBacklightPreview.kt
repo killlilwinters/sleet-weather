@@ -149,7 +149,7 @@ class TreeBacklightPreview {
             val n = card.columns
             val isLit = light.light(
                 cells, checkNotNull(painter.behind), source, (disc.x * studio.width - left) / cell, (disc.y * studio.height - top) / cell, SkyDisc.RADIUS * 0.93f * studio.height / cell,
-                cell / studio.density, card.clear
+                cell / studio.density, card.clearOfLight
             )
             val over = light.over
             // Words on a card under the header begin below its title

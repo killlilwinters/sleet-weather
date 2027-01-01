@@ -103,7 +103,9 @@ internal object WindTreeStyle {
                 middle - round, high - round, middle + round, high + round,
                 SIDE, cell - 25f, SIDE + gusts, cell - 11f,
                 SIDE, cell + HEADING - 10f, SIDE + heading, cell + FIGURES + VALUE + 2f
-            )
+            ),
+            // The hours, from their line to the edges of the card
+            beside = listOf(0f, card - HOURS, card, card)
         )
     }
 }

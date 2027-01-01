@@ -80,6 +80,37 @@ class BacklightTest {
         for (i in 0 until columns * columns) assertTrue(through.gap[i] + through.solid[i] + max(through.red[i], max(through.green[i], through.blue[i])) <= 1.003f)
     }
 
+    /** Gaps come and go with every picture as leaves flap, which would be a flicker. A sparkle takes its time, and none stands beside another. */
+    @Test
+    fun sparklesComeAndGoInTheirOwnTime() {
+        val tree = tree()
+        val painter = TreePainter(tree).apply { seeThrough() }
+        paint(painter)
+        var last = checkNotNull(painter.behind).pin.copyOf(columns * columns)
+        assertTrue(last.count { it > 0f } > 20)
+        val apart = (ThroughCrown.APART_DP / cell + 0.5f).toInt()
+        repeat(12) {
+            tree.advance(2)
+            paint(painter)
+            val now = checkNotNull(painter.behind).pin
+            val up = 2 * Limbs.STEP / ThroughCrown.COMES_S
+            for (i in last.indices) if (now[i] > 0f && last[i] > 0f) assertTrue("${last[i]} to ${now[i]}", now[i] - last[i] <= up + 0.001f)
+            // One that fades where its gap was may be near the one that comes, but two bright ones never are
+            for (i in last.indices) if (now[i] > 0.9f) for (k in 1..apart) if (i % columns + k < columns) assertTrue(now[i + k] <= 0.9f)
+            last = now.copyOf(columns * columns)
+        }
+    }
+
+    /** As soon as a veil of light is too faint for a whole tone it goes on in finer ones, so its edge is no ring of single dots. */
+    @Test
+    fun aFaintVeilHasManyCellsOfAFaintTone() {
+        // High above the card, over bare glass
+        checkNotNull(shown(30f, -radius * 1.2f))
+        val veils = (0 until columns * 60).filter { cells[it] == 0 && through.gap[it] == 1f }.map { light.over[it * 4 + 3] }.filter { it > 0f }
+        assertTrue("${veils.size}", veils.size > 500)
+        assertTrue("${veils.min()}", veils.min() < 1.1f / (Backlight.VEIL_TONES * Backlight.FAINT))
+    }
+
     private fun most(a: IntArray, b: IntArray) = a.indices.maxOf { abs(a[it] - b[it]) }
 
     private companion object {

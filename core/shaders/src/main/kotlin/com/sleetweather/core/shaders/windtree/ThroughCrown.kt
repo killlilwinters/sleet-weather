@@ -45,7 +45,9 @@ class ThroughCrown internal constructor() {
     var pin = NONE
         private set
 
-    /** The gaps of this picture alone, and the sparkles of the one before. */
+    /** The gaps of this picture alone, by number and by width, and the sparkles of the one before. */
+    private var numbers = IntArray(0)
+    private var widest = IntArray(0)
     private var gaps = NONE
     private var before = NONE
     private var hasBefore = false
@@ -119,6 +121,8 @@ class ThroughCrown internal constructor() {
             solid = FloatArray(n)
             pin = FloatArray(n)
             gaps = FloatArray(n)
+            numbers = IntArray(n)
+            widest = IntArray(n)
             before = FloatArray(n)
         }
         if (columns != this.columns || rows != this.rows) hasBefore = false
@@ -199,9 +203,8 @@ class ThroughCrown internal constructor() {
 
     /** The widest place of each small gap. */
     private fun findGaps(cellDp: Float) {
-        val pin = gaps
         val ring = max(1, (RING_DP / cellDp + 0.5f).toInt())
-        pin.fill(0f, 0, columns * rows)
+        numbers.fill(0, 0, columns * rows)
         for (r in ring until rows - ring) for (c in ring until columns - ring) {
             val at = r * columns + c
             val here = gap[at]
@@ -216,22 +219,25 @@ class ThroughCrown internal constructor() {
             }
             around /= 8f
             if (!isBest || around > OPEN_AT) continue
-            pin[at] = min((here - PIN_FROM) / (1f - PIN_FROM) * 1.5f, 1f) * min((OPEN_AT - around) / 0.25f, 1f)
+            numbers[at] = numberOf(min((here - PIN_FROM) / (1f - PIN_FROM) * 1.5f, 1f) * min((OPEN_AT - around) / 0.25f, 1f), c, r)
         }
-        // Each stands by itself: of those near each other only the widest stays
+        // Each stands by itself: of those near each other only the widest stays, which has the highest number far around
         val apart = (APART_DP / cellDp + 0.5f).toInt()
         for (r in 0 until rows) for (c in 0 until columns) {
-            val at = r * columns + c
-            val here = pin[at]
-            if (here <= 0f) continue
-            for (y in max(r - apart, 0)..min(r + apart, rows - 1)) for (x in max(c - apart, 0)..min(c + apart, columns - 1)) {
-                val i = y * columns + x
-                // Those that have gone already are below 0, and still count
-                if (abs(pin[i]) > here || (i > at && pin[i] == here)) pin[at] = -here
-            }
+            var most = 0
+            for (i in r * columns + max(c - apart, 0)..r * columns + min(c + apart, columns - 1)) if (Integer.compareUnsigned(numbers[i], most) > 0) most = numbers[i]
+            widest[r * columns + c] = most
         }
-        for (i in 0 until columns * rows) if (pin[i] < 0f) pin[i] = 0f
+        for (r in 0 until rows) for (c in 0 until columns) {
+            val here = numbers[r * columns + c]
+            val isWidest = here != 0 && (max(r - apart, 0)..min(r + apart, rows - 1)).none { Integer.compareUnsigned(widest[it * columns + c], here) > 0 }
+            gaps[r * columns + c] = if (isWidest) (here ushr 2 * PLACE_BITS) / WIDTHS.toFloat() else 0f
+        }
     }
+
+    /** Higher for a wider gap, and of two that are alike for the later one. Never the same for two, and 0 is none. */
+    private fun numberOf(wide: Float, column: Int, row: Int) =
+        if (wide <= 0f) 0 else max((wide * WIDTHS + 0.5f).toInt(), 1) shl 2 * PLACE_BITS or (row shl PLACE_BITS) or column
 
     /** Lets the sparkles follow the gaps, [seconds] after the last picture. */
     private fun keepPins(cellDp: Float, seconds: Float) {
@@ -291,6 +297,10 @@ class ThroughCrown internal constructor() {
         const val APART_DP = 6.5f
         const val PIN_FROM = 0.35f
         const val OPEN_AT = 0.55f
+
+        /** A gap has one of so many widths, and a number of 32 bits has room for that, its row and its column. */
+        const val WIDTHS = 1023
+        const val PLACE_BITS = 11
 
         /** How long a sparkle takes to come and to go, s, and how far its gap may get from one picture to the next. */
         const val COMES_S = 0.14f

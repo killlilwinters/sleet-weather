@@ -99,7 +99,9 @@ data class TreePlace(
     /** Dp for a meter. */
     val scale: Float,
     /** Left, top, right and bottom of each piece of text that leaves get behind. */
-    val words: List<Float>
+    val words: List<Float>,
+    /** The same for what stands where no leaf ever comes: only a light behind the tree is held back there. */
+    val beside: List<Float> = emptyList()
 )
 
 /**
@@ -355,7 +357,8 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
     private suspend fun standStill() {
         awaitDone()
         takeAll()
-        if (isUpToDate && order.isLike(this, mayShine) && order.isStill == isStill && (isStill || maker.isOpen || maker.isAsleep)) return
+        // A page that is swiped away takes its tree past the disc, so sparkles are there everywhere then
+        if (isUpToDate && order.isLike(this, mayShine) && order.discSize == 0f && order.isStill == isStill && (isStill || maker.isOpen || maker.isAsleep)) return
         if (!ask(0, seesThrough = mayShine)) return
         awaitDone()
         takeAll()
@@ -392,6 +395,10 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
         order.isStill = isStill
         order.hasRoom = hasRoom
         order.seesThrough = seesThrough
+        order.discX = behindNow.x
+        order.discY = behindNow.y
+        // One still picture is for wherever the page scrolls to
+        order.discSize = if (isStill || steps == 0) 0f else behindNow.radius
         order.mayShine = sky != null
         order.dueAt = dueAt
         asked.incrementAndGet()
@@ -437,7 +444,7 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
             clearOf = place
             clearIn = backlight
             clearCell = cell
-            val words = place?.words.orEmpty()
+            val words = place?.run { words + beside }.orEmpty()
             backlight.keepClear(FloatArray(words.size) { (words[it] * density / cell).roundToInt().toFloat() })
         }
         val columns = ceil(card.width / cell).toInt().coerceAtMost(picture.side)
@@ -507,7 +514,13 @@ internal class TreeOrder {
 
     /** It says what it lets through of a light behind it, and if there ever can be one. */
     var seesThrough = false
+
     var mayShine = false
+
+    /** Where that light is, in cells, and how large: 0 if the page scrolls on under this picture. */
+    var discX = 0f
+    var discY = 0f
+    var discSize = 0f
 
     /** Not before this frame it is to be seen, ns. */
     var dueAt = 0L
@@ -756,6 +769,7 @@ internal class TreeMaker {
         }
         if (words != null) painter.keepClear(words)
         painter.isShutterOpen = TreePainter.isBlurred(cell)
+        if (order.discSize > 0f && !isAsleep) painter.sparkleAround(order.discX, order.discY, order.discSize) else painter.sparkleEverywhere()
         check(painter.paint(view, side, side, cellDp, fine(cell), light.room, light.snow, light.low, (checkNotNull(order.place).cornerRadius / cellDp).roundToInt(), order.hasRoom, order.seesThrough))
         // The order is filled anew before the GPU is done
         val about = TreePicture.About(order.weather, side, cell, order.dueAt, order.seesThrough)

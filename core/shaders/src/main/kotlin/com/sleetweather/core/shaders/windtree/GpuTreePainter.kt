@@ -44,6 +44,26 @@ internal class GpuTreePainter(grown: GrownTree, private val shop: TreeWorkshop) 
     private var hasBefore = false
     private var seenAt = 0L
 
+    /** Where sparkles are in this picture and in the one before, in cells: left, top, right and bottom. */
+    private var range = IntArray(4)
+    private var rangeBefore = IntArray(4)
+    private val disc = floatArrayOf(0f, 0f, EVERYWHERE)
+
+    /** Where anything stands before the light, in cells, and all around that is glass. */
+    private val behind = IntArray(4)
+
+    /**
+     * Where the light behind the tree is, in cells of the picture, and how large. Only gaps before it shine, so they are looked
+     * for only there and a little around it, as far as a page scrolls until the picture is seen. Without it, everywhere.
+     */
+    fun sparkleAround(x: Float, y: Float, radius: Float) {
+        disc[0] = x
+        disc[1] = y
+        disc[2] = radius * AROUND_DISC
+    }
+
+    fun sparkleEverywhere() = sparkleAround(0f, 0f, EVERYWHERE)
+
     /** As in [TreePainter]. */
     var isShutterOpen = true
     val glints = Glints()
@@ -104,8 +124,8 @@ internal class GpuTreePainter(grown: GrownTree, private val shop: TreeWorkshop) 
         woodLayer.draw(meshes, view, cellDp)
         meadow.draw(meshes, view, cellDp)
         draw(canvas, columns * fine, rows * fine, lamp, hasWays)
-        if (seesThrough && !seeThrough(canvas, columns, rows, cellDp, hasWays)) return false
         findBox(canvas, columns * fine, rows * fine)
+        if (seesThrough && !seeThrough(canvas, columns, rows, cellDp, hasWays)) return false
         blur(columns * fine, rows * fine)
         makeCells(canvas, columns, rows, lamp, hasWays)
         if (hasWays) smear(columns, rows, lamp)
@@ -126,49 +146,112 @@ internal class GpuTreePainter(grown: GrownTree, private val shop: TreeWorkshop) 
 
     /** What is in the way of a light behind the tree: [ThroughCrown], of the leaves and the wood as they have just been drawn. */
     private fun seeThrough(canvas: Canvas, columns: Int, rows: Int, cellDp: Float, hasWays: Boolean): Boolean {
-        if (!shop.fitBehind()) return false
-        val w = columns * canvas.fine
-        val h = rows * canvas.fine
-        GLES31.glBindFramebuffer(GLES31.GL_FRAMEBUFFER, shop.behind)
-        GLES31.glViewport(0, 0, w, h)
+        shop.fitBehind()
+        shop.momentsOf(listOf(this, canvas.x, canvas.y, canvas.scale, hasWays, edition))
+        GLES31.glViewport(0, 0, columns * canvas.fine, rows * canvas.fine)
         GLES31.glClearColor(0f, 0f, 0f, 0f)
-        GLES31.glClear(GLES31.GL_COLOR_BUFFER_BIT)
         GLES31.glDisable(GLES31.GL_DEPTH_TEST)
         GLES31.glDisable(GLES31.GL_CULL_FACE)
         // All of them count, and not only the nearest
         GLES31.glEnable(GLES31.GL_BLEND)
         GLES31.glBlendEquation(GLES31.GL_FUNC_ADD)
         GLES31.glBlendFunc(GLES31.GL_ONE, GLES31.GL_ONE)
-        val moments = if (hasWays) ThroughCrown.MOMENTS else 1
+        val many = if (hasWays) ThroughCrown.MOMENTS else 1
+        val used = ArrayList<TreeWorkshop.Moment>(many)
+        for (n in 0 until many) {
+            val step = tree.steps - n * Past.STEPS / 2
+            used += (if (n > 0) shop.momentAt(step) else null) ?: shop.roomFor(step, tree.steps, used).also {
+                if (!it.fit()) return false
+                drawMoment(it, canvas, (columns * canvas.fine).toFloat(), (rows * canvas.fine).toFloat(), n, many, hasWays)
+            }
+        }
+        GLES31.glDisable(GLES31.GL_BLEND)
+        GLES31.glBindFramebuffer(GLES31.GL_FRAMEBUFFER, 0)
+        // Around all that is there, with room for a look around a gap at its edge
+        val ring = max(1, (ThroughCrown.RING_DP / cellDp + 0.5f).toInt())
+        for (k in 0..3) behind[k] = (box[k] / canvas.fine + if (k < 2) -ring else ring + 1).coerceIn(0, if (k and 1 == 0) columns else rows)
+        with(shop.program("through ${canvas.fine} $many") { GlProgram.compute(TreeShaders.through(canvas.fine, many)) }) {
+            use()
+            for ((n, moment) in used.withIndex()) {
+                texture("uTaken$n", n * 2, moment.takes)
+                texture("uWoods$n", n * 2 + 1, moment.woods)
+            }
+            write(0, shop.one, GLES31.GL_RGBA8)
+            write(1, shop.two, GLES31.GL_RGBA8)
+            over(behind)
+        }
+        val last = range
+        range = rangeBefore
+        rangeBefore = last
+        for (k in 0..1) {
+            range[k] = max((disc[k] - disc[2]).toInt(), box[k] / canvas.fine)
+            range[k + 2] = min((disc[k] + disc[2]).toInt(), box[k + 2] / canvas.fine)
+        }
+        if (range[0] >= range[2] || range[1] >= range[3]) {
+            hasBefore = false
+            return true
+        }
+        with(shop.program("gaps") { GlProgram.compute(TreeShaders.GAPS) }) {
+            use()
+            texture("uOne", 0, shop.one)
+            number("uRing", ring)
+            write(0, shop.gaps, GLES31.GL_R32UI)
+            over(range)
+        }
+        val apart = (ThroughCrown.APART_DP / cellDp + 0.5f).toInt()
+        with(shop.program("gaps beside") { GlProgram.compute(TreeShaders.GAPS_BESIDE) }) {
+            use()
+            texture("uGaps", 0, shop.gaps)
+            number("uApart", apart)
+            write(0, shop.gapsBeside, GLES31.GL_R32UI)
+            over(range)
+        }
+        with(shop.program("gaps apart") { GlProgram.compute(TreeShaders.GAPS_APART) }) {
+            use()
+            texture("uGaps", 0, shop.gaps)
+            texture("uWidest", 1, shop.gapsBeside)
+            number("uApart", apart)
+            write(0, shop.gapsApart, GLES31.GL_R32F)
+            over(range)
+        }
+        keepSparkles(columns, rows, cellDp)
+        return true
+    }
+
+    /** One of the [moments] of a picture: now, or the [n]th before, from the way that everything has come since. */
+    private fun drawMoment(to: TreeWorkshop.Moment, canvas: Canvas, w: Float, h: Float, n: Int, moments: Int, hasWays: Boolean) {
+        GLES31.glBindFramebuffer(GLES31.GL_FRAMEBUFFER, to.frame)
+        GLES31.glClear(GLES31.GL_COLOR_BUFFER_BIT)
         if (known.drawn > 0) with(shop.program("leaves before $hasWays") { GlProgram.drawing(TreeShaders.leafBeforeVertex(hasWays), TreeShaders.LEAF_BEFORE) }) {
             use()
-            pair("uSize", w.toFloat(), h.toFloat())
+            pair("uSize", w, h)
             number("uShare", 1f / moments)
             texture("uDyes", 1, shop.colors)
             GLES31.glBindBuffer(GLES31.GL_ARRAY_BUFFER, shop.laid)
             val numbers = TreeShaders.laidNumbers(hasWays)
-            for (n in 1 until numbers / 4) {
-                GLES31.glEnableVertexAttribArray(n)
-                GLES31.glVertexAttribPointer(n, 4, GLES31.GL_FLOAT, false, numbers * 4, n * 16)
-                GLES31.glVertexAttribDivisor(n, 1)
+            for (k in 1 until numbers / 4) {
+                GLES31.glEnableVertexAttribArray(k)
+                GLES31.glVertexAttribPointer(k, 4, GLES31.GL_FLOAT, false, numbers * 4, k * 16)
+                GLES31.glVertexAttribDivisor(k, 1)
             }
-            for (m in 0 until moments) {
-                pair("uBack", if (m > 0) 1f else 0f, if (m > 1) 1f else 0f)
-                GLES31.glDrawArraysInstanced(GLES31.GL_TRIANGLE_STRIP, 0, 4, known.drawn)
-            }
-            for (n in 1 until numbers / 4) GLES31.glVertexAttribDivisor(n, 0)
+            pair("uBack", if (n > 0) 1f else 0f, if (n > 1) 1f else 0f)
+            shop.leaveWood(true)
+            GLES31.glDrawArraysInstanced(GLES31.GL_TRIANGLE_STRIP, 0, 4, known.drawn)
+            shop.leaveWood(false)
+            for (k in 1 until numbers / 4) GLES31.glVertexAttribDivisor(k, 0)
         }
         with(shop.program("meshes before $hasWays") { GlProgram.drawing(TreeShaders.meshBeforeVertex(hasWays), TreeShaders.MESH_BEFORE) }) {
             use()
             four("uCanvas", canvas.meter, canvas.scale, canvas.x, canvas.y)
-            pair("uSize", w.toFloat(), h.toFloat())
+            pair("uSize", w, h)
+            pair("uBack", if (n > 0) 1f else 0f, if (n > 1) 1f else 0f)
             GLES31.glBindBuffer(GLES31.GL_ARRAY_BUFFER, shop.vertices)
-            for (n in 0..1) GLES31.glEnableVertexAttribArray(n)
+            for (k in 0..1) GLES31.glEnableVertexAttribArray(k)
             var at = 0
-            for (k in 0 until meshes.count) {
-                val mesh = meshes.mesh[k]!!
+            for (i in 0 until meshes.count) {
+                val mesh = meshes.mesh[i]!!
                 val many = mesh.x.size * 4
-                for (n in 0..1) GLES31.glVertexAttribPointer(n, 1, GLES31.GL_FLOAT, false, 0, at + n * many)
+                for (k in 0..1) GLES31.glVertexAttribPointer(k, 1, GLES31.GL_FLOAT, false, 0, at + k * many)
                 at += 8 * many
                 if (hasWays && mesh.ways != null) {
                     GLES31.glEnableVertexAttribArray(8)
@@ -184,39 +267,10 @@ internal class GpuTreePainter(grown: GrownTree, private val shop: TreeWorkshop) 
                 if (takes == null) four("uTakes", 0f, 0f, 0f, 0f) else four("uTakes", takes[0] * share, takes[1] * share, takes[2] * share, share)
                 number("uWood", if (takes == null) share else 0f)
                 GLES31.glBindBuffer(GLES31.GL_ELEMENT_ARRAY_BUFFER, cornersOf(mesh))
-                for (m in 0 until moments) {
-                    pair("uBack", if (m > 0) 1f else 0f, if (m > 1) 1f else 0f)
-                    GLES31.glDrawElements(GLES31.GL_TRIANGLES, mesh.triangles * 3, GLES31.GL_UNSIGNED_INT, 0)
-                }
+                GLES31.glDrawElements(GLES31.GL_TRIANGLES, mesh.triangles * 3, GLES31.GL_UNSIGNED_INT, 0)
             }
-            for (n in 0..8) GLES31.glDisableVertexAttribArray(n)
+            for (k in 0..8) GLES31.glDisableVertexAttribArray(k)
         }
-        GLES31.glDisable(GLES31.GL_BLEND)
-        GLES31.glBindFramebuffer(GLES31.GL_FRAMEBUFFER, 0)
-        with(shop.program("through ${canvas.fine}") { GlProgram.compute(TreeShaders.through(canvas.fine)) }) {
-            use()
-            texture("uTaken", 0, shop.takes)
-            texture("uWoods", 1, shop.woods)
-            write(0, shop.one, GLES31.GL_RGBA8)
-            write(1, shop.two, GLES31.GL_RGBA8)
-            overCells(columns, rows)
-        }
-        with(shop.program("gaps") { GlProgram.compute(TreeShaders.GAPS) }) {
-            use()
-            texture("uOne", 0, shop.one)
-            number("uRing", max(1, (ThroughCrown.RING_DP / cellDp + 0.5f).toInt()))
-            write(0, shop.gaps, GLES31.GL_R32F)
-            overCells(columns, rows)
-        }
-        with(shop.program("gaps apart") { GlProgram.compute(TreeShaders.GAPS_APART) }) {
-            use()
-            texture("uGaps", 0, shop.gaps)
-            number("uApart", (ThroughCrown.APART_DP / cellDp + 0.5f).toInt())
-            write(0, shop.gapsToo, GLES31.GL_R32F)
-            overCells(columns, rows)
-        }
-        keepSparkles(columns, rows, cellDp)
-        return true
     }
 
     /** As [ThroughCrown] lets its sparkles follow the gaps. */
@@ -232,13 +286,15 @@ internal class GpuTreePainter(grown: GrownTree, private val shop: TreeWorkshop) 
         seenAt = tree.steps
         with(shop.program("sparkles") { GlProgram.compute(TreeShaders.SPARKLES) }) {
             use()
-            texture("uGaps", 0, shop.gapsToo)
+            texture("uGaps", 0, shop.gapsApart)
             texture("uBefore", 1, sparkles[1])
             number("uNear", max(1, (ThroughCrown.MOVES_DP / cellDp + 0.5f).toInt()))
             number("uIsNew", if (!hasBefore || seconds < 0f || seconds > ThroughCrown.FORGETS_S) 1 else 0)
             pair("uTurns", seconds / ThroughCrown.COMES_S, seconds / ThroughCrown.GOES_S)
+            pair("uWasFrom", rangeBefore[0], rangeBefore[1])
+            pair("uWasTo", rangeBefore[2], rangeBefore[3])
             write(0, sparkles[0], GLES31.GL_R32F)
-            overCells(columns, rows)
+            over(range)
         }
         hasBefore = true
     }
@@ -542,6 +598,8 @@ internal class GpuTreePainter(grown: GrownTree, private val shop: TreeWorkshop) 
 
     private fun smear(columns: Int, rows: Int, lamp: LifeLight) {
         GLES31.glBindBufferBase(GLES31.GL_SHADER_STORAGE_BUFFER, 0, shop.sums)
+        // Nothing of it gets out of the box. A blurred picture has one sample to a cell
+        val here = box
         fun GlProgram.tellCells() {
             use()
             texture("uDepth", 0, shop.depth)
@@ -551,17 +609,17 @@ internal class GpuTreePainter(grown: GrownTree, private val shop: TreeWorkshop) 
         }
         with(shop.program("spread shade") { GlProgram.compute(TreeShaders.SPREAD_SHADE) }) {
             tellCells()
-            overCells(columns, rows)
+            over(here)
         }
         with(shop.program("mix shade") { GlProgram.compute(TreeShaders.MIX_SHADE) }) {
             tellCells()
             tellShade(lamp)
             write(0, shop.cells, GLES31.GL_R32UI)
-            overCells(columns, rows)
+            over(here)
         }
         with(shop.program("spread") { GlProgram.compute(TreeShaders.SPREAD) }) {
             tellCells()
-            overCells(columns, rows)
+            over(here)
         }
         with(shop.program("mix") { GlProgram.compute(TreeShaders.MIX) }) {
             tellCells()
@@ -684,6 +742,9 @@ internal class GpuTreePainter(grown: GrownTree, private val shop: TreeWorkshop) 
                 texture("uOne", 1, shop.one)
                 texture("uTwo", 2, shop.two)
                 texture("uSparkles", 3, sparkles[0])
+                tell(range)
+                pair("uBoxFrom", behind[0], behind[1])
+                pair("uBoxTo", behind[2], behind[3])
             }
             GLES31.glDrawArrays(GLES31.GL_TRIANGLES, 0, 3)
         }
@@ -717,6 +778,17 @@ internal class GpuTreePainter(grown: GrownTree, private val shop: TreeWorkshop) 
         settle()
     }
 
+    /** Left, top, right and bottom of the cells that are worked at. */
+    private fun GlProgram.tell(cells: IntArray) {
+        pair("uFrom", cells[0], cells[1])
+        pair("uTo", cells[2], cells[3])
+    }
+
+    private fun GlProgram.over(cells: IntArray) {
+        tell(cells)
+        overCells(cells[2] - cells[0], cells[3] - cells[1])
+    }
+
     /** What has been written so far can be read from now on. */
     private fun settle() = GLES31.glMemoryBarrier(GLES31.GL_TEXTURE_FETCH_BARRIER_BIT or GLES31.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT or GLES31.GL_SHADER_STORAGE_BARRIER_BIT)
 
@@ -737,6 +809,10 @@ internal class GpuTreePainter(grown: GrownTree, private val shop: TreeWorkshop) 
         /** So far from the wood no leaf ever gets, m. */
         private const val BEYOND_M = 1.6f
         private const val STANDING_ROWS = 6
+        private const val EVERYWHERE = 1e6f
+
+        /** In radii: what shines is within 1.12 of them, and the rest is for the scroll. */
+        private const val AROUND_DISC = 2.2f
 
         /** Torn leaves at all of their moments: some five each. */
         private const val MOST_AIR = Adrift.MOST * 16
