@@ -156,9 +156,10 @@ internal class MeadowLayer(private val tree: LivingTree, private val shade: Crow
     }
 
     /**
-     * Draws the leaves that fly by over the finished picture. Each is laid down at every cell of the way it has gone
-     * while the shutter was open, as it was turned there, and is so much fainter for it: so a streak flickers where
-     * its leaf has shown its face, its edge and its underside. They throw no shade: that would be a blur as well.
+     * Draws the leaves that fly by over the finished picture. An eye follows a single leaf, so it is only drawn out by
+     * about its own length, whatever its speed, and one can see it tumble: its bright face, a glint as it catches the
+     * sun, its thin edge and its pale underside. It is laid down at every cell of that way as it was turned there. They
+     * throw no shade: nobody could tell which is whose.
      */
     fun fly(view: TreeView, cellDp: Float, smear: Smear, room: LifeLight, out: IntArray) {
         if (!adrift.any) return
@@ -172,11 +173,10 @@ internal class MeadowLayer(private val tree: LivingTree, private val shade: Crow
             val y = view.footY / cellDp + (TreeView.EYE * (near - 1f) - adrift.y[i] * near) * per
             val depth = TreeView.deep(adrift.z[i]) * view.scale * TreeView.DP + TreeView.OFF_THE_GLASS
             val speed = sqrt(adrift.velX[i] * adrift.velX[i] + adrift.velY[i] * adrift.velY[i])
-            val opens = min(Past.SECONDS, TreePainter.LONGEST_WAY / speed)
+            val opens = min(Past.SECONDS, FOLLOWED_M / speed)
             val way = speed * opens * cells
             val moments = way.toInt() + 2
-            val lot = adrift.lot[i]
-            val half = long * cells
+            val half = long * size(i) * cells
             val alongs = max((half * 2f * 1.3f).toInt(), 2)
             val acrosses = max((half * LEAF_WIDE * 1.6f).toInt(), 1)
             for (m in 0 until moments) {
@@ -184,10 +184,10 @@ internal class MeadowLayer(private val tree: LivingTree, private val shade: Crow
                 adrift.pose(i, ago)
                 val cx = x - adrift.velX[i] * ago * cells
                 val cy = y + adrift.velY[i] * ago * cells
-                val area = max(abs(adrift.face), 0.25f) * half * half * LEAF_WIDE * 2f
-                val lit = 0.42f + 0.5f * abs(adrift.face)
-                val dye = Foliage.ART.dye[Foliage.ART.at(if (adrift.face < 0f) foliage.under(lot, 1f, false, 3) else foliage.top(lot, lot, 1f, false, 3), 0.0015f)]!!
-                smear.dye(dye.tones[(lit * (Dye.TONES - 1) + 0.5f).toInt()], room)
+                val area = max(abs(adrift.face), THIN) * half * half * LEAF_WIDE * 2f
+                val at = look(i, room)
+                val tone = Foliage.LIGHTER[at] + lit(room)
+                smear.dye(Foliage.COLORS[at].tones[(tone.coerceIn(0f, 1f) * (Dye.TONES - 1) + 0.5f).toInt()], room)
                 val share = area / (alongs * acrosses * moments) * SEEN
                 for (a in 0 until alongs) for (w in 0 until acrosses) {
                     val u = ((a + 0.5f) / alongs * 2f - 1f) * half
@@ -198,6 +198,30 @@ internal class MeadowLayer(private val tree: LivingTree, private val shade: Crow
             }
         }
         smear.finishAir(out)
+    }
+
+    /** Leaves are not all alike. */
+    private fun size(i: Int) = 0.75f + 0.6f * (adrift.lot[i] * 7.7f % 1f)
+
+    /** Which of the colors of [Foliage] leaf [i] has as it was last posed: pale from below, and yellower with the sun behind it. */
+    private fun look(i: Int, room: LifeLight): Int {
+        val lot = adrift.lot[i]
+        if (adrift.face < 0f) return foliage.underAt(lot, 1f, false, 3)
+        val isBehind = facesSun(room) < -0.1f && room.key > 0.6f && foliage.isGreen(lot, 1f, false)
+        return if (isBehind) Foliage.LIT_AT * Foliage.TONES + 4 else foliage.topAt(lot, lot, 1f, false, 3)
+    }
+
+    private fun facesSun(room: LifeLight) = adrift.normX * room.x - adrift.normY * room.y + abs(adrift.face) * room.z
+
+    /** 0..1: how bright the side that is seen is. The face of a leaf is smooth and glints for a moment, its edge is dark. */
+    private fun lit(room: LifeLight): Float {
+        val sun = facesSun(room)
+        val face = abs(adrift.face)
+        // Half way between the sun and the viewer
+        val half = 1f / sqrt(room.x * room.x + room.y * room.y + (room.z + 1f) * (room.z + 1f))
+        val shine = (adrift.normX * room.x - adrift.normY * room.y + face * (room.z + 1f)) * half
+        val glint = if (adrift.face > 0f) smoothstep(0.94f, 0.99f, shine) * room.key else 0f
+        return (0.3f + 0.42f * abs(sun)) * (0.55f + 0.45f * smoothstep(0f, 0.35f, face)) + 0.5f * glint
     }
 
     /** Never smaller than a cell, or it would come and go. */
@@ -298,8 +322,14 @@ internal class MeadowLayer(private val tree: LivingTree, private val shade: Crow
         /** Cells it has to go while the shutter is open to be drawn as a streak. */
         const val QUICK = 1.5f
 
-        /** A streak is shown a little stronger than it is, or the thin ones would be lost in the steps. */
-        const val SEEN = 2.4f
+        /** So far a leaf is drawn out, m: an eye goes with it. */
+        const val FOLLOWED_M = 0.45f
+
+        /** What is left of its width on edge. */
+        const val THIN = 0.2f
+
+        /** It is shown a little stronger than it is, or the thin ones would be lost in the steps. */
+        const val SEEN = 2.8f
         const val SHADES = 7
         const val TEXEL = 0.003f
         val DYES = listOf(TreeDyes.GRASS, TreeDyes.GRASS_PALE, TreeDyes.HAY, TreeDyes.SNOW)

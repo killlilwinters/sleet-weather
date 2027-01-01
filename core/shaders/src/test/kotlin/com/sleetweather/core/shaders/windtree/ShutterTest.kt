@@ -35,13 +35,14 @@ class ShutterTest {
         }
     }
 
-    /** It must look like all the pictures of that time laid over each other. */
+    /** It must look like all the pictures of that time laid over each other. Torn leaves do not: an eye goes with them. */
     @Test
     fun itIsNearTheMeanOfManyPictures() {
         val tree = stormy()
         val sum = Array(3) { FloatArray(SIDE * SIDE) }
         repeat(Past.STEPS) {
             tree.advance(1)
+            tree.adrift.isThere.fill(false)
             add(sum, picture(tree, false))
         }
         for (one in sum) for (i in one.indices) one[i] /= Past.STEPS.toFloat()
@@ -50,6 +51,50 @@ class ShutterTest {
         val blurred = off(picture(tree, true))
         println("without a shutter a picture is $sharp from the mean of ${Past.STEPS}, with it $blurred")
         assertTrue("$blurred $sharp", blurred < 0.8f * sharp)
+    }
+
+    /** The shade of a tree on the glass has the same time as the tree. */
+    @Test
+    fun theShadeOnTheGlassIsBlurredToo() {
+        val tree = stormy()
+        val mean = FloatArray(SIDE * SIDE)
+        val isGlass = BooleanArray(SIDE * SIDE) { true }
+        fun shade(cells: IntArray, i: Int) = if (cells[i] and 0xFFFFFF == SHADE) (cells[i] ushr 24) / 255f else 0f
+        repeat(Past.STEPS) {
+            tree.advance(1)
+            val one = picture(tree, false)
+            for (i in one.indices) {
+                if (one[i] != 0 && one[i] and 0xFFFFFF != SHADE) isGlass[i] = false
+                mean[i] += shade(one, i) / Past.STEPS
+            }
+        }
+        val sharp = picture(tree, false)
+        val blurred = picture(tree, true)
+        fun off(cells: IntArray): Double {
+            var sum = 0.0
+            for (r in 1 until SIDE - 1) for (c in 1 until SIDE - 1) {
+                val around = (0..8).map { (r - 1 + it / 3) * SIDE + c - 1 + it % 3 }
+                // Only where neither the tree nor a leaf has come by
+                if (around.all { isGlass[it] && (cells[it] == 0 || cells[it] and 0xFFFFFF == SHADE) }) sum += abs(around.sumOf { (mean[it] - shade(cells, it)).toDouble() }) / 9
+            }
+            return sum
+        }
+        println("the shade is ${off(sharp)} from the mean of its time without a shutter and ${off(blurred)} with it")
+        assertTrue("${off(blurred)} ${off(sharp)}", off(blurred) < 0.8 * off(sharp))
+    }
+
+    @Test
+    fun shadeThatIsSpreadIsNeitherMoreNorLess() {
+        val n = 192
+        for (dx in listOf(0f, 2.3f, 7f)) {
+            val smear = Smear()
+            smear.begin(n, n, 20f)
+            val cells = IntArray(n * n)
+            for (r in 40 until 72) for (c in 40 until 72) smear.shade(r * n + c, 0.4f, floatArrayOf(dx, 1f, dx, 1f), 0)
+            smear.finishShade(null, cells, SHADE, 1f, 7)
+            assertEquals("$dx", 32 * 32 * 0.4, cells.sumOf { (it ushr 24) / 255.0 }, 25.0)
+            assertTrue(cells.all { it == 0 || it and 0xFFFFFF == SHADE })
+        }
     }
 
     private fun add(sum: Array<FloatArray>, cells: IntArray) {
@@ -168,10 +213,32 @@ class ShutterTest {
         }
     }
 
+    /** One can see a torn leaf turn: in a storm too, no more than a fifth of the way round from one picture to the next. Eddies carry some of them up. */
+    @Test
+    fun aTornLeafCanBeSeenTumbling() {
+        val adrift = stormy().also { it.settle(0.8f) }.adrift
+        var faces = 0
+        var edges = 0
+        var backs = 0
+        var up = 0
+        var back = 0
+        for (i in 0 until Adrift.MOST) if (adrift.isThere[i]) {
+            adrift.pose(i, 0f)
+            assertEquals("square to it", 1f, adrift.normX * adrift.normX + adrift.normY * adrift.normY + adrift.face * adrift.face, 1e-3f)
+            if (abs(adrift.face) < 0.3f) edges++ else if (adrift.face > 0f) faces++ else backs++
+            if (adrift.velY[i] > 1f) up++
+            if (adrift.velX[i] < 0f) back++
+        }
+        println("$faces faces, $edges edges, $backs undersides, $up go up and $back back of ${adrift.flying}")
+        assertTrue(listOf(faces, edges, backs).all { it > adrift.flying / 8 })
+        assertTrue("$up", up > adrift.flying / 20)
+    }
+
     private companion object {
         const val SIDE = 194
         const val CELL = 5 / 2.75f
         const val WHITE = 0xFFFFFFFF.toInt()
+        const val SHADE = 0x0A1220
         const val DARK = 0xFF204020.toInt()
         val VIEW = TreeView(238f, 287f, 11.0f)
     }

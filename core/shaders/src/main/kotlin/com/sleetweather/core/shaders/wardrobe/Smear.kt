@@ -31,6 +31,9 @@ internal class Smear {
     /** How much of it is covered. */
     private var much = NONE
 
+    /** The shade on the glass where nothing stands, below 0 where it lies still. */
+    private var dims = NONE
+
     /** What has been laid down in each cell: its light, and how much of it. */
     private var sums = NONE
     private var kept = IntArray(0)
@@ -38,6 +41,7 @@ internal class Smear {
     private var rows = 0
     private var longest = 0f
     private val any = BooleanArray(LifeCanvas.BANDS)
+    private val anyShade = BooleanArray(LifeCanvas.BANDS)
 
     /** Nothing is drawn out by more than [longest] cells. */
     fun begin(columns: Int, rows: Int, longest: Float) {
@@ -53,6 +57,7 @@ internal class Smear {
             long = FloatArray(n)
             ways = FloatArray(n * 4)
             much = FloatArray(n)
+            dims = FloatArray(n)
             sums = FloatArray(n * 4)
             kept = IntArray(n)
             size = n
@@ -60,8 +65,10 @@ internal class Smear {
         this.columns = columns
         this.rows = rows
         any.fill(false)
+        anyShade.fill(false)
         long.fill(0f, 0, n)
         depth.fill(FAR, 0, n)
+        dims.fill(0f, 0, n)
         sums.fill(0f, 0, n * 4)
     }
 
@@ -74,6 +81,7 @@ internal class Smear {
         long = NONE
         ways = NONE
         much = NONE
+        dims = NONE
         sums = NONE
         kept = IntArray(0)
     }
@@ -113,6 +121,101 @@ internal class Smear {
         red[at] = LINEAR[argb ushr 16 and 255].let { it + (r - it) * soft }
         green[at] = LINEAR[argb ushr 8 and 255].let { it + (g - it) * soft }
         blue[at] = LINEAR[argb and 255].let { it + (b - it) * soft }
+    }
+
+    /** On the glass at cell [at] lies a shade of [dim], and what throws it has come along [way]. */
+    fun shade(at: Int, dim: Float, way: FloatArray, band: Int) {
+        val whole = long(way)
+        if (whole == 0f) {
+            dims[at] = -dim
+            return
+        }
+        anyShade[band] = true
+        dims[at] = dim
+        // A cell of which a part is covered has a way already, and it is that of its leaf
+        if (long[at] != 0f) return
+        val keeps = min(if (whole < 1f + SHARP) (whole - SHARP) * (1f + SHARP) else whole, longest) / whole
+        for (q in 0..3) ways[at * 4 + q] = way[q] * keeps
+    }
+
+    private var shadeRgb = 0
+    private var mostShade = 0f
+    private var shadeTones = 0
+    private val shadePart: (Int) -> Unit = { k -> spreadShade(k * 2 + odd) }
+    private val mixShadePart: (Int) -> Unit = { mixShade(rows * it / LifeCanvas.BANDS, rows * (it + 1) / LifeCanvas.BANDS, out!!) }
+
+    /** Gives the shade on the glass the same time as what throws it, before the things themselves are spread over it. [tones] steps of [rgb], up to [most]. */
+    fun finishShade(crew: Crew?, cells: IntArray, rgb: Int, most: Float, tones: Int) {
+        if (anyShade.none { it }) return
+        out = cells
+        shadeRgb = rgb and 0xFFFFFF
+        mostShade = most
+        shadeTones = tones
+        for (n in 0..1) {
+            odd = n
+            crew.each((BANDS + 1 - n) / 2, shadePart)
+        }
+        crew.each(LifeCanvas.BANDS, mixShadePart)
+        out = null
+    }
+
+    private fun spreadShade(band: Int) {
+        val columns = columns
+        val sums = sums
+        for (r in rows * band / BANDS until rows * (band + 1) / BANDS) for (at in r * columns until (r + 1) * columns) {
+            val dim = dims[at]
+            if (dim == 0f) continue
+            if (dim < 0f) {
+                sums[at * 4] -= dim
+                continue
+            }
+            sums[at * 4 + 1] = 1f
+            var backX = at - r * columns + 0.5f
+            var backY = r + 0.5f
+            var aheadX = backX
+            var aheadY = backY
+            for (q in at * 4..at * 4 + 2 step 2) {
+                val dx = ways[q]
+                val dy = ways[q + 1]
+                // Of a long way some places will do, others for each neighbor: a shade is soft
+                val whole = max(abs(dx), abs(dy))
+                val many = if (whole < SPARSE) whole.toInt() + 1 else SPARSE.toInt() + (whole - SPARSE).toInt() / 5
+                val one = 0.5f * dim / many
+                val per = 1f / many
+                val first = if (whole < SPARSE) 0.5f else GRAINS[(r and 7) * 8 + (at and 7)]
+                for (k in 0 until many) {
+                    val part = (k + first) * per
+                    val fx = backX - dx * part
+                    val fy = backY - dy * part
+                    if (fx >= 0f && fy >= 0f && fx < columns && fy < rows) {
+                        val to = fy.toInt() * columns + fx.toInt()
+                        sums[to * 4] += one
+                        sums[to * 4 + 1] = 1f
+                    }
+                    // Where it has come from under the tree, nobody has seen it: it was there all the same
+                    val gx = aheadX + dx * part
+                    val gy = aheadY + dy * part
+                    if (gx >= 0f && gy >= 0f && gx < columns && gy < rows && depth[gy.toInt() * columns + gx.toInt()] > FAR) sums[at * 4] += one
+                }
+                backX -= dx
+                backY -= dy
+                aheadX += dx
+                aheadY += dy
+            }
+        }
+    }
+
+    private fun mixShade(from: Int, until: Int, out: IntArray) {
+        for (r in from until until) for (c in 0 until columns) {
+            val at = r * columns + c
+            if (sums[at * 4] == 0f && sums[at * 4 + 1] == 0f) continue
+            if (sums[at * 4 + 1] > 0f && depth[at] == FAR) {
+                val step = floor(min(sums[at * 4], mostShade) * shadeTones + GRAINS[(r and 7) * 8 + (c and 7)]).toInt()
+                out[at] = if (step <= 0) 0 else (step * 255 / shadeTones shl 24) or shadeRgb
+            }
+            sums[at * 4] = 0f
+            sums[at * 4 + 1] = 0f
+        }
     }
 
     private val spreadPart: (Int) -> Unit = { k -> spread(k * 2 + odd) }
@@ -330,6 +433,9 @@ internal class Smear {
         /** Cells: of a longer way not every one is taken. */
         const val DENSE = 5f
         const val THIN = 0.95f
+
+        /** Places in which the shade of a stretch is laid down one by one. */
+        const val SPARSE = 2f
         val LINEAR = FloatArray(256) { (it / 255f) * (it / 255f) }
         val GRAINS = FloatArray(64) { BoltRaster.bayer8(it and 7, it shr 3) }
         const val FAR = -1e9f

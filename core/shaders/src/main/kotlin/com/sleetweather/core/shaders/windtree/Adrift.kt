@@ -19,8 +19,8 @@ import kotlin.math.sqrt
  * in [Wake]s, which carry them round before they are blown away. Each tumbles about its own length and turns slowly
  * about itself, the quicker the harder it blows, so it shows its face, its edge and its underside.
  *
- * The crown does not get thinner by them, which is not to scale: in a minute of gusts of 45 m/s some 6,000 fly off, and a
- * tree that has 21,000 would be bare before its user has read the card.
+ * The crown does not get thinner by them, which is not to scale: in a minute of gusts of 45 m/s thousands fly off, and a
+ * tree would be half bare before its user has read the card.
  */
 internal class Adrift(private val twigs: Twigs, private val foliage: Foliage, seed: Int) {
     private val random = FastRandom(seed * 977 + 41)
@@ -74,7 +74,7 @@ internal class Adrift(private val twigs: Twigs, private val foliage: Foliage, se
             x[i] += velX[i] * h
             y[i] += velY[i] * h
             z[i] += velZ[i] * h
-            val quick = 1f + speed * SPINS
+            val quick = quick(speed)
             turn[i] = on(turn[i] + spin[i] * quick * h)
             heading[i] = on(heading[i] + veers[i] * quick * h)
             if (y[i] < 0f || x[i] < -AWAY || x[i] > AWAY || z[i] > NEAREST || z[i] < -2f * AWAY) isThere[i] = false else any = true
@@ -95,9 +95,18 @@ internal class Adrift(private val twigs: Twigs, private val foliage: Foliage, se
     var face = 0f
         private set
 
+    /** Where the side of it that is seen looks, to the right and up. The rest is towards the viewer: [face] without its sign. */
+    var normX = 0f
+        private set
+    var normY = 0f
+        private set
+
+    /** How many times quicker it turns in the wind. */
+    private fun quick(speed: Float) = min(1f + speed * SPINS, MOST_SPINS)
+
     /** Where leaf [i] pointed [ago] s ago, as seen from the front: a vector of length 1 along it and one across it, both shorter as they point at the viewer. */
     fun pose(i: Int, ago: Float) {
-        val quick = 1f + sqrt(velX[i] * velX[i] + velY[i] * velY[i] + velZ[i] * velZ[i]) * SPINS
+        val quick = quick(sqrt(velX[i] * velX[i] + velY[i] * velY[i] + velZ[i] * velZ[i]))
         val a = (heading[i] - veers[i] * quick * ago) * TURN
         val b = (turn[i] - spin[i] * quick * ago) * TURN
         // It is tipped to the viewer and back as well
@@ -107,6 +116,10 @@ internal class Adrift(private val twigs: Twigs, private val foliage: Foliage, se
         wideX = -sin(a) * cos(b) - cos(a) * sin(tipped) * sin(b)
         wideY = cos(a) * cos(b) - sin(a) * sin(tipped) * sin(b)
         face = longX * wideY - longY * wideX
+        // Square to both, and on the side that is seen
+        val side = if (face < 0f) -1f else 1f
+        normX = side * (longY * cos(tipped) * sin(b) - sin(tipped) * wideY)
+        normY = side * (sin(tipped) * wideX - longX * cos(tipped) * sin(b))
     }
 
     private fun on(turned: Float): Float = turned - kotlin.math.floor(turned)
@@ -130,12 +143,12 @@ internal class Adrift(private val twigs: Twigs, private val foliage: Foliage, se
     }
 
     companion object {
-        const val MOST = 260
+        const val MOST = 420
         const val TURN = 2f * PI.toFloat()
         private const val ASKED = 4
 
         /** Leaves in a second where the air pulls twice as hard as they hold, and how many times as hard counts at most. */
-        private const val A_SECOND = 22f
+        private const val A_SECOND = 36f
         private const val MOST_OVER = 3.2f
 
         /** A leaf falls at about 1.2 m/s, and has the speed of the air within a tenth of a second, the sooner the more it is pulled. */
@@ -143,8 +156,9 @@ internal class Adrift(private val twigs: Twigs, private val foliage: Foliage, se
         private const val FOLLOWS = 5f
         private const val QUICKER = 0.35f
 
-        /** So much quicker it turns for each m/s: some ten times a second in a violent storm. */
-        private const val SPINS = 0.18f
+        /** So much quicker it turns for each m/s, up to some four times a second. A real one turns quicker in a storm, but then nobody would see that it does. */
+        private const val SPINS = 0.1f
+        private const val MOST_SPINS = 3f
         private const val TIPS = 1f
         private const val AWAY = 19f
         private const val NEAREST = 8f
@@ -194,7 +208,7 @@ internal class Wakes(private val random: FastRandom) {
         // They turn inwards: the air outside goes on and the one behind the crown does not
         val isUpper = random.next() < 0.6f
         val side = if (isUpper) 1f else -1f
-        strong[i] = side * speed * random.range(0.35f, 0.65f)
+        strong[i] = side * speed * random.range(0.5f, 0.95f)
         val out = random.range(1.5f, 6.5f)
         val across = if (stands[i]) side * random.range(4f, 7f) else random.range(-5f, 5f)
         px[i] = wind.toX * out - wind.toZ * across
@@ -234,20 +248,20 @@ internal class Wakes(private val random: FastRandom) {
                 x -= wind.toZ * rise
                 z += wind.toX * rise
             } else {
-                y += rise / 1.6f
+                y += rise * 0.45f
             }
         }
     }
 
     private companion object {
-        const val MANY = 10
+        const val MANY = 14
 
         /** From this speed on they are quick enough to be seen, m/s, and one rolls off for so many m of wind on average. */
         const val FROM = 12f
-        const val EVERY_M = 7f
-        const val LASTS_S = 1.6f
+        const val EVERY_M = 5f
+        const val LASTS_S = 2f
         const val DRIFTS = 0.5f
         const val LONG = 4f
-        const val HOLDS = 0.45f
+        const val HOLDS = 0.75f
     }
 }

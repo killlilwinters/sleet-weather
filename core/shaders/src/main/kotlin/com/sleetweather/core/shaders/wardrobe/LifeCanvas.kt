@@ -726,6 +726,7 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
         crew.each(BANDS, paintPart)
         crew.each(STRIPS, blurPart)
         crew.each(BANDS, lightPart)
+        smear?.finishShade(crew, out, room.shade, WALL_SHADE, SHADE_TONES)
         smear?.finish(crew, out)
         this.out = null
         leaveSpace()
@@ -783,6 +784,7 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
                 val z = depth[i]
                 // The shade of what stands between here and the light
                 var lit = 1f
+                var thrower = 0
                 for (k in 0 until steps) {
                     val sx = x + shiftX[k]
                     val sy = y + shiftY[k]
@@ -792,11 +794,14 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
                         val soft = 1f - over * softer[k]
                         if (soft < lit) {
                             lit = soft
+                            thrower = sy * w + sx
                             if (lit <= 0f) { lit = 0f; break }
                         }
                     }
                 }
                 if (stuff == null) {
+                    // Nothing is shown there, so it can say what throws its shade
+                    shows[i] = thrower
                     light[i++] = lit
                     continue
                 }
@@ -928,6 +933,7 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
                 val dim = shade / (all - covered) * WALL_SHADE
                 val step = floor(dim * SHADE_TONES + grain).toInt()
                 out[o] = if (step <= 0) 0 else (step * 255 / SHADE_TONES shl 24) or (room.shade and 0xFFFFFF)
+                if (dim > 0f && smear != null) tellShade(o, cx, cy, dim, counter, band)
                 continue
             }
             var best = 0
@@ -941,6 +947,22 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
             out[o] = lit(stuff.tones[tone], room)
             if (smear != null) tellSmear(room, o, cx, cy, covered, out[o], stuff, counter, band)
         }
+    }
+
+    /** Hands the shade on a cell of the glass to the [smear]. It has come the same way as what throws most of it. */
+    private fun tellShade(o: Int, cx: Int, cy: Int, dim: Float, counter: Counter, band: Int) {
+        val smear = smear ?: return
+        val f = fine
+        var darkest = -1
+        for (y in cy * f until cy * f + f) for (x in cx * f until cx * f + f) {
+            val i = y * w + x
+            if (dye[i] == null && light[i] < if (darkest < 0) 1f else light[darkest]) darkest = i
+        }
+        val way = counter.way
+        if (darkest < 0 || !findWay(shows[darkest], way)) way.fill(0f)
+        val per = scale / f
+        for (q in 0..3) way[q] *= per
+        smear.shade(o, dim, way, band)
     }
 
     /**
