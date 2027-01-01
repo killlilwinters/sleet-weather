@@ -61,8 +61,8 @@ class MapPanRequestsTest {
 
     private fun Request.succeed() {
         val start = nowMs / 3_600_000L - 4
-        fun hours(v: String) = List(20) { v }.joinToString(",", "[", "]")
-        val times = List(20) { (start + it) * 3600 }.joinToString(",", "[", "]")
+        fun hours(v: String) = List(21) { v }.joinToString(",", "[", "]")
+        val times = List(21) { (start + it) * 3600 }.joinToString(",", "[", "]")
         val all = List(points.size) { """{"hourly":{"time":$times,"precipitation":${hours("1.0")}}}""" }
         answer.complete(if (all.size == 1) all[0] else all.joinToString(",", "[", "]"))
     }

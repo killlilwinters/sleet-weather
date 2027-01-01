@@ -60,9 +60,10 @@ enum class GridSource(
     internal val spareSteps: Int
 ) {
     /**
-     * Four hours back to twelve ahead, and what interpolation needs past either end. The weather
-     * code is there for its thunderstorms. Six variables are free: a point costs more than one call
-     * only beyond ten.
+     * Four hours back to twelve ahead, and what interpolation needs past either end: rain is read
+     * half an hour later, so late in an hour the end of the timeline lies in the fourteenth. Hours
+     * cost nothing. The weather code is there for its thunderstorms. Six variables are free: a
+     * point costs more than one call only beyond ten.
      */
     WEATHER(
         "https://api.open-meteo.com/v1/forecast",
@@ -71,7 +72,7 @@ enum class GridSource(
             GridVariable.TEMPERATURE_C, GridVariable.PRECIPITATION_MM, GridVariable.SNOW_FRACTION,
             GridVariable.WIND_U, GridVariable.WIND_V, GridVariable.THUNDER
         ),
-        stepSec = HOUR_SEC, pastSteps = 4, gridSteps = 18, spareSteps = 2
+        stepSec = HOUR_SEC, pastSteps = 4, gridSteps = 19, spareSteps = 2
     ),
     /** Another host, so air quality costs nothing until someone opens that layer. */
     AIR_QUALITY(
@@ -98,16 +99,9 @@ enum class GridSource(
     internal val steps: Int get() = gridSteps + spareSteps
     internal val stepMs: Long get() = stepSec * 1000L
 
-    /** What a cache file of [version] holds for every point, or null if it cannot be read. */
-    internal fun storedVariables(version: Int): List<GridVariable>? = when (version) {
-        FILE_VERSION -> variables
-        // Written before the map knew thunder: still good, and nothing flashes over it
-        FILE_VERSION - 1 -> variables - GridVariable.THUNDER
-        else -> null
-    }
-
     internal companion object {
-        const val FILE_VERSION = 3
+        /** Another one for every change of what is kept of a point. Older files are good for two hours at most. */
+        const val FILE_VERSION = 4
     }
 }
 
@@ -440,16 +434,14 @@ class WeatherGridRepository internal constructor(
             val file = File(directory, name)
             if (file.exists()) runCatching {
                 DataInputStream(file.inputStream().buffered()).use { input ->
-                    val stored = source.storedVariables(input.readInt()) ?: return@use
-                    val rows = stored.map { source.variables.indexOf(it) }
+                    if (input.readInt() != GridSource.FILE_VERSION) return@use
                     val steps = source.steps
                     val store = points.getValue(source)
                     repeat(input.readInt()) {
                         val key = input.readLong()
                         val startStep = input.readLong()
                         val fetchedAt = input.readLong()
-                        val values = FloatArray(source.variables.size * steps) { Float.NaN }
-                        for (row in rows) for (k in 0 until steps) values[row * steps + k] = input.readFloat()
+                        val values = FloatArray(source.variables.size * steps) { input.readFloat() }
                         store.putIfAbsent(
                             key,
                             PointSeries(startStep, source.steps, fetchedAt, source.variables, values, source.stepSec)
