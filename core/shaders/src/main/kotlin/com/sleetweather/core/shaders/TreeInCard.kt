@@ -112,7 +112,7 @@ fun TreeInCard(weather: TreeWeather, scene: WeatherSceneState, place: TreePlace,
     val hdr = LocalHdrLight.current
     val host = remember(frame) { TreeHost(frame) }
     host.weather = weather
-    host.light = remember(scene) { TreeLight(RoomLight.of(scene), SnowLight.of(scene)) }
+    host.light = remember(scene) { TreeLight.of(scene) }
     host.place = place
     host.density = density
     host.cellPx = (backdrop?.pixelSizePx ?: 2f).coerceAtLeast(1f)
@@ -169,7 +169,11 @@ object TreeTimes {
         internal set
 }
 
-internal class TreeLight(val room: RoomLight, val snow: SnowLight)
+internal class TreeLight(val room: RoomLight, val snow: SnowLight, val low: Float) {
+    companion object {
+        fun of(scene: WeatherSceneState) = TreeLight(RoomLight.of(scene), SnowLight.of(scene), TreePainter.low(scene))
+    }
+}
 
 /** The tree of one card, between the main thread, which says what is wanted and shows pictures, and [TreeThread]. After [ClothesView]. */
 @Stable
@@ -505,7 +509,7 @@ internal class TreeMaker {
         }
         val cells = TreeThread.space.cells(side * side)
         // Coarse cells are looked at more often, as with the clothes
-        painter.paint(view, side, side, cellDp, if (cell < 4f) 1 else if (cell < 7f) 2 else 3, light.room, cells, light.snow)
+        painter.paint(view, side, side, cellDp, if (cell < 4f) 1 else if (cell < 7f) 2 else 3, light.room, cells, light.snow, light.low)
         roundCorners(cells, side, (place.cornerRadius / cellDp).roundToInt())
         val kept = pictures[next]?.takeIf { it.bitmap.width == side } ?: Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
             .let { TreePicture(it.asImageBitmap(), it) }.also { pictures[next] = it }

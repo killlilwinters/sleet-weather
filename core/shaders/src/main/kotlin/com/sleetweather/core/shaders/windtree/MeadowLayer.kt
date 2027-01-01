@@ -17,7 +17,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** The [Meadow], the leaves or the snow that lie on it, and the ones that are [Adrift]. */
-internal class MeadowLayer(private val tree: LivingTree) {
+internal class MeadowLayer(private val tree: LivingTree, private val shade: CrownShade? = null) {
     private val foliage = tree.foliage
     private val meadow = tree.meadow
     private val adrift = tree.adrift
@@ -56,7 +56,36 @@ internal class MeadowLayer(private val tree: LivingTree) {
         tone = (n % SHADES - 1.2f) * 0.11f
     }
 
+    private var shadeEdition = 0
+
+    init {
+        if (shade != null) {
+            blades.mayBeShaded()
+            ground.mayBeShaded()
+        }
+    }
+
+    /** The shade of the crown on the grass. It lies still: a swaying one would only be restless. */
+    private fun shadeBy(shade: CrownShade) {
+        shadeEdition = shade.edition
+        fun put(gets: FloatArray, v: Int, x: Float, z: Float) {
+            gets[v * 2] = 0.2f + 0.8f * shade.sunAt(x, 0.2f, z)
+            gets[v * 2 + 1] = 0.45f + 0.55f * shade.skyAt(x, 0.2f, z)
+        }
+        for (t in 0 until Meadow.COUNT) for (b in 0 until Meadow.BLADES) {
+            val k = t * Meadow.BLADES + b
+            put(blades.gets!!, k * 5, meadow.x[t] + meadow.apartX[k], meadow.z[t] + meadow.apartZ[k])
+            for (q in 1..4) for (n in 0..1) blades.gets!![(k * 5 + q) * 2 + n] = blades.gets!![k * 10 + n]
+        }
+        for (k in 0..RIM) {
+            val a = k * 6.2832f / RIM
+            val r = if (k == 0) 0f else 0.55f
+            put(ground.gets!!, k, cos(a) * r * Meadow.WIDE, sin(a) * r * Meadow.DEEP + Meadow.MIDDLE)
+        }
+    }
+
     fun draw(canvas: LifeCanvas, view: TreeView, cellDp: Float) {
+        if (shade != null && shade.edition != shadeEdition) shadeBy(shade)
         val s = view.scale * TreeView.DP
         white = smoothstep(0.004f, COVERS_M, tree.lying?.ground ?: 0f)
         layGround(ground, s, 1.5f, 0f)

@@ -12,6 +12,7 @@ import com.sleetweather.core.model.SavedLocation
 import com.sleetweather.core.shaders.LightLevel
 import com.sleetweather.core.shaders.wardrobe.Clothes
 import com.sleetweather.core.shaders.wardrobe.RoomLight
+import com.sleetweather.core.shaders.windtree.Crown
 import com.sleetweather.core.shaders.windtree.LivingTree
 import com.sleetweather.core.shaders.windtree.SnowFall
 import com.sleetweather.core.shaders.windtree.TreePainter
@@ -82,21 +83,21 @@ class WindTreePreview {
     )
 
     /** A moment after a gust. */
-    private fun gusted(day: WindDay) = day.tree().apply {
+    private fun gusted(day: WindDay, crown: Crown = Crown.FULL) = day.tree(crown).apply {
         settle(8f)
         if (day.gust != null) wind.send(0.4f)
         settle(2f)
     }
 
     /** The card on its glass. */
-    private fun card(day: WindDay, cell: Int = 5): BufferedImage {
+    private fun card(day: WindDay, cell: Int = 5, crown: Crown = Crown.FULL): BufferedImage {
         val studio = CardStudio(1080, 2160, cell = cell)
         studio.sky(day.scene, day.place.name.hashCode())
         val side = studio.px(WearCards.WIDTH)
         val left = studio.px(20f) / cell * cell
         val top = studio.px(300f) / cell * cell
         studio.glass(left, top, side, side)
-        WindTreeCards(studio, day, left, top).run { tree(TreePainter(gusted(day))); words() }
+        WindTreeCards(studio, day, left, top).run { tree(TreePainter(gusted(day, crown))); words() }
         val margin = studio.px(12f)
         return studio.image(left - margin, top - margin, side + 2 * margin, side + 2 * margin)
     }
@@ -105,6 +106,20 @@ class WindTreePreview {
     fun cards() {
         assumeTrue(out != null)
         days.entries.filter { wants(it.key) }.parallelStream().forEach { (name, day) -> save(card(day), "cards/$name") }
+    }
+
+    /** What more leaves and the light in the crown give, each alone and both, at the three Pixel Sizes. `WIND_TREE_CROWNS` takes names of days. */
+    @Test
+    fun crowns() {
+        val asked = System.getenv("WIND_TREE_CROWNS")
+        assumeTrue(out != null && asked != null)
+        for (name in asked!!.split(",")) for ((cell, size) in listOf(2 to "1x", 5 to "2.5x", 8 to "4x")) {
+            val cards = listOf(
+                "The first crown" to Crown.of(isFull = false, isShaded = false), "More leaves" to Crown.of(isFull = true, isShaded = false),
+                "Better shading" to Crown.of(isFull = false, isShaded = true), "Both" to Crown.FULL
+            ).parallelStream().map { (label, crown) -> label to card(days.getValue(name), cell, crown) }.toList()
+            save(sheet("$name, Pixel Size $size", cards.chunked(2).map { "" to it }), "crowns/$name-$size")
+        }
     }
 
     /** What the user looks at: the card on real pages, the light and the seasons, the directions and the Pixel Sizes. */

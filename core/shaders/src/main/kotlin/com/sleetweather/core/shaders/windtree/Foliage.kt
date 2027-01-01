@@ -13,6 +13,9 @@ internal object TreeDyes {
     val LEAF_COOL = Dye(0x0E1C20, 0x2B4F36, 0x779A56, sheen = 0.03f, wrap = 0.30f)
     val LEAF_WARM = Dye(0x121E1B, 0x3B5A2B, 0x9CAF4E, sheen = 0.03f, wrap = 0.30f)
 
+    /** A leaf that hangs between the viewer and the sun: the light comes through it, and has lost its blue. */
+    val LEAF_LIT = Dye(0x16240F, 0x4F7A22, 0xBCCB4C, wrap = 0.30f)
+
     /** The underside of a leaf is dull and pale. */
     val PALE = Dye(0x1C2E2B, 0x5F8060, 0xB3C796, sheen = 0.06f, wrap = 0.40f)
     val FRESH = Dye(0x1D2F1A, 0x6A9138, 0xCFE272, sheen = 0.03f, wrap = 0.40f)
@@ -91,6 +94,9 @@ class Foliage internal constructor(
         return (from + (kind * many).toInt().coerceAtMost(many - 1)) * TONES + tone
     }
 
+    /** True for a leaf in the green of summer. */
+    internal fun isGreen(turns: Float, greens: Float, isStaying: Boolean) = isStaying || (turns >= turned && greens >= fresh)
+
     /** And where its underside is. */
     internal fun under(turns: Float, greens: Float, isStaying: Boolean, tone: Int): Float = (underAt(turns, greens, isStaying, tone) + 0.5f) * TEXEL
 
@@ -111,7 +117,7 @@ class Foliage internal constructor(
             TreeDyes.FRESH, TreeDyes.FRESH, TreeDyes.LEAF_WARM,
             TreeDyes.TINGED, TreeDyes.TINGED_WARM,
             TreeDyes.GOLD, TreeDyes.COPPER, TreeDyes.COPPER, TreeDyes.RUST, TreeDyes.GOLD,
-            TreeDyes.PALE, TreeDyes.FRESH_PALE, TreeDyes.STRAW, TreeDyes.BROWN
+            TreeDyes.PALE, TreeDyes.FRESH_PALE, TreeDyes.STRAW, TreeDyes.BROWN, TreeDyes.LEAF_LIT
         )
         private const val FRESH = 4
         private const val TINGED = 7
@@ -120,6 +126,9 @@ class Foliage internal constructor(
         private const val FRESH_PALE_AT = 15
         private const val STRAW_AT = 16
         private const val BROWN_AT = 17
+
+        /** Green leaves that the sun shines through. */
+        internal const val LIT_AT = 18
 
         /** Every color a leaf can have, each in a few tones, darker and lighter, side by side. */
         internal val ART = Art(0f, 0f, TEXEL * DYES.size * TONES, TEXEL, TEXEL) { x, _ ->

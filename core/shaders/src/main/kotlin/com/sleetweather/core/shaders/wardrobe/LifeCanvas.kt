@@ -33,6 +33,15 @@ internal class LifeMesh(vertices: Int, triangles: Int) {
      */
     var covers = 1f
 
+    /** For what stands in the shade of something large: how much of the lamp gets to each corner and then how much of the light from everywhere, 0 to 1. */
+    var gets: FloatArray? = null
+        private set
+
+    fun mayBeShaded(): LifeMesh {
+        gets = FloatArray(x.size * 2) { 1f }
+        return this
+    }
+
     fun mayBeQuick(): LifeMesh {
         ways = FloatArray(x.size * 4)
         return this
@@ -83,6 +92,13 @@ internal class LifeFlats(val count: Int) {
     val dye = arrayOfNulls<Dye>(count)
     val tone = FloatArray(count)
 
+    /** 0..1: how much of the lamp gets to it, and how much of the light from everywhere, by what stands far from it in the picture's own world. */
+    val sun = FloatArray(count) { 1f }
+    val sky = FloatArray(count) { 1f }
+
+    /** What of the lamp shines through it from behind, in place of what falls on its front, or below 0. */
+    val through = FloatArray(count) { -1f }
+
     /** As [LifeMesh.ways], for each piece as a whole. */
     val ways = FloatArray(count * 4)
 
@@ -117,7 +133,11 @@ internal class LifeLight(
     val blue: Float = 1f,
     /** 0..1: how hard the light from the top left is. Under a closed sky it comes from everywhere. */
     val key: Float = 1f,
-    val shade: Int = 0x0A1220
+    val shade: Int = 0x0A1220,
+    /** Where the lamp is, for how bright a surface is. Shades always fall as if it were at the usual place. */
+    val x: Float = LifeCanvas.LIGHT_X,
+    val y: Float = LifeCanvas.LIGHT_Y,
+    val z: Float = LifeCanvas.LIGHT_Z
 )
 
 /**
@@ -208,6 +228,7 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
     fun begin(cellsPerMeter: Float, originColumn: Float, originRow: Float, pitch: Float, floor: Float = 1e6f) {
         handedIn = 0
         hasFlats = false
+        hasShaded = false
         scale = cellsPerMeter * fine
         originX = originColumn * fine
         originY = originRow * fine
@@ -242,6 +263,7 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
     private val meshes = arrayOfNulls<LifeMesh>(MOST_MESHES)
     private val flats = arrayOfNulls<LifeFlats>(MOST_MESHES)
     private var hasFlats = false
+    private var hasShaded = false
     private val arts = arrayOfNulls<Art>(MOST_MESHES)
     private val insides = arrayOfNulls<Dye>(MOST_MESHES)
     private val sames = BooleanArray(MOST_MESHES)
@@ -260,6 +282,7 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
     fun draw(mesh: LifeMesh, art: Art, inside: Dye? = null, lift: Float = 0f, isSame: Boolean = false, yields: Float = 0f, insideYields: Float = yields) {
         if (handedIn == MOST_MESHES || share <= 0f) return
         val n = handedIn++
+        if (mesh.gets != null) hasShaded = true
         meshes[n] = mesh
         flats[n] = null
         arts[n] = art
@@ -301,6 +324,9 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
         val key = room.key
         val ambient = AMBIENT * (1.25f - 0.25f * key)
         val lamp = KEY * (0.75f + 0.25f * key)
+        val toX = room.x
+        val toY = room.y
+        val toZ = room.z
         for (block in fromBlock until untilBlock) {
             var top = Float.MAX_VALUE
             var bottom = -Float.MAX_VALUE
@@ -328,11 +354,12 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
                 val stuff = flats.dye[k]!!
                 val ny = flats.ny[k]
                 val nz = flats.nz[k]
-                val nl = flats.nx[k] * LIGHT_X + ny * LIGHT_Y + nz * LIGHT_Z
-                flats.around[k] = ambient * (0.62f - 0.38f * ny)
-                flats.lamp[k] = lamp * max(0f, (nl + stuff.wrap) / (1f + stuff.wrap))
+                val nl = flats.nx[k] * toX + ny * toY + nz * toZ
+                flats.around[k] = ambient * (0.62f - 0.38f * ny) * flats.sky[k]
+                val through = flats.through[k]
+                flats.lamp[k] = lamp * flats.sun[k] * if (through >= 0f) through else max(0f, (nl + stuff.wrap) / (1f + stuff.wrap))
                 val away = 1f - max(0f, nz)
-                flats.shines[k] = stuff.sheen * away * away
+                flats.shines[k] = stuff.sheen * away * away * flats.sky[k]
             }
             flats.blockTop[block] = top
             flats.blockBottom[block] = bottom
@@ -734,14 +761,15 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
         blurColumns(wide, spareB, blurB, sumsB, from, y0, until, y1)
     }
     private val lightPart: (Int) -> Unit = { part ->
-        light(from(part), from(part + 1))
+        light(from(part), from(part + 1), counters[part])
         resolve(room, out!!, x0 / fine, from(part) / fine, x1 / fine, from(part + 1) / fine, counters[part], part)
     }
 
-    private fun light(from: Int, until: Int) {
-        val lx = LIGHT_X
-        val ly = LIGHT_Y
-        val lz = LIGHT_Z
+    private fun light(from: Int, until: Int, counter: Counter) {
+        val lx = room.x
+        val ly = room.y
+        val lz = room.z
+        val get = counter.way
         val x0 = x0
         val x1 = x1
         val steps = steps
@@ -789,8 +817,16 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
                 }
                 val nl = nx[i] * lx + ny[i] * ly + nz[i] * lz
                 val wrapped = max(0f, (nl + stuff.wrap) / (1f + stuff.wrap))
-                val sky = 0.62f - 0.38f * ny[i]
+                var sky = 0.62f - 0.38f * ny[i]
                 val away = 1f - max(0f, nz[i])
+                if (hasShaded) {
+                    val gets = meshes[shows[i] ushr MESH_SHIFT]!!.gets
+                    if (gets != null) {
+                        mixCorners(i, gets, 2, get)
+                        lit *= get[0]
+                        sky *= get[1]
+                    }
+                }
                 var l = ambient * sky * open + lamp * wrapped * (0.25f + 0.75f * lit) * (0.4f + 0.6f * open)
                 l += stuff.sheen * away * away * open * (0.4f + 0.6f * lit)
                 if (stuff.gloss > 0f && lit > 0f) {
@@ -829,7 +865,14 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
             flats[id ushr MESH_SHIFT]!!.ways.copyInto(way, 0, (id and ONE_OF_THEM) * 4, (id and ONE_OF_THEM) * 4 + 4)
             return true
         }
-        val ways = mesh.ways ?: return false
+        mixCorners(i, mesh.ways ?: return false, 4, way)
+        return true
+    }
+
+    /** Mixes what the corners of the triangle that sample [i] shows have: the first [count] numbers of each, into [to]. */
+    private fun mixCorners(i: Int, of: FloatArray, count: Int, to: FloatArray) {
+        val id = shows[i]
+        val mesh = meshes[id ushr MESH_SHIFT]!!
         val t = (id and ONE_OF_THEM) * 3
         val a = mesh.corner[t]
         val b = mesh.corner[t + 1]
@@ -842,8 +885,7 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
         val wa = (fx * (mesh.sy[b] - y2) + fy * (x2 - mesh.sx[b])) * per
         val wb = (fx * (y2 - mesh.sy[a]) + fy * (mesh.sx[a] - x2)) * per
         val wc = 1f - wa - wb
-        for (q in 0..3) way[q] = wa * ways[a * 4 + q] + wb * ways[b * 4 + q] + wc * ways[c * 4 + q]
-        return true
+        for (q in 0 until count) to[q] = wa * of[a * count + q] + wb * of[b * count + q] + wc * of[c * count + q]
     }
 
     private val counters = Array(BANDS) { Counter() }

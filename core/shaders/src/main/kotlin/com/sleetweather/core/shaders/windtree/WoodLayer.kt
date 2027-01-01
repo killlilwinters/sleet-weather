@@ -14,7 +14,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** The trunk with its roots, the boughs and the twigs of a [LivingTree], as round rods. */
-internal class WoodLayer(private val tree: LivingTree) {
+internal class WoodLayer(private val tree: LivingTree, private val shade: CrownShade? = null) {
     private val foliage = tree.foliage
     private val lying = tree.lying
     private val wood = tree.wood
@@ -22,6 +22,15 @@ internal class WoodLayer(private val tree: LivingTree) {
     private val twigs = tree.twigs
     private val woodMesh = strips(wood.pieces + TRUNK_CUTS + ROOTS, ACROSS).mayBeQuick()
     private val twigMesh = strips(wood.twigs * SHOOTS, 2).mayBeQuick()
+    private var shadeEdition = 0
+
+    init {
+        if (shade != null) {
+            woodMesh.mayBeShaded()
+            twigMesh.mayBeShaded()
+        }
+    }
+
     private val snowMesh = if (lying != null) strips(wood.pieces + wood.twigs, 2).mayBeQuick() else null
 
     /** 0..1 for each twig: how much of it is seen between its leaves. */
@@ -45,7 +54,8 @@ internal class WoodLayer(private val tree: LivingTree) {
         this.view = view
         this.cellDp = cellDp
         layWood()
-        canvas.draw(woodMesh, BARK)
+        if (shade != null && shade.edition != shadeEdition) shadeBy(shade)
+        canvas.draw(woodMesh, if (Shading.BARK in tree.crown.shading) RIDGED else BARK)
         if (snowMesh != null && lying != null) {
             laySnow(snowMesh, lying)
             canvas.draw(snowMesh, SNOW, isSame = true)
@@ -108,6 +118,46 @@ internal class WoodLayer(private val tree: LivingTree) {
             val s = sin(a)
             val out = 1.15f + 0.45f * sin(k * 2.7f)
             rod(c * 0.18f, 0.42f, s * 0.18f + 0.05f, 0.17f, c * out, 0.02f, s * out * 0.8f, 0.05f, 0f, 0f, 0f, 0f, k * 2.1f)
+        }
+    }
+
+    /** What light each piece of wood gets between the leaves, in the order in which [layWood] and [layTwigs] lay them. */
+    private fun shadeBy(shade: CrownShade) {
+        shadeEdition = shade.edition
+        val gets = woodMesh.gets ?: return
+        var strip = 0
+        fun cut(i: Int, from: Float, until: Float) {
+            for (end in 0..1) {
+                val d = wood.length[i] * if (end == 0) from else until
+                val x = wood.x[i] + wood.dirX[i] * d
+                val y = wood.y[i] + wood.dirY[i] * d
+                val z = wood.z[i] + wood.dirZ[i] * d
+                val sun = shade.sunAt(x, y, z)
+                val sky = SHADED + (1f - SHADED) * shade.skyAt(x, y, z)
+                for (c in 0 until ACROSS) {
+                    gets[((strip * 2 + end) * ACROSS + c) * 2] = sun
+                    gets[((strip * 2 + end) * ACROSS + c) * 2 + 1] = sky
+                }
+            }
+            strip++
+        }
+        for (c in 0..TRUNK_CUTS) cut(0, c / (TRUNK_CUTS + 1f), (c + 1) / (TRUNK_CUTS + 1f))
+        for (i in 1 until wood.pieces) cut(i, 0f, 1f)
+        for (k in 0 until ROOTS) cut(0, 0f, 0f)
+        val twigGets = twigMesh.gets ?: return
+        for (t in 0 until twigs.count) {
+            val on = wood.twigOn[t]
+            val d = wood.twigAlong[t] * wood.length[on]
+            val l = wood.twigLength[t] * 0.5f
+            val x = wood.x[on] + wood.dirX[on] * d + wood.twigX[t] * l
+            val y = wood.y[on] + wood.dirY[on] * d + wood.twigY[t] * l
+            val z = wood.z[on] + wood.dirZ[on] * d + wood.twigZ[t] * l
+            val sun = shade.sunAt(x, y, z)
+            val sky = SHADED + (1f - SHADED) * shade.skyAt(x, y, z)
+            for (v in t * SHOOTS * 4 until (t + 1) * SHOOTS * 4) {
+                twigGets[v * 2] = sun
+                twigGets[v * 2 + 1] = sky
+            }
         }
     }
 
@@ -273,6 +323,9 @@ internal class WoodLayer(private val tree: LivingTree) {
     private companion object {
         const val ACROSS = 5
 
+        /** What is left of the light from everywhere where no sky is seen. */
+        const val SHADED = 0.4f
+
         /** What a twig with its shoots covers as it whips, m across. */
         const val TWIG_M = 0.085f
         const val TRUNK_CUTS = 5
@@ -290,6 +343,17 @@ internal class WoodLayer(private val tree: LivingTree) {
             val row = (y / 0.014f + sin(x * 900f) * 0.9f)
             val furrow = abs(sin(x * 420f + 1.4f * sin(row * 0.9f)))
             tone = (furrow - 0.62f) * 0.22f
+        }
+
+        /** The same with ridges that stand out and have a lit side and a dark one, and plates between them. */
+        val RIDGED = Art(0f, 0f, BARK_WIDE, BARK_HIGH) { x, y ->
+            dye = TreeDyes.BARK
+            val bend = 0.0035f * sin(y * 95f) + 0.002f * sin(y * 210f + x * 160f)
+            val at = (x + bend) / 0.0098f
+            val ridge = abs(sin(at * 3.1416f))
+            val crack = abs(sin((y + 0.012f * sin(at.toInt() * 2.3f)) * 88f))
+            height = 0.0021f * sqrt(ridge) * (0.72f + 0.28f * smoothstep(0.1f, 0.4f, crack))
+            tone = (sqrt(ridge) - 0.78f) * 0.34f
         }
 
         val SNOW = Art(0f, 0f, 0.01f, 0.01f) { _, _ -> dye = TreeDyes.SNOW }

@@ -12,6 +12,7 @@ import com.sleetweather.core.designsystem.pixelTinyIconGrid
 import com.sleetweather.core.model.SavedLocation
 import com.sleetweather.core.model.WeatherSnapshot
 import com.sleetweather.core.shaders.wardrobe.RoomLight
+import com.sleetweather.core.shaders.windtree.Crown
 import com.sleetweather.core.shaders.windtree.Foliage
 import com.sleetweather.core.shaders.windtree.LivingTree
 import com.sleetweather.core.shaders.windtree.SnowFall
@@ -51,7 +52,7 @@ internal class WindDay(
     val scene = snapshot.toSceneState()
     val foliage = Foliage.of(place.latitude.toFloat(), at.dayOfYear)
     fun wind() = TreeWind(speed, gust, fromDeg)
-    fun tree() = LivingTree(wind(), foliage, snow, swing)
+    fun tree(crown: Crown = Crown.FULL) = LivingTree(wind(), foliage, snow, swing, crown = crown)
 }
 
 /** The Wind card at 2x2 with the tree in it, on glass that is there already. In dp from the card's corner. */
@@ -77,7 +78,7 @@ internal class WindTreeCards(private val studio: CardStudio, private val day: Wi
 
     fun tree(painter: TreePainter) {
         painter.keepClear(clear)
-        painter.paint(view, columns, columns, studio.cell / studio.density, if (studio.cell < 4) 1 else if (studio.cell < 7) 2 else 3, light, cells, snowLight)
+        painter.paint(view, columns, columns, studio.cell / studio.density, if (studio.cell < 4) 1 else if (studio.cell < 7) 2 else 3, light, cells, snowLight, TreePainter.low(day.scene))
         for (r in 0 until columns) for (c in 0 until columns) {
             val argb = cells[r * columns + c]
             if (argb != 0) studio.rect(left + c * studio.cell, top + r * studio.cell, studio.cell, studio.cell, argb)
