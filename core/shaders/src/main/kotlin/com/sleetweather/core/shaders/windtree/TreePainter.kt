@@ -5,6 +5,7 @@ import com.sleetweather.core.shaders.SkyMath.smoothstep
 import com.sleetweather.core.shaders.bayer8
 import com.sleetweather.core.shaders.wardrobe.Crew
 import com.sleetweather.core.shaders.wardrobe.LifeCanvas
+import com.sleetweather.core.shaders.wardrobe.LifeFlats
 import com.sleetweather.core.shaders.wardrobe.LifeLight
 import com.sleetweather.core.shaders.wardrobe.LifeSpace
 import com.sleetweather.core.shaders.wardrobe.RoomLight
@@ -35,7 +36,7 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
     private val woodLayer = WoodLayer(tree)
     private val meadow = MeadowLayer(tree)
     private val hung = BooleanArray(twigs.leaves) { tree.days.falls[it] < foliage.leaves }
-    private val leafMesh = kites((0 until twigs.leaves).count { hung[it] }).mayBeQuick()
+    private val leaves = LifeFlats((0 until twigs.leaves).count { hung[it] })
     private val firstLeaf = IntArray(twigs.count + 1).also { all -> for (t in 0 until twigs.count) all[t + 1] = all[t] + (0 until Twigs.LEAVES).count { hung[t * Twigs.LEAVES + it] } }
 
     // The middles of tufts and boughs, for where their leaves look
@@ -86,7 +87,7 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
         canvas.begin(1f / (cellDp * TreeView.DP), view.footX / cellDp, view.footY / cellDp, 0f)
         middles()
         crew.each(PARTS, layPart)
-        if (foliage.leaves > 0f) canvas.draw(leafMesh, Foliage.ART)
+        if (foliage.leaves > 0f) canvas.draw(leaves)
         woodLayer.draw(canvas, view, cellDp)
         meadow.draw(canvas, view, cellDp)
         val room = LifeLight(light.red, light.green, light.blue, light.key)
@@ -130,7 +131,7 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
 
     private fun lay(from: Int, until: Int) {
         if (foliage.leaves <= 0f) return
-        val mesh = leafMesh
+        val all = leaves
         val past = twigs.past
         val was = past.all
         val n = past.stride
@@ -218,7 +219,7 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
                 val turning = days.turns[i]
                 val greening = days.greens[i]
                 val isStaying = days.falls[i] < foliage.stays
-                val uv = if (isUnder) foliage.under(turning, greening, isStaying, tone) else foliage.top(kind, turning, greening, isStaying, tone)
+                val look = if (isUnder) foliage.underAt(turning, greening, isStaying, tone) else foliage.topAt(kind, turning, greening, isStaying, tone)
                 val near = TreeView.near(pz)
                 val half = twigs.long[i] * 0.5f * foliage.long(isStaying) * near * s
                 // Shorter where it points at the viewer, and never quite gone
@@ -231,33 +232,29 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
                     sy *= more
                 }
                 val wide = half * (0.62f - 0.14f * hard) * if (isLively) 0.75f + 0.25f * flap else 1f
-                val el = 1f / sqrt(sx * sx + sy * sy)
                 val cx = px * near * s
                 val cy = (TreeView.EYE * (near - 1f) - py * near) * s
                 val cz = TreeView.deep(pz) * s + TreeView.OFF_THE_GLASS
-                val ex = -sy * el * wide
-                val ey = sx * el * wide
-                val v = k * 4
-                mesh.x[v] = cx - sx * half
-                mesh.y[v] = cy - sy * half
-                mesh.x[v + 1] = cx - ex
-                mesh.y[v + 1] = cy - ey
-                mesh.x[v + 2] = cx + ex
-                mesh.y[v + 2] = cy + ey
-                mesh.x[v + 3] = cx + sx * half
-                mesh.y[v + 3] = cy + sy * half
+                all.x[k] = cx
+                all.y[k] = cy
+                all.z[k] = cz
+                all.longX[k] = sx * half
+                all.longY[k] = sy * half
+                all.wide[k] = wide
+                all.nx[k] = nx
+                all.ny[k] = -ny
+                all.nz[k] = nz
+                all.dye[k] = Foliage.COLORS[look]
+                all.tone[k] = Foliage.LIGHTER[look]
                 val leafX = (goX + turnX * l + goTrailsX * trail + twigs.besideX[i] * opens) * near * s
                 val leafBeforeX = (beforeX + beforeTurnX * l + beforeTrailsX * trail + twigs.besideX[i] * beforeOpens) * near * s
                 val leafBeforeY = -(beforeY + beforeTurnY * l + beforeTrailsY * trail + twigs.besideY[i] * beforeOpens) * near * s
                 val leafY = -(goY + turnY * l + goTrailsY * trail + twigs.besideY[i] * opens) * near * s
-                for (q in v..v + 3) {
-                    mesh.went(q, leafX, leafY, leafBeforeX, leafBeforeY)
-                    mesh.z[q] = cz
-                    mesh.nx[q] = nx
-                    mesh.ny[q] = -ny
-                    mesh.nz[q] = nz
-                    mesh.u[q] = uv
-                }
+                val w = k * 4
+                all.ways[w] = leafX
+                all.ways[w + 1] = leafY
+                all.ways[w + 2] = leafBeforeX
+                all.ways[w + 3] = leafBeforeY
                 k++
             }
         }

@@ -71,7 +71,10 @@ class Foliage internal constructor(
     internal fun long(isStaying: Boolean): Float = if (isStaying) 1f else size
 
     /** Where [ART] has the upper side of a leaf. [kind] is its lot among the colors, [turns] and [greens] say when it turns, in autumn and after spring. */
-    internal fun top(kind: Float, turns: Float, greens: Float, isStaying: Boolean, tone: Int): Float {
+    internal fun top(kind: Float, turns: Float, greens: Float, isStaying: Boolean, tone: Int): Float = (topAt(kind, turns, greens, isStaying, tone) + 0.5f) * TEXEL
+
+    /** The same as its place among [COLORS] and [LIGHTER]. */
+    internal fun topAt(kind: Float, turns: Float, greens: Float, isStaying: Boolean, tone: Int): Int {
         val from: Int
         val many: Int
         if (!isStaying && turns < turned) {
@@ -85,13 +88,15 @@ class Foliage internal constructor(
             from = 0
             many = FRESH
         }
-        return ((from + (kind * many).toInt().coerceAtMost(many - 1)) * TONES + tone + 0.5f) * TEXEL
+        return (from + (kind * many).toInt().coerceAtMost(many - 1)) * TONES + tone
     }
 
     /** And where its underside is. */
-    internal fun under(turns: Float, greens: Float, isStaying: Boolean, tone: Int): Float {
+    internal fun under(turns: Float, greens: Float, isStaying: Boolean, tone: Int): Float = (underAt(turns, greens, isStaying, tone) + 0.5f) * TEXEL
+
+    internal fun underAt(turns: Float, greens: Float, isStaying: Boolean, tone: Int): Int {
         val at = if (!isStaying && turns < turned - TINGE) STRAW_AT else if (!isStaying && greens < fresh) FRESH_PALE_AT else PALE_AT
-        return (at * TONES + tone + 0.5f) * TEXEL
+        return at * TONES + tone
     }
 
     companion object {
@@ -122,6 +127,10 @@ class Foliage internal constructor(
             dye = DYES[n / TONES]
             tone = (n % TONES - (TONES - 1) / 2f) * 0.055f
         }
+
+        /** The same as two lists. */
+        internal val COLORS: Array<Dye> = Array(DYES.size * TONES) { DYES[it / TONES] }
+        internal val LIGHTER = FloatArray(DYES.size * TONES) { (it % TONES - (TONES - 1) / 2f) * 0.055f }
 
         /** A leaf that has lain for some weeks. */
         internal fun brown(tone: Int): Float = (BROWN_AT * TONES + tone + 0.5f) * TEXEL
