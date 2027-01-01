@@ -191,6 +191,7 @@ class HdrLightTest {
         for (agsl in listOf(
             WEATHER_SKY_AGSL, SDR_SKY_AGSL, LIGHT_THROUGH_GLASS_AGSL, FROST_CEILING_AGSL,
             CARD_GLASS_OVERLAY_AGSL, PIXEL_LIQUID_GLASS_AGSL, PIXEL_SEGMENTED_LENS_AGSL,
+            RESTING_GLASS_AGSL, RESTING_LENS_AGSL,
             GLASS_MENU_AGSL, GLASS_SWITCH_AGSL, TOGGLE_GLOW_AGSL, PIXEL_MOON_3D_AGSL, WEATHER_MAP_AGSL
         )) {
             val out = colorManagedAgsl(agsl, setOf("uStars"))

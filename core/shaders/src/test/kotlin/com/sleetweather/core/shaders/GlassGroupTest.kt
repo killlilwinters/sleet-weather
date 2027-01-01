@@ -1,0 +1,95 @@
+package com.sleetweather.core.shaders
+
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.IntSize
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GlassGroupTest {
+    private val look = RestingLook(40f, 0.5f, 1f, Color.White)
+
+    private fun piece(bounds: Rect?, seen: Rect? = bounds, isAtRest: Boolean = true) = GlassPiece().also {
+        it.bounds = bounds
+        it.seen = seen ?: Rect.Zero
+        it.look = look
+        it.isAtRest = { isAtRest }
+    }
+
+    @Test
+    fun onlyWhatRestsAndIsSeenIsDrawnTogether() {
+        val shown = piece(Rect(0f, 0f, 100f, 40f))
+        val touched = piece(Rect(110f, 0f, 200f, 40f), isAtRest = false)
+        val outOfSight = piece(Rect(0f, 900f, 100f, 940f), seen = Rect.Zero)
+        val notPlacedYet = piece(null)
+        assertEquals(listOf(listOf(shown)), restingPieces(listOf(shown, touched, outOfSight, notPlacedYet)))
+        assertTrue(restingPieces(listOf(touched, outOfSight)).isEmpty())
+    }
+
+    @Test
+    fun noneIsLostWhenThereAreMoreThanFitInOnePass() {
+        val many = List(2 * RESTING_GLASS_PIECES + 1) { piece(Rect(0f, it * 50f, 100f, it * 50f + 40f)) }
+        val passes = restingPieces(many)
+        assertEquals(listOf(RESTING_GLASS_PIECES, RESTING_GLASS_PIECES, 1), passes.map { it.size })
+        assertEquals(many, passes.flatten())
+    }
+
+    @Test
+    fun theAreaIsWholePixelsAndLittleMoreThanWhatIsSeen() {
+        val cutOff = piece(Rect(-60f, 10f, 40f, 50f), seen = Rect(0f, 10f, 40f, 50f))
+        val between = piece(Rect(200.4f, 20.6f, 300.4f, 60.6f))
+        // As far beyond the cut as glass bends at most, and never beyond the piece itself
+        assertEquals(Rect(-20f, 10f, 301f, 61f), neededArea(listOf(cutOff, between)))
+    }
+
+    @Test
+    fun aFrostWorkedOutSmallIsAsWideAsAsked() {
+        for (radius in listOf(0.5f, 4f, 6.9f, 9.9f, 13.75f, 20.6f, 35.75f, 80f)) {
+            val halvings = FrostSteps.halvings(radius)
+            val small = FrostSteps.sigma(FrostSteps.radius(radius, halvings))
+            assertEquals("radius $radius", FrostSteps.sigma(radius), small * (1 shl halvings), 0.001f)
+            assertTrue("radius $radius", small <= FrostSteps.MOST_SIGMA)
+            // As Android does: never halved more often than it has to be
+            if (halvings > 0) assertTrue("radius $radius", small * 2f > FrostSteps.MOST_SIGMA)
+        }
+        assertEquals(IntSize(51, 20), FrostSteps.halved(IntSize(101, 40)))
+    }
+
+    @Test
+    fun theFrostedAreaKeepsToTheSameStepsAsItsControlsScroll() {
+        val source = Rect(0f, 0f, 1080f, 2160f)
+        for (y in 0..40) {
+            val area = frostedSteps(Rect(33f, 500f + y, 700f, 900f + y), source)!!
+            assertEquals(0f, area.left % 16f, 0f)
+            assertEquals(0f, area.top % 16f, 0f)
+            assertTrue(area.left <= 33f && area.top <= 500f + y && area.right >= 700f && area.bottom >= 900f + y)
+        }
+        assertEquals(source, frostedSteps(source.inflate(50f), source))
+        assertNull(frostedSteps(Rect(0f, 3000f, 100f, 3100f), source))
+    }
+
+    @Test
+    fun lowGlassBendsLessOfItself() {
+        assertEquals(0.24f * 80f, glassBevel(300f, 80f, 40f, density = 2.75f), 0.001f)
+        assertEquals(0.6f * 88f, glassBevel(900f, 1500f, 88f, density = 2.75f), 0.001f)
+        assertEquals(1f, glassBevel(4f, 2f, 1f, density = 2.75f), 0f)
+    }
+
+    /** A group and its single pieces change places unseen only as long as they are one shader. */
+    @Test
+    fun restingGlassIsTheSameShader() {
+        val body = PIXEL_LIQUID_GLASS_AGSL.substringAfter("float2 fragCoord = layerCoord * uStep;").substringBefore("return half4(half3(col * cov)")
+        assertTrue(body.length > 1000)
+        assertTrue(RESTING_GLASS_AGSL.contains(body.replace("behind(", "behindPiece(uOrigin, ")))
+        assertFalse(RESTING_GLASS_AGSL.contains("behind("))
+    }
+
+    @Test
+    fun theRestingLensReadsNoIcons() {
+        assertFalse(RESTING_LENS_AGSL.contains("uIcons"))
+        assertFalse(colorManagedAgsl(RESTING_LENS_AGSL).contains("uniform shader"))
+    }
+}

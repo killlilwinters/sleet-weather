@@ -1,7 +1,6 @@
 package com.sleetweather.core.shaders
 
 import android.graphics.RenderEffect
-import android.graphics.Shader
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -15,6 +14,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -34,9 +35,16 @@ import kotlin.math.roundToInt
 
 /** Where a morph happens, in px of the overlay that holds it. All three lie on one pixel grid. */
 data class GlassMenuPlace(val button: Rect, val menu: Rect, val stage: IntRect) {
-    /** The stage's own node also holds the pictures its shader reads. */
-    val atlasSize: IntSize
-        get() = IntSize(stage.width, 4 * stage.height + ceil(button.height).toInt())
+    /** The stage's own node also holds the pictures its shader reads, so this is how large it has to be. */
+    fun atlasSize(density: Float, tintAmount: Float): IntSize = atlas(density, tintAmount).size
+
+    internal fun atlas(density: Float, tintAmount: Float) = GlassMenuAtlas(
+        stage = stage.size,
+        menu = IntSize(ceil(menu.width).toInt(), ceil(menu.height).toInt()),
+        glyph = IntSize(ceil(button.width).toInt(), ceil(button.height).toInt()),
+        frostPx = GlassPanelStyle.frost(tintAmount.coerceIn(0f, 1f)).value * density,
+        softPx = SoftRows.value * density
+    )
 
     companion object {
         /** Room for the overshoot and the shadow. */
@@ -88,16 +96,66 @@ data class GlassMenuPlace(val button: Rect, val menu: Rect, val stage: IntRect) 
     }
 }
 
+/**
+ * Where the pictures lie that the glass of a menu is made from: the backdrop of the stage on top, which is also
+ * where the glass is drawn, then the rows, and under them the small ones. What is blurred is kept as small as
+ * it was blurred. Five pictures of the whole stage once filled the renderer's memory, and a renderer without
+ * room draws the screen in a dozen pieces for as long as the menu is open.
+ */
+internal class GlassMenuAtlas(stage: IntSize, menu: IntSize, glyph: IntSize, frostPx: Float, softPx: Float) {
+    val frostShrunk = 1 shl FrostSteps.halvings(frostPx)
+    val softShrunk = 1 shl FrostSteps.halvings(softPx)
+    val frost = shrunk(stage, FrostSteps.halvings(frostPx))
+    val soft = shrunk(menu, FrostSteps.halvings(softPx))
+
+    val rowsAt = IntOffset(GAP, stage.height + GAP)
+    val frostAt: IntOffset
+    val softAt: IntOffset
+    val glyphAt: IntOffset
+    val size: IntSize
+
+    init {
+        // From left to right, and below each other where the stage is too narrow for that
+        var x = 0
+        var y = rowsAt.y + menu.height + GAP
+        var lowest = y
+        val width = maxOf(stage.width, menu.width + 2 * GAP)
+        fun place(picture: IntSize): IntOffset {
+            if (x > 0 && x + picture.width + GAP > width) {
+                x = 0
+                y = lowest
+            }
+            val at = IntOffset(x + GAP, y)
+            x += picture.width + 2 * GAP
+            lowest = maxOf(lowest, y + picture.height + GAP)
+            return at
+        }
+        frostAt = place(frost)
+        softAt = place(soft)
+        glyphAt = place(glyph)
+        size = IntSize(maxOf(width, frost.width + 2 * GAP, glyph.width + 2 * GAP), lowest)
+    }
+
+    private fun shrunk(size: IntSize, halvings: Int): IntSize {
+        var small = size
+        repeat(halvings) { small = FrostSteps.halved(small) }
+        return small
+    }
+
+    private companion object {
+        /** Empty pixels around each, so that none shows in the edge of another. */
+        const val GAP = 1
+    }
+}
+
 /** What the glass of a menu is drawn from; the caller records [rows] and [glyph]. */
 @Stable
 class GlassMenuLayers internal constructor(
     val rows: GraphicsLayer,
     val glyph: GraphicsLayer,
     internal val sharp: GraphicsLayer,
-    internal val frostSource: GraphicsLayer,
-    internal val frost: GraphicsLayer,
-    internal val softRowsSource: GraphicsLayer,
-    internal val softRows: GraphicsLayer
+    internal val frost: GlassFrost,
+    internal val softRows: GlassFrost
 )
 
 @Composable
@@ -105,16 +163,12 @@ fun rememberGlassMenuLayers(): GlassMenuLayers {
     val rows = rememberGraphicsLayer()
     val glyph = rememberGraphicsLayer()
     val sharp = rememberGraphicsLayer()
-    val frostSource = rememberGraphicsLayer()
-    val frost = rememberGraphicsLayer()
-    val softRowsSource = rememberGraphicsLayer()
-    val softRows = rememberGraphicsLayer()
-    return remember(rows, glyph, sharp, frostSource, frost, softRowsSource, softRows) {
-        // Kept as textures: a frame of the morph then costs one pass of the shader and no blur
-        listOf(rows, glyph, sharp, frost, softRows).forEach {
-            it.compositingStrategy = CompositingStrategy.Offscreen
-        }
-        GlassMenuLayers(rows, glyph, sharp, frostSource, frost, softRowsSource, softRows)
+    val frost = rememberGlassFrost()
+    val softRows = rememberGlassFrost()
+    return remember(rows, glyph, sharp, frost, softRows) {
+        // As a texture, since it is drawn twice and there is much behind a menu
+        sharp.compositingStrategy = CompositingStrategy.Offscreen
+        GlassMenuLayers(rows, glyph, sharp, frost, softRows)
     }
 }
 
@@ -146,7 +200,7 @@ fun PixelGlassMenuStage(
     button: MenuButtonGlass?,
     modifier: Modifier = Modifier
 ) {
-    val shader = remember { createGlassMenuShader() }
+    val shader = SharedGlass.menu
     val frame = remember { GlassMenuFrame() }
     val tint = tintAmount.coerceIn(0f, 1f)
     val buttonTint = (button?.tintAmount ?: tint).coerceIn(0f, 1f)
@@ -169,6 +223,7 @@ fun PixelGlassMenuStage(
                 touch.revision
                 val now = place() ?: return@graphicsLayer
                 val stage = now.stage
+                val atlas = now.atlas(density, tint)
                 val corner = Offset(stage.left.toFloat(), stage.top.toFloat())
                 val menu = now.menu.translate(-corner)
                 // The glass itself is another shape then, so its rim and what it bends stay on the grid
@@ -186,6 +241,13 @@ fun PixelGlassMenuStage(
                 val finger = touch.position - corner
                 with(shader) {
                     setFloatUniform("uStage", stage.width.toFloat(), stage.height.toFloat())
+                    setFloatUniform("uRowsFrom", menu.left, menu.top)
+                    setFloatUniform("uRowsSize", ceil(menu.width), ceil(menu.height))
+                    setFloatUniform("uRowsTo", atlas.rowsAt.x.toFloat(), atlas.rowsAt.y.toFloat())
+                    setFloatUniform("uFrosted", atlas.frostAt.x.toFloat(), atlas.frostAt.y.toFloat(), 1f / atlas.frostShrunk)
+                    setFloatUniform("uFrostedSize", atlas.frost.width.toFloat(), atlas.frost.height.toFloat())
+                    setFloatUniform("uSoftRows", atlas.softAt.x.toFloat(), atlas.softAt.y.toFloat(), 1f / atlas.softShrunk)
+                    setFloatUniform("uGlyphAt", atlas.glyphAt.x.toFloat(), atlas.glyphAt.y.toFloat())
                     setFloatUniform("uDensity", density)
                     setFloatUniform("uPixelSize", pixelSizePx)
                     val hasButton = frame.button.width > 0f
@@ -249,35 +311,35 @@ fun PixelGlassMenuStage(
                 val now = place() ?: return@drawWithCache onDrawBehind { }
                 val stage = now.stage
                 val entry = IntSize(stage.width, stage.height)
-                val h = entry.height.toFloat()
-                val menuAt = Offset(now.menu.left - stage.left, now.menu.top - stage.top)
+                val atlas = now.atlas(density, tint)
                 val menuSize = IntSize(ceil(now.menu.width).toInt(), ceil(now.menu.height).toInt())
                 val frostPx = GlassPanelStyle.frost(tint).toPx()
-                layers.frostSource.renderEffect =
-                    RenderEffect.createBlurEffect(frostPx, frostPx, Shader.TileMode.CLAMP).asComposeRenderEffect()
-                val softPx = 5.dp.toPx()
-                layers.softRowsSource.renderEffect =
-                    RenderEffect.createBlurEffect(softPx, softPx, Shader.TileMode.DECAL).asComposeRenderEffect()
+                val softPx = SoftRows.toPx()
+                fun DrawScope.at(corner: IntOffset, draw: DrawScope.() -> Unit) =
+                    translate(corner.x.toFloat(), corner.y.toFloat(), draw)
                 onDrawBehind {
                     layers.sharp.record(size = entry) {
                         translate(-stage.left.toFloat(), -stage.top.toFloat()) {
                             drawLayer(backdrop)
                         }
                     }
-                    layers.frostSource.record(size = entry) { drawLayer(layers.sharp) }
-                    layers.frost.record(size = entry) { drawLayer(layers.frostSource) }
-                    layers.softRowsSource.record(size = menuSize) { drawLayer(layers.rows) }
-                    layers.softRows.record(size = menuSize) { drawLayer(layers.softRowsSource) }
+                    with(layers.frost) { record(entry, frostPx, isShared = false, endsHere = true) { drawLayer(layers.sharp) } }
+                    with(layers.softRows) {
+                        record(menuSize, softPx, isShared = false, endsHere = true, isLoose = true) { drawLayer(layers.rows) }
+                    }
 
                     drawLayer(layers.sharp)
-                    translate(0f, h) { drawLayer(layers.frost) }
-                    translate(menuAt.x, 2 * h + menuAt.y) { drawLayer(layers.rows) }
-                    translate(menuAt.x, 3 * h + menuAt.y) { drawLayer(layers.softRows) }
-                    if (button != null) translate(0f, 4 * h) { drawLayer(layers.glyph) }
+                    at(atlas.rowsAt) { drawLayer(layers.rows) }
+                    at(atlas.frostAt) { with(layers.frost) { draw(shrunk) } }
+                    at(atlas.softAt) { with(layers.softRows) { draw(shrunk) } }
+                    if (button != null) at(atlas.glyphAt) { drawLayer(layers.glyph) }
                 }
             }
     ) }
 }
+
+/** Blur of rows that come into view or leave. */
+private val SoftRows = 5.dp
 
 /** Corner radius of an open menu. */
 private val MenuCorner = 32.dp

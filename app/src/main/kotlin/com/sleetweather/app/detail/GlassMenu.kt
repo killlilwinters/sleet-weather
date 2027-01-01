@@ -242,7 +242,8 @@ internal fun GlassMenuOverlay(
         )
         touch.place = now
         if (now != place) place = now
-        val stage = measurables[2].measure(Constraints.fixed(now.atlasSize.width, now.atlasSize.height))
+        val atlas = now.atlasSize(density, glass.tintAmount)
+        val stage = measurables[2].measure(Constraints.fixed(atlas.width, atlas.height))
 
         layout(bounds.width, bounds.height) {
             // While it closes only their picture is needed, and they would take the touches of the button

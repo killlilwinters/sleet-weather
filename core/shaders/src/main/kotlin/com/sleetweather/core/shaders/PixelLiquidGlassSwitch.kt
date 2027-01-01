@@ -1,6 +1,5 @@
 package com.sleetweather.core.shaders
 
-import android.graphics.RuntimeShader
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -25,7 +24,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -218,8 +216,6 @@ fun PixelLiquidGlassSwitch(
     val tintAmount = (tintAmountOverride ?: backdrop?.tintAmount ?: 0.5f).coerceIn(0f, 1f)
     val style = LocalAccessibilityStyle.current
     val view = LocalView.current
-    val shader = remember { hdrAwareShader(GLASS_SWITCH_AGSL) }
-    val brush = remember(shader) { ShaderBrush(shader) }
     val hdr = LocalHdrLight.current
 
     val stored by rememberUpdatedState(checked)
@@ -319,7 +315,7 @@ fun PixelLiquidGlassSwitch(
             }
             .drawBehind {
                 frame
-                drawSwitch(motion, shader, brush, cell, tintAmount, style, hdr)
+                drawSwitch(motion, cell, tintAmount, style, hdr)
             }
     )
 }
@@ -330,8 +326,6 @@ private fun cells(length: Float, cell: Float) = (length / cell).roundToInt() * c
 
 private fun DrawScope.drawSwitch(
     motion: GlassSwitchMotion,
-    shader: RuntimeShader,
-    brush: ShaderBrush,
     cell: Float,
     tintAmount: Float,
     style: AccessibilityStyle,
@@ -369,6 +363,7 @@ private fun DrawScope.drawSwitch(
     val stretch = if (style.reduceMotion) 0f else s.Stretch.toPx() * motion.speed * min(lift, 1f)
     val glass = if (style.reduceTransparency) 0f else lift.coerceIn(0f, 1f)
     val split = s.HeldDispersion + (s.FastDispersion - s.HeldDispersion) * motion.speed
+    val shader = SharedGlass.switch
     shader.setFloatUniform("uTrackCenter", track.width / 2f, top + track.height / 2f)
     shader.setFloatUniform("uTrackHalf", track.width / 2f, track.height / 2f)
     shader.setFloatUniform("uLensCenter", x + thumb.width / 2f, top + track.height / 2f)
@@ -388,7 +383,7 @@ private fun DrawScope.drawSwitch(
     shader.setColorUniform("uEdge", edge.toArgb())
     shader.setColorUniform("uThumb", s.Thumb.toArgb())
     val room = cells(s.Overhang.toPx(), cell)
-    drawRect(brush, Offset(-room, 0f), Size(size.width + 2f * room, size.height))
+    drawRect(SharedGlass.switchBrush, Offset(-room, 0f), Size(size.width + 2f * room, size.height))
 }
 
 /**

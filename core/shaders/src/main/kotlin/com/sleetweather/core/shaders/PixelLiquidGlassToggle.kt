@@ -1,7 +1,5 @@
 package com.sleetweather.core.shaders
 
-import android.graphics.RenderEffect
-import android.graphics.RuntimeShader
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -25,11 +23,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -41,6 +39,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
@@ -55,7 +54,8 @@ import kotlin.math.roundToInt
  * sideways: a vertical drag that starts on it still scrolls. Once the lens is being dragged it
  * takes every movement, and nothing around it scrolls.
  *
- * Lens motion only replaces the RenderEffect of one layer; it neither recomposes nor re-records.
+ * Lens motion only replaces the RenderEffect of one layer; it neither recomposes nor re-records. At rest
+ * there is no effect and no layer: the glass is drawn under the labels.
  */
 @Composable
 fun PixelLiquidGlassToggle(
@@ -69,7 +69,6 @@ fun PixelLiquidGlassToggle(
     height: Dp = 36.dp,
     label: @Composable (index: Int) -> Unit
 ) {
-    val lensShader = remember { createPixelSegmentedLensShader() }
     val accessibility = LocalAccessibilityStyle.current
     val isStill = accessibility.reduceMotion
     val isSolid = accessibility.reduceTransparency
@@ -113,13 +112,36 @@ fun PixelLiquidGlassToggle(
     )
     val hdr = LocalHdrLight.current
     GlassTouchLight { glow.value > 0f }
-    val glowShader = remember { hdrAwareShader(TOGGLE_GLOW_AGSL) }
-    val glowBrush = remember(glowShader) { ShaderBrush(glowShader) }
 
     // A whole number of cells, so the overhang does not move the pixel grid
     val overhangPx = with(LocalDensity.current) {
         (ceil(OVERHANG.toPx() / pixelSizePx) * pixelSizePx).roundToInt()
     }
+
+    fun Density.lensLook(size: Size): LensLook? {
+        val trackW = size.width - 2f * overhangPx
+        val trackH = size.height - 2f * overhangPx
+        if (trackW <= 0f || trackH <= 0f) return null
+        val inset = TRACK_INSET.toPx()
+        val segment = (trackW - 2f * inset) / itemCount
+        val up = lift.value
+        val lensX = (inset + segment * lensPosition.value).coerceIn(0f, trackW - segment)
+        return LensLook(
+            trackCenter = Offset(size.width * 0.5f, size.height * 0.5f),
+            trackHalf = Size(trackW * 0.5f, trackH * 0.5f),
+            lensCenter = Offset(overhangPx + lensX + segment * 0.5f, size.height * 0.5f),
+            lensHalf = Size(segment * 0.5f + LIFT_GROW_X.toPx() * up, trackH * 0.5f - inset + LIFT_GROW_Y.toPx() * up),
+            lift = up,
+            pixelSizePx = pixelSizePx,
+            tintAmount = shownTint,
+            trackTint = shownTrack.toArgb(),
+            trackRim = 0.30f,
+            // The track has its light from the glow above; here it is the lens that shines
+            touch = Offset(finger.x + overhangPx, finger.y + overhangPx),
+            shine = glow.value
+        )
+    }
+    fun isAtRest() = lift.value == 0f && glow.value == 0f
 
     Box(
         modifier = modifier
@@ -177,11 +199,12 @@ fun PixelLiquidGlassToggle(
             .drawWithContent {
                 drawContent()
                 if (glow.value <= 0f) return@drawWithContent
+                val glowShader = SharedGlass.toggleGlow
                 glowShader.setFloatUniform("uSize", size.width, size.height)
                 glowShader.setFloatUniform("uPixelSize", pixelSizePx)
                 glowShader.setFloatUniform("uTouch", finger.x, finger.y)
                 glowShader.setFloatUniform("uAmount", glow.value)
-                drawRect(glowBrush)
+                drawRect(SharedGlass.toggleGlowBrush)
             }
     ) {
         key(hdr.layerEpoch) { Row(
@@ -193,38 +216,10 @@ fun PixelLiquidGlassToggle(
                     layout(w, h) { placeable.place(-overhangPx, -overhangPx) }
                 }
                 .graphicsLayer {
-                    val trackW = size.width - 2f * overhangPx
-                    val trackH = size.height - 2f * overhangPx
-                    if (trackW <= 0f || trackH <= 0f) return@graphicsLayer
-                    val inset = TRACK_INSET.toPx()
-                    val segment = (trackW - 2f * inset) / itemCount
-                    val up = lift.value
-                    val lensX = (inset + segment * lensPosition.value).coerceIn(0f, trackW - segment)
-                    with(lensShader) {
-                        setFloatUniform("uTrackCenter", size.width * 0.5f, size.height * 0.5f)
-                        setFloatUniform("uTrackHalf", trackW * 0.5f, trackH * 0.5f)
-                        setFloatUniform("uLensCenter", overhangPx + lensX + segment * 0.5f, size.height * 0.5f)
-                        setFloatUniform(
-                            "uLensHalf",
-                            segment * 0.5f + LIFT_GROW_X.toPx() * up,
-                            trackH * 0.5f - inset + LIFT_GROW_Y.toPx() * up
-                        )
-                        setFloatUniform("uLift", up.coerceIn(0f, 1f))
-                        setFloatUniform("uDensity", density)
-                        setFloatUniform("uPixelSize", pixelSizePx)
-                        setFloatUniform("uIsDark", 1f)
-                        setFloatUniform("uTintAmount", shownTint)
-                        setFloatUniform("uSpecularBoost", 0.30f)
-                        setColorUniform("uCustomTint", shownTrack.toArgb())
-                        // The track has its light from the glow above; here it is the lens that shines
-                        setFloatUniform("uTouchPos", finger.x + overhangPx, finger.y + overhangPx)
-                        setFloatUniform("uShine", glow.value)
-                        setShinePeak(hdr, isLit = glow.value > 0f)
-                    }
-                    // RenderEffect snapshots the uniforms, so a new one is needed per lens move
-                    renderEffect = RenderEffect.createRuntimeShaderEffect(lensShader, "uIcons").asComposeRenderEffect()
+                    renderEffect = if (isAtRest()) null else lensLook(size)?.effect(density, hdr, isLit = glow.value > 0f)
                     clip = true
                 }
+                .drawBehind { if (isAtRest()) lensLook(size)?.run { drawResting() } }
                 .padding(with(LocalDensity.current) { overhangPx.toDp() })
                 .padding(horizontal = TRACK_INSET),
             verticalAlignment = Alignment.CenterVertically

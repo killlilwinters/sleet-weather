@@ -165,7 +165,7 @@ half4 main(float2 fragCoord) {
  *    subtle resting / vivid stretch chromatic RGB dispersion so foreground cards, text,
  *    and bars visibly magnify & bend inside the circular glass rims!
  */
-internal const val PIXEL_LIQUID_GLASS_AGSL = """
+private const val LIQUID_GLASS_UNIFORMS_AGSL = """
 uniform shader uSharp;        // Full sceneLayer (dock buttons) OR sharp skyLowResLayer (capsule)
 uniform float2 uSize;         // View physical size in px
 uniform float uDensity;       // Screen density px/dp
@@ -191,13 +191,17 @@ uniform float uShineMost;     // Luminance that what lies on the lit glass can s
 uniform float uShineBody;     // 1.0 = in HDR the body and what lies on it go above white too
 uniform float uSpecularBoost; // 1.60 dock buttons
 uniform float uBlurScale;     // 0.22 clear crystal glass
+uniform float uStep;          // Screen px to one pixel of this layer: 1.0, or a cell's for glass drawn one pixel to a cell
 layout(color) uniform half4 uCustomTint;
+"""
 
+/** What one piece of glass and a whole group of resting pieces have in common, so that they look alike. */
+private const val LIQUID_GLASS_TOOLS_AGSL = """
 $ROUND_BOX_SDF_AGSL
 $CLEAR_GLASS_AGSL
 $GLASS_EDGE_AGSL
-float2 safeClampPx(float2 p) {
-    return clamp(p, float2(0.5), max(uSize - float2(0.5), float2(1.0)));
+float2 safeClampPx(float2 p, float2 size) {
+    return clamp(p, float2(0.5), max(size - float2(0.5), float2(1.0)));
 }
 
 float2 snapToGrid(float2 p, float px) {
@@ -214,19 +218,18 @@ float bayer8(float2 p) {
 }
 
 $TOUCH_SHINE_AGSL
-float computeShiftPx(float u) {
+float computeShiftPx(float u, float bevelPx) {
     float invU = 1.0 - u;
-    return -(uFoldStrength * invU * invU * invU * uBevelPx);
+    return -(uFoldStrength * invU * invU * invU * bevelPx);
 }
 
 float ignDither(float2 p) {
     return fract(52.9829189 * fract(dot(p, float2(0.06711056, 0.00583715)))) - 0.5;
 }
+"""
 
-half4 main(float2 fragCoord) {
-    if (fragCoord.x < 0.0 || fragCoord.y < 0.0 || fragCoord.x >= uSize.x || fragCoord.y >= uSize.y) {
-        return half4(0.0);
-    }
+/** The glass at [fragCoord], in px from the corner of the piece. Its uniforms are parameters in a group. */
+private const val LIQUID_GLASS_BODY_AGSL = """
     float px = max(uPixelSize, 1.0);
     float2 cell = floor(fragCoord / px);
     float2 cellCenter = (cell + 0.5) * px;
@@ -246,7 +249,7 @@ half4 main(float2 fragCoord) {
     // 3. Convex spherical center magnification + strong cubic inward rim fold
     float depthPx = max(-d, 0.0);
     float u = clamp(depthPx / max(uBevelPx, 1.0), 0.0, 1.0);
-    float shiftPx = computeShiftPx(u);
+    float shiftPx = computeShiftPx(u, uBevelPx);
     float magFactor = 0.04 + 0.06 * uPressProgress;
     float2 spineHalf = max(halfSize - float2(uRadiusPx), float2(0.0));
     float2 fromSpine = p - clamp(p, -spineHalf, spineHalf);
@@ -258,7 +261,7 @@ half4 main(float2 fragCoord) {
         float dTouchN = length(toTouch) / touchSigma;
         touchRipple = -toTouch * exp(-1.5 * dTouchN * dTouchN) * 0.08 * uPressProgress;
     }
-    float2 sampleCoord = safeClampPx(snapToGrid(cellCenter + magOffset + touchRipple + n * shiftPx, px));
+    float2 sampleCoord = safeClampPx(snapToGrid(cellCenter + magOffset + touchRipple + n * shiftPx, px), uSize);
 
     // 4. Compact 5-tap sampling with subtle resting / vivid stretch RGB chromatic dispersion
     float uFold = (uFoldStrength > 0.334) ? (1.0 - 1.0 / sqrt(3.0 * uFoldStrength)) : 0.0;
@@ -268,20 +271,20 @@ half4 main(float2 fragCoord) {
     if (dispPx > 0.25) {
         float shiftR = shiftPx - dispPx;
         float shiftB = shiftPx + dispPx;
-        D.r = uSharp.eval(safeClampPx(snapToGrid(cellCenter + magOffset + touchRipple + n * shiftR, px))).r;
-        D.g = uSharp.eval(sampleCoord).g;
-        D.b = uSharp.eval(safeClampPx(snapToGrid(cellCenter + magOffset + touchRipple + n * shiftB, px))).b;
+        D.r = behind(safeClampPx(snapToGrid(cellCenter + magOffset + touchRipple + n * shiftR, px), uSize)).r;
+        D.g = behind(sampleCoord).g;
+        D.b = behind(safeClampPx(snapToGrid(cellCenter + magOffset + touchRipple + n * shiftB, px), uSize)).b;
     } else {
-        D = uSharp.eval(sampleCoord).rgb;
+        D = behind(sampleCoord).rgb;
     }
 
     float3 lin = D;
     if (uPreBlurred < 0.5) {
         float rBlur = 3.6 * uDensity * uBlurScale;
-        float3 b0 = uSharp.eval(safeClampPx(sampleCoord + float2( rBlur,  rBlur))).rgb;
-        float3 b1 = uSharp.eval(safeClampPx(sampleCoord + float2(-rBlur,  rBlur))).rgb;
-        float3 b2 = uSharp.eval(safeClampPx(sampleCoord + float2( rBlur, -rBlur))).rgb;
-        float3 b3 = uSharp.eval(safeClampPx(sampleCoord + float2(-rBlur, -rBlur))).rgb;
+        float3 b0 = behind(safeClampPx(sampleCoord + float2( rBlur,  rBlur), uSize)).rgb;
+        float3 b1 = behind(safeClampPx(sampleCoord + float2(-rBlur,  rBlur), uSize)).rgb;
+        float3 b2 = behind(safeClampPx(sampleCoord + float2( rBlur, -rBlur), uSize)).rgb;
+        float3 b3 = behind(safeClampPx(sampleCoord + float2(-rBlur, -rBlur), uSize)).rgb;
         float3 B = 0.25 * (b0 + b1 + b2 + b3);
 
         float blurMix = (uIsClear > 0.5) ? uSoftness : 0.42;
@@ -337,7 +340,6 @@ half4 main(float2 fragCoord) {
         col = touchBoost(col, light, c0 * (0.25 + 0.45 * clamp(lobeQ, 0.0, 1.0)), uShineBody);
     }
     return half4(half3(col * cov), half(cov));
-}
 """
 
 /**
@@ -500,7 +502,91 @@ half4 main(float2 fragCoord) {
 }
 """
 
+/** One piece of glass. */
+internal const val PIXEL_LIQUID_GLASS_AGSL = """
+$LIQUID_GLASS_UNIFORMS_AGSL
+$LIQUID_GLASS_TOOLS_AGSL
+half4 behind(float2 p) { return uSharp.eval(p / uStep); }
+
+half4 main(float2 layerCoord) {
+    float2 corner = floor(layerCoord) * uStep;
+    if (corner.x < 0.0 || corner.y < 0.0 || corner.x >= uSize.x || corner.y >= uSize.y) return half4(0.0);
+    float2 fragCoord = layerCoord * uStep;
+$LIQUID_GLASS_BODY_AGSL
+}
+"""
+
+/**
+ * Up to [RESTING_GLASS_PIECES] pieces of frosted glass that nobody touches, in one pass over the area they
+ * lie in, from one copy of what is behind them. Each has its own cells, counted from its own corner.
+ */
+internal val RESTING_GLASS_AGSL = """
+uniform shader uSharp;
+uniform float uDensity;
+uniform float uPixelSize;
+uniform float uFoldStrength;
+uniform float uIsDark;
+uniform int uCount;
+uniform float4 uPieces[$RESTING_GLASS_PIECES];  // Corner and size
+uniform float2 uSeen[$RESTING_GLASS_PIECES];    // Left and right end of what its row shows of it
+uniform float4 uLooks[$RESTING_GLASS_PIECES];   // Radius, bevel, ceiling, rim
+uniform float4 uTints[$RESTING_GLASS_PIECES];   // sRGB, straight alpha
+const float uPreBlurred = 1.0;
+const float uIsClear = 0.0;
+const float uDispersion = 0.0;
+const float uPressProgress = 0.0;
+const float2 uTouchPos = float2(0.0);
+const float uShineReach = 1.0;
+const float uShineMost = 1.0;
+const float uShineBody = 0.0;
+const float uSoftness = 0.0;
+const float uMilk = 0.0;
+const float uBlurScale = 0.0;
+$LIQUID_GLASS_TOOLS_AGSL
+half4 behindPiece(float2 origin, float2 p) { return uSharp.eval(origin + p); }
+
+half4 main(float2 layerCoord) {
+    float4 piece = float4(0.0);
+    float4 look = float4(0.0);
+    float4 uCustomTint = float4(0.0);
+    for (int i = 0; i < $RESTING_GLASS_PIECES; i++) {
+        if (i >= uCount) break;
+        float4 r = uPieces[i];
+        float2 at = layerCoord - r.xy;
+        if (at.x >= 0.0 && at.y >= 0.0 && at.x < r.z && at.y < r.w) {
+            if (layerCoord.x >= uSeen[i].x && layerCoord.x < uSeen[i].y) piece = r;
+            look = uLooks[i];
+            uCustomTint = uTints[i];
+            break;
+        }
+    }
+    if (piece.z <= 0.0) return half4(0.0);
+    float2 uOrigin = piece.xy;
+    float2 uSize = piece.zw;
+    float2 fragCoord = layerCoord - uOrigin;
+    float uRadiusPx = look.x;
+    float uGradRadiusPx = min(look.x * (5.0 / 3.0), 0.5 * min(uSize.x, uSize.y));
+    float uBevelPx = look.y;
+    float uMaxLumaSDR = look.z;
+    float uSpecularBoost = look.w;
+${LIQUID_GLASS_BODY_AGSL.replace("behind(", "behindPiece(uOrigin, ")}
+}
+"""
+
+/** As many as a screen full of chips has. More are drawn in a second pass. */
+internal const val RESTING_GLASS_PIECES = 24
+
 internal fun createCardGlassOverlayShader(): RuntimeShader = hdrAwareShader(CARD_GLASS_OVERLAY_AGSL)
 internal fun createPixelTextQuantizeShader(): RuntimeShader = RuntimeShader(PIXEL_TEXT_QUANTIZE_AGSL)
 internal fun createPixelLiquidGlassShader(): RuntimeShader = hdrAwareShader(PIXEL_LIQUID_GLASS_AGSL)
+/**
+ * The selector of [PIXEL_SEGMENTED_LENS_AGSL] while nobody touches it: its track, the veil of its thumb and
+ * the rim, without what lies on them. Drawn under the icons, or over the bar of a slider, it gives the same picture.
+ */
+internal val RESTING_LENS_AGSL = PIXEL_SEGMENTED_LENS_AGSL
+    .replace("uniform shader uIcons;        // Icons only, on transparency", "half4 icons(float2 p) { return half4(0.0); }")
+    .replace("uIcons.eval(", "icons(")
+
+internal fun createRestingLensShader(): RuntimeShader = hdrAwareShader(RESTING_LENS_AGSL)
+internal fun createRestingGlassShader(): RuntimeShader = hdrAwareShader(RESTING_GLASS_AGSL)
 internal fun createPixelSegmentedLensShader(): RuntimeShader = hdrAwareShader(PIXEL_SEGMENTED_LENS_AGSL)
