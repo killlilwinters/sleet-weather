@@ -68,8 +68,14 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
     var behind: ThroughCrown? = null
         private set
 
+    private var seenAt = 0L
+
     fun seeThrough() {
         if (behind == null) behind = ThroughCrown()
+    }
+
+    fun seeNothing() {
+        behind = null
     }
 
     /** What of the last picture is brighter than white where a display can show it. */
@@ -108,7 +114,8 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
         woodLayer.draw(canvas, view, cellDp)
         meadow.draw(canvas, view, cellDp)
         canvas.finish(room, out, if (isShutterOpen) LONGEST_WAY * view.scale * TreeView.DP else 0f)
-        behind?.find(canvas, leaves.takeIf { foliage.leaves > 0f }, grain, woodLayer, columns, rows, fine, fine / (cellDp * TreeView.DP), cellDp, isShutterOpen)
+        behind?.find(canvas, leaves.takeIf { foliage.leaves > 0f }, grain, woodLayer, columns, rows, fine, fine / (cellDp * TreeView.DP), cellDp, isShutterOpen, tree.secondsSince(seenAt))
+        seenAt = tree.steps
         if (isShutterOpen) meadow.fly(view, cellDp, space.smear, room, out) else meadow.flySharp(view, cellDp, canvas, columns, rows, room, out)
         dim(columns, rows, out)
         flurry.paint(view, columns, rows, cellDp, snowLight, clear, out, isShutterOpen)

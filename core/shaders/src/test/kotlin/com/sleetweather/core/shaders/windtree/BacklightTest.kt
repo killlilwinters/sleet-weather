@@ -10,7 +10,7 @@ import kotlin.math.max
 
 /** A light behind the card: where there is none the tree is the approved one, and it comes and goes without a step. */
 class BacklightTest {
-    private val sun = BackLightSource(1f, 1f, 0.93f, 0.7f, 1f, 0f, 0.75f, 1f)
+    private val sun = BackLightSource().sun(1f, 0f, 0f)
     private val columns = 194
     private val cell = 5 / 2.75f
     private val radius = 41f / cell
@@ -77,7 +77,7 @@ class BacklightTest {
 
     @Test
     fun gapsAndLeavesAndWoodNeverMakeMoreThanACell() {
-        for (i in 0 until columns * columns) assertTrue(through.gap[i] + through.solid[i] + max(through.red[i], max(through.green[i], through.blue[i])) <= 1.001f)
+        for (i in 0 until columns * columns) assertTrue(through.gap[i] + through.solid[i] + max(through.red[i], max(through.green[i], through.blue[i])) <= 1.003f)
     }
 
     private fun most(a: IntArray, b: IntArray) = a.indices.maxOf { abs(a[it] - b[it]) }

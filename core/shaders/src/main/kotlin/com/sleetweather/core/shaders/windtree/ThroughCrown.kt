@@ -37,9 +37,18 @@ class ThroughCrown internal constructor() {
     var solid = NONE
         private set
 
-    /** 0..1: a small gap with leaves all around it, which a light behind it makes a sparkle. */
+    /**
+     * 0..1: a small gap with leaves all around it, which a light behind it makes a sparkle. Gaps open and close within a
+     * picture or two as leaves flap, which is too quick for an eye: so a sparkle comes and goes in its own time, and one
+     * whose gap has only moved on goes with it.
+     */
     var pin = NONE
         private set
+
+    /** The gaps of this picture alone, and the sparkles of the one before. */
+    private var gaps = NONE
+    private var before = NONE
+    private var hasBefore = false
 
     // One number for each sample
     private var w = 0
@@ -50,21 +59,14 @@ class ThroughCrown internal constructor() {
     private var wood = NONE
     private var things = NONE
 
-    internal fun find(canvas: LifeCanvas, leaves: LifeFlats?, grain: FloatArray, layer: WoodLayer, columns: Int, rows: Int, fine: Int, samplesPerMeter: Float, cellDp: Float, isBlurred: Boolean) {
+    internal fun find(canvas: LifeCanvas, leaves: LifeFlats?, grain: FloatArray, layer: WoodLayer, columns: Int, rows: Int, fine: Int, samplesPerMeter: Float, cellDp: Float, isBlurred: Boolean, seconds: Float) {
         fit(columns, rows, fine)
         // What is quick has been in several places while the shutter was open
         val moments = if (isBlurred) MOMENTS else 1
         for (m in 0 until moments) {
             if (leaves != null) for (k in 0 until leaves.count) add(leaves, k, TAKES.getValue(leaves.dye[k]!!), (LEAST + OVER * grain[k]) * DENSE / moments, samplesPerMeter, m)
             canvas.forEachDrawn { mesh, _, _, _ ->
-                when {
-                    mesh === layer.woodMesh -> add(mesh, samplesPerMeter, m, null, 1f / moments)
-                    mesh === layer.twigMesh -> add(mesh, samplesPerMeter, m, null, mesh.covers / moments)
-                    mesh === layer.snowMesh -> add(mesh, samplesPerMeter, m, SNOW, 1f / moments)
-                    // The ground is a disc of few triangles
-                    mesh.triangles < GROUND_TO -> add(mesh, samplesPerMeter, m, GROUND, 1f / moments)
-                    else -> add(mesh, samplesPerMeter, m, GRASS, 1f / moments)
-                }
+                add(mesh, samplesPerMeter, m, takenBy(mesh, layer), (if (mesh === layer.twigMesh) mesh.covers else 1f) / moments)
             }
         }
         val each = 1f / (fine * fine)
@@ -91,10 +93,20 @@ class ThroughCrown internal constructor() {
             red[at] = sr * each
             green[at] = sg * each
             blue[at] = sb * each
-            gap[at] = sGap * each
+            // In the steps that a picture has, so that both painters find the same gaps
+            gap[at] = (sGap * each * 255f + 0.5f).toInt() / 255f
             solid[at] = sWood * each
         }
-        findPins(cellDp)
+        findGaps(cellDp)
+        keepPins(cellDp, seconds)
+    }
+
+    /** What the GPU would write for a shader: with 1 red, green and gap, and with 2 blue, wood and sparkles. */
+    internal fun asPicture(which: Int, out: IntArray): IntArray {
+        fun part(of: FloatArray, i: Int) = (of[i].coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+        val (a, b, c) = if (which == 1) listOf(red, green, gap) else listOf(blue, solid, pin)
+        for (i in 0 until columns * rows) out[i] = (0xFF shl 24) or (part(a, i) shl 16) or (part(b, i) shl 8) or part(c, i)
+        return out
     }
 
     private fun fit(columns: Int, rows: Int, fine: Int) {
@@ -106,7 +118,10 @@ class ThroughCrown internal constructor() {
             gap = FloatArray(n)
             solid = FloatArray(n)
             pin = FloatArray(n)
+            gaps = FloatArray(n)
+            before = FloatArray(n)
         }
+        if (columns != this.columns || rows != this.rows) hasBefore = false
         val samples = n * fine * fine
         if (wood.size < samples) {
             takesRed = FloatArray(samples)
@@ -183,7 +198,8 @@ class ThroughCrown internal constructor() {
     }
 
     /** The widest place of each small gap. */
-    private fun findPins(cellDp: Float) {
+    private fun findGaps(cellDp: Float) {
+        val pin = gaps
         val ring = max(1, (RING_DP / cellDp + 0.5f).toInt())
         pin.fill(0f, 0, columns * rows)
         for (r in ring until rows - ring) for (c in ring until columns - ring) {
@@ -217,8 +233,48 @@ class ThroughCrown internal constructor() {
         for (i in 0 until columns * rows) if (pin[i] < 0f) pin[i] = 0f
     }
 
-    private companion object {
-        val NONE = FloatArray(0)
+    /** Lets the sparkles follow the gaps, [seconds] after the last picture. */
+    private fun keepPins(cellDp: Float, seconds: Float) {
+        val was = pin
+        pin = before
+        before = was
+        val isNew = !hasBefore || seconds < 0f || seconds > FORGETS_S
+        hasBefore = true
+        if (isNew) {
+            gaps.copyInto(pin, 0, 0, columns * rows)
+            return
+        }
+        val near = max(1, (MOVES_DP / cellDp + 0.5f).toInt())
+        val up = seconds / COMES_S
+        val down = seconds / GOES_S
+        for (r in 0 until rows) for (c in 0 until columns) {
+            val at = r * columns + c
+            val here = gaps[at]
+            var most = 0f
+            var isBeside = false
+            for (y in max(r - near, 0)..min(r + near, rows - 1)) for (x in max(c - near, 0)..min(c + near, columns - 1)) {
+                most = max(most, was[y * columns + x])
+                if (gaps[y * columns + x] > 0f) isBeside = true
+            }
+            pin[at] = if (here > most) min(here, most + up) else if (here > 0f) max(here, most - down) else if (isBeside) 0f else max(was[at] - down, 0f)
+        }
+    }
+
+    internal companion object {
+        private val NONE = FloatArray(0)
+
+        /** The tree and the two that tell what it lets through, one below the other, where the GPU paints them. */
+        const val PICTURES = 3
+
+        /** What something that is no leaf takes of the light, and null for wood, which takes all. */
+        fun takenBy(mesh: LifeMesh, layer: WoodLayer): FloatArray? = when {
+            mesh === layer.woodMesh || mesh === layer.twigMesh -> null
+            mesh === layer.snowMesh -> SNOW
+            // The ground is a disc of few triangles
+            mesh.triangles < GROUND_TO -> GROUND
+            else -> GRASS
+        }
+
         const val MOMENTS = 3
 
         /** A leaf takes so much more or less than another, as it is thick or hangs aslant. */
@@ -235,6 +291,14 @@ class ThroughCrown internal constructor() {
         const val APART_DP = 6.5f
         const val PIN_FROM = 0.35f
         const val OPEN_AT = 0.55f
+
+        /** How long a sparkle takes to come and to go, s, and how far its gap may get from one picture to the next. */
+        const val COMES_S = 0.14f
+        const val GOES_S = 0.24f
+        const val MOVES_DP = 2.2f
+
+        /** After such a pause all of them are new. */
+        const val FORGETS_S = 0.5f
 
         // What a leaf takes of the red, green and blue. Green ones keep the red and even more the blue, autumn's have lost what took the red
         private val SUMMER = floatArrayOf(0.55f, 0.24f, 1.55f)

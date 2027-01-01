@@ -84,8 +84,15 @@ class LivingTree(
         meadow.feel(wind)
     }
 
+    /** How many steps it has made in all. */
+    internal var steps = 0L
+        private set
+
+    internal fun secondsSince(step: Long): Float = ((steps - step) * Limbs.STEP).toFloat()
+
     /** On by [steps] of [Limbs.STEP] s. */
     fun advance(steps: Int) {
+        this.steps += steps
         for (n in 0 until steps) {
             wind.advance(Limbs.STEP)
             // Air changes slowly beside wood: every other step is enough

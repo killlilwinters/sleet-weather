@@ -50,6 +50,25 @@ class SkyLights {
     var warmth = 0f
         private set
 
+    /**
+     * What a display without room above white shows of the disc, 0..1, and what kind of light it is: whoever lets it shine
+     * through something works with these, so that it looks the same with and without HDR.
+     */
+    internal var discShare = 0f
+        private set
+    internal var discIsSun = true
+        private set
+
+    /** How much of the moon is lit, and how much of the sky is covered. */
+    internal var moonShare = 1f
+        private set
+    internal var cover = 0f
+        private set
+
+    /** A bolt is on its way down, whose light is still to come. */
+    internal var isStriking = false
+        private set
+
     /** Read while drawing: glass is drawn anew when a light has really changed, not on every tick. */
     var revision by mutableIntStateOf(0)
         private set
@@ -115,6 +134,21 @@ class SkyLights {
             fall.x / gridW, fall.y / gridH, 0.004f,
             0.55f * fall.light * sky.clarity * LightLevel.shown(LightLevel.FALLING_STAR, headroom, intensity)
         )
+        // As [disc], which goes before: what is out has no kind
+        fun differ(a: Float, b: Float) = abs(a - b) >= 0.002f
+        val share = sky.discShown * sky.discLight * (1f - 0.6f * sky.cloudCover)
+        val lit = moonShare(sky.moonPhase)
+        if ((share > 0f || discShare > 0f) && (differ(share, discShare) || sky.discIsSun != discIsSun || differ(lit, moonShare) || differ(sky.cloudCover, cover)) || (share <= 0f) != (discShare <= 0f)) {
+            discShare = share
+            discIsSun = sky.discIsSun
+            moonShare = lit
+            cover = sky.cloudCover
+            changed = true
+        }
+        if ((strike != null && strike.isUnderWay) != isStriking) {
+            isStriking = !isStriking
+            changed = true
+        }
         val bolt = strike?.level ?: 0f
         lightning.set(strike?.x ?: 0.5f, strike?.y ?: 0.3f, strike?.radius ?: 0f, bolt * LightLevel.shown(LightLevel.LIGHTNING, headroom, intensity))
         val path = if (bolt > 0f) strike?.path else null

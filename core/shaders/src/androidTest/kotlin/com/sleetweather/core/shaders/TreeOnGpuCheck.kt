@@ -3,9 +3,12 @@ package com.sleetweather.core.shaders
 import android.app.Activity
 import android.app.Instrumentation
 import android.graphics.Bitmap
+import android.graphics.Paint
 import android.os.Bundle
 import com.sleetweather.core.shaders.wardrobe.Crew
 import com.sleetweather.core.shaders.wardrobe.RoomLight
+import com.sleetweather.core.shaders.windtree.BackLightSource
+import com.sleetweather.core.shaders.windtree.Backlight
 import com.sleetweather.core.shaders.windtree.Foliage
 import com.sleetweather.core.shaders.windtree.Gl
 import com.sleetweather.core.shaders.windtree.Glints
@@ -14,6 +17,7 @@ import com.sleetweather.core.shaders.windtree.GrownTree
 import com.sleetweather.core.shaders.windtree.LivingTree
 import com.sleetweather.core.shaders.windtree.SnowFall
 import com.sleetweather.core.shaders.windtree.SnowLight
+import com.sleetweather.core.shaders.windtree.ThroughCrown
 import com.sleetweather.core.shaders.windtree.TreePainter
 import com.sleetweather.core.shaders.windtree.TreeView
 import com.sleetweather.core.shaders.windtree.TreeWind
@@ -75,18 +79,21 @@ class TreeOnGpuCheck : Instrumentation() {
         tree.settle(4f)
         val words = IntArray(WORDS.size) { (WORDS[it] / cellDp).roundToInt() }
         val view = VIEW.inWind(tree.wind, cellDp)
-        val window = checkNotNull(TreeWindow.open(gl, side))
+        val window = checkNotNull(TreeWindow.open(gl, side, side * ThroughCrown.PICTURES))
         gl.goTo(window.window)
         val gpu = GpuTreePainter(GrownTree(tree), shop)
         val cpu = TreePainter(tree, crew)
         gpu.keepClear(words)
         cpu.keepClear(words)
+        cpu.seeThrough()
+        val backlight = Backlight()
+        val lit = CellPicture()
         gpu.isShutterOpen = TreePainter.isBlurred(px)
         cpu.isShutterOpen = gpu.isShutterOpen
         val cells = IntArray(side * side)
         for (n in 0 until films) {
             if (n > 0) tree.advance(STEPS)
-            check(window.hasRoom() && gpu.paint(view, side, side, cellDp, fine, scene.light, SnowLight.DAY, scene.low, corner, hasRoom = true))
+            check(window.hasRoom() && gpu.paint(view, side, side, cellDp, fine, scene.light, SnowLight.DAY, scene.low, corner, hasRoom = true, seesThrough = true))
             // Like the Kotlin painter's picture on its way through a bitmap, so that both have been premultiplied
             val got = awaitPicture(window)
             gpu.readGlints(IntArray(Glints.MOST))
@@ -97,14 +104,61 @@ class TreeOnGpuCheck : Instrumentation() {
             tell(name, got, want, side)
             val same = (0 until gpu.glints.count).count { k -> (0 until cpu.glints.count).any { cpu.glints.cell[it] == gpu.glints.cell[k] } }
             if (cpu.glints.count > 0) say("   glints above white: $same of ${cpu.glints.count} the same")
+            val through = checkNotNull(cpu.behind)
+            val both = Bitmap.createBitmap(side, side * ThroughCrown.PICTURES, Bitmap.Config.ARGB_8888).also { all ->
+                all.setPixels(cells, 0, side, 0, 0, side, side)
+                val numbers = IntArray(side * side)
+                for (k in 1 until ThroughCrown.PICTURES) {
+                    all.setPixels(through.asPicture(k, numbers), 0, side, 0, side * k, side, side)
+                    val seen = IntArray(side * side).also { got.getPixels(it, 0, side, 0, side * k, side, side) }
+                    for ((part, what) in (if (k == 1) listOf("red", "green", "gap") else listOf("blue", "wood", "sparkle")).withIndex()) {
+                        var off = 0L
+                        var far = 0
+                        for (i in seen.indices) {
+                            val d = abs((seen[i] ushr (16 - 8 * part) and 255) - (numbers[i] ushr (16 - 8 * part) and 255))
+                            off += d
+                            if (d > FAR) far++
+                        }
+                        say("   lets through %s: %.2f of 255 off on average, %.2f%% by more than %d".format(what, off.toFloat() / seen.size, 100f * far / seen.size, FAR))
+                    }
+                }
+            }
+            for ((light, source) in LIGHTS) {
+                val radius = 0.056f * 0.93f * 785f / cellDp
+                val x = 262f / cellDp
+                val y = 120f / cellDp
+                check(backlight.light(cells, through, source, x, y, radius, cellDp, words))
+                val over = backlight.over
+                for (i in 0 until side * side) {
+                    fun part(k: Int, glass: Int) = (glass * (1f - over[i * 4 + 3]) + over[i * 4 + k] * 255f + 0.5f).toInt().coerceIn(0, 255)
+                    cells[i] = (0xFF shl 24) or (part(0, GLASS shr 16 and 255) shl 16) or (part(1, GLASS shr 8 and 255) shl 8) or part(2, GLASS and 255)
+                }
+                val wanted = Bitmap.createBitmap(cells, side, side, Bitmap.Config.ARGB_8888)
+                for ((by, from) in listOf("shader alone" to both, "all of it" to got)) {
+                    val shader = TreeBacklight.shader()
+                    TreeBacklight.tell(shader, from, side, x, y, radius, source, cellDp, FloatArray(TreeBacklight.MOST_WORDS * 4) { if (it < words.size) words[it].toFloat() else -1e5f }, Backlight.BEHIND_WORDS, 1f, hasTree = true)
+                    check(lit.paint(side, side) { canvas ->
+                        canvas.drawColor(GLASS)
+                        canvas.drawRect(0f, 0f, side.toFloat(), side.toFloat(), Paint().also { it.shader = shader })
+                    })
+                    val shown = checkNotNull(lit.bitmap).copy(Bitmap.Config.ARGB_8888, false)
+                    tell("$name $light, $by", shown, wanted, side)
+                    folder?.let { shown.save(File(it, "${name}_${light}_${by.substringBefore(' ')}.png")) }
+                }
+                folder?.let { wanted.save(File(it, "${name}_${light}_cpu.png")) }
+                want.getPixels(cells, 0, side, 0, 0, side, side)
+            }
             folder?.let {
-                File(it, "${name}_gpu.png").outputStream().use { file -> got.compress(Bitmap.CompressFormat.PNG, 100, file) }
-                File(it, "${name}_cpu.png").outputStream().use { file -> want.compress(Bitmap.CompressFormat.PNG, 100, file) }
+                got.save(File(it, "${name}_gpu.png"))
+                want.save(File(it, "${name}_cpu.png"))
             }
         }
+        lit.close()
         gpu.close()
         window.close()
     }
+
+    private fun Bitmap.save(to: File) = to.outputStream().use { compress(Bitmap.CompressFormat.PNG, 100, it) }
 
     private fun awaitPicture(window: TreeWindow): Bitmap {
         val done = CountDownLatch(1)
@@ -143,6 +197,9 @@ class TreeOnGpuCheck : Instrumentation() {
             Scene("leaf", 197, 21f), Scene("bare", 15, 21f), Scene("autumn", 290, 12f), Scene("calm", 197, 3f),
             Scene("snow", 15, 14f, SnowFall(0f, -5f, 1f, 0.2f)), Scene("dusk", 197, 21f, light = RoomLight(0.95f, 0.72f, 0.6f, 0.8f), low = 0.8f)
         )
+        /** What may be behind it, and the glass it is seen on. */
+        val LIGHTS = listOf("low sun" to BackLightSource().sun(1f, 1f, 0f), "moon" to BackLightSource().moon(1f, 1f, 0f))
+        const val GLASS = 0xFF28405A.toInt()
         const val DENSITY = 2.75f
         const val CARD_DP = 363.6f
         const val CORNER_DP = 28f

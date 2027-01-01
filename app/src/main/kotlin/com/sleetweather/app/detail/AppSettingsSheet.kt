@@ -91,6 +91,7 @@ import com.sleetweather.core.shaders.PixelLiquidGlassCircleButton
 import com.sleetweather.core.shaders.PixelLiquidGlassSlider
 import com.sleetweather.core.shaders.PixelLiquidGlassSurface
 import com.sleetweather.core.shaders.PixelLiquidGlassSwitch
+import com.sleetweather.core.shaders.TreeRehearsal
 import com.sleetweather.core.shaders.WaterRehearsal
 import com.sleetweather.core.shaders.WeatherSkyShaderHolder
 import com.sleetweather.core.shaders.hasCompassSensors
@@ -620,19 +621,19 @@ private fun LocationRow(
  * its row here and its line in the sheet's reset.
  */
 /**
- * Has the shader of the water compiled here, once its switch has come to rest and nothing moves. The page
- * with the wave card would do it in the middle of its flight out of the list.
+ * Has the shader of what a switch brings to its card compiled here with [rehearsal], once the switch has come to rest and
+ * nothing moves. The page with that card would do it in the middle of its flight out of the list.
  */
 @Composable
-private fun WaterGetsReady(hasWater: Boolean) {
-    val hadWater = remember { hasWater }
+private fun GetsReady(isOn: Boolean, rehearsal: @Composable () -> Unit) {
+    val wasOn = remember { isOn }
     var isTime by remember { mutableStateOf(false) }
-    LaunchedEffect(hasWater) {
-        if (!hasWater || hadWater) return@LaunchedEffect
+    LaunchedEffect(isOn) {
+        if (!isOn || wasOn) return@LaunchedEffect
         delay(SWITCH_RESTS_MS)
         isTime = true
     }
-    if (isTime) WaterRehearsal(Modifier.size(1.dp))
+    if (isTime) rehearsal()
 }
 
 private const val SWITCH_RESTS_MS = 500L
@@ -689,7 +690,7 @@ private fun ImmersiveEffects(
                 pixelSizePx = prefs.pixelSizePx,
                 tint = tint
             )
-            WaterGetsReady(hasWater)
+            GetsReady(hasWater) { WaterRehearsal(Modifier.size(1.dp)) }
         }
         SwitchRow(
             title = stringResource(R.string.settings_clothes_title),
@@ -699,14 +700,18 @@ private fun ImmersiveEffects(
             pixelSizePx = prefs.pixelSizePx,
             tint = tint
         )
-        SwitchRow(
-            title = stringResource(R.string.settings_tree_title),
-            caption = stringResource(R.string.settings_tree_summary),
-            checked = prefs.windForm == WindForm.TREE,
-            onCheckedChange = { on -> onStore { setWindForm(if (on) WindForm.TREE else WindForm.CHART) } },
-            pixelSizePx = prefs.pixelSizePx,
-            tint = tint
-        )
+        Box {
+            val hasTree = prefs.windForm == WindForm.TREE
+            SwitchRow(
+                title = stringResource(R.string.settings_tree_title),
+                caption = stringResource(R.string.settings_tree_summary),
+                checked = hasTree,
+                onCheckedChange = { on -> onStore { setWindForm(if (on) WindForm.TREE else WindForm.CHART) } },
+                pixelSizePx = prefs.pixelSizePx,
+                tint = tint
+            )
+            GetsReady(hasTree) { TreeRehearsal(Modifier.size(1.dp)) }
+        }
         SwitchRow(
             title = stringResource(R.string.settings_landmarks_title),
             caption = stringResource(R.string.settings_landmarks_summary),

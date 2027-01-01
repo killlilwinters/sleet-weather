@@ -35,7 +35,7 @@ internal class TreeWorkshop(val gl: Gl) : AutoCloseable {
     private var fine = 0
     private var hasWays = false
     private val textures = IntArray(TEXTURES)
-    private val frame = IntArray(1)
+    private val frame = IntArray(2)
     val depth get() = textures[0]
     val light get() = textures[1]
     val kind get() = textures[2]
@@ -49,11 +49,23 @@ internal class TreeWorkshop(val gl: Gl) : AutoCloseable {
     val ways get() = textures[8]
     val target get() = frame[0]
 
+    // What a light behind the tree finds on its way, made with the first picture that asks for it: what leaves take of it and
+    // wood, in samples, then what is left for each cell, and its small gaps
+    private val seen = IntArray(SEEN)
+    val takes get() = seen[0]
+    val woods get() = seen[1]
+    val one get() = seen[2]
+    val two get() = seen[3]
+    val gaps get() = seen[4]
+    val gapsToo get() = seen[5]
+    val behind get() = frame[1]
+
     init {
         val all = FloatArray(64) { bayer8(it and 7, it shr 3) }
         grains = texture()
         GLES31.glTexImage2D(GLES31.GL_TEXTURE_2D, 0, GLES31.GL_R32F, 8, 8, 0, GLES31.GL_RED, GLES31.GL_FLOAT, floats(all))
-        // Row 0 has which dye each color of a leaf is. Then a row for each dye: its tones, and beside the first two how light creeps around it and its sheen
+        // Row 0 has which dye each color of a leaf is. Then a row for each dye: its tones, and beside the first ones how light
+        // creeps around it, its sheen, and what a leaf of it takes of the red, green and blue
         for (dye in Foliage.COLORS) numberOf(dye)
         for (dye in listOf(TreeDyes.BARK, TreeDyes.TWIG, TreeDyes.SNOW, TreeDyes.GRASS, TreeDyes.GRASS_PALE, TreeDyes.HAY)) numberOf(dye)
         val leaves = Foliage.COLORS.size / Foliage.TONES
@@ -65,10 +77,11 @@ internal class TreeWorkshop(val gl: Gl) : AutoCloseable {
             for (tone in 0 until Dye.TONES) for (part in 0..2) table[row + tone * 4 + part] = (dye.tones[tone] ushr (16 - 8 * part) and 255).toFloat()
             table[row + 3] = dye.wrap
             table[row + 7] = dye.sheen
+            ThroughCrown.TAKES[dye]?.forEachIndexed { part, takes -> table[row + 11 + part * 4] = takes }
         }
         colors = texture()
         GLES31.glTexImage2D(GLES31.GL_TEXTURE_2D, 0, GLES31.GL_RGBA32F, wide, dyes.size + 1, 0, GLES31.GL_RGBA, GLES31.GL_FLOAT, floats(table))
-        GLES31.glGenFramebuffers(1, frame, 0)
+        GLES31.glGenFramebuffers(2, frame, 0)
         GLES31.glBindBuffer(GLES31.GL_SHADER_STORAGE_BUFFER, glints)
         GLES31.glBufferData(GLES31.GL_SHADER_STORAGE_BUFFER, GLINT_BYTES, null, GLES31.GL_DYNAMIC_READ)
     }
@@ -83,6 +96,13 @@ internal class TreeWorkshop(val gl: Gl) : AutoCloseable {
 
     /** Programs are made when they are first needed, and stay. */
     fun program(name: String, make: () -> GlProgram): GlProgram = programs.getOrPut(name, make)
+
+    private val rehearsed = HashSet<Any>()
+
+    /** Does [play] the first time it is asked to for such a [size]. */
+    fun rehearseOnce(size: Any, play: () -> Unit) {
+        if (rehearsed.add(size)) play()
+    }
 
     /** What a pattern is made of at each dot: its dye, its tone and its slopes. */
     fun art(art: Art): Int = arts.getOrPut(art) {
@@ -131,17 +151,33 @@ internal class TreeWorkshop(val gl: Gl) : AutoCloseable {
         return true
     }
 
+    /** The same for what is seen of a light behind it. */
+    fun fitBehind(): Boolean {
+        if (seen[0] != 0) return true
+        seen[0] = store(GLES31.GL_RGBA16F, columns * fine, rows * fine)
+        seen[1] = store(GLES31.GL_R8, columns * fine, rows * fine)
+        for (k in 2..3) seen[k] = store(GLES31.GL_RGBA8, columns, rows)
+        for (k in 4..5) seen[k] = store(GLES31.GL_R32F, columns, rows)
+        GLES31.glBindFramebuffer(GLES31.GL_FRAMEBUFFER, behind)
+        GLES31.glFramebufferTexture2D(GLES31.GL_FRAMEBUFFER, GLES31.GL_COLOR_ATTACHMENT0, GLES31.GL_TEXTURE_2D, takes, 0)
+        GLES31.glFramebufferTexture2D(GLES31.GL_FRAMEBUFFER, GLES31.GL_COLOR_ATTACHMENT1, GLES31.GL_TEXTURE_2D, woods, 0)
+        GLES31.glDrawBuffers(2, intArrayOf(GLES31.GL_COLOR_ATTACHMENT0, GLES31.GL_COLOR_ATTACHMENT1), 0)
+        return GLES31.glCheckFramebufferStatus(GLES31.GL_FRAMEBUFFER) == GLES31.GL_FRAMEBUFFER_COMPLETE
+    }
+
     fun swapCells() {
         val one = textures[4]
         textures[4] = textures[5]
         textures[5] = one
     }
 
-    private fun store(format: Int, w: Int, h: Int) = texture().also { GLES31.glTexStorage2D(GLES31.GL_TEXTURE_2D, 1, format, w, h) }
+    fun store(format: Int, w: Int, h: Int) = texture().also { GLES31.glTexStorage2D(GLES31.GL_TEXTURE_2D, 1, format, w, h) }
 
     private fun drop() {
         GLES31.glDeleteTextures(TEXTURES, textures, 0)
         textures.fill(0)
+        GLES31.glDeleteTextures(SEEN, seen, 0)
+        seen.fill(0)
         columns = 0
     }
 
@@ -166,6 +202,7 @@ internal class TreeWorkshop(val gl: Gl) : AutoCloseable {
 
     companion object {
         private const val TEXTURES = 9
+        private const val SEEN = 6
 
         /** So many glints are looked at, of which the brightest are kept: 256 of three numbers each, and how many there are. */
         const val GLINT_BYTES = (256 * TreeShaders.GLINT_NUMBERS + 1) * 4

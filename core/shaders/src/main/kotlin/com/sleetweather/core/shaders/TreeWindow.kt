@@ -18,7 +18,7 @@ import com.sleetweather.core.shaders.windtree.Gl
  * Android hands a picture over only once the GPU is done with it, and whoever asks for it waits for so long. That is a
  * thread which does nothing else, or the tree would stand still meanwhile.
  */
-internal class TreeWindow private constructor(private val gl: Gl, val side: Int, private val reader: ImageReader, val window: EGLSurface) : AutoCloseable {
+internal class TreeWindow private constructor(private val gl: Gl, val side: Int, val rows: Int, private val reader: ImageReader, val window: EGLSurface) : AutoCloseable {
     private val images = ArrayDeque<Pair<Int, Image>>()
     private var number = 0
     private var given = 0
@@ -74,14 +74,14 @@ internal class TreeWindow private constructor(private val gl: Gl, val side: Int,
         private const val USAGE = HardwareBuffer.USAGE_GPU_COLOR_OUTPUT or HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE
         private val waiting by lazy { Handler(HandlerThread("tree pictures", Process.THREAD_PRIORITY_DISPLAY).apply { start() }.looper) }
 
-        fun open(gl: Gl, side: Int): TreeWindow? {
-            val reader = ImageReader.newInstance(side, side, PixelFormat.RGBA_8888, MOST + 1, USAGE)
+        fun open(gl: Gl, side: Int, rows: Int = side): TreeWindow? {
+            val reader = ImageReader.newInstance(side, rows, PixelFormat.RGBA_8888, MOST + 1, USAGE)
             val window = gl.windowOn(reader.surface)
             if (window == null) {
                 reader.close()
                 return null
             }
-            return TreeWindow(gl, side, reader, window)
+            return TreeWindow(gl, side, rows, reader, window)
         }
     }
 }

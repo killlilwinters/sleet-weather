@@ -16,34 +16,73 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /** The sun or moon behind a card with a tree in it: how strong it is there and of what color. Where it is changes with every frame of a scroll. */
-class BackLightSource(
+class BackLightSource {
     /** 0..1: how much light comes from it. */
-    val level: Float,
+    var level = 0f
+        private set
+
     /** Its color, as light. */
-    internal val red: Float,
-    internal val green: Float,
-    internal val blue: Float,
+    internal var red = 1f
+        private set
+    internal var green = 1f
+        private set
+    internal var blue = 1f
+        private set
+
     /** 0..1: how much of the color of things an eye sees in it. By moonlight hardly any. */
-    internal val colors: Float,
+    internal var colors = 1f
+        private set
+
     /** 0..1: clouds before it make it a soft patch, without sparkles. */
-    internal val soft: Float,
+    internal var soft = 0f
+        private set
+
     /** How much of its light is seen in the air, as shafts between the leaves. */
-    internal val hazy: Float,
+    internal var hazy = 0f
+        private set
+
     /** How far from the disc leaves still shine, as a share of how far they do in the sun. */
-    internal val wide: Float
-) {
+    internal var wide = 1f
+        private set
+
+    private fun set(level: Float, red: Float, green: Float, blue: Float, colors: Float, soft: Float, hazy: Float, wide: Float) = apply {
+        this.level = level
+        this.red = red
+        this.green = green
+        this.blue = blue
+        this.colors = colors
+        this.soft = soft
+        this.hazy = hazy
+        this.wide = wide
+    }
+
+    /** A sun that is [low], 0..1, and gives so much light, behind clouds that [cover] so much. */
+    fun sun(level: Float, low: Float, cover: Float) =
+        set(level, mix(1f, 1.25f, low), mix(0.93f, 0.56f, low), mix(0.70f, 0.16f, low), 1f, softness(cover), mix(0.75f, 1f, low), mix(HIGH_REACHES, 1f, low))
+
+    /** A moon of which [share] is lit. */
+    fun moon(level: Float, share: Float, cover: Float) = set(level * share * MOON, 0.70f, 0.85f, 1f, 0.35f, softness(cover), 0.45f, 0.62f)
+
+    /** Lightning in the clouds behind the card: a patch without an edge, so without sparkles. */
+    fun flash(level: Float) = set(level * FLASH, 0.80f, 0.90f, 1f, 0.6f, 1f, 0.6f, 1.2f)
+
+    fun none() = set(0f, 1f, 1f, 1f, 1f, 0f, 0f, 1f)
+
+    private fun softness(cover: Float) = smoothstep(0.25f, 0.6f, cover)
+
     companion object {
         fun of(scene: WeatherSceneState): BackLightSource? {
             if (!SkyDisc.isShown(scene)) return null
             val disc = SkyDisc.of(scene)
-            val open = 1f - 0.6f * scene.cloudCover
-            val soft = smoothstep(0.25f, 0.6f, scene.cloudCover)
-            if (!disc.isSun) return BackLightSource(disc.light * open * SkyLights.moonShare(scene.moonPhase) * MOON, 0.70f, 0.85f, 1f, 0.35f, soft, 0.45f, 0.62f)
-            val low = smoothstep(0.24f, 0.42f, disc.y)
-            return BackLightSource(disc.light * open, mix(1f, 1.25f, low), mix(0.93f, 0.56f, low), mix(0.70f, 0.16f, low), 1f, soft, mix(0.75f, 1f, low), mix(HIGH_REACHES, 1f, low))
+            val level = disc.light * (1f - 0.6f * scene.cloudCover)
+            return BackLightSource().run {
+                if (disc.isSun) sun(level, smoothstep(0.24f, 0.42f, disc.y), scene.cloudCover)
+                else moon(level, SkyLights.moonShare(scene.moonPhase), scene.cloudCover)
+            }
         }
 
         private const val MOON = 0.42f
+        private const val FLASH = 0.8f
 
         /** On a phone a high sun stands behind the header and not behind a card: its light has to come down from there. */
         private const val HIGH_REACHES = 1.9f
@@ -76,8 +115,7 @@ class Backlight {
         columns = through.columns
         rows = through.rows
         if (source == null || source.level <= 0f) return false
-        val away = hypot(max(max(-discX, discX - columns), 0f), max(max(-discY, discY - rows), 0f)) / radius
-        if (away > REACH) return false
+        if (away(discX, discY, radius, columns.toFloat(), rows.toFloat()) > REACH) return false
         if (over.size < columns * rows * 4) over = FloatArray(columns * rows * 4)
         IntStream.range(0, rows).parallel().forEach { r -> for (c in 0 until columns) cell(tree, through, source, discX, discY, radius, cellDp, clear, c, r) }
         return true
@@ -125,7 +163,7 @@ class Backlight {
         var lb = passB * LEAF
         if (solid > 0.3f) {
             // The rim of round wood takes the light of whatever is beside it
-            val rim = rim(t, c, r, max(1, (RIM_DP / cellDp + 0.5f).toInt()), dx / (d * radius + 0.01f), dy / (d * radius + 0.01f), d) * solid
+            val rim = rim(t, c, r, rimCells(cellDp), dx / (d * radius + 0.01f), dy / (d * radius + 0.01f), d) * solid
             lr += rim
             lg += rim
             lb += rim
@@ -156,7 +194,7 @@ class Backlight {
         // Light in the air and sparkles lie over everything, as a share of their color and never brighter than white
         val shaft = shafts(t, c, r, dx, dy, d, radius, grain) * s.level * s.hazy * fades * quiet
         val spark = if (s.soft < 1f && d < 1.25f) sparkle(t, c, r, discX, discY, radius, cellDp) * s.level * (1f - s.soft) * quiet else 0f
-        val veil = floor(min(shaft, 0.6f) * VEIL_TONES + grain) / VEIL_TONES
+        val veil = veil(min(shaft, 0.6f), grain)
         val shines = floor(min(spark, 1f) * 4f + grain * 0.8f) / 4f
         val hides = 1f - (1f - veil) * (1f - shines)
         // The air has the light's own color, a sparkle is nearly white
@@ -168,6 +206,12 @@ class Backlight {
         over[o + 1] = min(sqrt(green), 1f) * a * (1f - hides) + vg * veil * (1f - shines) + mix(vg, 1f, 0.8f) * shines
         over[o + 2] = min(sqrt(blue), 1f) * a * (1f - hides) + vb * veil * (1f - shines) + mix(vb, 1f, 0.7f) * shines
         over[o + 3] = 1f - (1f - a) * (1f - hides)
+    }
+
+    /** In tones, and a faint one in finer ones, whose cells nobody can see: few cells of a whole tone are single dots on dark glass. */
+    private fun veil(much: Float, grain: Float): Float {
+        val tones = if (much * VEIL_TONES < 1f) VEIL_TONES * FAINT else VEIL_TONES
+        return floor(much * tones + grain) / tones
     }
 
     private fun tinted(r: Float, g: Float, b: Float, own: Float, colors: Float) = if (colors >= 1f) own else mix(r * 0.3f + g * 0.6f + b * 0.1f, own, colors)
@@ -218,7 +262,7 @@ class Backlight {
             return if (pin <= 0f) 0f else pin * smoothstep(1.12f, 0.8f, hypot(discX - x - 0.5f, discY - y - 0.5f) / radius)
         }
         val reach = RAY_DP / cellDp
-        val dot = max(0, (DOT_DP / cellDp).toInt() / 2)
+        val dot = dotCells(cellDp)
         var best = 0f
         for (y in -dot..dot) for (x in -dot..dot) if (abs(x) + abs(y) <= dot + 1) best = max(best, at(c + x, r + y))
         for (k in 1..reach.toInt() + 1) {
@@ -244,22 +288,33 @@ class Backlight {
         /** In radii of the disc: further away than this it changes nothing. */
         const val REACH = 7f
 
+        fun rimCells(cellDp: Float): Int = max(1, (RIM_DP / cellDp + 0.5f).toInt())
+        fun dotCells(cellDp: Float): Int = (DOT_DP / cellDp).toInt() / 2
+
+        /** How far a disc is from a picture of so many cells, in its radii. */
+        fun away(discX: Float, discY: Float, radius: Float, columns: Float, rows: Float): Float =
+            hypot(max(max(-discX, discX - columns), 0f), max(max(-discY, discY - rows), 0f)) / radius
+
         /** How much brighter than white glass a single leaf is right before the disc. */
-        private const val LEAF = 1.6f
-        private const val FLIES = 1.1f
-        private const val RIM = 0.9f
-        private const val RIM_DP = 1.3f
+        internal const val LEAF = 1.6f
+        internal const val FLIES = 1.1f
+        internal const val RIM = 0.9f
+        internal const val RIM_DP = 1.3f
 
         /** So much of what things had of the room's light is gone right before the disc. */
-        private const val DARKENS = 0.82f
-        private const val TONES = 11f
-        private const val VEIL_TONES = 16f
-        private const val STEPS = 24
-        private const val DISC_TO = 1.15f
-        private const val SHAFTS = 0.8f
-        private const val RAY_DP = 4f
-        private const val DOT_DP = 2.2f
-        private const val BEHIND_WORDS = 0.35f
-        private const val WORDS_SOFT = 6f
+        internal const val DARKENS = 0.82f
+        internal const val TONES = 11f
+        internal const val VEIL_TONES = 16f
+        internal const val FAINT = 4f
+        internal const val STEPS = 24
+        internal const val DISC_TO = 1.15f
+        internal const val SHAFTS = 0.8f
+        internal const val RAY_DP = 4f
+        internal const val DOT_DP = 2.2f
+        internal const val BEHIND_WORDS = 0.35f
+        internal const val WORDS_SOFT = 6f
+
+        /** The same under Increase Contrast. */
+        internal const val BEHIND_WORDS_CLEAR = 0.1f
     }
 }

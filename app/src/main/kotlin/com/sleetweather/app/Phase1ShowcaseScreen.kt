@@ -162,6 +162,7 @@ import com.sleetweather.core.data.shortAirportName
 import com.sleetweather.core.model.LocationList
 import com.sleetweather.core.model.PixelScale
 import com.sleetweather.core.model.WaveForm
+import com.sleetweather.core.model.WindForm
 import com.sleetweather.core.model.WindUnit
 import com.sleetweather.core.model.formatTemp
 import com.sleetweather.core.model.shouldPromptBackgroundLocationOnOpen
@@ -188,6 +189,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import com.sleetweather.core.shaders.LocalAccessibilityStyle
 import com.sleetweather.core.shaders.LocalHdrLight
 import com.sleetweather.core.shaders.LocalWaterStage
+import com.sleetweather.core.shaders.TreeRehearsal
 import com.sleetweather.core.shaders.WaterRehearsal
 import com.sleetweather.core.shaders.WaterStage
 import com.sleetweather.core.shaders.PinnedCardColumn
@@ -1099,6 +1101,7 @@ internal fun Phase1ShowcaseScreen(
                         }
                         // The first frame is where a shader may take its time to compile
                         if (start.prefs.waveForm == WaveForm.WATER) WaterRehearsal(Modifier.size(1.dp))
+                        if (start.prefs.windForm == WindForm.TREE) TreeRehearsal(Modifier.size(1.dp))
                         HorizontalPager(
                             state = pagerState,
                             // While cards are arranged a finger to the side belongs to them, and a city that is

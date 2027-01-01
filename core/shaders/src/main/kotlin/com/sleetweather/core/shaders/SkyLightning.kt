@@ -16,6 +16,9 @@ internal class StrikeGlint {
     var y = 0.3f
     var radius = 0.05f
 
+    /** It has begun, also where its light is still to come. */
+    var isUnderWay = false
+
     /** The visible channel as x, y fractions of the sky from top to bottom, or null for a flash in the cloud. */
     var path: FloatArray? = null
 }
@@ -143,6 +146,7 @@ internal class SkyLightning(hasBolts: Boolean = true) {
 
         val strike = current
         isLit = strike != null
+        glint.isUnderWay = isLit
         if (strike == null) {
             glint.level = 0f
             glint.path = null
@@ -210,6 +214,7 @@ internal class SkyLightning(hasBolts: Boolean = true) {
         current = null
         moment.clear()
         isLit = false
+        glint.isUnderWay = false
         glint.level = 0f
         glint.path = null
     }

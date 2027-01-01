@@ -49,7 +49,7 @@ ${if (hasWays) "layout(location = 2) out vec4 oWay;" else ""}
 
     const val LEAF_NUMBERS = 20
 
-    /** Numbers that [lay] writes down for each leaf: its light, where it is and which way its tip points, then how wide it is, how near and of which dye, and the way it has come. */
+    /** Numbers that [lay] writes down for each leaf: its light, where it is and which way its tip points, then how wide it is, how near, of which dye and how thick, and the way it has come. */
     fun laidNumbers(hasWays: Boolean) = if (hasWays) 16 else 12
 
     /** Hangs each leaf at its twig as [TreePainter] does. Once for a leaf, and not for each of its corners. */
@@ -137,7 +137,8 @@ void main() {
     leaf *= ${laidNumbers(hasWays) / 4};
     laid[leaf] = light;
     laid[leaf + 1] = vec4(at, tip);
-    laid[leaf + 2] = vec4(wide * uCanvas.y / max(length(tip), 1e-6), deep((p.z - (${TreeView.DEEPEST})) * ${TreeView.FLAT} * s + ${TreeView.OFF_THE_GLASS}), float(dye) / 255.0, 0.0);
+    laid[leaf + 2] = vec4(wide * uCanvas.y / max(length(tip), 1e-6), deep((p.z - (${TreeView.DEEPEST})) * ${TreeView.FLAT} * s + ${TreeView.OFF_THE_GLASS}), float(dye) / 255.0,
+        (${ThroughCrown.LEAST} + ${ThroughCrown.OVER} * fract(aColors.z) * 2.0) * ${ThroughCrown.DENSE});
 ${if (hasWays) """
     vec4 went = twig(t, 6);
     vec4 before = twig(t, 7);
@@ -244,6 +245,172 @@ void main() {
     oLight = vec4(uBright.x * (0.62 - 0.38 * n.y) * vGets.y, uBright.y * max(0.0, (dot(n, uLamp) + wrap) / (1.0 + wrap)), sheen * away * away, art.y);
     oKind = vec4(art.x / 255.0, vGets.x, uShows.x, 1.0);
     ${if (hasWays) "oWay = vWay;" else ""}
+}
+"""
+
+    /** A leaf in the way of a light behind the tree, now or where it was while the shutter was open. All of them are added up. */
+    fun leafBeforeVertex(hasWays: Boolean) = HEAD + """
+layout(location = 1) in vec4 aAt;
+layout(location = 2) in vec4 aIs;
+layout(location = 3) in vec4 aWay;
+uniform vec2 uSize;
+uniform vec2 uBack;
+uniform float uShare;
+uniform sampler2D uDyes;
+flat out vec4 vTakes;
+void main() {
+    vec2 tip = aAt.zw;
+    vec2 side = vec2(-tip.y, tip.x) * aIs.x;
+    vec2 corner = gl_VertexID == 0 ? tip : gl_VertexID == 1 ? side : gl_VertexID == 2 ? -side : -tip;
+    vec2 at = aAt.xy + corner * 1.0002;
+    // What is blurred has one sample to a cell
+    ${if (hasWays) "at -= aWay.xy * uBack.x + aWay.zw * uBack.y;" else ""}
+    gl_Position = vec4(at / uSize * 2.0 - 1.0, 0.0, 1.0);
+    int dye = int(aIs.z * 255.0 + 0.5);
+    vec3 takes = vec3(texelFetch(uDyes, ivec2(2, dye), 0).a, texelFetch(uDyes, ivec2(3, dye), 0).a, texelFetch(uDyes, ivec2(4, dye), 0).a);
+    vTakes = vec4(takes, ${ThroughCrown.ONCE}) * (aIs.w * uShare);
+}
+"""
+    const val LEAF_BEFORE = HEAD + """
+flat in vec4 vTakes;
+layout(location = 0) out vec4 oTakes;
+layout(location = 1) out vec4 oWood;
+void main() {
+    oTakes = vTakes;
+    oWood = vec4(0.0);
+}
+"""
+
+    /** The same for wood, snow and grass. */
+    fun meshBeforeVertex(hasWays: Boolean) = HEAD + """
+layout(location = 0) in float aX;
+layout(location = 1) in float aY;
+layout(location = 8) in vec4 aWay;
+uniform vec4 uCanvas;
+uniform vec2 uSize;
+uniform vec2 uBack;
+void main() {
+    vec2 at = vec2(aX, aY)${if (hasWays) " - aWay.xy * uBack.x - aWay.zw * uBack.y" else ""};
+    gl_Position = vec4((at * uCanvas.y + uCanvas.zw) / uSize * 2.0 - 1.0, 0.0, 1.0);
+}
+"""
+    const val MESH_BEFORE = HEAD + """
+uniform vec4 uTakes;
+uniform float uWood;
+layout(location = 0) out vec4 oTakes;
+layout(location = 1) out vec4 oWood;
+void main() {
+    oTakes = uTakes;
+    oWood = vec4(uWood, 0.0, 0.0, 1.0);
+}
+"""
+
+    /** What of each color gets through a cell of [fine] x [fine] samples, and how much of it is open and how much wood. */
+    fun through(fine: Int) = HEAD + """
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(rgba8, binding = 0) writeonly uniform image2D uOne;
+layout(rgba8, binding = 1) writeonly uniform image2D uTwo;
+uniform sampler2D uTaken;
+uniform sampler2D uWoods;
+void main() {
+    ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(cell, imageSize(uOne)))) return;
+    vec3 passes = vec3(0.0);
+    vec2 rest = vec2(0.0);
+    for (int y = 0; y < $fine; y++) for (int x = 0; x < $fine; x++) {
+        ivec2 p = cell * $fine + ivec2(x, y);
+        vec4 taken = texelFetch(uTaken, p, 0);
+        float open = 1.0 - texelFetch(uWoods, p, 0).r;
+        float free = open * max(1.0 - taken.a, 0.0);
+        passes += max(open * exp(-taken.rgb) - free, vec3(0.0));
+        rest += vec2(free, 1.0 - open);
+    }
+    passes /= ${fine * fine}.0;
+    rest /= ${fine * fine}.0;
+    imageStore(uOne, cell, vec4(passes.rg, rest.x, 1.0));
+    imageStore(uTwo, cell, vec4(passes.b, rest.y, 0.0, 1.0));
+}
+"""
+
+    /** The widest place of each small gap. */
+    const val GAPS = HEAD + """
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(r32f, binding = 0) writeonly uniform image2D uGaps;
+uniform sampler2D uOne;
+uniform int uRing;
+float gap(ivec2 p) { return texelFetch(uOne, p, 0).b; }
+void main() {
+    ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(uGaps);
+    if (any(greaterThanEqual(cell, size))) return;
+    float pin = 0.0;
+    float here = gap(cell);
+    if (here >= ${ThroughCrown.PIN_FROM} && all(greaterThanEqual(cell, ivec2(uRing))) && all(lessThan(cell, size - uRing))) {
+        float around = 0.0;
+        bool isBest = true;
+        for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+            if (dx == 0 && dy == 0) continue;
+            around += gap(cell + ivec2(dx, dy) * uRing);
+            float beside = gap(cell + ivec2(dx, dy));
+            if (beside > here || beside == here && dy * 2 + dx > 0) isBest = false;
+        }
+        around /= 8.0;
+        if (isBest && around <= ${ThroughCrown.OPEN_AT})
+            pin = min((here - ${ThroughCrown.PIN_FROM}) / ${1f - ThroughCrown.PIN_FROM} * 1.5, 1.0) * min((${ThroughCrown.OPEN_AT} - around) / 0.25, 1.0);
+    }
+    imageStore(uGaps, cell, vec4(pin));
+}
+"""
+
+    /** Of those near each other only the widest stays. */
+    const val GAPS_APART = HEAD + """
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(r32f, binding = 0) writeonly uniform image2D uStays;
+uniform sampler2D uGaps;
+uniform int uApart;
+void main() {
+    ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(uStays);
+    if (any(greaterThanEqual(cell, size))) return;
+    float here = texelFetch(uGaps, cell, 0).r;
+    if (here > 0.0) {
+        ivec2 to = min(cell + uApart, size - 1);
+        for (int y = max(cell.y - uApart, 0); y <= to.y && here > 0.0; y++) for (int x = max(cell.x - uApart, 0); x <= to.x; x++) {
+            float other = texelFetch(uGaps, ivec2(x, y), 0).r;
+            if (other > here || other == here && (y > cell.y || y == cell.y && x > cell.x)) { here = 0.0; break; }
+        }
+    }
+    imageStore(uStays, cell, vec4(here));
+}
+"""
+
+    /** Lets sparkles come and go in their own time. */
+    const val SPARKLES = HEAD + """
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(r32f, binding = 0) writeonly uniform image2D uNow;
+uniform sampler2D uGaps;
+uniform sampler2D uBefore;
+uniform int uNear;
+uniform int uIsNew;
+uniform vec2 uTurns; // how much brighter one may have got, and how much darker
+void main() {
+    ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(uNow);
+    if (any(greaterThanEqual(cell, size))) return;
+    float here = texelFetch(uGaps, cell, 0).r;
+    float now = here;
+    if (uIsNew == 0) {
+        float most = 0.0;
+        bool isBeside = false;
+        ivec2 to = min(cell + uNear, size - 1);
+        for (int y = max(cell.y - uNear, 0); y <= to.y; y++) for (int x = max(cell.x - uNear, 0); x <= to.x; x++) {
+            most = max(most, texelFetch(uBefore, ivec2(x, y), 0).r);
+            if (texelFetch(uGaps, ivec2(x, y), 0).r > 0.0) isBeside = true;
+        }
+        now = here > most ? min(here, most + uTurns.x) : here > 0.0 ? max(here, most - uTurns.y)
+            : isBeside ? 0.0 : max(texelFetch(uBefore, cell, 0).r - uTurns.y, 0.0);
+    }
+    imageStore(uNow, cell, vec4(now));
 }
 """
 
@@ -845,12 +1012,32 @@ void main() {
     const val SHOW_VERTEX = HEAD + """
 void main() { gl_Position = vec4(vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0), 0.0, 1.0); }
 """
-    const val SHOW = HEAD + PACK_ARGB + """
+
+    /** With [seesThrough] what the tree lets through follows below it, in two pictures of the same size. */
+    fun show(seesThrough: Boolean) = HEAD + PACK_ARGB + """
 uniform usampler2D uKept;
+${if (seesThrough) """
+uniform sampler2D uOne;
+uniform sampler2D uTwo;
+uniform sampler2D uSparkles;
+""" else ""}
 layout(location = 0) out vec4 oColor;
 void main() {
     ivec2 p = ivec2(gl_FragCoord.xy);
-    uint c = texelFetch(uKept, ivec2(p.x, textureSize(uKept, 0).y - 1 - p.y), 0).r;
+    int rows = textureSize(uKept, 0).y;
+    p.y = ${if (seesThrough) "rows * ${ThroughCrown.PICTURES}" else "rows"} - 1 - p.y;
+${if (seesThrough) """
+    if (p.y >= rows * 2) {
+        p.y -= rows * 2;
+        oColor = vec4(texelFetch(uTwo, p, 0).rg, texelFetch(uSparkles, p, 0).r, 1.0);
+        return;
+    }
+    if (p.y >= rows) {
+        oColor = vec4(texelFetch(uOne, ivec2(p.x, p.y - rows), 0).rgb, 1.0);
+        return;
+    }
+""" else ""}
+    uint c = texelFetch(uKept, p, 0).r;
     float a = float(c >> 24);
     oColor = vec4(floor(rgbOf(c) * a / 255.0 + 0.5), a) / 255.0;
 }

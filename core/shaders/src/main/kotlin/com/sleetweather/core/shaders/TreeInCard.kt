@@ -37,6 +37,7 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.sleetweather.core.model.WeatherSceneState
@@ -47,11 +48,13 @@ import com.sleetweather.core.shaders.windtree.Foliage
 import com.sleetweather.core.shaders.windtree.Gl
 import com.sleetweather.core.shaders.windtree.Glints
 import com.sleetweather.core.shaders.windtree.GpuTreePainter
+import com.sleetweather.core.shaders.windtree.Backlight
 import com.sleetweather.core.shaders.windtree.GrownTree
 import com.sleetweather.core.shaders.windtree.Limbs
 import com.sleetweather.core.shaders.windtree.LivingTree
 import com.sleetweather.core.shaders.windtree.SnowFall
 import com.sleetweather.core.shaders.windtree.SnowLight
+import com.sleetweather.core.shaders.windtree.ThroughCrown
 import com.sleetweather.core.shaders.windtree.TreePainter
 import com.sleetweather.core.shaders.windtree.TreeView
 import com.sleetweather.core.shaders.windtree.TreeWorkshop
@@ -107,12 +110,18 @@ data class TreePlace(
  * It moves while it is seen and [WaterStage.mayMove] says so, on a thread of its own, and sleeps where there is
  * no wind. How the phone is held means nothing to it, so no sensor listens. Under Reduce Motion there are still
  * pictures. A higher number of [gusts] than before sends one, for the Display Lab.
+ *
+ * A sun or moon in the sky behind the card shines through it ([TreeBacklight]). The picture of the tree says only what it
+ * lets through; the light is put in as the card is drawn, so it is never behind the disc however fast the page scrolls, and a
+ * still tree is lit as well. Without a light near the card, and under Reduce Transparency, there is none of that.
  */
 @Composable
 fun TreeInCard(weather: TreeWeather, scene: WeatherSceneState, place: TreePlace, modifier: Modifier = Modifier, gusts: Int = 0) {
     val backdrop = LocalGlassBackdrop.current
     val stage = LocalWaterStage.current
-    val isStill = LocalAccessibilityStyle.current.reduceMotion || stage == null
+    val style = LocalAccessibilityStyle.current
+    val isStill = style.reduceMotion || stage == null
+    val graphics = LocalGraphicsContext.current
     val density = LocalDensity.current.density
     val frame = LocalGlassCardFrame.current
     val pin = LocalCardPin.current
@@ -124,6 +133,10 @@ fun TreeInCard(weather: TreeWeather, scene: WeatherSceneState, place: TreePlace,
     host.density = density
     host.cellPx = (backdrop?.pixelSizePx ?: 2f).coerceAtLeast(1f)
     host.gusts = gusts
+    host.sky = backdrop?.takeUnless { style.reduceTransparency }
+    host.behindWords = if (style.increaseContrast) Backlight.BEHIND_WORDS_CLEAR else Backlight.BEHIND_WORDS
+    // A layer holds only the light there was room for when it was made
+    val backlight = remember(graphics, hdr.layerEpoch) { TreeBacklight(graphics) }
     DisposableEffect(host) {
         val follower = { corner: Offset, _: Float, size: Size -> host.settle(corner, size) }
         frame?.follow(follower)
@@ -145,7 +158,7 @@ fun TreeInCard(weather: TreeWeather, scene: WeatherSceneState, place: TreePlace,
                 alpha = shown.value
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             }
-            .drawBehind { host.draw(this, pin, glow, hdr) }
+            .drawBehind { host.draw(this, pin, glow, hdr, backlight) }
     )
 }
 
@@ -177,9 +190,10 @@ object TreeTimes {
         internal set
 }
 
-internal class TreeLight(val room: RoomLight, val snow: SnowLight, val low: Float) {
+/** What a scene gives the tree: the light it stands in, and if there can be a sun or moon behind it. */
+internal class TreeLight(val room: RoomLight, val snow: SnowLight, val low: Float, val hasDisc: Boolean) {
     companion object {
-        fun of(scene: WeatherSceneState) = TreeLight(RoomLight.of(scene), SnowLight.of(scene), TreePainter.low(scene))
+        fun of(scene: WeatherSceneState) = TreeLight(RoomLight.of(scene), SnowLight.of(scene), TreePainter.low(scene), SkyDisc.isShown(scene))
     }
 }
 
@@ -192,6 +206,21 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
     var density by mutableStateOf(1f)
     var cellPx by mutableStateOf(1f)
     var gusts by mutableStateOf(0)
+
+    /** What is behind the glass, or null if nothing of it gets through. */
+    var sky by mutableStateOf<LiquidGlassBackdropState?>(null)
+
+    /** How much of a light behind the tree is left behind words. */
+    var behindWords by mutableStateOf(1f)
+    private val behind = LightBehindTree()
+    private val behindNow = LightBehindTree()
+    private var isLightNear = false
+    private var clearOf: TreePlace? = null
+    private var clearCell = 0f
+    private var clearIn: TreeBacklight? = null
+
+    /** Where the card is on the screen, px. */
+    private var corner by mutableStateOf(Offset.Zero)
 
     /** Glints of its snow can be shown above white. */
     @Volatile
@@ -238,6 +267,7 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
     }
 
     fun settle(corner: Offset, size: Size) {
+        this.corner = corner
         val isOnPage = corner.x < window.width && corner.x + size.width > 0f
         val isInHeight = corner.y < window.height && corner.y + size.height > 0f
         isSeen = isOnPage && isInHeight
@@ -272,7 +302,7 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
     /** A still picture, and another one for each thing that changes. */
     suspend fun runStill() {
         isStill = true
-        snapshotFlow { listOf(weather, light, place, density, cellPx) }.collectLatest { standStill() }
+        snapshotFlow { listOf(weather, light, place, density, cellPx, mayShine) }.collectLatest { standStill() }
     }
 
     private suspend fun move() {
@@ -325,8 +355,8 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
     private suspend fun standStill() {
         awaitDone()
         takeAll()
-        if (isUpToDate && order.isLike(this) && order.isStill == isStill && (isStill || maker.isOpen || maker.isAsleep)) return
-        if (!ask(0)) return
+        if (isUpToDate && order.isLike(this, mayShine) && order.isStill == isStill && (isStill || maker.isOpen || maker.isAsleep)) return
+        if (!ask(0, seesThrough = mayShine)) return
         awaitDone()
         takeAll()
     }
@@ -335,7 +365,20 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
         while (isBusy || maker.isAwaited) delay(POLL_MS)
     }
 
-    private fun ask(steps: Int, dueAt: Long = 0L): Boolean {
+    /** There can be a light behind this page, now or as it comes in. A still picture is ready for that, or it would be made anew as the page scrolls. */
+    private val mayShine: Boolean get() = sky != null && (light?.hasDisc == true || sky!!.lights.run { revision >= 0 && discShare > 0f })
+
+    /** A light is so near that the next pictures have to say what the tree lets through. Known some way ahead, and not given up at once. */
+    private val isLightComing: Boolean
+        get() {
+            val sky = sky ?: return false
+            val side = place?.side ?: return false
+            behindNow.look(sky, corner - sky.rootOrigin, cellPx)
+            isLightNear = sky.lights.isStriking || behindNow.away(ceil(side * density / cellPx).toInt()) < Backlight.REACH + if (isLightNear) LEAVES_AT else COMES_AT
+            return isLightNear
+        }
+
+    private fun ask(steps: Int, dueAt: Long = 0L, seesThrough: Boolean = isLightComing): Boolean {
         if (weather == null || light == null || place == null) return false
         last = 1 - last
         val order = order
@@ -348,6 +391,8 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
         order.steps = steps
         order.isStill = isStill
         order.hasRoom = hasRoom
+        order.seesThrough = seesThrough
+        order.mayShine = sky != null
         order.dueAt = dueAt
         asked.incrementAndGet()
         TreeThread.post(works[last])
@@ -375,10 +420,10 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
         picture = made
     }
 
-    private fun TreeOrder.isLike(of: TreeHost): Boolean =
-        weather == of.weather && light === of.light && place == of.place && density == of.density && cellPx == of.cellPx && gusts == of.gusts
+    private fun TreeOrder.isLike(of: TreeHost, sees: Boolean = of.isLightComing): Boolean =
+        sees == seesThrough && weather == of.weather && light === of.light && place == of.place && density == of.density && cellPx == of.cellPx && gusts == of.gusts
 
-    fun draw(scope: DrawScope, pin: CardPinState?, glow: GlintsAboveWhite?, hdr: HdrLight) = with(scope) {
+    fun draw(scope: DrawScope, pin: CardPinState?, glow: GlintsAboveWhite?, hdr: HdrLight, backlight: TreeBacklight) = with(scope) {
         val picture = picture ?: return@with
         val card = frame.sizeOr(size)
         val cell = picture.cellPx
@@ -387,18 +432,46 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
         val shift = pin?.headerShift(padding) ?: 0f
         val from = if (shift > 0f) shift + padding / 2f + pin!!.headerHeightPx else cell
         if (from >= card.height - cell) return@with
+        val isLit = picture.seesThrough && look(picture)
+        if (isLit && (clearOf !== place || clearCell != cell || clearIn !== backlight)) {
+            clearOf = place
+            clearIn = backlight
+            clearCell = cell
+            val words = place?.words.orEmpty()
+            backlight.keepClear(FloatArray(words.size) { (words[it] * density / cell).roundToInt().toFloat() })
+        }
+        val columns = ceil(card.width / cell).toInt().coerceAtMost(picture.side)
+        val bright = if (isLit) LightThroughGlass.encoded(behind.level.coerceAtLeast(1f)) else 1f
+        // Light in the air goes on behind the title, and up to the edge at which the card is cut
+        val top = (pin?.cut ?: 0f) + cell
+        if (isLit && from > top) clipRect(cell, top, (card.width - cell).coerceAtLeast(cell), from) {
+            translate(frame?.contentX ?: 0f, frame?.contentY ?: 0f) {
+                backlight.draw(this, picture, behind, columns, ceil(from / cell).toInt().coerceAtMost(picture.side), density, hasTree = false, behindWords, bright)
+            }
+        }
         clipRect(cell, from, (card.width - cell).coerceAtLeast(cell), card.height - cell) {
             // With the words on a card that gives way, or they would come apart
             translate(frame?.contentX ?: 0f, frame?.contentY ?: 0f) {
                 val side = picture.side
                 val shown = (side * cell).roundToInt()
-                drawImage(picture.image, IntOffset.Zero, IntSize(side, side), IntOffset.Zero, IntSize(shown, shown), filterQuality = FilterQuality.None)
+                if (isLit) backlight.draw(this, picture, behind, columns, ceil(card.height / cell).toInt().coerceAtMost(side), density, hasTree = true, behindWords, bright)
+                else drawImage(picture.image, IntOffset.Zero, IntSize(side, side), IntOffset.Zero, IntSize(shown, shown), filterQuality = FilterQuality.None)
                 glow?.draw(this, picture, hdr)
             }
         }
     }
 
+    /** True if a light gets to the tree as the card is now. */
+    private fun look(picture: TreePicture): Boolean {
+        val sky = sky ?: return false
+        behind.look(sky, corner + Offset(frame?.contentX ?: 0f, frame?.contentY ?: 0f) - sky.rootOrigin, picture.cellPx)
+        return behind.away(picture.side) <= Backlight.REACH
+    }
+
     private companion object {
+        /** In radii of the disc beyond its reach: some frames of a fling, and a little more until it is given up. */
+        const val COMES_AT = 4f
+        const val LEAVES_AT = 6f
         const val RESTS = 0
         const val WAITS = 1
         const val MOVES = 2
@@ -432,6 +505,10 @@ internal class TreeOrder {
     var isStill = false
     var hasRoom = false
 
+    /** It says what it lets through of a light behind it, and if there ever can be one. */
+    var seesThrough = false
+    var mayShine = false
+
     /** Not before this frame it is to be seen, ns. */
     var dueAt = 0L
 }
@@ -439,13 +516,16 @@ internal class TreeOrder {
 /** A picture with one pixel for a cell, and the few cells of it that shine above white. */
 internal class TreePicture(val image: ImageBitmap, val bitmap: Bitmap, glints: Int = Glints.MOST) {
     /** What it shows, of how many cells a side and how large they are, and when it should be seen, ns. */
-    class About(val weather: TreeWeather?, val side: Int, val cellPx: Float, val dueAt: Long)
+    class About(val weather: TreeWeather?, val side: Int, val cellPx: Float, val dueAt: Long, val seesThrough: Boolean = false)
 
     var about = NOTHING
     val weather get() = about.weather
     val side get() = about.side
     val cellPx get() = about.cellPx
     val dueAt get() = about.dueAt
+
+    /** Below the tree are the two pictures of what it lets through, see [ThroughCrown]. */
+    val seesThrough get() = about.seesThrough
     var glints = 0
     var glintAt = IntArray(glints)
     var glintColor = IntArray(glints)
@@ -500,6 +580,7 @@ internal class TreeMaker {
         private set
     private var view = TreeView(0f, 0f, 1f)
     private var isLaidOut = false
+    private var seesThrough = false
 
     /** The last pictures, until somebody takes them: one from the processor, and up to three from the GPU. */
     val made = ConcurrentLinkedQueue<TreePicture>()
@@ -601,7 +682,8 @@ internal class TreeMaker {
         val moved = System.nanoTime()
         isAsleep = tree.isResting
         TreeTimes.isAsleep = isAsleep
-        if (wasAsleep && isAsleep && isLit) return
+        if (wasAsleep && isAsleep && isLit && seesThrough == order.seesThrough) return
+        seesThrough = order.seesThrough
         if (!isLit) isLaidOut = false
         light = order.light
         place = order.place
@@ -657,11 +739,12 @@ internal class TreeMaker {
     private fun paintOnGpu(tree: LivingTree, shop: TreeWorkshop, order: TreeOrder, side: Int, cellDp: Float, words: IntArray?): Boolean {
         val light = checkNotNull(order.light)
         val cell = order.cellPx
-        if (window?.side != side) {
+        val rows = if (order.seesThrough) side * ThroughCrown.PICTURES else side
+        if (window?.side != side || window?.rows != rows) {
             window?.close()
             window = null
         }
-        val window = window ?: checkNotNull(TreeWindow.open(shop.gl, side)).also { window = it }
+        val window = window ?: checkNotNull(TreeWindow.open(shop.gl, side, rows)).also { window = it }
         if (!window.hasRoom()) {
             if (words != null) isLaidOut = false
             return false
@@ -673,9 +756,9 @@ internal class TreeMaker {
         }
         if (words != null) painter.keepClear(words)
         painter.isShutterOpen = TreePainter.isBlurred(cell)
-        check(painter.paint(view, side, side, cellDp, fine(cell), light.room, light.snow, light.low, (checkNotNull(order.place).cornerRadius / cellDp).roundToInt(), order.hasRoom))
+        check(painter.paint(view, side, side, cellDp, fine(cell), light.room, light.snow, light.low, (checkNotNull(order.place).cornerRadius / cellDp).roundToInt(), order.hasRoom, order.seesThrough))
         // The order is filled anew before the GPU is done
-        val about = TreePicture.About(order.weather, side, cell, order.dueAt)
+        val about = TreePicture.About(order.weather, side, cell, order.dueAt, order.seesThrough)
         val colors = IntArray(if (order.hasRoom) Glints.MOST else 0)
         if (order.hasRoom) painter.readGlints(colors)
         val many = if (order.hasRoom) painter.glints.count else 0
@@ -696,6 +779,7 @@ internal class TreeMaker {
         }
         if (!isShown) awaited.decrementAndGet()
         check(isShown)
+        if (order.mayShine && !order.seesThrough) shop.rehearseOnce(cell) { painter.rehearse(view, side, side, cellDp, fine(cell)) }
         return true
     }
 
@@ -705,14 +789,20 @@ internal class TreeMaker {
         val cell = order.cellPx
         val cells = TreeThread.space.cells(side * side)
         painter.isShutterOpen = TreePainter.isBlurred(cell)
+        if (order.seesThrough) painter.seeThrough() else painter.seeNothing()
         painter.paint(view, side, side, cellDp, fine(cell), light.room, cells, light.snow, light.low)
         roundCorners(cells, side, (place.cornerRadius / cellDp).roundToInt())
-        val kept = pictures[next]?.takeIf { it.bitmap.width == side } ?: Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        val rows = if (order.seesThrough) side * ThroughCrown.PICTURES else side
+        val kept = pictures[next]?.takeIf { it.bitmap.width == side && it.bitmap.height == rows } ?: Bitmap.createBitmap(side, rows, Bitmap.Config.ARGB_8888)
             .let { TreePicture(it.asImageBitmap(), it) }.also { pictures[next] = it }
         val picture = kept.copyOf()
         next = (next + 1) % pictures.size
         picture.bitmap.setPixels(cells, 0, side, 0, 0, side, side)
-        picture.about = TreePicture.About(order.weather, side, cell, order.dueAt)
+        painter.behind?.let { through ->
+            val numbers = IntArray(side * side)
+            for (k in 1 until ThroughCrown.PICTURES) picture.bitmap.setPixels(through.asPicture(k, numbers), 0, side, 0, side * k, side, side)
+        }
+        picture.about = TreePicture.About(order.weather, side, cell, order.dueAt, order.seesThrough)
         val glints = painter.glints
         var n = 0
         for (i in 0 until glints.count) {
