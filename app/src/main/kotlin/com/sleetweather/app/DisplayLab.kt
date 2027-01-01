@@ -17,10 +17,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -46,6 +49,7 @@ import com.sleetweather.core.model.WeatherSceneState
 import com.sleetweather.core.model.WindUnit
 import com.sleetweather.core.shaders.ClothesTimes
 import com.sleetweather.core.shaders.GlassTouchState
+import com.sleetweather.core.shaders.PixelGlassColumn
 import com.sleetweather.core.shaders.PixelLiquidGlassControl
 import com.sleetweather.core.shaders.PixelLiquidGlassPanel
 import com.sleetweather.core.shaders.PixelLiquidGlassSegmentedPill
@@ -104,17 +108,19 @@ internal fun ShaderTuningSheet(
     // Scrolls when the switches do not fit above the dock
     val maxHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * (if (isLow) 0.40f else 0.74f)
 
+    val parts by rememberLabParts()
+
     PixelLiquidGlassPanel(
         cornerRadius = 32.dp,
         // Its controls light up themselves
         touchGlow = false,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(max = maxHeight)
+            .heightIn(min = if (parts < LAB_PARTS) maxHeight else 0.dp, max = maxHeight)
             // A touch between the controls must not reach the cards below
             .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } }
     ) {
-        Column(
+        PixelGlassColumn(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
@@ -157,10 +163,10 @@ internal fun ShaderTuningSheet(
 
             LabWearSection(wear, onWear, gravity)
             LabFallSection(fall, onFall, prefs.compassEffects, onCompass, gravity, pose, onPoseChange)
-            LabWaterSection(waves, onWaves, gravity)
-            LabWallpaperSection()
+            if (parts > 1) LabWaterSection(waves, onWaves, gravity)
+            if (parts > 2) LabWallpaperSection()
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (parts > 3) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(text = "Lightning (under a thunderstorm sky)", style = typo.caption)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     LabChip("Bolt", active = false, onClick = onStrikeBolt)
@@ -168,7 +174,7 @@ internal fun ShaderTuningSheet(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (parts > 3) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(text = "Frozen Glass (test the ice of the last city seen)", style = typo.caption)
                 LabSwitch(
                     labels = LabColds.map { cold -> cold?.let { "${it.toInt()}°C" } ?: "Weather" },
@@ -178,7 +184,7 @@ internal fun ShaderTuningSheet(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (parts > 4) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(text = "Typography (hero temp stays pixel display)", style = typo.caption)
                 LabSwitch(
                     labels = TypographyMode.entries.map { it.label },
@@ -188,7 +194,7 @@ internal fun ShaderTuningSheet(
                 )
             }
 
-            Row(
+            if (parts > 4) Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -207,7 +213,7 @@ internal fun ShaderTuningSheet(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (parts > 5) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -222,7 +228,7 @@ internal fun ShaderTuningSheet(
                 )
             }
 
-            Row(
+            if (parts > 5) Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -236,7 +242,7 @@ internal fun ShaderTuningSheet(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (parts > 6) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = "ACCESSIBILITY",
                     style = typo.cardHeader,
@@ -254,6 +260,22 @@ internal fun ShaderTuningSheet(
         }
     }
 }
+
+/**
+ * How much of the lab is there. It opens with more than the panel has room for, and what lies below that
+ * follows once it stands still, a part in each frame: all of it at once was a long stop on the way in.
+ */
+@Composable
+private fun rememberLabParts(): State<Int> = produceState(1) {
+    delay(LAB_OPENS_MS)
+    while (value < LAB_PARTS) {
+        withFrameNanos { }
+        value++
+    }
+}
+
+private const val LAB_PARTS = 7
+private const val LAB_OPENS_MS = 250L
 
 private val PixelSizes = listOf(PixelScale.FINEST, PixelScale.DEFAULT, PixelScale.BOLDEST)
 
