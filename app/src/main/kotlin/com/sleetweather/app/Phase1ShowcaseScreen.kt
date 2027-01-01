@@ -1073,6 +1073,7 @@ internal fun Phase1ShowcaseScreen(
                     isDark = true,
                     modifier = Modifier.fillMaxSize(),
                     isPaused = detailCovering || mapCovering || !transitionState.showDetailLayer,
+                    isUnseen = { transitionState.isPageUnseen },
                     isMoving = { pagerState.isScrollInProgress || mapMorph.isOnItsWay || transitionState.isUnsettled || sidebar.isMoving },
                     isFading = { mapMorph.isPageFaded },
                     isFlying = { transitionState.isFlying },

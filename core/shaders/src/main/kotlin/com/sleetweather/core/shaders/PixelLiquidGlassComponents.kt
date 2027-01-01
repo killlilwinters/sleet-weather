@@ -281,6 +281,11 @@ fun HoistedBackdropHost(
     isDark: Boolean,
     modifier: Modifier = Modifier,
     isPaused: Boolean = false,
+    /**
+     * True while all of this is drawn at no opacity, as under the city list. The pictures of the whole screen
+     * are let go of then: whoever is in front needs the memory, see [GlassMenuAtlas].
+     */
+    isUnseen: () -> Boolean = { false },
     /** True while something moves over the sky, which must then not hold up a frame, see [SkyBands]. */
     isMoving: () -> Boolean = { false },
     /**
@@ -390,6 +395,7 @@ fun HoistedBackdropHost(
     val currentScene by rememberUpdatedState(scene)
     val currentlyMoving by rememberUpdatedState(isMoving)
     val currentlyFading by rememberUpdatedState(isFading)
+    val currentlyUnseen by rememberUpdatedState(isUnseen)
     val currentlyFlying by rememberUpdatedState(isFlying)
     val currentlyCovered by rememberUpdatedState(isCovered)
     val currentlyHeld by rememberUpdatedState(isHeld)
@@ -552,7 +558,7 @@ fun HoistedBackdropHost(
                         // frame, and a screen's texture painted anew each time makes frames late. It is
                         // two pictures then, the sky and the cards, which cost no more drawn as they are
                         state.sceneLayer.compositingStrategy =
-                            if (currentlyFading()) CompositingStrategy.Auto else CompositingStrategy.Offscreen
+                            if (currentlyFading() || currentlyUnseen()) CompositingStrategy.Auto else CompositingStrategy.Offscreen
                         state.sceneLayer.record {
                             this@drawWithContent.drawContent()
                         }
@@ -569,7 +575,7 @@ fun HoistedBackdropHost(
                             compositingStrategy = if (currentlyFading()) UiStrategy.Offscreen else UiStrategy.Auto
                         }
                         .graphicsLayer {
-                            renderEffect = upscaleCache.getOrCreate(
+                            renderEffect = if (currentlyUnseen()) null else upscaleCache.getOrCreate(
                                 shader = skyHolder.upscaleShader,
                                 pixelSizePx = safePx,
                                 gridW = ceil(size.width / safePx).coerceAtLeast(1f),
