@@ -215,17 +215,22 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
     private var orderedAt = 0L
     private val pace = TreePace()
     private val maker = TreeMaker()
-    private val order = TreeOrder()
+
+    /** The last order and the one before it. With the GPU the next one may be given while the last is still worked at, so a picture that takes a little longer costs none. */
+    private val orders = Array(2) { TreeOrder() }
+    private val works = Array(2) { i ->
+        Runnable {
+            maker.make(orders[i])
+            asked.decrementAndGet()
+        }
+    }
+    private var last = 0
+    private val order get() = orders[last]
+    private val asked = AtomicInteger()
+    private val isBusy get() = asked.get() > 0
 
     /** When each of the pictures that the GPU has been asked for should be seen, ns. */
     private val dues = ArrayDeque<Long>()
-
-    @Volatile
-    private var isBusy = false
-    private val work = Runnable {
-        maker.make(order)
-        isBusy = false
-    }
 
     fun place(coordinates: LayoutCoordinates) {
         window = coordinates.findRootCoordinates().size
@@ -286,6 +291,7 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
     private fun restart() {
         clock = 0L
         frameAt = 0L
+        dues.clear()
     }
 
     private fun frame(nanos: Long) {
@@ -294,8 +300,8 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
         pace.frame(nanos, dt * 1000f)
         pace.isOnGpu = maker.isOnGpu
         takeDue(nanos)
-        if (isBusy) {
-            if (maker.isOnGpu && nanos - orderedAt > (pace.each - 0.5f) * pace.frameMs * 1e6f) pace.due(isInTime = false)
+        if (asked.get() >= if (maker.isOnGpu) orders.size else 1) {
+            late(maker.isOnGpu)
             return
         }
         if (maker.isTimed) pace.worked(maker.steps, maker.motionMs, maker.paintMs)
@@ -307,10 +313,15 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
         clock += (steps * STEP_NS).roundToLong()
         if (steps <= 0 && picture != null) return
         // It is shown when the next one is begun, also if it is done sooner, so that all of them last as long
-        order.dueAt = nanos + if (maker.isOnGpu) ((maxOf(pace.each, GPU_FRAMES) - 0.5f) * pace.frameMs * 1e6f).toLong() else lasts
-        if (!ask(steps.coerceIn(0, MOST_STEPS))) return
+        val dueAt = nanos + if (maker.isOnGpu) ((maxOf(pace.each, GPU_FRAMES) - 0.5f) * pace.frameMs * 1e6f).toLong() else lasts
+        if (!ask(steps.coerceIn(0, MOST_STEPS), dueAt)) return
         orderedAt = nanos
-        if (maker.isOnGpu) dues.addLast(order.dueAt)
+        if (maker.isOnGpu) dues.addLast(dueAt)
+    }
+
+    /** A new tree takes its time once, which says nothing of the next pictures. */
+    private fun late(isLate: Boolean) {
+        if (isLate && !maker.isAtNew) pace.due(isInTime = false)
     }
 
     private suspend fun standStill() {
@@ -326,8 +337,10 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
         while (isBusy || maker.isAwaited) delay(POLL_MS)
     }
 
-    private fun ask(steps: Int): Boolean {
+    private fun ask(steps: Int, dueAt: Long = 0L): Boolean {
         if (weather == null || light == null || place == null) return false
+        last = 1 - last
+        val order = order
         order.weather = weather
         order.light = light
         order.place = place
@@ -337,8 +350,9 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
         order.steps = steps
         order.isStill = isStill
         order.hasRoom = hasRoom
-        isBusy = true
-        TreeThread.post(work)
+        order.dueAt = dueAt
+        asked.incrementAndGet()
+        TreeThread.post(works[last])
         return true
     }
 
@@ -346,7 +360,7 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
     private fun takeDue(nanos: Long) {
         while (true) {
             val next = maker.made.peek()
-            if (picture != null && maker.isOnGpu && dues.isNotEmpty() && dues.first() <= nanos) pace.due(isInTime = next != null)
+            if (picture != null && maker.isOnGpu && dues.isNotEmpty() && dues.first() <= nanos) if (next != null) pace.due(isInTime = true) else late(true)
             if (next == null || (picture != null && next.dueAt > nanos)) return
             take()
         }
@@ -494,6 +508,11 @@ internal class TreeMaker {
     /** The GPU is still at one or more. */
     val isAwaited: Boolean get() = awaited.get() > 0
 
+    /** A tree is being made that was not there before, or is painted for the first time at this size. */
+    @Volatile
+    var isAtNew = false
+        private set
+
     @Volatile
     var isAsleep = false
         private set
@@ -508,11 +527,18 @@ internal class TreeMaker {
         private set
 
     fun make(order: TreeOrder) {
+        makeIt(order)
+        isAtNew = false
+    }
+
+    private fun makeIt(order: TreeOrder) {
         val wanted = order.weather ?: return
         val began = System.nanoTime()
         val isSameWind = wanted.isSameWind(weather)
         // A still picture is always of a tree that has just been left alone
         val isNew = tree == null || !wanted.isSameTree(weather) || isStill != order.isStill || order.isStill && !isSameWind
+        val isLit = light === order.light && place == order.place && cellPx == order.cellPx && density == order.density
+        isAtNew = isNew || !isLit
         var tree = tree
         if (tree == null || isNew) {
             tree = LivingTree(wanted.wind(), Foliage.of(wanted.latitude, wanted.dayOfYear), wanted.snow)
@@ -527,7 +553,6 @@ internal class TreeMaker {
             tree.wind = wanted.wind()
             isLaidOut = false
         }
-        val isLit = light === order.light && place == order.place && cellPx == order.cellPx && density == order.density
         val wasAsleep = !isNew && isSameWind && tree.isResting
         weather = wanted
         isStill = order.isStill
