@@ -13,10 +13,16 @@ import kotlin.math.max
  * On its boughs lies what [snow] has left there. [swing] is how many times as far as wood of its kind it gives in
  * a strong wind, and so how far and how slowly it swings; up to a fresh breeze it is always itself.
  */
-class LivingTree(wind: TreeWind, internal val foliage: Foliage = Foliage.SUMMER, val snow: SnowFall = SnowFall.NONE, private val swing: Float = 1f) {
+class LivingTree(
+    wind: TreeWind,
+    internal val foliage: Foliage = Foliage.SUMMER,
+    val snow: SnowFall = SnowFall.NONE,
+    private val swing: Float = 1f,
+    internal val crown: Crown = Crown.FULL
+) {
     internal val wood = Wood()
     internal val limbs = Limbs(wood, foliage.load)
-    internal val twigs = Twigs(wood, limbs, Wood.SEED)
+    internal val twigs = Twigs(wood, limbs, Wood.SEED, crown)
     internal val meadow = Meadow(Wood.SEED)
     internal val adrift = Adrift(twigs, foliage, Wood.SEED)
     internal val days = LeafDays(wood, twigs)

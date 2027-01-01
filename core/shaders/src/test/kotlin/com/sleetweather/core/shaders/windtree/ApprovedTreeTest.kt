@@ -21,7 +21,7 @@ class ApprovedTreeTest {
     @Test
     fun onlyTheLowestBoughHasChanged() {
         val now = IntArray(SIDE * SIDE)
-        TreePainter(LivingTree(TreeWind(0f, null, 270f))).paint(TreeView(238f, 287f, 11f), SIDE, SIDE, 5 / 2.75f, 2, RoomLight(1f, 1f, 1f, 1f), now)
+        TreePainter(LivingTree(TreeWind(0f, null, 270f), crown = Crown.FIRST)).paint(TreeView(238f, 287f, 11f), SIDE, SIDE, 5 / 2.75f, 2, RoomLight(1f, 1f, 1f, 1f), now)
         val others = now.indices.filter { now[it] != first[it] }
         val columns = others.map { it % SIDE }
         val rows = others.map { it / SIDE }
@@ -41,8 +41,11 @@ class ApprovedTreeTest {
             for (all in listOf(wood.radius, wood.x, wood.y, wood.z, wood.dirX, wood.dirY, wood.dirZ, wood.length, wood.along)) add(all[i])
         }
         for (t in 0 until wood.twigs) if (wood.twigBough[t] != LOWEST) for (all in listOf(wood.twigX, wood.twigY, wood.twigZ, wood.twigLength, wood.twigAlong)) add(all[t])
-        val twigs = Twigs(wood, Limbs(wood), Wood.SEED)
-        for (i in 0 until twigs.leaves) for (all in listOf(twigs.at, twigs.besideX, twigs.besideY, twigs.besideZ, twigs.long, twigs.lookX, twigs.lookY, twigs.lookZ, twigs.steady, twigs.phase)) add(all[i])
+        val twigs = Twigs(wood, Limbs(wood), Wood.SEED, Crown.FIRST)
+        for (i in 0 until twigs.leaves) {
+            for (all in listOf(twigs.at, twigs.besideX, twigs.besideY, twigs.besideZ, twigs.long, twigs.lookX, twigs.lookY, twigs.lookZ, twigs.steady)) add(all[i])
+            add(twigs.phase(i / twigs.each, i))
+        }
         return sum.value
     }
 

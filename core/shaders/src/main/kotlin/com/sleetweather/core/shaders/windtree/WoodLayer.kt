@@ -27,8 +27,8 @@ internal class WoodLayer(private val tree: LivingTree) {
     /** 0..1 for each twig: how much of it is seen between its leaves. */
     private val bare = FloatArray(wood.twigs) { t ->
         var hides = 0f
-        for (i in t * Twigs.LEAVES until (t + 1) * Twigs.LEAVES) tree.days.falls[i].let { if (it < foliage.leaves) hides += foliage.long(it < foliage.stays) }
-        smoothstep(0.1f, 0.6f, 1f - hides / Twigs.LEAVES)
+        for (i in t * twigs.each until (t + 1) * twigs.each) tree.days.falls[i].let { if (it < foliage.leaves) hides += foliage.long(it < foliage.stays) }
+        smoothstep(0.1f, 0.6f, 1f - hides / twigs.each)
     }
     private val isBare = bare.any { it > 0f }
 
@@ -221,7 +221,7 @@ internal class WoodLayer(private val tree: LivingTree) {
             val l = if (bare[t] <= 0f || (k > 0 && (t * 7 + k * 5) % 9 > 2)) 0f else wood.twigLength[t]
             // The twig itself, and smaller ones that leave it to both sides
             val from = if (k == 0) 0f else 0.25f + 0.2f * k
-            val n = t * Twigs.LEAVES + k
+            val n = t * twigs.each + k
             var gx = twigs.dirX[t]
             var gy = twigs.dirY[t]
             var gz = twigs.dirZ[t]

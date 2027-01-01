@@ -25,7 +25,7 @@ import kotlin.math.sqrt
  * by its own, as the simulation has it and not by what the last picture showed. So it is the same at every frame rate,
  * and a tree that stands still has none.
  */
-class TreePainter internal constructor(private val tree: LivingTree, private val crew: Crew?, private val space: LifeSpace = LifeSpace()) {
+class TreePainter internal constructor(private val tree: LivingTree, private val crew: Crew?, private val space: LifeSpace = LifeSpace(), showAll: Boolean = false) {
     constructor(tree: LivingTree) : this(tree, null)
 
     private val foliage = tree.foliage
@@ -35,9 +35,13 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
     private val canvas = LifeCanvas(crew, space)
     private val woodLayer = WoodLayer(tree)
     private val meadow = MeadowLayer(tree)
-    private val hung = BooleanArray(twigs.leaves) { tree.days.falls[it] < foliage.leaves }
-    private val leaves = LifeFlats((0 until twigs.leaves).count { hung[it] })
-    private val firstLeaf = IntArray(twigs.count + 1).also { all -> for (t in 0 until twigs.count) all[t + 1] = all[t] + (0 until Twigs.LEAVES).count { hung[t * Twigs.LEAVES + it] } }
+    private val layers = if (tree.crown.each > Crown.FIRST_LEAVES) CrownLayers(tree) else null
+
+    /** The leaves that are drawn: all that hang, or only those that are ever seen. */
+    private val hung = (if (showAll) null else layers?.hidden()).let { hides -> BooleanArray(twigs.leaves) { tree.days.falls[it] < foliage.leaves && hides?.get(it) != true } }
+    internal val drawn = hung.count { it }
+    private val leaves = LifeFlats(drawn)
+    private val firstLeaf = IntArray(twigs.count + 1).also { all -> for (t in 0 until twigs.count) all[t + 1] = all[t] + (0 until twigs.each).count { hung[t * twigs.each + it] } }
 
     // The middles of tufts and boughs, for where their leaves look
     private val tuftX = FloatArray(wood.tufts + 1)
@@ -173,8 +177,9 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
             val turns = min(0.03f + 0.30f * hard * hard, 0.55f)
             val shivers = if (speed < Twigs.STILL) (if (tree.wind.isKnown) Twigs.BREATHES else 0f) else min(0.10f + speed * 0.03f, 0.34f)
             var k = firstLeaf[t]
-            for (i in t * Twigs.LEAVES until (t + 1) * Twigs.LEAVES) {
+            for (i in t * twigs.each until (t + 1) * twigs.each) {
                 if (!hung[i]) continue
+                val lot = twigs.lot[i]
                 val l = twigs.at[i] * wood.twigLength[t]
                 val trail = twigs.steady[i]
                 val px = twigs.x[t] + dx * l + twigs.besideX[i] * closes + trailsX * trail
@@ -205,7 +210,7 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
                 ny *= nl
                 nz *= nl
                 // A shivering leaf shows now one side and now the other, and now its edge
-                val flap = Twigs.flap(twigs.phase[i])
+                val flap = Twigs.flap(twigs.phase(t, i))
                 val isLively = twigs.steady[i] < shivers
                 val turned = turns * (if (isLively) 0.55f + 0.6f * flap else 0.8f)
                 val isUnder = twigs.steady[i] * 7.3f % 1f < turned && speed > 1f
@@ -214,8 +219,8 @@ class TreePainter internal constructor(private val tree: LivingTree, private val
                 val inY = (py - 9.4f) / 7.6f
                 val inZ = pz / 7.2f
                 val open = smoothstep(0.35f, 1.0f, sqrt(inX * inX + inY * inY + inZ * inZ)) * 0.5f + smoothstep(-0.8f, 0.6f, py - tuftY[u]) * 0.5f
-                val tone = (open * 6.4f - 1.1f + (i * 2654435 ushr 7 and 255) / 230f + if (isLively && flap > 0.72f) 1f else 0f).toInt().coerceIn(0, Foliage.TONES - 1)
-                val kind = (i * 40503 ushr 4 and 1023) / 1024f
+                val tone = (open * 6.4f - 1.1f + (lot * 2654435 ushr 7 and 255) / 230f + if (isLively && flap > 0.72f) 1f else 0f).toInt().coerceIn(0, Foliage.TONES - 1)
+                val kind = (lot * 40503 ushr 4 and 1023) / 1024f
                 val turning = days.turns[i]
                 val greening = days.greens[i]
                 val isStaying = days.falls[i] < foliage.stays

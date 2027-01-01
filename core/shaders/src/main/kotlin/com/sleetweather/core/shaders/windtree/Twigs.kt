@@ -13,11 +13,14 @@ import kotlin.math.sqrt
 
 /**
  * The ends of the branches: each twig is a light rod on a spring that the air bends and slows down, and
- * carries its [LEAVES] leaves. They follow the [limbs] and give their drag to them, but are too light to
+ * carries [each] leaves. They follow the [limbs] and give their drag to them, but are too light to
  * swing them. The leaves have no forces of their own: how they stand follows from the air at their twig.
  */
-internal class Twigs(private val wood: Wood, private val limbs: Limbs, seed: Int) {
+internal class Twigs(private val wood: Wood, private val limbs: Limbs, seed: Int, private val crown: Crown = Crown.FULL) {
     val count = wood.twigs
+
+    /** Leaves on a twig. */
+    val each = crown.each
     private val random = FastRandom(seed * 31337 + 11)
 
     /** Where each twig begins, where it points and how fast that turns. */
@@ -53,7 +56,7 @@ internal class Twigs(private val wood: Wood, private val limbs: Limbs, seed: Int
     private val out = DoubleArray(3)
 
     // For each leaf: where along the twig, how far beside it, how large, and how it is hung
-    val leaves = count * LEAVES
+    val leaves = count * each
     val at = FloatArray(leaves)
     val besideX = FloatArray(leaves)
     val besideY = FloatArray(leaves)
@@ -65,32 +68,48 @@ internal class Twigs(private val wood: Wood, private val limbs: Limbs, seed: Int
 
     /** 0..1: a leaf with a low number is hung so that it begins to shiver, and to turn over, in the least wind. */
     val steady = FloatArray(leaves)
-    val phase = FloatArray(leaves)
+    private val phase = FloatArray(leaves)
     private val pace = FloatArray(leaves)
 
+    /** For how long the leaves of each twig have shivered by now, and how long any leaf has turned in a calm: in seconds of their own [pace]. */
+    private val shivered = DoubleArray(count)
+    private var breathed = 0.0
+
+    /** The number by which a leaf draws its lots. Those of the first crown keep theirs, whatever comes to them. */
+    val lot = IntArray(leaves) { i ->
+        val n = i % each
+        if (n < Crown.FIRST_LEAVES) i / each * Crown.FIRST_LEAVES + n else count * Crown.FIRST_LEAVES + i / each * (each - Crown.FIRST_LEAVES) + n - Crown.FIRST_LEAVES
+    }
+
     init {
-        for (i in 0 until leaves) {
-            val along = (i % LEAVES + random.next()) / LEAVES
-            at[i] = 0.12f + 0.95f * along
-            val a = random.range(0f, 2f * PI.toFloat())
-            // Widest past the middle, so that a twig ends in a tuft
-            val r = SPREAD * sqrt(random.next()) * (0.35f + 0.85f * smoothstep(0f, 0.6f, along)) * (1f - 0.35f * smoothstep(0.75f, 1f, along))
-            val c = random.range(-1f, 1f)
-            val s = sqrt(1f - c * c)
-            besideX[i] = r * s * cos(a)
-            besideY[i] = r * c * 0.8f
-            besideZ[i] = r * s * sin(a)
-            long[i] = random.range(0.32f, 0.50f)
-            val b = random.range(0f, 2f * PI.toFloat())
-            val w = random.range(0.2f, 0.9f)
-            lookX[i] = cos(b) * w
-            lookY[i] = random.range(-0.55f, 0.6f)
-            lookZ[i] = sin(b) * w
-            steady[i] = random.next()
-            phase[i] = random.next()
-            pace[i] = random.range(1.6f, 4f)
-        }
+        // First those of the first crown, twig by twig, and then those that fill it
+        for (t in 0 until count) for (n in 0 until min(each, Crown.FIRST_LEAVES)) hang(t * each + n, n, Crown.FIRST_LEAVES, random, 1f)
+        val more = FastRandom(seed * 7717 + 5)
+        for (t in 0 until count) for (n in Crown.FIRST_LEAVES until each) hang(t * each + n, n - Crown.FIRST_LEAVES, each - Crown.FIRST_LEAVES, more, if (n and 1 == 0) INSIDE else 1f)
         follow()
+    }
+
+    /** Hangs leaf [i], the [n]th [of] so many along its twig, as far out as [out]. */
+    private fun hang(i: Int, n: Int, of: Int, random: FastRandom, out: Float) {
+        val along = (n + random.next()) / of
+        at[i] = 0.12f + 0.95f * along
+        val a = random.range(0f, 2f * PI.toFloat())
+        // Widest past the middle, so that a twig ends in a tuft
+        val r = out * SPREAD * sqrt(random.next()) * (0.35f + 0.85f * smoothstep(0f, 0.6f, along)) * (1f - 0.35f * smoothstep(0.75f, 1f, along))
+        val c = random.range(-1f, 1f)
+        val s = sqrt(1f - c * c)
+        besideX[i] = r * s * cos(a)
+        besideY[i] = r * c * 0.8f
+        besideZ[i] = r * s * sin(a)
+        long[i] = random.range(0.32f, 0.50f) * crown.long
+        val b = random.range(0f, 2f * PI.toFloat())
+        val w = random.range(0.2f, 0.9f)
+        lookX[i] = cos(b) * w
+        lookY[i] = random.range(-0.55f, 0.6f)
+        lookZ[i] = sin(b) * w
+        steady[i] = random.next()
+        phase[i] = random.next()
+        pace[i] = random.range(1.6f, 4f)
     }
 
     private fun follow() {
@@ -180,22 +199,19 @@ internal class Twigs(private val wood: Wood, private val limbs: Limbs, seed: Int
 
     /** Lets the leaves shiver for [seconds], which has no effect on anything else. */
     fun shiver(seconds: Float, breathes: Boolean) {
+        var calm = false
         for (t in 0 until count) {
             val speed = air[t]
-            if (speed < STILL) {
-                // The air of a calm still rises and sinks a little: a leaf here and there turns, slowly
-                if (breathes) for (i in t * LEAVES until (t + 1) * LEAVES) if (steady[i] < BREATHES) {
-                    val p = phase[i] + pace[i] * seconds * 0.07f
-                    phase[i] = p - p.toInt()
-                }
-                continue
-            }
-            val quick = seconds * (0.55f + 0.45f * min(speed / 6f, 1.6f))
-            for (i in t * LEAVES until (t + 1) * LEAVES) {
-                val p = phase[i] + pace[i] * quick
-                phase[i] = p - p.toInt()
-            }
+            if (speed < STILL) calm = true else shivered[t] += (seconds * (0.55f + 0.45f * min(speed / 6f, 1.6f))).toDouble()
         }
+        // The air of a calm still rises and sinks a little: a leaf here and there turns, slowly
+        if (breathes && calm) breathed += seconds * 0.07
+    }
+
+    /** Where leaf [i] of twig [t] is in its shiver, 0 to 1. */
+    fun phase(t: Int, i: Int): Float {
+        val p = phase[i] + pace[i] * if (air[t] < STILL && steady[i] < BREATHES) shivered[t] + breathed else shivered[t]
+        return (p - p.toLong()).toFloat()
     }
 
     fun fastest(): Float {
@@ -205,9 +221,10 @@ internal class Twigs(private val wood: Wood, private val limbs: Limbs, seed: Int
     }
 
     companion object {
-        /** Tufts of a few leaves each: at 40 leaves a square meter nobody would see single ones. */
-        const val LEAVES = 20
         private const val SPREAD = 0.68f
+
+        /** Every other leaf that fills a crown hangs further in, where it is seen between the others and not at the outline. */
+        private const val INSIDE = 0.6f
 
         /** From this speed of the air on its leaves have turned into it as far as they do, m/s, and trail by so much. */
         const val TURNED_AT = 14f
