@@ -22,6 +22,8 @@ internal class Meadow(seed: Int) {
     /** The tangent of how far it leans, to the east and to the viewer. */
     val leanX = FloatArray(COUNT)
     val leanZ = FloatArray(COUNT)
+    /** How each leaned an instant ago. */
+    val past = Past(arrayOf(leanX))
     private val velX = FloatArray(COUNT)
     private val velZ = FloatArray(COUNT)
     private val goalX = FloatArray(COUNT)
@@ -66,6 +68,7 @@ internal class Meadow(seed: Int) {
     }
 
     fun step(h: Float) {
+        past.keep()
         for (i in 0 until COUNT) {
             val w = sway[i]
             velX[i] += (w * w * (goalX[i] - leanX[i]) - 0.7f * w * velX[i]) * h

@@ -4,8 +4,12 @@ import com.sleetweather.core.shaders.FastRandom
 import com.sleetweather.core.shaders.SkyMath.mix
 import com.sleetweather.core.shaders.SkyMath.smoothstep
 import com.sleetweather.core.shaders.wardrobe.Art
+import com.sleetweather.core.shaders.wardrobe.Dye
 import com.sleetweather.core.shaders.wardrobe.LifeCanvas
+import com.sleetweather.core.shaders.wardrobe.LifeLight
 import com.sleetweather.core.shaders.wardrobe.LifeMesh
+import com.sleetweather.core.shaders.wardrobe.Smear
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -17,7 +21,7 @@ internal class MeadowLayer(private val tree: LivingTree) {
     private val foliage = tree.foliage
     private val meadow = tree.meadow
     private val adrift = tree.adrift
-    private val blades = LifeMesh(Meadow.COUNT * Meadow.BLADES * 5, Meadow.COUNT * Meadow.BLADES * 3).also { mesh ->
+    private val blades = LifeMesh(Meadow.COUNT * Meadow.BLADES * 5, Meadow.COUNT * Meadow.BLADES * 3).mayBeQuick().also { mesh ->
         for (k in 0 until Meadow.COUNT * Meadow.BLADES) for ((n, c) in intArrayOf(0, 1, 3, 0, 3, 2, 2, 3, 4).withIndex()) mesh.corner[k * 9 + n] = k * 5 + c
     }
     private val ground = disc()
@@ -30,8 +34,7 @@ internal class MeadowLayer(private val tree: LivingTree) {
             mesh.corner[k * 3 + 2] = 1 + (k + 1) % RIM
         }
     }
-    private val flying = kites(Adrift.MOST)
-    private val trails = kites(Adrift.MOST)
+    private val flying = kites(Adrift.MOST).mayBeQuick()
     private val lying = if (foliage.lying > 0f) kites((LYING * foliage.lying).toInt()) else null
     private val lies = FloatArray(LYING * 4).also { all ->
         val random = FastRandom(97)
@@ -80,38 +83,96 @@ internal class MeadowLayer(private val tree: LivingTree) {
             canvas.draw(lying, Foliage.ART, isSame = true)
         }
         if (adrift.any) {
-            for (i in 0 until Adrift.MOST) {
-                if (!adrift.isThere[i]) {
-                    flying.hideKite(i)
-                    trails.hideKite(i)
-                    continue
-                }
-                val flap = Twigs.flap(adrift.turn[i])
-                val per = 1f / max(sqrt(adrift.velX[i] * adrift.velX[i] + adrift.velY[i] * adrift.velY[i]), 0.5f)
-                val uv = if (flap > 0.62f) foliage.under(adrift.lot[i], 1f, false, 4) else foliage.top(adrift.lot[i], adrift.lot[i], 1f, false, 5)
-                // Never smaller than a cell, or it would come and go
-                val long = max(0.24f, cellDp / view.scale * 0.72f)
-                streak(i, uv, s)
-                kite(flying, i, adrift.x[i], adrift.y[i], adrift.z[i], adrift.velX[i] * per * long, adrift.velY[i] * per * long, long * (0.35f + 0.5f * flap), uv, s)
-            }
+            for (i in 0 until Adrift.MOST) if (adrift.isThere[i] && !isQuick(i, view, cellDp)) lie(i, leafLong(view, cellDp), s) else flying.hideKite(i)
             canvas.draw(flying, Foliage.ART, isSame = true)
-            canvas.draw(trails, Foliage.ART, isSame = true)
         }
     }
 
-    /** What a leaf in the air has passed while the picture was open: a line behind it that gets thinner. */
-    private fun streak(i: Int, uv: Float, s: Float) {
-        val dx = adrift.velX[i] * Twigs.EXPOSURE
-        val dy = adrift.velY[i] * Twigs.EXPOSURE
-        val went = sqrt(dx * dx + dy * dy)
-        if (went < Twigs.SHARP * 3f) {
-            trails.hideKite(i)
-            return
-        }
-        val half = 0.5f * min(went, STREAK) / went
-        // Dimmer than its leaf, which is five tones up
-        kite(trails, i, adrift.x[i] - dx * half, adrift.y[i] - dy * half, adrift.z[i] - 0.3f, dx * half, dy * half, 0.075f, uv - 2f * Foliage.TEXEL, s)
+    /** True for a leaf that goes too fast to be seen as one: [fly] draws it. */
+    private fun isQuick(i: Int, view: TreeView, cellDp: Float): Boolean {
+        val x = adrift.velX[i]
+        val y = adrift.velY[i]
+        val cells = Past.SECONDS * view.scale / cellDp
+        return (x * x + y * y) * cells * cells > QUICK * QUICK
     }
+
+    /** A leaf in the air as it is turned just now, half as long as [long], m. */
+    private fun lie(i: Int, long: Float, s: Float) {
+        adrift.pose(i, 0f)
+        val near = TreeView.near(adrift.z[i])
+        val cx = adrift.x[i] * near * s
+        val cy = (TreeView.EYE * (near - 1f) - adrift.y[i] * near) * s
+        val lot = adrift.lot[i]
+        // Light as it catches the light, and dull from below
+        val uv = if (adrift.face < 0f) foliage.under(lot, 1f, false, 3) else foliage.top(lot, lot, 1f, false, 3 + (adrift.face * 2.9f).toInt())
+        // On edge it is thin, but never quite gone
+        val wl = sqrt(adrift.wideX * adrift.wideX + adrift.wideY * adrift.wideY)
+        val wide = long * LEAF_WIDE * max(wl, 0.3f) / max(wl, 1e-3f)
+        val wentX = adrift.velX[i] * Past.SECONDS * 0.5f * near * s
+        val wentY = -adrift.velY[i] * Past.SECONDS * 0.5f * near * s
+        val mesh = flying
+        for (q in 0..3) {
+            val v = i * 4 + q
+            val along = if (q == 0) -long else if (q == 3) long else 0f
+            val side = if (q == 1) -wide else if (q == 2) wide else 0f
+            mesh.x[v] = cx + (adrift.longX * along + adrift.wideX * side) * near * s
+            mesh.y[v] = cy - (adrift.longY * along + adrift.wideY * side) * near * s
+            mesh.z[v] = TreeView.deep(adrift.z[i]) * s + TreeView.OFF_THE_GLASS
+            mesh.nx[v] = -0.2f
+            mesh.ny[v] = -0.5f
+            mesh.nz[v] = 0.84f
+            mesh.u[v] = uv
+            mesh.went(v, wentX, wentY, wentX, wentY)
+        }
+    }
+
+    /**
+     * Draws the leaves that fly by over the finished picture. Each is laid down at every cell of the way it has gone
+     * while the shutter was open, as it was turned there, and is so much fainter for it: so a streak flickers where
+     * its leaf has shown its face, its edge and its underside. They throw no shade: that would be a blur as well.
+     */
+    fun fly(view: TreeView, cellDp: Float, smear: Smear, room: LifeLight, out: IntArray) {
+        if (!adrift.any) return
+        val long = leafLong(view, cellDp)
+        val per = view.scale / cellDp
+        smear.beginAir()
+        for (i in 0 until Adrift.MOST) if (adrift.isThere[i] && isQuick(i, view, cellDp)) {
+            val near = TreeView.near(adrift.z[i])
+            val cells = near * per
+            val x = view.footX / cellDp + adrift.x[i] * cells
+            val y = view.footY / cellDp + (TreeView.EYE * (near - 1f) - adrift.y[i] * near) * per
+            val depth = TreeView.deep(adrift.z[i]) * view.scale * TreeView.DP + TreeView.OFF_THE_GLASS
+            val speed = sqrt(adrift.velX[i] * adrift.velX[i] + adrift.velY[i] * adrift.velY[i])
+            val opens = min(Past.SECONDS, TreePainter.LONGEST_WAY / speed)
+            val way = speed * opens * cells
+            val moments = way.toInt() + 2
+            val lot = adrift.lot[i]
+            val half = long * cells
+            val alongs = max((half * 2f * 1.3f).toInt(), 2)
+            val acrosses = max((half * LEAF_WIDE * 1.6f).toInt(), 1)
+            for (m in 0 until moments) {
+                val ago = opens * m / (moments - 1)
+                adrift.pose(i, ago)
+                val cx = x - adrift.velX[i] * ago * cells
+                val cy = y + adrift.velY[i] * ago * cells
+                val area = max(abs(adrift.face), 0.25f) * half * half * LEAF_WIDE * 2f
+                val lit = 0.42f + 0.5f * abs(adrift.face)
+                val dye = Foliage.ART.dye[Foliage.ART.at(if (adrift.face < 0f) foliage.under(lot, 1f, false, 3) else foliage.top(lot, lot, 1f, false, 3), 0.0015f)]!!
+                smear.dye(dye.tones[(lit * (Dye.TONES - 1) + 0.5f).toInt()], room)
+                val share = area / (alongs * acrosses * moments) * SEEN
+                for (a in 0 until alongs) for (w in 0 until acrosses) {
+                    val u = ((a + 0.5f) / alongs * 2f - 1f) * half
+                    // A leaf is widest in its middle
+                    val v = ((w + 0.5f) / acrosses * 2f - 1f) * half * LEAF_WIDE * (1f - abs(u) / half)
+                    smear.lay(cx + adrift.longX * u + adrift.wideX * v, cy - adrift.longY * u - adrift.wideY * v, depth, share)
+                }
+            }
+        }
+        smear.finishAir(out)
+    }
+
+    /** Never smaller than a cell, or it would come and go. */
+    private fun leafLong(view: TreeView, cellDp: Float) = max(0.24f, cellDp / view.scale * 0.72f)
 
     private fun layGround(ground: LifeMesh, s: Float, texel: Float, above: Float) {
         for (k in 0..RIM) {
@@ -133,7 +194,10 @@ internal class MeadowLayer(private val tree: LivingTree) {
     private fun layBlades(s: Float, cell: Float) {
         val mesh = blades
         val half = max(0.05f, cell * 0.42f)
+        val past = meadow.past
         for (t in 0 until Meadow.COUNT) for (b in 0 until Meadow.BLADES) {
+            val sways = meadow.leanX[t] - past.all[past.middle + t]
+            val swayed = past.all[past.middle + t] - past.all[past.oldest + t]
             val k = t * Meadow.BLADES + b
             val x = meadow.x[t] + meadow.apartX[k]
             val z = meadow.z[t] + meadow.apartZ[k]
@@ -157,6 +221,7 @@ internal class MeadowLayer(private val tree: LivingTree) {
                 val side = (if (part == 2) 0f else if (q and 1 == 0) -half else half) * if (part == 1) 0.9f else 1f
                 val v = k * 5 + q
                 mesh.x[v] = (x + out * lx + side) * near * s
+                mesh.went(v, out * sways * near * s, 0f, out * swayed * near * s, 0f)
                 mesh.y[v] = (TreeView.EYE * (near - 1f) - y * near) * s
                 mesh.z[v] = (TreeView.deep(pz) - LOW + 0.3f + y * 0.4f) * s + TreeView.OFF_THE_GLASS
                 mesh.nx[v] = lx * 0.25f - 0.25f
@@ -198,8 +263,14 @@ internal class MeadowLayer(private val tree: LivingTree) {
         /** So deep a snow hides the grass, m. */
         const val COVERS_M = 0.09f
 
-        /** The longest line behind a leaf in the air, m. */
-        const val STREAK = 0.9f
+        /** How wide a leaf in the air is for its length. */
+        const val LEAF_WIDE = 0.6f
+
+        /** Cells it has to go while the shutter is open to be drawn as a streak. */
+        const val QUICK = 1.5f
+
+        /** A streak is shown a little stronger than it is, or the thin ones would be lost in the steps. */
+        const val SEEN = 2.4f
         const val SHADES = 7
         const val TEXEL = 0.003f
         val DYES = listOf(TreeDyes.GRASS, TreeDyes.GRASS_PALE, TreeDyes.HAY, TreeDyes.SNOW)

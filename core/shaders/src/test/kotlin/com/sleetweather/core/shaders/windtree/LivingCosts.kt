@@ -36,10 +36,11 @@ class LivingCosts {
                 val painter = TreePainter(tree)
                 report("$name, px $px", { tree.advance(2) }) { painter.paint(TreeView(238f, 287f, 11.0f), n, n, cell, fine, light, cells) }
             }
-            val storm = LivingTree(TreeWind(25f, 36f, 270f))
+            val storm = LivingTree(TreeWind(20f, 45f, 270f))
             storm.settle(5f)
+            storm.wind.send(0.1f, 2f)
             val quick = TreePainter(storm)
-            report("tree, storm with trails, px $px", { storm.advance(2) }) { quick.paint(TreeView(238f, 287f, 11.0f), n, n, cell, fine, light, cells) }
+            report("tree, gust of 45 m/s, px $px", { storm.advance(2) }) { quick.paint(TreeView(238f, 287f, 11.0f), n, n, cell, fine, light, cells) }
             // New snow for every round, or it would be gone after the first
             for ((name, speed, gust) in listOf(Triple("a gust in 5 m/s", 5f, 17f), Triple("12 m/s", 12f, 18f), Triple("a storm of 25 m/s", 25f, 37.5f))) {
                 fun snowy() = LivingTree(TreeWind(speed, gust, 270f), Foliage.WINTER, SnowFall(0f, -7f, 0.9f, 0.16f))

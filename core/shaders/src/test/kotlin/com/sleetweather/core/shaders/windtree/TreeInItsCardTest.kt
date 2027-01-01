@@ -14,7 +14,7 @@ class TreeInItsCardTest {
 
     @Test
     fun theCrownStaysInsideTheCard() {
-        val winds = listOf(8f to 12f, 14f to 21f, 25f to 36f).flatMap { (speed, gust) -> (0 until 8).map { Triple(speed, gust, it * 45f) } }
+        val winds = listOf(8f to 12f, 14f to 21f, 20f to 45f, 25f to 36f).flatMap { (speed, gust) -> (0 until 8).map { Triple(speed, gust, it * 45f) } }
         // A few at a time, as each needs a canvas of its own
         val tight = winds.chunked(4).flatMap { some -> some.parallelStream().map { (speed, gust, from) ->
             val tree = LivingTree(TreeWind(speed, gust, from))
@@ -27,11 +27,14 @@ class TreeInItsCardTest {
             repeat(12) { n ->
                 if (n == 2) tree.wind.send(0.5f)
                 tree.advance(60)
+                // Leaves that are torn off may leave it
+                tree.adrift.isThere.fill(false)
                 painter.paint(view, SIDE, SIDE, CELL, 2, RoomLight(1f, 1f, 1f, 1f), cells)
-                // A leaf that is torn off may leave it
-                val full = (0 until SIDE).filter { c -> (0 until 125).count { cells[it * SIDE + c] ushr 24 == 255 } > 4 }
-                left = minOf(left, full.first())
-                right = maxOf(right, full.last())
+                // What of the crown is seen there
+                fun isFull(c: Int) = (0 until 125).count { cells[it * SIDE + c] ushr 24 == 255 } > 4
+                val trunk = (view.footX / CELL).toInt()
+                left = minOf(left, (trunk downTo 0).takeWhile(::isFull).last())
+                right = maxOf(right, (trunk until SIDE).takeWhile(::isFull).last())
             }
             "$speed from $from: ${(left * CELL).toInt()}..${(right * CELL).toInt()} dp" to (right < SIDE - 2 && left * CELL > 100f)
         }.toList() }
@@ -48,28 +51,31 @@ class TreeInItsCardTest {
         assertTrue("$moved", moved < -8f && abs(moved - Math.round(moved)) < 1e-3f)
     }
 
-    private fun trails(tree: LivingTree): Int = (0 until tree.twigs.count).count { t ->
-        val x = tree.twigs.goesX[t] + tree.twigs.turnsX[t]
-        val y = tree.twigs.goesY[t] + tree.twigs.turnsY[t]
-        sqrt(x * x + y * y) * Twigs.EXPOSURE > Twigs.SHARP
+    /** How many twigs have come by a third of a cell or more while the shutter was open, as far as it is seen from the front. */
+    private fun quick(tree: LivingTree): Int {
+        val past = tree.twigs.past
+        return (0 until tree.twigs.count).count { t ->
+            val x = tree.twigs.x[t] + tree.twigs.dirX[t] - past.all[past.oldest + t] - past.all[past.oldest + 3 * past.stride + t]
+            val y = tree.twigs.y[t] + tree.twigs.dirY[t] - past.all[past.oldest + past.stride + t] - past.all[past.oldest + 4 * past.stride + t]
+            sqrt(x * x + y * y) > 0.05f
+        }
     }
 
     @Test
     fun onlyWhatIsQuickIsDrawnOut() {
         val calm = LivingTree(TreeWind(0f, null, 270f)).also { it.settle(5f) }
-        assertEquals(0, trails(calm))
-        // One that is held bent by a wind that has gone steady has none either
+        assertEquals(0, quick(calm))
         val storm = LivingTree(TreeWind(25f, 36f, 270f)).also { it.settle(8f) }
-        val quick = trails(storm)
-        assertTrue("$quick", quick > storm.twigs.count / 4)
+        val quick = quick(storm)
+        assertTrue("$quick", quick > storm.twigs.count / 2)
         storm.wind = TreeWind(0f, 0f, 270f)
         storm.settle(60f)
-        assertEquals(0, trails(storm))
+        assertEquals(0, quick(storm))
     }
 
     /** What it was an instant ago is known from the simulation, so it is no matter how often it is drawn. */
     @Test
-    fun trailsAreTheSameAtEveryFrameRate() {
+    fun theWaysAreTheSameAtEveryFrameRate() {
         val a = LivingTree(TreeWind(14f, 21f, 270f))
         val b = LivingTree(TreeWind(14f, 21f, 270f))
         val painter = TreePainter(b)
@@ -79,8 +85,8 @@ class TreeInItsCardTest {
             b.advance(2)
             painter.paint(home, SIDE, SIDE, CELL, 2, RoomLight(1f, 1f, 1f, 1f), cells)
         }
-        assertArrayEquals(a.twigs.goesX, b.twigs.goesX, 0f)
-        assertArrayEquals(a.twigs.turnsY, b.twigs.turnsY, 0f)
+        assertArrayEquals(a.twigs.past.all, b.twigs.past.all, 0f)
+        assertArrayEquals(a.limbs.past.all, b.limbs.past.all, 0f)
     }
 
     /** More swing is one number, which changes nothing in a breeze. */

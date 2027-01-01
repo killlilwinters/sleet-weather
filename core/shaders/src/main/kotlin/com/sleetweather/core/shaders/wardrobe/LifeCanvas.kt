@@ -20,6 +20,33 @@ internal class LifeMesh(vertices: Int, triangles: Int) {
     val corner = IntArray(triangles * 3)
     val triangles = triangles
 
+    /**
+     * For what may be quick: how far each corner has come in the later half of the time in which the shutter was open,
+     * to the right and down, and then the same for the first half, in meters.
+     */
+    var ways: FloatArray? = null
+        private set
+
+    /**
+     * How much of a cell it really covers where it is drawn as a whole one. A twig of 2 cm still has to be seen in a
+     * cell of 16, but as it whips it is that much fainter.
+     */
+    var covers = 1f
+
+    fun mayBeQuick(): LifeMesh {
+        ways = FloatArray(x.size * 4)
+        return this
+    }
+
+    fun went(vertex: Int, x: Float, y: Float, beforeX: Float, beforeY: Float) {
+        val ways = ways ?: return
+        val at = vertex * 4
+        ways[at] = x
+        ways[at + 1] = y
+        ways[at + 2] = beforeX
+        ways[at + 3] = beforeY
+    }
+
     /** What it belongs to, for whoever wants to know which thing is seen where: tests. */
     var name = ""
 
@@ -79,6 +106,7 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
     private var spareA = FloatArray(0)
     private var spareB = FloatArray(0)
     private var light = FloatArray(0)
+    private var smear: Smear? = null
 
     /** Samples per meter, and where x = 0, y = 0 is on them. */
     private var scale = 1f
@@ -125,6 +153,7 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
         spareB = NO_NUMBERS
         light = NO_NUMBERS
         shows = NO_SHOWS
+        smear = null
     }
 
     /**
@@ -432,9 +461,11 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
      * Lets light fall on what has been drawn and writes the cells to [out], 0 where there is nothing. Only
      * what is near something is looked at, so an empty place costs nothing.
      */
-    fun finish(room: LifeLight, out: IntArray) {
+    fun finish(room: LifeLight, out: IntArray, longestWay: Float = 0f) {
         out.fill(0, 0, columns * rows)
+        smear = if (longestWay > 0f) space.smear else null
         takeSpace()
+        smear?.begin(columns, rows, longestWay * scale / fine)
         crew.each(handedIn, placePart)
         crew.each(BANDS, coverPart)
         var fromX = w
@@ -485,6 +516,7 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
         crew.each(BANDS, paintPart)
         crew.each(STRIPS, blurPart)
         crew.each(BANDS, lightPart)
+        smear?.finish(crew, out)
         this.out = null
         leaveSpace()
     }
@@ -520,7 +552,7 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
     }
     private val lightPart: (Int) -> Unit = { part ->
         light(from(part), from(part + 1))
-        resolve(room, out!!, x0 / fine, from(part) / fine, x1 / fine, from(part + 1) / fine, counters[part])
+        resolve(room, out!!, x0 / fine, from(part) / fine, x1 / fine, from(part + 1) / fine, counters[part], part)
     }
 
     private fun light(from: Int, until: Int) {
@@ -593,11 +625,33 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
         val counted = arrayOfNulls<Dye>(16)
         val counts = IntArray(16)
         val sums = FloatArray(16)
+        val way = FloatArray(4)
+    }
+
+    /** Finds how far what sample [i] shows has come, in meters, into [way]. False for what always stands still. */
+    private fun findWay(i: Int, way: FloatArray): Boolean {
+        val id = shows[i]
+        val mesh = meshes[id ushr MESH_SHIFT]!!
+        val ways = mesh.ways ?: return false
+        val t = (id and (1 shl MESH_SHIFT) - 1) * 3
+        val a = mesh.corner[t]
+        val b = mesh.corner[t + 1]
+        val c = mesh.corner[t + 2]
+        val x2 = mesh.sx[c]
+        val y2 = mesh.sy[c]
+        val per = 1f / ((mesh.sx[b] - mesh.sx[a]) * (y2 - mesh.sy[a]) - (x2 - mesh.sx[a]) * (mesh.sy[b] - mesh.sy[a]))
+        val fx = i % w + 0.5f - x2
+        val fy = i / w + 0.5f - y2
+        val wa = (fx * (mesh.sy[b] - y2) + fy * (x2 - mesh.sx[b])) * per
+        val wb = (fx * (y2 - mesh.sy[a]) + fy * (mesh.sx[a] - x2)) * per
+        val wc = 1f - wa - wb
+        for (q in 0..3) way[q] = wa * ways[a * 4 + q] + wb * ways[b * 4 + q] + wc * ways[c * 4 + q]
+        return true
     }
 
     private val counters = Array(BANDS) { Counter() }
 
-    private fun resolve(room: LifeLight, out: IntArray, x0: Int, y0: Int, x1: Int, y1: Int, counter: Counter) {
+    private fun resolve(room: LifeLight, out: IntArray, x0: Int, y0: Int, x1: Int, y1: Int, counter: Counter, band: Int) {
         val counted = counter.counted
         val counts = counter.counts
         val sums = counter.sums
@@ -631,6 +685,7 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
             val grain = GRAINS[(cy and 7) * 8 + (cx and 7)]
             val o = cy * columns + cx
             if (covered * 2 < all) {
+                if (covered > 0 && smear != null) tellSmear(room, o, cx, cy, covered, 0, null, counter, band)
                 val dim = shade / (all - covered) * WALL_SHADE
                 val step = floor(dim * SHADE_TONES + grain).toInt()
                 out[o] = if (step <= 0) 0 else (step * 255 / SHADE_TONES shl 24) or (room.shade and 0xFFFFFF)
@@ -645,7 +700,49 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
             val part = ((value - base - 0.5f) * GRAIN + 0.5f)
             val tone = (base.toInt() + if (part > grain) 1 else 0).coerceIn(0, Dye.TONES - 1)
             out[o] = lit(stuff.tones[tone], room)
+            if (smear != null) tellSmear(room, o, cx, cy, covered, out[o], stuff, counter, band)
         }
+    }
+
+    /**
+     * Hands a cell that is quick to the [smear]: one sample speaks for its way, all of them for its light and for how
+     * much of it is covered, since what moves goes over parts of cells too. [argb] is what it is as it stands still.
+     */
+    private fun tellSmear(room: LifeLight, o: Int, cx: Int, cy: Int, covered: Int, argb: Int, stuff: Dye?, counter: Counter, band: Int) {
+        val smear = smear ?: return
+        val f = fine
+        val from = cy * f * w + cx * f
+        var i = from
+        while (if (stuff == null) dye[i] == null else dye[i] !== stuff) i += if ((i - cx * f) % w == f - 1) w - f + 1 else 1
+        val way = counter.way
+        if (!findWay(i, way)) {
+            if (stuff != null) smear.still(o, depth[i])
+            return
+        }
+        val per = scale / f
+        for (q in 0..3) way[q] *= per
+        val long = smear.long(way)
+        if (long == 0f) {
+            if (stuff != null) smear.still(o, depth[i])
+            return
+        }
+        var r = 0f
+        var g = 0f
+        var b = 0f
+        for (y in 0 until f) for (x in 0 until f) {
+            val at = from + y * w + x
+            val tones = (dye[at] ?: continue).tones
+            val value = light[at].coerceIn(0f, 1f) * (Dye.TONES - 1)
+            val low = min(value.toInt(), Dye.TONES - 2)
+            val part = value - low
+            val one = tones[low]
+            val other = tones[low + 1]
+            r += Smear.between(one ushr 16 and 255, other ushr 16 and 255, part)
+            g += Smear.between(one ushr 8 and 255, other ushr 8 and 255, part)
+            b += Smear.between(one and 255, other and 255, part)
+        }
+        val each = 1f / covered
+        smear.quick(o, depth[i], way, long, r * each * room.red * room.red, g * each * room.green * room.green, b * each * room.blue * room.blue, covered / (f * f).toFloat() * meshes[shows[i] ushr MESH_SHIFT]!!.covers, argb, band)
     }
 
     private fun lit(argb: Int, room: LifeLight): Int {
@@ -707,7 +804,7 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
         private const val MOST_MESHES = 256
 
         /** Into so many bands the picture is cut for those who paint it: enough that nobody waits long for the one with the most in it. */
-        private const val BANDS = 12
+        const val BANDS = 12
         private const val STRIPS = 3
         private const val MESH_SHIFT = 20
 

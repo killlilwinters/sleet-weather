@@ -40,6 +40,9 @@ internal class LifeSpace {
         private set
     private var users = 0
 
+    /** For a picture that has something quick in it. */
+    val smear = Smear()
+
     fun fit(samples: Int) {
         if (size >= samples) return
         // The old ones go first, and a card that is pulled larger does not ask for new ones at every cell
@@ -78,6 +81,7 @@ internal class LifeSpace {
     }
 
     private fun drop() {
+        smear.drop()
         size = 0
         depth = NONE
         nx = NONE

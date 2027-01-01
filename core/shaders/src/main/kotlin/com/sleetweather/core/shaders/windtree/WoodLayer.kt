@@ -20,10 +20,9 @@ internal class WoodLayer(private val tree: LivingTree) {
     private val wood = tree.wood
     private val limbs = tree.limbs
     private val twigs = tree.twigs
-    private val woodMesh = strips(wood.pieces + TRUNK_CUTS + ROOTS, ACROSS)
-    private val twigMesh = strips(wood.twigs * SHOOTS, 2)
-    private val trailMesh = strips(wood.twigs * SHOOTS * 2, 2)
-    private val snowMesh = if (lying != null) strips(wood.pieces + wood.twigs, 2) else null
+    private val woodMesh = strips(wood.pieces + TRUNK_CUTS + ROOTS, ACROSS).mayBeQuick()
+    private val twigMesh = strips(wood.twigs * SHOOTS, 2).mayBeQuick()
+    private val snowMesh = if (lying != null) strips(wood.pieces + wood.twigs, 2).mayBeQuick() else null
 
     /** 0..1 for each twig: how much of it is seen between its leaves. */
     private val bare = FloatArray(wood.twigs) { t ->
@@ -53,18 +52,21 @@ internal class WoodLayer(private val tree: LivingTree) {
         }
         // Among leaves nobody sees them; they would only be specks
         if (isBare) {
-            val isQuick = layTwigs()
+            layTwigs()
+            twigMesh.covers = min(TWIG_M * view.scale / cellDp, 1f)
             canvas.draw(twigMesh, TWIG, isSame = true)
-            if (isQuick) {
-                // Where a twig has been it is thin: every third cell of the way it went
-                canvas.share = TRAIL_SHARE
-                canvas.draw(trailMesh, TWIG, isSame = true)
-                canvas.share = 1f
-            }
         }
     }
 
     private var strip = 0
+
+    /** How what is laid next has come to where it is. */
+    private val goes = Goes()
+
+    /** And how far its end is from where it turns, m. */
+    private var rodLong = 0f
+
+    private fun pieceWent(i: Int) = goes.find(limbs.past, i, limbs.x[i].toFloat(), limbs.y[i].toFloat(), limbs.dirX[i].toFloat(), limbs.dirY[i].toFloat())
 
     private fun layWood() {
         strip = 0
@@ -79,6 +81,8 @@ internal class WoodLayer(private val tree: LivingTree) {
             val z1 = (limbs.z[i] + limbs.dirZ[i] * l).toFloat()
             val r0 = shownRadius(i)
             val r1 = if (n >= 0) shownRadius(n) else r0 * 0.6f
+            pieceWent(i)
+            rodLong = wood.length[i]
             if (i == 0) {
                 // The trunk spreads into its roots
                 for (c in 0..TRUNK_CUTS) {
@@ -97,6 +101,7 @@ internal class WoodLayer(private val tree: LivingTree) {
                 if (n >= 0) limbs.dirX[n].toFloat() else 0f, if (n >= 0) limbs.dirY[n].toFloat() else 0f, i * 1.37f
             )
         }
+        goes.stand()
         for (k in 0 until ROOTS) {
             val a = (k + 0.25f + 0.3f * sin(k * 5.1f)) / ROOTS * 6.2832f
             val c = cos(a)
@@ -141,10 +146,12 @@ internal class WoodLayer(private val tree: LivingTree) {
             val cx = x * near * s
             val cy = (TreeView.EYE * (near - 1f) - y * near) * s
             val cz = TreeView.deep(z) * s + TreeView.OFF_THE_GLASS
+            val from = if (end == 0) 0f else rodLong
             for (c in 0 until ACROSS) {
                 val e = c / (ACROSS - 1f) * 2f - 1f
                 val high = sqrt(max(1f - e * e, 0f))
                 val i = base + end * ACROSS + c
+                goes.tell(mesh, i, from, near * s)
                 // To the right of the way it goes, in a picture whose y runs down
                 mesh.x[i] = cx + ty * e * r * near * s
                 mesh.y[i] = cy + tx * e * r * near * s
@@ -167,6 +174,8 @@ internal class WoodLayer(private val tree: LivingTree) {
             // The first of it is seen as a line, which then grows
             val high = sqrt(much) * max(0.16f, least * 1.35f)
             val r = shownRadius(i)
+            pieceWent(i)
+            rodLong = wood.length[i]
             snowAlong(
                 mesh, i, if (much < SPECK) 0f else high, r * 0.55f, r, limbs.x[i].toFloat(), limbs.y[i].toFloat(), limbs.z[i].toFloat(),
                 (limbs.x[i] + limbs.dirX[i] * l).toFloat(), (limbs.y[i] + limbs.dirY[i] * l).toFloat(), (limbs.z[i] + limbs.dirZ[i] * l).toFloat()
@@ -176,6 +185,8 @@ internal class WoodLayer(private val tree: LivingTree) {
             val much = lying.share(wood.twigOn[t]) * bare[t]
             val l = wood.twigLength[t] * 0.8f
             val level = smoothstep(0.3f, 0.8f, sqrt(max(1f - twigs.dirY[t] * twigs.dirY[t], 0f)))
+            goes.find(twigs.past, t, twigs.x[t], twigs.y[t], twigs.dirX[t], twigs.dirY[t])
+            rodLong = l
             val high = if (much < SPECK) 0f else sqrt(much) * level * max(0.08f, least * 0.62f)
             snowAlong(mesh, wood.pieces + t, high, 0f, 0.03f, twigs.x[t], twigs.y[t], twigs.z[t], twigs.x[t] + twigs.dirX[t] * l, twigs.y[t] + twigs.dirY[t] * l, twigs.z[t] + twigs.dirZ[t] * l)
         }
@@ -190,6 +201,7 @@ internal class WoodLayer(private val tree: LivingTree) {
             val near = TreeView.near(z)
             for (c in 0..1) {
                 val v = strip * 4 + (if (isBack) 1 - end else end) * 2 + c
+                goes.tell(mesh, v, if (end == 0) 0f else rodLong, near * s)
                 mesh.x[v] = (if (end == 0) x0 else x1) * near * s
                 mesh.y[v] = (TreeView.EYE * (near - 1f) - ((if (end == 0) y0 else y1) + above + high * c) * near) * s
                 mesh.z[v] = TreeView.deep(z) * s + TreeView.OFF_THE_GLASS + before * s
@@ -200,9 +212,7 @@ internal class WoodLayer(private val tree: LivingTree) {
         }
     }
 
-    /** True if one of them is quick enough for a trail. */
-    private fun layTwigs(): Boolean {
-        var isQuick = false
+    private fun layTwigs() {
         val mesh = twigMesh
         val s = view.scale * TreeView.DP
         val full = max(0.014f, cellDp / view.scale * mix(0.22f, 0.27f, 1f - foliage.leaves)) * s
@@ -242,9 +252,12 @@ internal class WoodLayer(private val tree: LivingTree) {
             val ex = -(by - ay) * el
             val ey = (bx - ax) * el
             val v = (t * SHOOTS + k) * 4
+            if (k == 0) goes.find(twigs.past, t, twigs.x[t], twigs.y[t], twigs.dirX[t], twigs.dirY[t])
             for (q in 0..3) {
                 val end = q shr 1
                 val side = if (q and 1 == 0) -1f else 1f
+                val near = if (end == 0) near0 else near1
+                goes.tell(mesh, v + q, l * from + if (end == 0) 0f else long, near * s)
                 mesh.x[v + q] = (if (end == 0) ax else bx) + ex * side * (if (end == 0) 1f else 0.7f)
                 mesh.y[v + q] = (if (end == 0) ay else by) + ey * side * (if (end == 0) 1f else 0.7f)
                 mesh.z[v + q] = TreeView.deep(if (end == 0) z0 else z) * s + TreeView.OFF_THE_GLASS
@@ -254,42 +267,18 @@ internal class WoodLayer(private val tree: LivingTree) {
                 mesh.u[v + q] = BARK_WIDE * 0.5f
                 mesh.v[v + q] = 0.01f
             }
-            // Its end is mostly quicker than its beginning, so what it sweeps over is a fan
-            val fromX = twigs.goesX[t] + twigs.turnsX[t] * l * from
-            val fromY = twigs.goesY[t] + twigs.turnsY[t] * l * from
-            val toX = twigs.goesX[t] + twigs.turnsX[t] * (l * from + long)
-            val toY = twigs.goesY[t] + twigs.turnsY[t] * (l * from + long)
-            val went = sqrt(toX * toX + toY * toY) * Twigs.EXPOSURE
-            val sweeps = if (l <= 0f || went < Twigs.SHARP * 1.5f) 0f else Twigs.EXPOSURE * min(went, Twigs.LONGEST_TRAIL) / went * s
-            if (sweeps > 0f) isQuick = true
-            val f = (t * SHOOTS + k) * 8
-            for (q in 0..7) {
-                // Two strips: from the twig half the way back, and on from there
-                val back = (if (q % 4 < 2) 0f else 0.5f) + if (q < 4) 0f else 0.5f
-                val isEnd = q and 1 == 1
-                val vx = (if (isEnd) toX else fromX) * sweeps * back
-                val vy = (if (isEnd) toY else fromY) * sweeps * back
-                trailMesh.x[f + q] = if (sweeps > 0f) (if (isEnd) bx else ax) - vx else -9f
-                trailMesh.y[f + q] = if (sweeps > 0f) (if (isEnd) by else ay) + vy else -9f
-                trailMesh.z[f + q] = mesh.z[v] - TRAIL_BEHIND
-                trailMesh.nx[f + q] = 0.3f
-                trailMesh.ny[f + q] = 0.2f
-                trailMesh.nz[f + q] = 0.87f
-                trailMesh.u[f + q] = BARK_WIDE * 0.5f
-                trailMesh.v[f + q] = 0.01f
-            }
         }
-        return isQuick
     }
 
     private companion object {
         const val ACROSS = 5
+
+        /** What a twig with its shoots covers as it whips, m across. */
+        const val TWIG_M = 0.085f
         const val TRUNK_CUTS = 5
         const val ROOTS = 7
         const val SHOOTS = 4
         const val BARK_WIDE = 0.05f
-        const val TRAIL_SHARE = 0.34f
-        const val TRAIL_BEHIND = 0.0008f
 
         /** Less than this share of what a branch can hold is not seen. */
         const val SPECK = 0.02f

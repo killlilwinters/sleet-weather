@@ -75,6 +75,10 @@ internal class Limbs(val wood: Wood, leaves: Float = 1f) {
     private val v = DoubleArray(9)
     private val w = DoubleArray(9)
     private val rel = DoubleArray(3)
+
+    /** Where the lower end of each piece was an instant ago, and where it pointed. */
+    val past = Past(exact = arrayOf(x, y, z, dirX, dirY, dirZ))
+    fun remember() = past.keep()
     private val held = DoubleArray(3)
 
     init {
@@ -536,6 +540,9 @@ internal class Limbs(val wood: Wood, leaves: Float = 1f) {
         private const val LEAF_SPREAD = 0.45
 
         /** From about 3 m/s on leaves turn into the wind, and the drag of a crown grows by less than the square of its speed (Vogel; -0.45 for a grown broadleaf). */
-        fun streamlined(speed: Double): Double = if (speed <= 3.0) 1.0 else (speed / 3.0).pow(-0.45)
+        fun streamlined(speed: Double): Double = if (speed <= 3.0) 1.0 else (speed / 3.0).pow(-0.45) * if (speed <= FOLDS) 1.0 else (speed / FOLDS).pow(-0.8)
+
+        /** From here on the leaves are rolled up into cones and the twigs lie along the branch, so a storm finds ever less to push at, m/s: crowns whip about then, but lean little further. */
+        const val FOLDS = 26.0
     }
 }

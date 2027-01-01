@@ -27,12 +27,18 @@ class TreeWind(speed: Float?, gust: Float?, val fromDeg: Float?, seed: Int = 5) 
     internal val mean = if (speed == null || fromDeg == null) 0f else max(speed, 0f)
     private val above = if (gust == null || mean <= 0f) 0f else (gust - mean).coerceAtLeast(0f)
 
+    /** For how hard a wind there has to be room: the mean, or what is left of much stronger gusts between them. */
+    internal val hardest = max(mean, (mean + above) * 0.62f)
+
     /** False where the forecast says nothing of it: then nothing moves, as whatever did would be made up. */
     val isKnown = speed != null && fromDeg != null
 
     /** Which way it blows, to the east and towards the viewer, who looks north. */
     internal val toX = if (fromDeg == null) 0f else -sin(fromDeg * PI.toFloat() / 180f)
     internal val toZ = if (fromDeg == null) 0f else cos(fromDeg * PI.toFloat() / 180f)
+
+    /** The front of a storm's gust comes as a blow: the larger the step in the wind, the less time it takes. */
+    private val steep = 1f - 0.55f * smoothstep(11f, 24f, above)
 
     private val random = FastRandom(seed * 7919 + 17)
     private val eddies = Eddies(FastRandom(seed * 104729 + 3))
@@ -77,7 +83,7 @@ class TreeWind(speed: Float?, gust: Float?, val fromDeg: Float?, seed: Int = 5) 
         // Few reach what the forecast calls the gusts; every hour has some that do
         val lot = random.next()
         strength[next] = if (lot > 0.62f) random.range(0.76f, 0.90f) else random.range(0.30f, 0.75f)
-        rises[next] = random.range(0.7f, 1.5f)
+        rises[next] = random.range(0.7f, 1.5f) * steep
         lasts[next] = random.range(0.8f, 2.6f)
         fades[next] = random.range(1.8f, 4.2f)
         slants[next] = random.range(-0.35f, 0.35f)
@@ -92,7 +98,7 @@ class TreeWind(speed: Float?, gust: Float?, val fromDeg: Float?, seed: Int = 5) 
         for (i in 0 until GUSTS) if (begins[i] > seconds - 2 && begins[i] < seconds + SPREAD_S) begins[i] = -1e6
         begins[next] = seconds + inSeconds
         strength[next] = share
-        rises[next] = 1f
+        rises[next] = steep
         lasts[next] = 1.9f
         fades[next] = 2.8f
         slants[next] = 0.15f

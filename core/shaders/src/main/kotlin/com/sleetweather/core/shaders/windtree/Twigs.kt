@@ -31,13 +31,14 @@ internal class Twigs(private val wood: Wood, private val limbs: Limbs, seed: Int
     private val velY = FloatArray(count)
     private val velZ = FloatArray(count)
 
-    /** How each goes in the mean of the last [EXPOSURE] s: its lower end in m/s, and how its direction turns. A camera would show it drawn out by that. */
-    val goesX = FloatArray(count)
-    val goesY = FloatArray(count)
-    val goesZ = FloatArray(count)
-    val turnsX = FloatArray(count)
-    val turnsY = FloatArray(count)
-    val turnsZ = FloatArray(count)
+    /** How its leaves stand in the air it has: how far they trail, m, and how much of its width is left as it closes. */
+    val trailsX = FloatArray(count)
+    val trailsY = FloatArray(count)
+    val trailsZ = FloatArray(count)
+    val closes = FloatArray(count) { 1f }
+
+    /** Where each was an instant ago, and where it pointed: what it has passed since then is what a picture shows. */
+    val past = Past(arrayOf(x, y, z, dirX, dirY, dirZ, trailsX, trailsY, closes))
 
     /** The air at it, as it meets a twig that moves. */
     val airX = FloatArray(count)
@@ -111,18 +112,19 @@ internal class Twigs(private val wood: Wood, private val limbs: Limbs, seed: Int
     }
 
     /** Looks up the air at every twig. It changes slowly, so once for each picture is enough. */
-    fun feel(wind: TreeWind) {
+    fun feel(wind: TreeWind, throws: Throws) {
         for (t in 0 until count) {
             wind.at(x[t], y[t], z[t], cover[t])
-            windX[t] = wind.x
-            windY[t] = wind.y
-            windZ[t] = wind.z
+            throws.onTwig(t, wind)
+            windX[t] = throws.x
+            windY[t] = throws.y
+            windZ[t] = throws.z
         }
     }
 
     fun step(h: Float) {
+        past.keep()
         follow()
-        val late = h * 2f / EXPOSURE
         for (t in 0 until count) {
             val i = wood.twigOn[t]
             limbs.turned(i, wood.twigX[t].toDouble(), wood.twigY[t].toDouble(), wood.twigZ[t].toDouble(), out)
@@ -142,6 +144,13 @@ internal class Twigs(private val wood: Wood, private val limbs: Limbs, seed: Int
             airY[t] = ay
             airZ[t] = az
             air[t] = speed
+            // Leaves turn into the wind, a twig closes and trails
+            val hard = min(speed / TURNED_AT, 1f)
+            val trail = if (speed < 1e-3f) 0f else TRAILS_M * hard * hard / speed
+            trailsX[t] = ax * trail
+            trailsY[t] = ay * trail
+            trailsZ[t] = az * trail
+            closes[t] = 1f / (1f + 0.45f * hard)
             // Only what comes across it bends it, so it lies down in the wind and never goes past it
             val along = ax * ux + ay * uy + az * uz
             val w2 = sway[t] * sway[t]
@@ -166,12 +175,6 @@ internal class Twigs(private val wood: Wood, private val limbs: Limbs, seed: Int
             dirX[t] = ux * one
             dirY[t] = uy * one
             dirZ[t] = uz * one
-            goesX[t] += (vx - goesX[t]) * late
-            goesY[t] += (vy - goesY[t]) * late
-            goesZ[t] += (vz - goesZ[t]) * late
-            turnsX[t] += (velX[t] - turnsX[t]) * late
-            turnsY[t] += (velY[t] - turnsY[t]) * late
-            turnsZ[t] += (velZ[t] - turnsZ[t]) * late
         }
     }
 
@@ -206,15 +209,9 @@ internal class Twigs(private val wood: Wood, private val limbs: Limbs, seed: Int
         const val LEAVES = 20
         private const val SPREAD = 0.68f
 
-        /**
-         * For how long a picture is open, s. A film's is some 0.02, but even in a storm nine of ten twigs are slower than
-         * 1.7 m/s and a cell is 17 cm, so at that nothing would ever be drawn out. Tuned by eye.
-         */
-        const val EXPOSURE = 0.30f
-
-        /** What goes less far than this in that time stays sharp, m, and nothing is drawn out by more than that. */
-        const val SHARP = 0.06f
-        const val LONGEST_TRAIL = 1.2f
+        /** From this speed of the air on its leaves have turned into it as far as they do, m/s, and trail by so much. */
+        const val TURNED_AT = 14f
+        private const val TRAILS_M = 0.36f
         private const val OWN_DAMPING = 0.09f
 
         /** Which leaves turn in a calm. */
@@ -227,7 +224,11 @@ internal class Twigs(private val wood: Wood, private val limbs: Limbs, seed: Int
          * How far a twig is bent, as the tangent: some 4 degrees at 3 m/s, 17 at 8, 36 at 14 and 60 at 25. The
          * drag of leaves that turn into the wind grows by about the 1.6th power of its speed.
          */
-        fun bends(speed: Float): Float = (speed / 17f).pow(1.6f)
+        fun bends(speed: Float): Float = if (speed <= FOLDS) (speed / 17f).pow(1.6f) else BENT_THERE * (speed / FOLDS).pow(0.8f)
+
+        /** As for the [Limbs]. */
+        private const val FOLDS = Limbs.FOLDS.toFloat()
+        private val BENT_THERE = (FOLDS / 17f).pow(1.6f)
 
         /** 0..1 and back, for a leaf that shivers: it snaps over and does not swing like a clock. */
         fun flap(phase: Float): Float {

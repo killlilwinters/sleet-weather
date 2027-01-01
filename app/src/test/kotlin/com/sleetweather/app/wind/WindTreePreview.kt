@@ -51,6 +51,10 @@ class WindTreePreview {
         "breeze" to WindDay(la, noon, 8f, 12f, 270f),
         "strong" to WindDay(la, noon, 14f, 21f, 270f, listOf(2)),
         "storm" to WindDay(la, noon, 25f, 36f, 270f, listOf(3), cloud = 1f),
+        "gale" to WindDay(la, noon, 20f, 45f, 270f, listOf(2)),
+        "gale-autumn" to WindDay(chicago, LocalDateTime.of(2026, 10, 20, 13, 0), 20f, 45f, 270f, listOf(2)),
+        "gale-bare" to WindDay(chicago, LocalDateTime.of(2027, 1, 20, 12, 0), 20f, 45f, 270f, listOf(2), 2),
+        "gale-snow" to WindDay(chicago, LocalDateTime.of(2027, 1, 14, 12, 0), 20f, 45f, 270f, listOf(0), -5, snow = SnowFall(0f, -5f, 0.9f, 0.16f)),
         "north" to WindDay(la, noon, 14f, 21f, 0f, listOf(2)),
         "south" to WindDay(la, noon, 14f, 21f, 180f, listOf(2)),
         "east" to WindDay(la, noon, 14f, 21f, 90f, listOf(2)),
@@ -259,12 +263,57 @@ class WindTreePreview {
         }
     }
 
+    /**
+     * A storm and a light wind at every size of cells, with the same gust at the same moment. Each name is a day, a
+     * size of cells in pixels and `slow` for the peak at a quarter of its speed, as `gale-5-slow`; several joined by
+     * `+` are one film side by side. `WIND_TREE_FILMS` takes them, parted by commas. A phone shows 30 pictures a second.
+     */
+    @Test
+    fun gales() {
+        val asked = System.getenv("WIND_TREE_FILMS")
+        assumeTrue(out != null && asked != null && "-" in asked)
+        // Two at a time, or the test runs out of memory
+        asked!!.split(",").chunked(2).forEach { two -> two.parallelStream().forEach { name ->
+            val isSlow = name.endsWith("-slow")
+            val stages = name.removeSuffix("-slow").split("+").map { one ->
+                val day = days.getValue(one.substringBeforeLast("-"))
+                val cell = one.substringAfterLast("-").toInt()
+                val size = mapOf(2 to "1x", 5 to "2.5x", 8 to "4x")[cell] ?: "$cell px a cell"
+                // A storm would have blown the snow off before the film begins
+                Stage(day, day.tree().apply { if ("snow" !in one) settle(12f) }, cell, if (isSlow) "$size, 1/4 speed" else "$size, real time")
+            }
+            val one = stages[0].wide
+            val high = one + CAPTION
+            // Four would be wider than most players take
+            val across = if (stages.size > 3) 2 else stages.size
+            val down = (stages.size + across - 1) / across
+            val file = File(checkNotNull(out), "films/$name.mp4").apply { checkNotNull(parentFile).mkdirs() }
+            val isGale = (stages[0].day.gust ?: 0f) > 30f
+            // So small cells would lose their colors in a film, which keeps those only for every other pixel
+            val filter = if (stages.size == 1 && stages[0].cell < 3) "scale=iw*2:ih*2:flags=neighbor" else null
+            encode(file, one * across, high * down, 30, filter, 11) { to ->
+                val row = IntArray(one * across * high * down)
+                fun picture(steps: Int, isShown: Boolean) {
+                    stages.indices.toList().parallelStream().forEach { i ->
+                        if (isShown) stages[i].step(steps) else stages[i].tree.advance(steps)
+                        if (isShown) stages[i].copy(row, i % across * one + i / across * one * across * high, one * across)
+                    }
+                    if (isShown) to(row)
+                }
+                for (frame in 0 until if (isGale) 360 else 180) {
+                    if (isGale && frame == 45) stages.forEach { it.tree.wind.send(1f, 1.2f) }
+                    if (!isSlow) picture(4, true) else if (frame in 72 until 144) repeat(4) { picture(1, true) } else if (frame < 72) picture(4, false)
+                }
+            }
+        } }
+    }
+
     /** A card with its living tree, and below it how hard it blows at that moment and what is left of the snow. */
-    private inner class Stage(private val day: WindDay, val tree: LivingTree, val hasCaption: Boolean = true) {
-        private val studio = CardStudio(1080, 2160)
+    private inner class Stage(val day: WindDay, val tree: LivingTree, val cell: Int = 5, private val note: String? = null, val hasCaption: Boolean = true) {
+        private val studio = CardStudio(1080, 2160, cell = cell)
         private val side = studio.px(WearCards.WIDTH)
-        private val left = 55
-        private val top = 825
+        private val left = 55 / cell * cell
+        private val top = 825 / cell * cell
         private val margin = 30
         val wide = (side + 2 * margin) / 2 * 2
         private val glass: IntArray
@@ -295,7 +344,7 @@ class WindTreePreview {
         private fun say() {
             val gust = day.gust ?: day.speed
             val isGust = now > day.speed + 0.35f * (gust - day.speed)
-            val text = String.format(java.util.Locale.ROOT, "Now %.0f m/s%s|Snow left %.0f%%", now, if (isGust) ", gust" else "", tree.snowLeft * 100)
+            val text = String.format(java.util.Locale.ROOT, "Now %.0f m/s%s|Snow left %.0f%%", now, if (isGust) ", gust" else "", tree.snowLeft * 100).let { if (note == null) it else it.substringBefore("|") + "|" + note }
             if (text == said) return
             said = text
             val g = caption.createGraphics()
@@ -313,11 +362,11 @@ class WindTreePreview {
         }
     }
 
-    private fun encode(file: File, wide: Int, high: Int, rate: Int, filter: String?, draw: ((IntArray) -> Unit) -> Unit) {
+    private fun encode(file: File, wide: Int, high: Int, rate: Int, filter: String?, quality: Int = if (filter == null) 14 else 21, draw: ((IntArray) -> Unit) -> Unit) {
         val ffmpeg = ProcessBuilder(
             listOf("ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", "${wide}x$high", "-r", "$rate", "-i", "-") +
                 (filter?.let { listOf("-vf", it) } ?: emptyList()) +
-                listOf("-c:v", "libx264", "-crf", if (filter == null) "14" else "21", "-preset", "fast", "-pix_fmt", "yuv420p", "-movflags", "+faststart", file.path)
+                listOf("-c:v", "libx264", "-crf", "$quality", "-preset", "fast", "-pix_fmt", "yuv420p", "-movflags", "+faststart", file.path)
         ).redirectError(ProcessBuilder.Redirect.INHERIT).start()
         val bytes = ByteBuffer.allocate(wide * high * 4).order(ByteOrder.LITTLE_ENDIAN)
         ffmpeg.outputStream.use { to ->

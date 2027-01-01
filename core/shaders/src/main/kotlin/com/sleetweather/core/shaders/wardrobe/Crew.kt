@@ -81,6 +81,6 @@ internal class Crew(private val helpers: Int) {
 }
 
 /** The same without anybody who helps. */
-internal inline fun Crew?.each(parts: Int, noinline job: (Int) -> Unit) {
+internal fun Crew?.each(parts: Int, job: (Int) -> Unit) {
     if (this == null) for (i in 0 until parts) job(i) else run(parts, job)
 }

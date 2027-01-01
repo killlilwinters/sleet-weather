@@ -17,10 +17,12 @@ class TreeView(
      * so the whole tree stands a few cells aside. In a calm it is where it was, and its form is never touched.
      */
     fun inWind(wind: TreeWind, cellDp: Float): TreeView {
-        val blows = smoothstep(4f, 25f, wind.mean)
+        val blows = smoothstep(4f, 25f, wind.hardest)
         // One that blows towards the viewer makes the crown larger to both sides, and to the right it has less room
-        val nears = smoothstep(3f, 16f, wind.mean)
-        val aside = blows * (EAST * max(-wind.toX, 0f) - WEST * max(wind.toX, 0f)) - nears * NORTH * max(wind.toZ, 0f)
+        val nears = smoothstep(3f, 16f, wind.hardest)
+        // Boughs that a storm throws about come back against it, mostly farther to the right than there is room
+        val lashes = smoothstep(17f, 28f, wind.hardest) * max(1f + 1.4f * (max(-wind.toX, 0f) - 0.86f * max(wind.toZ, 0f) - max(wind.toX, 0f)), -0.5f)
+        val aside = blows * (EAST * max(-wind.toX, 0f) - WEST * max(wind.toX, 0f)) - nears * NORTH * max(wind.toZ, 0f) - lashes * LASHES
         return TreeView(footX + (aside / cellDp).roundToInt() * cellDp, footY, scale)
     }
 
@@ -29,6 +31,7 @@ class TreeView(
         const val WEST = 28f
         const val EAST = 24f
         const val NORTH = 17f
+        const val LASHES = 14f
 
         /** m to the trunk and above the meadow. */
         const val AWAY = 27f
