@@ -292,8 +292,12 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
         val dt = if (frameAt == 0L) 0f else ((nanos - frameAt) / 1e9f).coerceIn(0f, LONGEST_FRAME_S)
         frameAt = nanos
         pace.frame(nanos, dt * 1000f)
+        pace.isOnGpu = maker.isOnGpu
         takeDue(nanos)
-        if (isBusy) return
+        if (isBusy) {
+            if (maker.isOnGpu && nanos - orderedAt > (pace.each - 0.5f) * pace.frameMs * 1e6f) pace.due(isInTime = false)
+            return
+        }
         if (maker.isTimed) pace.worked(maker.steps, maker.motionMs, maker.paintMs)
         maker.isTimed = false
         val lasts = ((pace.each - 0.5f) * pace.frameMs * 1e6f).toLong()
@@ -342,7 +346,7 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
     private fun takeDue(nanos: Long) {
         while (true) {
             val next = maker.made.peek()
-            if (picture != null && maker.isOnGpu && dues.isNotEmpty() && dues.first() <= nanos) pace.due(next != null)
+            if (picture != null && maker.isOnGpu && dues.isNotEmpty() && dues.first() <= nanos) pace.due(isInTime = next != null)
             if (next == null || (picture != null && next.dueAt > nanos)) return
             take()
         }

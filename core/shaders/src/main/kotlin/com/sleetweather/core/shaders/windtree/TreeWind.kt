@@ -212,13 +212,30 @@ internal class Eddies(random: FastRandom) {
         val ia = a0.toLong().toInt()
         val ib = b0.toInt()
         val ic = c0.toInt()
-        for (k in 0..7) {
-            val share = (if (k and 1 == 0) 1f - u else u) * (if (k and 2 == 0) 1f - v else v) * (if (k and 4 == 0) 1f - w else w) * weight
-            val at = 3 * mix[(mix[(mix[(ia + (k and 1)) and MASK] + ib + (k shr 1 and 1)) and MASK] + ic + (k shr 2)) and MASK]
-            along += share * values[at]
-            across += share * values[at + 1]
-            up += share * values[at + 2]
+        // Written out, as nothing else of the tree is asked so often: corner after corner, along [a] first, then [b], then [c]
+        val near = mix[ia and MASK] + ib
+        val far = mix[(ia + 1) and MASK] + ib
+        val share00 = (1f - u) * (1f - v)
+        val share10 = u * (1f - v)
+        val share01 = (1f - u) * v
+        val share11 = u * v
+        val at00 = mix[near and MASK] + ic
+        val at10 = mix[far and MASK] + ic
+        val at01 = mix[(near + 1) and MASK] + ic
+        val at11 = mix[(far + 1) and MASK] + ic
+        for (k in 0..1) {
+            val deep = if (k == 0) 1f - w else w
+            add(3 * mix[(at00 + k) and MASK], share00 * deep * weight)
+            add(3 * mix[(at10 + k) and MASK], share10 * deep * weight)
+            add(3 * mix[(at01 + k) and MASK], share01 * deep * weight)
+            add(3 * mix[(at11 + k) and MASK], share11 * deep * weight)
         }
+    }
+
+    private fun add(at: Int, share: Float) {
+        along += share * values[at]
+        across += share * values[at + 1]
+        up += share * values[at + 2]
     }
 
     private fun ease(t: Float) = t * t * t * (t * (t * 6f - 15f) + 10f)
