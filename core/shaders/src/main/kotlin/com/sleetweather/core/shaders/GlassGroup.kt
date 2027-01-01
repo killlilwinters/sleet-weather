@@ -27,7 +27,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -122,12 +121,13 @@ internal fun restingPieces(pieces: List<GlassPiece>): List<List<GlassPiece>> = p
     }
     .chunked(RESTING_GLASS_PIECES)
 
-/** The layers of one pass: [cells] holds all pieces at a pixel to a cell, [enlarged] the same at their size on the screen. */
-private class GlassPass(val cells: GraphicsLayer, val enlarged: GraphicsLayer)
+/** The layers of one pass: [cells] holds all pieces at a pixel to a cell, [placed] the same in their size and places. */
+private class GlassPass(val cells: GraphicsLayer, val placed: GraphicsLayer)
 
 /**
  * The shader for glass is long, and the area in which the chips of a panel lie is mostly empty. So it runs once for
- * each cell of a chip, in a picture that is as small as that, and only the chips are enlarged and put in their places.
+ * each cell of a chip, in a picture that is as small as that, and a short one enlarges the chips and puts them in
+ * their places.
  */
 private fun DrawScope.drawResting(
     group: GlassGroup,
@@ -146,27 +146,51 @@ private fun DrawScope.drawResting(
         pass.cells.record(size = stepped(max(atlas.size.width, behind.width), atlas.size.height + behind.height)) {
             translate(top = atlas.size.height.toFloat()) { with(frost) { drawSmall() } }
         }
-        pass.enlarged.clip = true
-        val full = IntSize(ceil(atlas.size.width * cellPx).toInt(), ceil(atlas.size.height * cellPx).toInt())
-        pass.enlarged.renderEffect = SharedGlass.enlarged(full.toSize(), cellPx)
-        pass.enlarged.record(size = full) {
+        val places = GlassPlaces.of(pieces.map { (it.bounds ?: Rect.Zero) to it.seen })
+        pass.placed.clip = true
+        pass.placed.renderEffect = placingEffect(places, atlas, cellPx)
+        pass.placed.record(size = stepped(max(places.size.width, atlas.size.width), max(places.size.height, atlas.size.height))) {
             drawLayer(pass.cells)
         }
-        pieces.forEachIndexed { k, piece ->
-            val at = piece.bounds ?: return@forEachIndexed
-            val slot = atlas.slots[k]
-            val left = round(at.left)
-            val top = round(at.top)
-            clipRect(
-                left = max(left, round(piece.seen.left)),
-                top = top,
-                right = min(left + ceil(at.width), round(piece.seen.right)),
-                bottom = top + ceil(at.height)
-            ) {
-                translate(left - slot.x * cellPx, top - slot.y * cellPx) { drawLayer(pass.enlarged) }
+        translate(places.corner.x, places.corner.y) { drawLayer(pass.placed) }
+    }
+}
+
+/** Where the pieces of one pass are drawn, in whole px from the [corner] of all of them. */
+internal class GlassPlaces(val corner: Offset, val size: IntSize, val corners: List<Offset>, val seen: List<Rect>) {
+    companion object {
+        /** Of [pieces], each with what is seen of it. Only a row cuts them off here: what scrolls does so itself. */
+        fun of(pieces: List<Pair<Rect, Rect>>): GlassPlaces {
+            val left = pieces.minOfOrNull { (at, _) -> round(at.left) } ?: 0f
+            val top = pieces.minOfOrNull { (at, _) -> round(at.top) } ?: 0f
+            val corners = pieces.map { (at, _) -> Offset(round(at.left) - left, round(at.top) - top) }
+            val seen = pieces.mapIndexed { i, (at, seen) ->
+                val from = corners[i]
+                Rect(
+                    left = max(from.x, round(seen.left) - left),
+                    top = from.y,
+                    right = min(from.x + ceil(at.width), round(seen.right) - left),
+                    bottom = from.y + ceil(at.height)
+                )
             }
+            val size = IntSize(seen.maxOfOrNull { it.right.toInt() } ?: 0, seen.maxOfOrNull { it.bottom.toInt() } ?: 0)
+            return GlassPlaces(Offset(left, top), size, corners, seen)
         }
     }
+}
+
+private fun placingEffect(places: GlassPlaces, atlas: GlassAtlas, cellPx: Float): androidx.compose.ui.graphics.RenderEffect {
+    val seen = FloatArray(4 * RESTING_GLASS_PIECES)
+    val corners = FloatArray(4 * RESTING_GLASS_PIECES)
+    places.seen.forEachIndexed { i, rect ->
+        seen.put(4 * i, rect.left, rect.top, rect.right, rect.bottom)
+        corners.put(4 * i, places.corners[i].x, places.corners[i].y, atlas.slots[i].x.toFloat(), atlas.slots[i].y.toFloat())
+    }
+    val shader = SharedGlass.placing
+    shader.setFloatUniform("uPixelSize", cellPx)
+    shader.setFloatUniform("uSeen", seen)
+    shader.setFloatUniform("uPlaces", corners)
+    return RenderEffect.createRuntimeShaderEffect(shader, "uCells").asComposeRenderEffect()
 }
 
 /** What is behind them grows and shrinks as they scroll, and a texture of another size has to be made anew. */
@@ -241,8 +265,8 @@ fun PixelGlassColumn(
     val group = remember { GlassGroup() }
     val passes = List(MOST_PASSES) {
         val cells = rememberGraphicsLayer()
-        val enlarged = rememberGraphicsLayer()
-        remember(cells, enlarged) { GlassPass(cells, enlarged) }
+        val placed = rememberGraphicsLayer()
+        remember(cells, placed) { GlassPass(cells, placed) }
     }
     val stretch = LocalOverscrollFactory.current
     val watched = remember(group, stretch) { stretch?.let(group::watching) }

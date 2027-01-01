@@ -600,6 +600,26 @@ half4 main(float2 fragCoord) {
 """
 
 /**
+ * Enlarges the pieces of a [GlassAtlas] and puts each in its place, all at once. Android goes through everything
+ * behind a layer again for each time that it is drawn, so the pieces must not draw theirs one by one.
+ */
+internal const val GLASS_PLACING_AGSL = """
+uniform shader uCells;
+uniform float uPixelSize;
+uniform float4 uSeen[$RESTING_GLASS_PIECES];    // What is seen of a piece: left, top, right, bottom in px
+uniform float4 uPlaces[$RESTING_GLASS_PIECES];  // Its corner in px, and in cells in the atlas
+half4 main(float2 fragCoord) {
+    float4 place = float4(-1.0);
+    for (int i = 0; i < $RESTING_GLASS_PIECES; i++) {
+        float4 seen = uSeen[i];
+        if (fragCoord.x >= seen.x && fragCoord.y >= seen.y && fragCoord.x < seen.z && fragCoord.y < seen.w) place = uPlaces[i];
+    }
+    if (place.z < 0.0) return half4(0.0);
+    return uCells.eval(place.zw + floor((fragCoord - place.xy) / uPixelSize) + 0.5);
+}
+"""
+
+/**
  * The selector of [PIXEL_SEGMENTED_LENS_AGSL] while nobody touches it: its track, the veil of its thumb and
  * the rim, without what lies on them. Drawn under the icons, or over the bar of a slider, it gives the same picture.
  */

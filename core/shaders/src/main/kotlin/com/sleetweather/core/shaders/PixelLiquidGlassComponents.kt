@@ -1080,6 +1080,7 @@ internal object SharedGlass {
     /** Glass that refracts, alone and in groups, see [GlassGroup]. */
     val surface by lazy(LazyThreadSafetyMode.NONE) { createPixelLiquidGlassShader() }
     val resting by lazy(LazyThreadSafetyMode.NONE) { createRestingGlassShader() }
+    val placing by lazy(LazyThreadSafetyMode.NONE) { RuntimeShader(GLASS_PLACING_AGSL) }
 
     /** The selector and the thumb of a slider: lifted over what is under them, and at rest. */
     val lens by lazy(LazyThreadSafetyMode.NONE) { createPixelSegmentedLensShader() }

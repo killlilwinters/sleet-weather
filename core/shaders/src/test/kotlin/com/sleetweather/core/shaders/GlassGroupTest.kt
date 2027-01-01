@@ -1,5 +1,6 @@
 package com.sleetweather.core.shaders
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntRect
@@ -56,6 +57,17 @@ class GlassGroupTest {
         val chips = List(RESTING_GLASS_PIECES) { IntSize(20 + it * 7 % 31, 18) }
         val atlas = GlassAtlas.of(chips)
         assertTrue(atlas.size.width * atlas.size.height < 1.4f * chips.sumOf { it.width * it.height })
+    }
+
+    @Test
+    fun piecesDrawnAtOnceKeepTheirPlaces() {
+        val whole = Rect(10.4f, 20.6f, 110.4f, 60.6f)
+        val cutByItsRow = Rect(120f, 20.6f, 220.2f, 61f)
+        val places = GlassPlaces.of(listOf(whole to whole, cutByItsRow to cutByItsRow.copy(right = 170.3f)))
+        assertEquals(Offset(10f, 21f), places.corner)
+        assertEquals(listOf(Offset.Zero, Offset(110f, 0f)), places.corners)
+        assertEquals(listOf(Rect(0f, 0f, 100f, 40f), Rect(110f, 0f, 160f, 41f)), places.seen)
+        assertEquals(IntSize(160, 41), places.size)
     }
 
     @Test
