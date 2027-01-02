@@ -569,6 +569,8 @@
     <string name="settings_water_summary">Толқын картасы телефонмен бірге қозғалатын суға толады.</string>
     <string name="settings_clothes_title">Қозғалмалы киім</string>
     <string name="settings_clothes_summary">Киім картасы телефонмен бірге қозғалатын нағыз матаны көрсетеді.</string>
+    <string name="settings_tree_title">Қозғалмалы ағаш</string>
+    <string name="settings_tree_summary">Үлкен жел картасы болжамдағы желмен тербелетін ағашты көрсетеді.</string>
     <string name="settings_section_appearance">Көрініс</string>
     <string name="settings_preview_cd">Шыны үлгісі</string>
     <string name="settings_preview_title">Үлгі</string>

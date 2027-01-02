@@ -571,6 +571,8 @@
     <string name="settings_water_summary">Картка хваль напоўнена вадой, якая рухаецца разам з тэлефонам.</string>
     <string name="settings_clothes_title">Рухомае адзенне</string>
     <string name="settings_clothes_summary">Картка адзення паказвае сапраўдную тканіну, якая рухаецца разам з тэлефонам.</string>
+    <string name="settings_tree_title">Рухомае дрэва</string>
+    <string name="settings_tree_summary">На вялікай картцы ветру дрэва гайдаецца на ветры з прагнозу.</string>
     <string name="settings_section_appearance">Выгляд</string>
     <string name="settings_preview_cd">Узор шкла</string>
     <string name="settings_preview_title">Узор</string>

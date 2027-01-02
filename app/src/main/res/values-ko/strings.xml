@@ -568,6 +568,8 @@
     <string name="settings_water_summary">파도 카드에 물이 차고 휴대전화를 따라 움직입니다.</string>
     <string name="settings_clothes_title">움직이는 옷</string>
     <string name="settings_clothes_summary">옷차림 카드에 진짜 같은 천이 나타나 휴대전화를 따라 움직입니다.</string>
+    <string name="settings_tree_title">움직이는 나무</string>
+    <string name="settings_tree_summary">큰 바람 카드에 예보된 바람에 흔들리는 나무가 나타납니다.</string>
     <string name="settings_section_appearance">화면 스타일</string>
     <string name="settings_preview_cd">유리 미리보기</string>
     <string name="settings_preview_title">미리보기</string>

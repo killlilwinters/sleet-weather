@@ -569,6 +569,8 @@
     <string name="settings_water_summary">Die Wellenkarte ist mit Wasser gefüllt, das sich mit deinem Handy bewegt.</string>
     <string name="settings_clothes_title">Bewegte Kleidung</string>
     <string name="settings_clothes_summary">Die Kleidungskarte zeigt echten Stoff, der sich mit deinem Handy bewegt.</string>
+    <string name="settings_tree_title">Bewegter Baum</string>
+    <string name="settings_tree_summary">Die große Windkarte zeigt einen Baum, der sich im vorhergesagten Wind bewegt.</string>
     <string name="settings_section_appearance">Darstellung</string>
     <string name="settings_preview_cd">Glasvorschau</string>
     <string name="settings_preview_title">Vorschau</string>

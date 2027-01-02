@@ -571,6 +571,8 @@
     <string name="settings_water_summary">Karta vĺn je plná vody, ktorá sa hýbe s telefónom.</string>
     <string name="settings_clothes_title">Pohyblivé oblečenie</string>
     <string name="settings_clothes_summary">Karta oblečenia ukazuje skutočnú látku, ktorá sa hýbe s telefónom.</string>
+    <string name="settings_tree_title">Pohyblivý strom</string>
+    <string name="settings_tree_summary">Veľká karta vetra ukazuje strom, ktorý sa hýbe vo vetre z predpovede.</string>
     <string name="settings_section_appearance">Vzhľad</string>
     <string name="settings_preview_cd">Ukážka skla</string>
     <string name="settings_preview_title">Ukážka</string>

@@ -568,6 +568,8 @@
     <string name="settings_water_summary">海浪卡片中充满了水，会随手机一起流动。</string>
     <string name="settings_clothes_title">会动的衣服</string>
     <string name="settings_clothes_summary">穿衣卡片会显示逼真的布料，随手机一起摆动。</string>
+    <string name="settings_tree_title">会动的树</string>
+    <string name="settings_tree_summary">大号风力卡片会显示一棵树，随预报中的风摇曳。</string>
     <string name="settings_section_appearance">外观</string>
     <string name="settings_preview_cd">玻璃预览</string>
     <string name="settings_preview_title">预览</string>

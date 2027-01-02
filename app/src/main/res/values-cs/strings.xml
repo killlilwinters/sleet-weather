@@ -571,6 +571,8 @@
     <string name="settings_water_summary">Karta vln je plná vody, která se hýbe s telefonem.</string>
     <string name="settings_clothes_title">Pohyblivé oblečení</string>
     <string name="settings_clothes_summary">Karta oblečení ukazuje skutečnou látku, která se hýbe s telefonem.</string>
+    <string name="settings_tree_title">Pohyblivý strom</string>
+    <string name="settings_tree_summary">Velká karta větru ukazuje strom, který se hýbe ve větru z předpovědi.</string>
     <string name="settings_section_appearance">Vzhled</string>
     <string name="settings_preview_cd">Náhled skla</string>
     <string name="settings_preview_title">Náhled</string>

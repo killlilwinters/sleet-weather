@@ -571,6 +571,8 @@
     <string name="settings_water_summary">Karta fal jest pełna wody, która porusza się razem z telefonem.</string>
     <string name="settings_clothes_title">Ruchome ubrania</string>
     <string name="settings_clothes_summary">Karta ubioru pokazuje prawdziwą tkaninę, która porusza się razem z telefonem.</string>
+    <string name="settings_tree_title">Ruchome drzewo</string>
+    <string name="settings_tree_summary">Duża karta wiatru pokazuje drzewo, które kołysze się na wietrze z prognozy.</string>
     <string name="settings_section_appearance">Wygląd</string>
     <string name="settings_preview_cd">Podgląd szkła</string>
     <string name="settings_preview_title">Podgląd</string>

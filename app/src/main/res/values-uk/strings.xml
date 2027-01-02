@@ -559,6 +559,8 @@
     <string name="settings_water_summary">Картка хвиль наповнена водою, яка рухається разом із телефоном.</string>
     <string name="settings_clothes_title">Рухомий одяг</string>
     <string name="settings_clothes_summary">Картка одягу показує справжню тканину, яка рухається разом із телефоном.</string>
+    <string name="settings_tree_title">Рухоме дерево</string>
+    <string name="settings_tree_summary">На великій картці вітру дерево гойдається на вітрі з прогнозу.</string>
     <string name="settings_section_appearance">Вигляд</string>
     <string name="settings_preview_cd">Перегляд скла</string>
     <string name="settings_preview_title">Перегляд</string>

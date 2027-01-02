@@ -571,6 +571,8 @@
     <string name="settings_water_summary">Bangų kortelė pripildyta vandens, kuris juda kartu su telefonu.</string>
     <string name="settings_clothes_title">Judantys drabužiai</string>
     <string name="settings_clothes_summary">Drabužių kortelė rodo tikrą audinį, kuris juda kartu su telefonu.</string>
+    <string name="settings_tree_title">Judantis medis</string>
+    <string name="settings_tree_summary">Didelė vėjo kortelė rodo medį, kuris siūbuoja prognozuojamame vėjyje.</string>
     <string name="settings_section_appearance">Išvaizda</string>
     <string name="settings_preview_cd">Stiklo peržiūra</string>
     <string name="settings_preview_title">Peržiūra</string>

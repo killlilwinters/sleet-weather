@@ -570,6 +570,8 @@
     <string name="settings_water_summary">La scheda delle onde si riempie d\'acqua che si muove con il telefono.</string>
     <string name="settings_clothes_title">Vestiti in movimento</string>
     <string name="settings_clothes_summary">La scheda dei vestiti mostra un tessuto vero che si muove con il telefono.</string>
+    <string name="settings_tree_title">Albero in movimento</string>
+    <string name="settings_tree_summary">La scheda grande del vento mostra un albero che si muove con il vento previsto.</string>
     <string name="settings_section_appearance">Aspetto</string>
     <string name="settings_preview_cd">Anteprima del vetro</string>
     <string name="settings_preview_title">Anteprima</string>

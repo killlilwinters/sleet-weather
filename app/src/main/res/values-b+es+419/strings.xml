@@ -570,6 +570,8 @@
     <string name="settings_water_summary">La tarjeta de las olas se llena de agua que se mueve con tu teléfono.</string>
     <string name="settings_clothes_title">Ropa en movimiento</string>
     <string name="settings_clothes_summary">La tarjeta de la ropa muestra tela real que se mueve con tu teléfono.</string>
+    <string name="settings_tree_title">Árbol en movimiento</string>
+    <string name="settings_tree_summary">La tarjeta grande del viento muestra un árbol que se mece con el viento del pronóstico.</string>
     <string name="settings_section_appearance">Apariencia</string>
     <string name="settings_preview_cd">Vista previa del vidrio</string>
     <string name="settings_preview_title">Vista previa</string>

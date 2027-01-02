@@ -570,6 +570,8 @@
     <string name="settings_water_summary">Viļņu kartīte ir pilna ar ūdeni, kas kustas līdzi tālrunim.</string>
     <string name="settings_clothes_title">Kustīgs apģērbs</string>
     <string name="settings_clothes_summary">Apģērba kartīte rāda īstu audumu, kas kustas līdzi tālrunim.</string>
+    <string name="settings_tree_title">Kustīgs koks</string>
+    <string name="settings_tree_summary">Lielā vēja kartīte rāda koku, kas šūpojas prognozētajā vējā.</string>
     <string name="settings_section_appearance">Izskats</string>
     <string name="settings_preview_cd">Stikla priekšskats</string>
     <string name="settings_preview_title">Priekšskats</string>

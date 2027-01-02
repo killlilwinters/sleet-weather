@@ -570,6 +570,8 @@
     <string name="settings_water_summary">O cartão das ondas enche-se de água que se move com o telefone.</string>
     <string name="settings_clothes_title">Roupa em movimento</string>
     <string name="settings_clothes_summary">O cartão da roupa mostra tecido real que se move com o telefone.</string>
+    <string name="settings_tree_title">Árvore em movimento</string>
+    <string name="settings_tree_summary">O cartão grande do vento mostra uma árvore que balança com o vento previsto.</string>
     <string name="settings_section_appearance">Aspeto</string>
     <string name="settings_preview_cd">Exemplo do vidro</string>
     <string name="settings_preview_title">Exemplo</string>

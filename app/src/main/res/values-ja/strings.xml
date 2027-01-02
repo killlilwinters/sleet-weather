@@ -568,6 +568,8 @@
     <string name="settings_water_summary">波のカードが水で満たされ、スマートフォンの動きに合わせて揺れます。</string>
     <string name="settings_clothes_title">動く服</string>
     <string name="settings_clothes_summary">服装のカードに本物のような布が現れ、スマートフォンの動きに合わせて揺れます。</string>
+    <string name="settings_tree_title">動く木</string>
+    <string name="settings_tree_summary">大きな風のカードに、予報の風に揺れる木が現れます。</string>
     <string name="settings_section_appearance">外観</string>
     <string name="settings_preview_cd">ガラスのプレビュー</string>
     <string name="settings_preview_title">プレビュー</string>

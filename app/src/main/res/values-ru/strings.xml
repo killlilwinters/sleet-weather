@@ -571,6 +571,8 @@
     <string name="settings_water_summary">Карточка волн наполнена водой, которая движется вместе с телефоном.</string>
     <string name="settings_clothes_title">Подвижная одежда</string>
     <string name="settings_clothes_summary">Карточка одежды показывает настоящую ткань, которая движется вместе с телефоном.</string>
+    <string name="settings_tree_title">Подвижное дерево</string>
+    <string name="settings_tree_summary">На большой карточке ветра дерево качается на ветру из прогноза.</string>
     <string name="settings_section_appearance">Оформление</string>
     <string name="settings_preview_cd">Предпросмотр стекла</string>
     <string name="settings_preview_title">Предпросмотр</string>

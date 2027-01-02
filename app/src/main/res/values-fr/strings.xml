@@ -570,6 +570,8 @@
     <string name="settings_water_summary">La carte des vagues se remplit d’eau qui bouge avec votre téléphone.</string>
     <string name="settings_clothes_title">Vêtements en mouvement</string>
     <string name="settings_clothes_summary">La carte des vêtements montre un vrai tissu qui bouge avec votre téléphone.</string>
+    <string name="settings_tree_title">Arbre en mouvement</string>
+    <string name="settings_tree_summary">La grande carte du vent montre un arbre qui bouge dans le vent des prévisions.</string>
     <string name="settings_section_appearance">Apparence</string>
     <string name="settings_preview_cd">Aperçu du verre</string>
     <string name="settings_preview_title">Aperçu</string>

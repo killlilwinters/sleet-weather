@@ -22,6 +22,7 @@ Read this before changing anything the user can see. The README describes featur
 - On an unfolded phone the hours and the days keep a phone's width beside the sidebar as well; Apple's hours reach over all columns there.
 - "Send a Postcard" stands at the foot of a city's page.
 - A What to Wear card says what to put on.
+- The large Wind card can hold a living tree (see The wind tree).
 - Extra entries exist in the "..." menu: Settings and, in debug builds, Display Lab.
 - The Moon sheet glides back to now; the iPhone jumps.
 - A city opens and closes faster than on the iPhone. In return it swells a little at the end, once and softly; the iPhone only glides home for longer.
@@ -481,7 +482,6 @@ A living tree for the large Wind card, in `core/shaders`, package `windtree`. Se
   - Look at a change offline first: `TreeBacklightPreview` in `app` scrolls a page past the disc (`BACKLIGHT_OUT`, `BACKLIGHT_ONLY`, `BACKLIGHT_PX`, `BACKLIGHT_FILM`).
 - **Room** is made by where the tree stands (`TreeView.inWind`: a few whole cells aside in strong wind, by the mean and the gusts, none in a calm) and by dim leaves behind words (`keepClear`), never by a smaller or other crown.
 - **`swing`** is one number for how far it gives in a strong wind. 1 is the approved movement and the default.
-- The meadow is a proposal.
 - **Cost.** The tree has a new picture for every frame, like the water in the wave card, and the GPU paints it (`GpuTreePainter`, `TreeShaders`): 50,000 leaves are too much for a processor to do 60 times a second.
   - **Only what moves goes over**, some ten thousand numbers: how each twig stands, and the corners of the wood, which `WoodLayer` and `MeadowLayer` lay for both painters. The leaves lie in the GPU's memory. It hangs them at their twigs, draws them with a depth buffer and then does what `LifeCanvas` and `Smear` do, stage by stage: mean depths, shade, cells, blur, torn leaves, snow, and what is dim behind words.
   - **`TreePainter` is the same in Kotlin**, for tests, previews, and phones without such a GPU (`Gl.open` goes by what the driver reports, never by a model). Change one and you change the other: `TreeLeaves` has what they share, and the numbers in the shaders come from the Kotlin constants. A test on a computer cannot run the shaders, so `TreeOnGpuCheck` holds both against each other on a phone. They differ in some 1% of the cells at most, where two leaves are equally near or a thing ends right between two cells. It also gives each picture a sum: after a change that is for speed alone, all of them are the same as before. And it takes times (`-e times 60`), which count only next to others from the same minutes, as a phone changes its clock.

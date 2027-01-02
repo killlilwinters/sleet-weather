@@ -569,6 +569,8 @@
     <string name="settings_water_summary">Lainekaart on täis vett, mis liigub koos telefoniga.</string>
     <string name="settings_clothes_title">Liikuvad riided</string>
     <string name="settings_clothes_summary">Riietekaart näitab päris kangast, mis liigub koos telefoniga.</string>
+    <string name="settings_tree_title">Liikuv puu</string>
+    <string name="settings_tree_summary">Suur tuulekaart näitab puud, mis õõtsub prognoositud tuules.</string>
     <string name="settings_section_appearance">Välimus</string>
     <string name="settings_preview_cd">Klaasi eelvaade</string>
     <string name="settings_preview_title">Eelvaade</string>

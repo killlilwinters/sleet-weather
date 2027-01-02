@@ -569,6 +569,8 @@
     <string name="settings_water_summary">Bølgekortet er fylt med vann som beveger seg med telefonen.</string>
     <string name="settings_clothes_title">Klær i bevegelse</string>
     <string name="settings_clothes_summary">Klekortet viser ekte stoff som beveger seg med telefonen.</string>
+    <string name="settings_tree_title">Tre i bevegelse</string>
+    <string name="settings_tree_summary">Det store vindkortet viser et tre som svaier i vinden fra varselet.</string>
     <string name="settings_section_appearance">Utseende</string>
     <string name="settings_preview_cd">Forhåndsvisning av glass</string>
     <string name="settings_preview_title">Forhåndsvisning</string>

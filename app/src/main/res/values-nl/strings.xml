@@ -569,6 +569,8 @@
     <string name="settings_water_summary">De golfkaart is gevuld met water dat met je telefoon meebeweegt.</string>
     <string name="settings_clothes_title">Bewegende kleding</string>
     <string name="settings_clothes_summary">De kledingkaart toont echte stof die met je telefoon meebeweegt.</string>
+    <string name="settings_tree_title">Bewegende boom</string>
+    <string name="settings_tree_summary">De grote windkaart toont een boom die beweegt in de voorspelde wind.</string>
     <string name="settings_section_appearance">Weergave</string>
     <string name="settings_preview_cd">Voorbeeld van het glas</string>
     <string name="settings_preview_title">Voorbeeld</string>
