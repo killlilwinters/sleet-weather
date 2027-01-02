@@ -53,9 +53,24 @@ internal class Cloth(
 
     /** Points kept near each other: from, to, length, and how much they give, m/N. Those that carry all the others, at the shoulders and under the arms, are looked at twice. */
     class Links(val a: IntArray, val b: IntArray, val length: FloatArray, val gives: FloatArray, val carries: IntArray) {
-        // What stays the same in every small step, worked out once the weights are known
-        val heavy = FloatArray(a.size)
-        val heavyPushed = FloatArray(a.size)
+        /** All of them and then those that carry once more: their numbers in the order in which they pull, and so many of them in pairs. */
+        val pulls: IntArray
+        val paired: Int
+
+        init {
+            val all = a.indices.toList().toIntArray() + carries
+            val pairing = Pairing.of(IntArray(all.size) { a[all[it]] }, IntArray(all.size) { b[all[it]] })
+            pulls = IntArray(all.size) { all[pairing.order[it]] }
+            paired = pairing.paired
+        }
+
+        val pullA = IntArray(pulls.size) { a[pulls[it]] }
+        val pullB = IntArray(pulls.size) { b[pulls[it]] }
+        val pullLength = FloatArray(pulls.size) { length[pulls[it]] }
+
+        // What stays the same in every small step, worked out once the weights are known. The first two in that order
+        val heavy = FloatArray(pulls.size)
+        val heavyPushed = FloatArray(pulls.size)
         val soothes = FloatArray(a.size)
     }
 
@@ -205,10 +220,14 @@ internal class Cloth(
         for (k in links.a.indices) {
             val wi = lightness[links.a[k]]
             val wj = lightness[links.b[k]]
-            links.heavy[k] = wi + wj + links.gives[k] * 1f * perDt2
-            // Cloth that is pushed together folds between two points long before it resists
-            links.heavyPushed[k] = wi + wj + links.gives[k] * PUSHED * perDt2
             links.soothes[k] = if (wi + wj == 0f) 0f else damping * 2f / (wi + wj)
+        }
+        for (n in links.pulls.indices) {
+            val both = lightness[links.pullA[n]] + lightness[links.pullB[n]]
+            val gives = links.gives[links.pulls[n]]
+            links.heavy[n] = both + gives * 1f * perDt2
+            // Cloth that is pushed together folds between two points long before it resists
+            links.heavyPushed[n] = both + gives * PUSHED * perDt2
         }
         for (k in bends.a.indices) {
             val t = bends.share[k]
@@ -322,43 +341,86 @@ internal class Cloth(
         soothe()
     }
 
+    /**
+     * Two threads at a time, which have no point in common ([Pairing]): most of the time goes into roots and quotients, and
+     * a processor works at those of both at once.
+     */
     private fun link() {
         val x = x; val y = y; val z = z
         val lightness = lightness
-        val a = links.a
-        val b = links.b
-        val length = links.length
+        val a = links.pullA
+        val b = links.pullB
+        val length = links.pullLength
         val heavy = links.heavy
         val pushed = links.heavyPushed
-        val carries = links.carries
-        for (n in 0 until a.size + carries.size) {
-            val k = if (n < a.size) n else carries[n - a.size]
-            val i = a[k]
-            val j = b[k]
+        val paired = links.paired
+        var n = 0
+        while (n < paired) {
+            val i = a[n]
+            val j = b[n]
+            val k = a[n + 1]
+            val l = b[n + 1]
             val xi = x[i]
             val yi = y[i]
             val zi = z[i]
-            val xj = x[j]
-            val yj = y[j]
-            val zj = z[j]
-            val dx = xj - xi
-            val dy = yj - yi
-            val dz = zj - zi
-            val d = sqrt(dx * dx + dy * dy + dz * dz)
-            val off = d - length[k]
+            val dx = x[j] - xi
+            val dy = y[j] - yi
+            val dz = z[j] - zi
+            val xk = x[k]
+            val yk = y[k]
+            val zk = z[k]
+            val ex = x[l] - xk
+            val ey = y[l] - yk
+            val ez = z[l] - zk
+            val d2 = dx * dx + dy * dy + dz * dz
+            val e2 = ex * ex + ey * ey + ez * ez
+            val d = sqrt(d2)
+            val e = sqrt(e2)
+            val offD = d - length[n]
+            val offE = e - length[n + 1]
             // Both are read before one is taken: nobody can foresee which, and a wrong guess of the processor costs more
-            val drawn = heavy[k]
-            val squeezed = pushed[k]
-            val s = off / (d * (if (off < 0f) squeezed else drawn) + 1e-9f)
+            val drawnD = heavy[n]
+            val squeezedD = pushed[n]
+            val drawnE = heavy[n + 1]
+            val squeezedE = pushed[n + 1]
+            val s = offD / (d * (if (offD < 0f) squeezedD else drawnD) + 1e-9f)
+            val t = offE / (e * (if (offE < 0f) squeezedE else drawnE) + 1e-9f)
             val wi = lightness[i] * s
             val wj = lightness[j] * s
+            val wk = lightness[k] * t
+            val wl = lightness[l] * t
             x[i] = xi + dx * wi
             y[i] = yi + dy * wi
             z[i] = zi + dz * wi
-            x[j] = xj - dx * wj
-            y[j] = yj - dy * wj
-            z[j] = zj - dz * wj
+            x[j] -= dx * wj
+            y[j] -= dy * wj
+            z[j] -= dz * wj
+            x[k] = xk + ex * wk
+            y[k] = yk + ey * wk
+            z[k] = zk + ez * wk
+            x[l] -= ex * wl
+            y[l] -= ey * wl
+            z[l] -= ez * wl
+            n += 2
         }
+        for (k in paired until a.size) link(a[k], b[k], length[k], heavy[k], pushed[k])
+    }
+
+    private fun link(i: Int, j: Int, length: Float, drawn: Float, squeezed: Float) {
+        val dx = x[j] - x[i]
+        val dy = y[j] - y[i]
+        val dz = z[j] - z[i]
+        val d = sqrt(dx * dx + dy * dy + dz * dz)
+        val off = d - length
+        val s = off / (d * (if (off < 0f) squeezed else drawn) + 1e-9f)
+        val wi = lightness[i] * s
+        val wj = lightness[j] * s
+        x[i] += dx * wi
+        y[i] += dy * wi
+        z[i] += dz * wi
+        x[j] -= dx * wj
+        y[j] -= dy * wj
+        z[j] -= dz * wj
     }
 
     private fun bend() {
