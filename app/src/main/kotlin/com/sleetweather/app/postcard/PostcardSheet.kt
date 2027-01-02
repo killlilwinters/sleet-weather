@@ -77,6 +77,7 @@ import com.sleetweather.app.detail.DetailSheetShell
 import com.sleetweather.app.detail.HeaderCentre
 import com.sleetweather.app.detail.LocalGlassTint
 import com.sleetweather.app.detail.LocalPixelCell
+import com.sleetweather.app.detail.ReportCovering
 import com.sleetweather.app.detail.RowRule
 import com.sleetweather.app.detail.SegmentedToggle
 import com.sleetweather.app.detail.SheetMargin
@@ -126,11 +127,13 @@ internal fun PostcardSheet(
     prefs: AppPreferences,
     allLocations: List<SavedLocation>,
     onRemember: (PostcardStyle, PostcardShape) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onCoveringChange: (Boolean) -> Unit
 ) {
     val visible = request != null
     BackHandler(enabled = visible, onBack = onDismiss)
     val sheet = rememberDetailSheetState(onDismiss)
+    ReportCovering(sheet, onCoveringChange)
     var shown by remember { mutableStateOf<PostcardRequest?>(null) }
     LaunchedEffect(request) {
         if (request != null) {

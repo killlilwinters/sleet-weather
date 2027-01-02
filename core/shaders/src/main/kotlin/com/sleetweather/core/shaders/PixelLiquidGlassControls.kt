@@ -15,9 +15,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
@@ -38,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -45,10 +48,12 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
@@ -59,12 +64,15 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -122,12 +130,30 @@ fun Modifier.recordBackdropOnce(layer: GraphicsLayer): Modifier = this
  * The backdrop behind a group of small controls, blurred once for all of them. On its own each
  * control blurs the backdrop again, and it is the number of blurs that costs the time, not their size.
  */
-internal class FrostedBackdrop(
-    val backdrop: SoftBackdrop,
-    val frostPx: Float,
-    /** Where the controls are, in root coordinates. Outlives a change of the frost. */
-    val controls: SnapshotStateMap<Any, Rect>
-)
+@Stable
+class FrostedBackdrop internal constructor(
+    /** The same picture for a single control, in root coordinates. */
+    internal val layer: GraphicsLayer,
+    internal val frostPx: Float,
+    /** Where the controls are that can be seen, in root coordinates. Outlives a change of the frost. */
+    internal val controls: SnapshotStateMap<Any, Rect>,
+    private val frost: GlassFrost
+) {
+    /** Corner of what is blurred, in root coordinates. A state, as whoever draws [drawSmall] counts from it. */
+    internal var origin by mutableStateOf(Offset.Zero)
+
+    /** How many controls draw themselves right now, each with a look of its own at [layer]. */
+    internal var singles by mutableIntStateOf(0)
+
+    /** What the panel under the controls has halved already for its own frost, and where the panel is in the root. */
+    internal var halved by mutableStateOf<GraphicsLayer?>(null)
+    internal var panel by mutableStateOf(Rect.Zero)
+
+    /** As small as it was blurred: [shrunk] times smaller, [smallSize] large and with its corner at [origin]. */
+    internal fun DrawScope.drawSmall() = with(frost) { draw(shrunk) }
+    internal val shrunk get() = frost.shrunk
+    internal val smallSize get() = frost.copySize
+}
 
 /** What has to be blurred for [controls], with [room] for the blur to see past the edges. */
 internal fun frostedArea(controls: Collection<Rect>, room: Float): Rect? = controls
@@ -138,22 +164,60 @@ internal val LocalFrostedBackdrop = staticCompositionLocalOf<FrostedBackdrop?> {
 
 @Composable
 private fun SharedFrost(source: LiquidGlassBackdropState, content: @Composable () -> Unit) {
-    // Full resolution and the radius the controls would use, so sharing it does not show
+    // The radius the controls would use, so sharing it does not show
     val frostPx = with(LocalDensity.current) {
         (GlassControlStyle.Frost * GlassControlStyle.frost(source.tintAmount)).toPx()
     }
-    val soft = rememberSoftBackdrop(shrink = 1f, blur = frostPx)
+    val frost = rememberGlassFrost()
+    val layer = rememberGraphicsLayer()
     val controls = remember { mutableStateMapOf<Any, Rect>() }
-    val shared = remember(soft, frostPx) { FrostedBackdrop(soft, frostPx, controls) }
+    val shared = remember(frost, layer, frostPx) {
+        FrostedBackdrop(layer, frostPx, controls, frost)
+    }
     Box(
         propagateMinConstraints = true,
         modifier = Modifier.drawBehind {
-            val area = frostedArea(controls.values, room = 2f * frostPx + 2f) ?: return@drawBehind
-            with(soft) { record(source.sceneLayer, source.rootOrigin, area) }
+            val wanted = frostedArea(controls.values, room = 2f * frostPx + 2f) ?: return@drawBehind
+            val halved = shared.halved?.takeIf { shared.panel.holds(wanted) }
+            val area = frostedSteps(wanted, if (halved != null) shared.panel else Rect(source.rootOrigin, source.sceneLayer.size.toSize()))
+                ?: return@drawBehind
+            shared.origin = area.topLeft
+            with(frost) {
+                record(
+                    size = IntSize(area.width.toInt(), area.height.toInt()),
+                    frostPx = frostPx,
+                    // At rest only their group draws it
+                    isShared = shared.singles > 0,
+                    halved = halved,
+                    halvedAt = if (halved != null) shared.panel.topLeft - area.topLeft else Offset.Zero
+                ) {
+                    translate(source.rootOrigin.x - area.left, source.rootOrigin.y - area.top) { drawLayer(source.sceneLayer) }
+                }
+            }
+            layer.record(size = IntSize(area.right.toInt().coerceAtLeast(1), area.bottom.toInt().coerceAtLeast(1))) {
+                translate(area.left, area.top) { with(frost) { draw() } }
+            }
         }
     ) {
         CompositionLocalProvider(LocalFrostedBackdrop provides shared, content = content)
     }
+}
+
+private fun Rect.holds(other: Rect) =
+    left <= other.left && top <= other.top && right >= other.right && bottom >= other.bottom
+
+/**
+ * [area] as far as [source] reaches: nothing is drawn beyond that, and blurring it in would darken rims.
+ * Begins and ends where all of the halving steps do, so that what stands still behind glass that scrolls is
+ * always halved alike and does not shimmer.
+ */
+internal fun frostedSteps(area: Rect, source: Rect): Rect? {
+    val step = (1 shl FrostSteps.MOST).toFloat()
+    val left = max(floor((area.left - source.left) / step) * step, 0f) + source.left
+    val top = max(floor((area.top - source.top) / step) * step, 0f) + source.top
+    val right = min(ceil((area.right - source.left) / step) * step + source.left, source.right)
+    val bottom = min(ceil((area.bottom - source.top) / step) * step + source.top, source.bottom)
+    return Rect(left, top, right, bottom).takeIf { it.width >= 1f && it.height >= 1f }
 }
 
 /** The finger on a glass control. Its hit area may be larger than the glass, or elsewhere. */
@@ -254,51 +318,96 @@ fun PixelLiquidGlassControl(
     val frost = frostRadius * GlassControlStyle.frost(tint)
     val frostPx = with(LocalDensity.current) { frost.toPx() }
     val shared = LocalFrostedBackdrop.current?.takeIf { customBackdropLayer == null && it.frostPx == frostPx }
+    val shownTint = customTint.copy(alpha = GlassControlStyle.tintAlpha(customTint.alpha, tint))
 
     if (shared != null) {
         DisposableEffect(shared.controls, touch) { onDispose { shared.controls.remove(touch) } }
     }
     var contentOrigin by remember { mutableStateOf(Offset.Zero) }
+    val bounds = remember { ControlBounds() }
+
+    // At rest it is drawn by the group it lies in
+    val group = LocalGlassGroup.current?.takeIf { shared != null && pixelSizePxOverride == null }
+    val piece = remember(group) { GlassPiece() }
+    val isAtRest by remember(group, touch) {
+        derivedStateOf {
+            group != null && !touch.isPressed && light.amount == 0f && swell.value == 0f &&
+                pullX.value == 0f && pullY.value == 0f && !group.isStretched(piece)
+        }
+    }
+    if (group != null) {
+        val look = RestingLook(with(density) { cornerRadius.toPx() }, maxLumaSdr, specularBoost, shownTint)
+        if (piece.look != look) piece.look = look
+        DisposableEffect(group, piece) {
+            piece.isAtRest = { isAtRest }
+            group.pieces += piece
+            onDispose { group.pieces -= piece }
+        }
+    }
+    val accessibility = LocalAccessibilityStyle.current
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier.onGloballyPositioned {
-            origin = it.positionInRoot()
-            shared?.controls?.set(touch, Rect(origin, it.size.toSize()))
+            val now = it.positionInRoot()
+            bounds.inRoot = Rect(now, it.size.toSize())
+            // Read while it is lit only, and written for that alone: glass that scrolls by has nothing to do
+            if (!isAtRest) origin = now
+            if (shared != null) {
+                val seen = it.boundsInRoot()
+                if (seen.width > 0f && seen.height > 0f) shared.controls[touch] = seen else shared.controls.remove(touch)
+            }
+            group?.place(piece, it)
         }
     ) {
-        PixelLiquidGlassSurface(
-            cornerRadius = cornerRadius,
-            sampleFullScene = true,
-            customBackdropLayer = shared?.backdrop?.layer ?: customBackdropLayer,
-            customBackdropRootOrigin = if (shared != null) Offset.Zero else customBackdropRootOrigin,
-            pixelSizePxOverride = pixelSizePxOverride,
-            tintAmountOverride = tint,
-            maxLumaSdrOverride = maxLumaSdr,
-            isClear = false,
-            foldStrength = 0.50f + 0.35f * glow,
-            dispersion = 0.02f * glow,
-            pressProgress = glow,
-            touchReachPx = with(light) { density.reach() },
-            contentShines = true,
-            // Left alone at rest, so a finger elsewhere on the hit area costs nothing
-            touchPos = if (glow > 0f) touch.position - origin else Offset.Zero,
-            customTint = customTint.copy(alpha = GlassControlStyle.tintAlpha(customTint.alpha, tint)),
-            specularBoost = specularBoost + 0.45f * glow,
-            frostRadius = frost,
-            isBackdropFrosted = shared != null,
-            modifier = Modifier
-                .matchParentSize()
-                .graphicsLayer {
-                    val x = pullX.value / maxPullPx
-                    val y = pullY.value / maxPullPx
-                    val base = 1f + pressGrowth * swell.value
-                    scaleX = base * (1f + 0.10f * abs(x) - 0.04f * abs(y))
-                    scaleY = base * (1f + 0.10f * abs(y) - 0.04f * abs(x))
-                    translationX = pullX.value * 0.24f
-                    translationY = pullY.value * 0.24f
-                }
-        )
+        if (isAtRest) {
+            if (accessibility.increaseContrast) {
+                val isDark = LocalGlassBackdrop.current?.isDark ?: true
+                val cell = LocalGlassBackdrop.current?.pixelSizePx ?: 2f
+                Spacer(Modifier.matchParentSize().drawBehind {
+                    drawGlassPlate(cell, cornerRadius.toPx(), isDark, shownTint, fill = false, edge = true)
+                })
+            }
+        } else {
+            if (shared != null) DisposableEffect(shared) {
+                shared.singles++
+                onDispose { shared.singles-- }
+            }
+            if (group != null && origin != bounds.inRoot.topLeft) origin = bounds.inRoot.topLeft
+            PixelLiquidGlassSurface(
+                cornerRadius = cornerRadius,
+                sampleFullScene = true,
+                customBackdropLayer = shared?.layer ?: customBackdropLayer,
+                customBackdropRootOrigin = if (shared != null) Offset.Zero else customBackdropRootOrigin,
+                pixelSizePxOverride = pixelSizePxOverride,
+                tintAmountOverride = tint,
+                maxLumaSdrOverride = maxLumaSdr,
+                isClear = false,
+                foldStrength = GlassControlStyle.FOLD + 0.35f * glow,
+                dispersion = 0.02f * glow,
+                pressProgress = glow,
+                touchReachPx = with(light) { density.reach() },
+                contentShines = true,
+                // Left alone at rest, so a finger elsewhere on the hit area costs nothing
+                touchPos = if (glow > 0f) touch.position - origin else Offset.Zero,
+                customTint = shownTint,
+                specularBoost = specularBoost + 0.45f * glow,
+                frostRadius = frost,
+                isBackdropFrosted = shared != null,
+                knownBounds = if (group != null) bounds.inRoot else null,
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        val x = pullX.value / maxPullPx
+                        val y = pullY.value / maxPullPx
+                        val base = 1f + pressGrowth * swell.value
+                        scaleX = base * (1f + 0.10f * abs(x) - 0.04f * abs(y))
+                        scaleY = base * (1f + 0.10f * abs(y) - 0.04f * abs(x))
+                        translationX = pullX.value * 0.24f
+                        translationY = pullY.value * 0.24f
+                    }
+            )
+        }
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
@@ -306,13 +415,20 @@ fun PixelLiquidGlassControl(
                 .graphicsLayer {
                     translationX = pullX.value * 0.3f
                     translationY = pullY.value * 0.3f
-                    renderEffect = shine.effect(
-                        light.amount, touch.position - origin - contentOrigin, with(light) { reach() }
-                    )
+                    renderEffect = if (light.amount > 0f) {
+                        shine.effect(light.amount, touch.position - origin - contentOrigin, with(light) { reach() })
+                    } else {
+                        null
+                    }
                 },
             content = content
         )
     }
+}
+
+/** Where a control was last, without anybody being told. */
+private class ControlBounds {
+    var inRoot = Rect.Zero
 }
 
 /**
@@ -380,6 +496,8 @@ fun PixelLiquidGlassPanel(
         customTint = GlassPanelStyle.tint(tint),
         specularBoost = 0.8f,
         frostRadius = frostRadius ?: GlassPanelStyle.frost(tint),
+        // Glass that gives to a finger has another look at its backdrop than what lies on it
+        frostBelow = LocalFrostedBackdrop.current.takeIf { !touchGlow && customBackdropLayer == null },
         visualOffset = pull * PULL_SHIFT,
         modifier = modifier
             .then(
@@ -476,6 +594,7 @@ object GlassClearStyle {
 /** How the transparency setting moves small controls. Their given values are what 0.5 shows. */
 object GlassControlStyle {
     val Frost = 5.dp
+    const val FOLD = 0.50f
 
     fun frost(tintAmount: Float) = 0.5f + tintAmount
 
@@ -502,7 +621,6 @@ fun PixelLiquidGlassSlider(
     pixelSizePxOverride: Float? = null
 ) {
     val pixelSizePx = pixelSizePxOverride ?: LocalGlassBackdrop.current?.pixelSizePx ?: 2f
-    val shader = remember { createPixelSegmentedLensShader() }
     val style = LocalAccessibilityStyle.current
     val bar = when {
         style.increaseContrast -> Color(0xFF6B7C8F)
@@ -529,6 +647,29 @@ fun PixelLiquidGlassSlider(
     val hdr = LocalHdrLight.current
     GlassTouchLight { lift.value > 0f }
     val overhangPx = with(LocalDensity.current) { (ceil(12.dp.toPx() / pixelSizePx) * pixelSizePx).roundToInt() }
+
+    fun Density.lensLook(size: Size): LensLook? {
+        val trackW = size.width - 2f * overhangPx
+        if (trackW <= 0f) return null
+        val thumbW = SliderThumbWidth.toPx()
+        val up = lift.value
+        val center = Offset(overhangPx + thumbW / 2f + (trackW - thumbW) * shown.value, size.height * 0.5f)
+        return LensLook(
+            trackCenter = Offset(size.width * 0.5f, size.height * 0.5f),
+            // No track of its own: the bar arrives as content
+            trackHalf = Size.Zero,
+            lensCenter = center,
+            lensHalf = Size(thumbW / 2f + 9.dp.toPx() * up, SliderThumbHeight.toPx() / 2f + 7.dp.toPx() * up),
+            lift = up,
+            pixelSizePx = pixelSizePx,
+            tintAmount = 0f,
+            trackTint = 0,
+            touch = center,
+            shine = 1f,
+            body = 1f
+        )
+    }
+    fun isAtRest() = lift.value == 0f
 
     Box(
         modifier = modifier
@@ -580,34 +721,7 @@ fun PixelLiquidGlassSlider(
                     layout(w, h) { placeable.place(-overhangPx, -overhangPx) }
                 }
                 .graphicsLayer {
-                    val trackW = size.width - 2f * overhangPx
-                    if (trackW <= 0f) return@graphicsLayer
-                    val thumbW = SliderThumbWidth.toPx()
-                    val up = lift.value
-                    val x = overhangPx + thumbW / 2f + (trackW - thumbW) * shown.value
-                    shader.setFloatUniform("uTrackCenter", size.width * 0.5f, size.height * 0.5f)
-                    // No track of its own: the bar arrives as content
-                    shader.setFloatUniform("uTrackHalf", 0f, 0f)
-                    shader.setFloatUniform("uLensCenter", x, size.height * 0.5f)
-                    shader.setFloatUniform(
-                        "uLensHalf",
-                        thumbW / 2f + 9.dp.toPx() * up,
-                        SliderThumbHeight.toPx() / 2f + 7.dp.toPx() * up
-                    )
-                    shader.setFloatUniform("uLift", up.coerceIn(0f, 1f))
-                    shader.setFloatUniform("uDensity", density)
-                    shader.setFloatUniform("uPixelSize", pixelSizePx)
-                    shader.setFloatUniform("uIsDark", 1f)
-                    shader.setFloatUniform("uTintAmount", 0f)
-                    shader.setFloatUniform("uSpecularBoost", 0f)
-                    shader.setFloatUniform("uBackdropDrop", 0f)
-                    shader.setFloatUniform("uTouchPos", x, size.height * 0.5f)
-                    shader.setFloatUniform("uPressProgress", 0f)
-                    shader.setFloatUniform("uShine", 1f)
-                    shader.setShinePeak(hdr, isLit = up > 0f)
-                    shader.setFloatUniform("uBody", 1f)
-                    shader.setColorUniform("uCustomTint", 0)
-                    renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "uIcons").asComposeRenderEffect()
+                    renderEffect = if (isAtRest()) null else lensLook(size)?.effect(density, hdr, isLit = lift.value > 0f)
                     clip = true
                 }
                 .drawBehind {
@@ -626,6 +740,8 @@ fun PixelLiquidGlassSlider(
                         Size(fill.coerceAtLeast(barH), barH),
                         cell
                     )
+                    // At rest the thumb is solid, so it only has to lie on the bar
+                    if (isAtRest()) lensLook(size)?.run { drawResting() }
                 }
         ) }
     }

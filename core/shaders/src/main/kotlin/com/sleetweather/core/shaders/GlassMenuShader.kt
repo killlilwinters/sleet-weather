@@ -6,16 +6,23 @@ import android.graphics.RuntimeShader
  * A button and the menu that grows out of it as one body of glass: two rounded boxes joined by a
  * smooth union, so there is a single silhouette, rim and shadow, and one normal to bend light with.
  *
- * Its only input is an atlas of the stage, stacked downwards: the backdrop, the frosted backdrop,
- * the rows at their final place, the same rows blurred, and the button's glyph. The first stage of
- * the atlas is also where the result goes.
+ * Its only input is one picture with all the others in it, see [GlassMenuAtlas]: the backdrop of the whole
+ * stage, where the result goes too, and below it the rows, and the glyph, and small copies of the frosted
+ * backdrop and the blurred rows.
  *
  * With the droplet gone this gives exactly what [PIXEL_LIQUID_GLASS_AGSL] gives for a resting
  * circle button, and with the button gone what it gives for a panel, so neither end shows a seam.
  */
 internal const val GLASS_MENU_AGSL = """
 uniform shader uAtlas;
-uniform float2 uStage;         // Size of one atlas entry
+uniform float2 uStage;
+uniform float2 uRowsFrom;      // Corner of the rows on the stage
+uniform float2 uRowsSize;
+uniform float2 uRowsTo;        // and in the atlas
+uniform float3 uFrosted;       // Corner in the atlas, and the scale of the copy
+uniform float2 uFrostedSize;
+uniform float3 uSoftRows;
+uniform float2 uGlyphAt;
 uniform float uDensity;
 uniform float uPixelSize;
 uniform float2 uButtonCenter;
@@ -72,16 +79,29 @@ float ign(float2 p) {
     return fract(52.9829189 * fract(dot(p, float2(0.06711056, 0.00583715)))) - 0.5;
 }
 
-float2 inStage(float2 p) {
-    return clamp(p, float2(0.5), uStage - float2(0.5));
-}
-
 float2 snapped(float2 p, float px) {
     return (floor(p / px) + 0.5) * px;
 }
 
-half4 entry(float2 p, float index) {
-    return uAtlas.eval(inStage(p) + float2(0.0, index * uStage.y));
+float2 inStage(float2 p) {
+    return clamp(p, float2(0.5), uStage - float2(0.5));
+}
+
+half4 sharp(float2 p) {
+    return uAtlas.eval(inStage(p));
+}
+
+half4 frosted(float2 p) {
+    return uAtlas.eval(clamp(inStage(p) * uFrosted.z, float2(0.5), uFrostedSize - float2(0.5)) + uFrosted.xy);
+}
+
+// Around both pictures of the rows a pixel is left empty, so there is nothing beyond their edges
+half4 rows(float2 p) {
+    return uAtlas.eval(clamp(p - uRowsFrom, float2(-0.5), uRowsSize + float2(0.5)) + uRowsTo);
+}
+
+half4 softRows(float2 p) {
+    return uAtlas.eval(clamp((p - uRowsFrom) * uSoftRows.z, float2(-0.5), uRowsSize * uSoftRows.z + float2(0.5)) + uSoftRows.xy);
 }
 
 // Tint and ceiling, as on every other piece of glass
@@ -97,11 +117,11 @@ float2 toRows(float2 p) {
 }
 
 half4 rowsAt(float2 p) {
-    if (uRowBlur <= 0.01) return entry(p, 2.0);
+    if (uRowBlur <= 0.01) return rows(p);
     float r = 2.2 * uDensity * uRowBlur;
-    half4 near = 0.25 * (entry(p + float2(r, r), 2.0) + entry(p + float2(-r, r), 2.0)
-        + entry(p + float2(r, -r), 2.0) + entry(p + float2(-r, -r), 2.0));
-    return mix(near, entry(p, 3.0), half(smoothstep(0.15, 0.85, uRowBlur)));
+    half4 near = 0.25 * (rows(p + float2(r, r)) + rows(p + float2(-r, r))
+        + rows(p + float2(r, -r)) + rows(p + float2(-r, -r)));
+    return mix(near, softRows(p), half(smoothstep(0.15, 0.85, uRowBlur)));
 }
 
 half4 main(float2 fragCoord) {
@@ -169,14 +189,14 @@ half4 main(float2 fragCoord) {
 
     float3 clear = float3(0.0);
     if (uSolid < 0.5 && (uFrost < 0.999 || asButton > 0.001)) {
-        clear = entry(q, 0.0).rgb;
+        clear = sharp(q).rgb;
         if (split > 0.25) {
-            clear.r = entry(snapped(c + bend + n * (shift - split), px), 0.0).r;
-            clear.b = entry(snapped(c + bend + n * (shift + split), px), 0.0).b;
+            clear.r = sharp(snapped(c + bend + n * (shift - split), px)).r;
+            clear.b = sharp(snapped(c + bend + n * (shift + split), px)).b;
         }
         float r = ${GlassClearStyle.SOFT_DP} * uDensity;
-        float3 around = 0.25 * float3(entry(q + float2(r, r), 0.0).rgb + entry(q + float2(-r, r), 0.0).rgb
-            + entry(q + float2(r, -r), 0.0).rgb + entry(q + float2(-r, -r), 0.0).rgb);
+        float3 around = 0.25 * float3(sharp(q + float2(r, r)).rgb + sharp(q + float2(-r, r)).rgb
+            + sharp(q + float2(r, -r)).rgb + sharp(q + float2(-r, -r)).rgb);
         clear = mix(clear, around, uButtonSoft);
     }
 
@@ -186,12 +206,12 @@ half4 main(float2 fragCoord) {
         // The rim is softer than the middle, so an edge folded into it is not cut out hard
         float frost = max(uFrost, 0.9 * uPlatter * smoothstep(1.0, 0.25, u));
         if (frost > 0.001) {
-            float3 frosted = entry(q, 1.0).rgb;
+            float3 blurred = frosted(q).rgb;
             if (split > 0.25) {
-                frosted.r = entry(snapped(c + bend + n * (shift - split), px), 1.0).r;
-                frosted.b = entry(snapped(c + bend + n * (shift + split), px), 1.0).b;
+                blurred.r = frosted(snapped(c + bend + n * (shift - split), px)).r;
+                blurred.b = frosted(snapped(c + bend + n * (shift + split), px)).b;
             }
-            lin = mix(clear, frosted, frost);
+            lin = mix(clear, blurred, frost);
         }
         float y = clamp(dot(lin, LUMA), 0.0, 1.0);
         float eased = mix(0.105, uMaxLuma, y * (1.7 - 0.7 * y));
@@ -202,7 +222,7 @@ half4 main(float2 fragCoord) {
     float lit = mix(1.0, smoothstep(0.30, 0.50, isButton), smoothstep(0.0, 0.3, uPlatter));
     if (uSolid < 0.5 && asButton > 0.001) {
         float3 lin = clear;
-        if (uButtonFrost > 0.001) lin = mix(clear, entry(q, 1.0).rgb, uButtonFrost);
+        if (uButtonFrost > 0.001) lin = mix(clear, frosted(q).rgb, uButtonFrost);
         float y = clamp(dot(lin, LUMA), 0.0, 1.0);
         float3 glass = stained(clearGlass(lin, y, uButtonMilk, uButtonLuma), y, uButtonTint, uButtonLuma);
         glass = touchFill(glass, uFlush * lit, uShineMost);
@@ -252,8 +272,8 @@ half4 main(float2 fragCoord) {
     if (uGlyph > 0.004) {
         float2 g = fragCoord - uButtonCenter + 0.5 * uGlyphSize;
         if (g.x >= 0.0 && g.y >= 0.0 && g.x < uGlyphSize.x && g.y < uGlyphSize.y) {
-            float2 at = g + float2(0.0, 4.0 * uStage.y);
-            float2 low = float2(0.5, 4.0 * uStage.y + 0.5);
+            float2 at = g + uGlyphAt;
+            float2 low = uGlyphAt + float2(0.5);
             float2 high = low + uGlyphSize - float2(1.0);
             half4 mark = uAtlas.eval(at);
             float r = 3.0 * uDensity * (1.0 - uGlyph);

@@ -134,6 +134,9 @@ internal class WeatherTransitionState(
     val showLocationsLayer by derivedStateOf { isShowingLocations || inMotion }
     val showDetailLayer by derivedStateOf { !isShowingLocations || inMotion }
 
+    /** True while the page lies under the list at no opacity, and nothing of it is on its way. */
+    val isPageUnseen by derivedStateOf { isShowingLocations && !isUnsettled && !isSheet }
+
     /** Between [readySheet] and [openSheet]: its page is made, and nothing of it is on screen. */
     val isSheetWaiting: Boolean get() = isSheet && !showDetailLayer
 

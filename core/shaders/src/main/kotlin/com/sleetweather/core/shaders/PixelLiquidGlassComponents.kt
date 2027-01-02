@@ -281,6 +281,11 @@ fun HoistedBackdropHost(
     isDark: Boolean,
     modifier: Modifier = Modifier,
     isPaused: Boolean = false,
+    /**
+     * True while all of this is drawn at no opacity, as under the city list. The pictures of the whole screen
+     * are let go of then: whoever is in front needs the memory, see [GlassMenuAtlas].
+     */
+    isUnseen: () -> Boolean = { false },
     /** True while something moves over the sky, which must then not hold up a frame, see [SkyBands]. */
     isMoving: () -> Boolean = { false },
     /**
@@ -390,6 +395,7 @@ fun HoistedBackdropHost(
     val currentScene by rememberUpdatedState(scene)
     val currentlyMoving by rememberUpdatedState(isMoving)
     val currentlyFading by rememberUpdatedState(isFading)
+    val currentlyUnseen by rememberUpdatedState(isUnseen)
     val currentlyFlying by rememberUpdatedState(isFlying)
     val currentlyCovered by rememberUpdatedState(isCovered)
     val currentlyHeld by rememberUpdatedState(isHeld)
@@ -552,7 +558,7 @@ fun HoistedBackdropHost(
                         // frame, and a screen's texture painted anew each time makes frames late. It is
                         // two pictures then, the sky and the cards, which cost no more drawn as they are
                         state.sceneLayer.compositingStrategy =
-                            if (currentlyFading()) CompositingStrategy.Auto else CompositingStrategy.Offscreen
+                            if (currentlyFading() || currentlyUnseen()) CompositingStrategy.Auto else CompositingStrategy.Offscreen
                         state.sceneLayer.record {
                             this@drawWithContent.drawContent()
                         }
@@ -569,7 +575,7 @@ fun HoistedBackdropHost(
                             compositingStrategy = if (currentlyFading()) UiStrategy.Offscreen else UiStrategy.Auto
                         }
                         .graphicsLayer {
-                            renderEffect = upscaleCache.getOrCreate(
+                            renderEffect = if (currentlyUnseen()) null else upscaleCache.getOrCreate(
                                 shader = skyHolder.upscaleShader,
                                 pixelSizePx = safePx,
                                 gridW = ceil(size.width / safePx).coerceAtLeast(1f),
@@ -876,13 +882,17 @@ fun PixelLiquidGlassSurface(
     frostRadius: Dp = 0.dp,
     /** [customBackdropLayer] has already been blurred by [frostRadius], once for several controls. */
     isBackdropFrosted: Boolean = false,
+    /** Where the glass is in the root, for one that takes the place of a resting piece and must be there in its first frame. */
+    knownBounds: Rect? = null,
+    /** Given by a panel for the controls on it: both halve the same backdrop, and once is enough. */
+    frostBelow: FrostedBackdrop? = null,
     content: @Composable BoxScope.() -> Unit = {}
 ) {
     val backdrop = LocalGlassBackdrop.current
     val density = LocalDensity.current.density
-    val shader = remember { createPixelLiquidGlassShader() }
-    var originInRoot by remember { mutableStateOf(Offset.Zero) }
-    var sizePx by remember { mutableStateOf(Size.Zero) }
+    val shader = SharedGlass.surface
+    var originInRoot by remember { mutableStateOf(knownBounds?.topLeft ?: Offset.Zero) }
+    var sizePx by remember { mutableStateOf(knownBounds?.size ?: Size.Zero) }
 
     val w = sizePx.width
     val h = sizePx.height
@@ -900,23 +910,15 @@ fun PixelLiquidGlassSurface(
         (if (hasRange) GlassClearStyle.frost(tintAmount) else frostRadius).toPx()
     }
     val accessibility = LocalAccessibilityStyle.current
-    val plateShader = remember { createCardGlassOverlayShader() }
-    val plateBrush = remember(plateShader) { ShaderBrush(plateShader) }
-    fun DrawScope.drawPlate(fill: Boolean) {
-        plateShader.setCardUniforms(
-            size, density, pixelSizePx, cornerRadiusPx, isDark,
-            tintAmount = 1f, specularBoost = 1f,
-            // A strong tint has a meaning, such as chosen or delete, and stays
-            tint = if (customTint.alpha > 0.7f) customTint.copy(alpha = 1f) else SOLID_GLASS_TINT,
-            top = 0f, fill = fill, edge = accessibility.increaseContrast
-        )
-        drawRect(brush = plateBrush)
-    }
+    fun DrawScope.drawPlate(fill: Boolean) =
+        drawGlassPlate(pixelSizePx, cornerRadiusPx, isDark, customTint, fill, edge = accessibility.increaseContrast)
 
     val isLit = pressProgress > 0f && !accessibility.reduceTransparency
     GlassTouchLight { isLit }
     val shinePeak = if (isLit) LocalHdrLight.current.touchHeadroom else 1f
 
+    // Large and with a blur of its own: blurred small, and refracted at a pixel to a cell
+    val frostsItself = isFrosted && !isBackdropFrosted && frostPx > 0.5f
     val cachedEffect = remember(
         shinePeak, touchReachPx, litLuma, contentShines, w, h, density, pixelSizePx, cornerRadiusPx,
         isClear, foldStrength, dispersion, isDark, maxLuma,
@@ -927,17 +929,10 @@ fun PixelLiquidGlassSurface(
             null
         } else {
             val heightDp = h / density
-            val minSideDp = min(w, h) / density
             val maxRadiusPx = min(w, h) * 0.5f
             val radiusPx = cornerRadiusPx.coerceIn(0f, maxRadiusPx)
             val gradRadiusPx = min(radiusPx * (5f / 3f), maxRadiusPx)
             val ovalization = if (heightDp > 66f && !isCompactPill) 0.5f else 0f
-            val rawBevelPx = radiusPx * 0.6f
-            val bevelPx = if (heightDp < 44f) {
-                min(rawBevelPx, minSideDp * 0.24f * density)
-            } else {
-                rawBevelPx
-            }
             val resolvedTouch = if (touchPos == Offset.Zero) {
                 Offset(w * 0.5f, h * 0.5f)
             } else {
@@ -951,7 +946,7 @@ fun PixelLiquidGlassSurface(
             shader.setFloatUniform("uRadiusPx", radiusPx)
             shader.setFloatUniform("uGradRadiusPx", gradRadiusPx)
             shader.setFloatUniform("uOvalization", ovalization)
-            shader.setFloatUniform("uBevelPx", bevelPx.coerceAtLeast(1f))
+            shader.setFloatUniform("uBevelPx", glassBevel(w, h, radiusPx, density))
             shader.setFloatUniform("uFoldStrength", foldStrength)
             shader.setFloatUniform("uDispersion", dispersion)
             shader.setFloatUniform("uIsDark", if (isDark) 1f else 0f)
@@ -968,11 +963,12 @@ fun PixelLiquidGlassSurface(
             shader.setFloatUniform("uSpecularBoost", specularBoost)
             shader.setFloatUniform("uBlurScale", blurScale)
             shader.setFloatUniform("uSoftness", GlassClearStyle.softness(tintAmount, pixelSizePx / density))
+            shader.setFloatUniform("uStep", if (frostsItself) max(pixelSizePx, 1f) else 1f)
             shader.setFloatUniform("uMilk", GlassClearStyle.milk(tintAmount))
             shader.setColorUniform("uCustomTint", tintArgb)
 
             val glass = RenderEffect.createRuntimeShaderEffect(shader, "uSharp")
-            if (frostPx > 0.5f && !isBackdropFrosted) {
+            if (frostPx > 0.5f && !isBackdropFrosted && !frostsItself) {
                 val frost = RenderEffect.createBlurEffect(frostPx, frostPx, Shader.TileMode.CLAMP)
                 RenderEffect.createChainEffect(glass, frost).asComposeRenderEffect()
             } else {
@@ -987,6 +983,7 @@ fun PixelLiquidGlassSurface(
             if (newPos != originInRoot) originInRoot = newPos
             val newSize = Size(coords.size.width.toFloat(), coords.size.height.toFloat())
             if (newSize != sizePx) sizePx = newSize
+            frostBelow?.panel = Rect(newPos, newSize)
         }
     ) {
         val hasSource = customBackdropLayer != null || backdrop != null
@@ -999,43 +996,73 @@ fun PixelLiquidGlassSurface(
                 }
             )
         } else if (hasSource && cachedEffect != null) {
-            key(LocalHdrLight.current.layerEpoch) { Spacer(
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer {
-                        renderEffect = cachedEffect
-                        clip = true
+            fun DrawScope.drawBehindGlass() {
+                @Suppress("UNUSED_EXPRESSION")
+                backdropRevision
+                if (customBackdropLayer != null) {
+                    val rootRef = customBackdropRootOrigin ?: Offset.Zero
+                    val dx = -(originInRoot.x + visualOffset.x - rootRef.x)
+                    val dy = -(originInRoot.y + visualOffset.y - rootRef.y)
+                    translate(left = dx, top = dy) {
+                        drawLayer(customBackdropLayer)
                     }
-                    .drawBehind {
-                        @Suppress("UNUSED_EXPRESSION")
-                        backdropRevision
-                        if (customBackdropLayer != null) {
-                            val rootRef = customBackdropRootOrigin ?: Offset.Zero
-                            val dx = -(originInRoot.x + visualOffset.x - rootRef.x)
-                            val dy = -(originInRoot.y + visualOffset.y - rootRef.y)
-                            translate(left = dx, top = dy) {
-                                drawLayer(customBackdropLayer)
-                            }
-                        } else if (backdrop != null) {
-                            val dx = -(originInRoot.x + visualOffset.x - backdrop.rootOrigin.x)
-                            val dy = -(originInRoot.y + visualOffset.y - backdrop.rootOrigin.y)
-                            translate(left = dx, top = dy) {
-                                if (sampleFullScene) {
-                                    // Draw full sky + scrollable foreground cards/text/bars at 1:1
-                                    drawLayer(backdrop.sceneLayer)
-                                } else {
-                                    scale(
-                                        scaleX = backdrop.lowResScale,
-                                        scaleY = backdrop.lowResScale,
-                                        pivot = Offset.Zero
-                                    ) {
-                                        drawLayer(backdrop.skyLowResLayer)
-                                    }
-                                }
+                } else if (backdrop != null) {
+                    val dx = -(originInRoot.x + visualOffset.x - backdrop.rootOrigin.x)
+                    val dy = -(originInRoot.y + visualOffset.y - backdrop.rootOrigin.y)
+                    translate(left = dx, top = dy) {
+                        if (sampleFullScene) {
+                            // Draw full sky + scrollable foreground cards/text/bars at 1:1
+                            drawLayer(backdrop.sceneLayer)
+                        } else {
+                            scale(
+                                scaleX = backdrop.lowResScale,
+                                scaleY = backdrop.lowResScale,
+                                pivot = Offset.Zero
+                            ) {
+                                drawLayer(backdrop.skyLowResLayer)
                             }
                         }
                     }
-            ) }
+                }
+            }
+            key(LocalHdrLight.current.layerEpoch) {
+                if (frostsItself) {
+                    val frost = rememberGlassFrost()
+                    val cells = rememberCellGlass()
+                    if (frostBelow != null) DisposableEffect(frostBelow) { onDispose { frostBelow.halved = null } }
+                    val cellPx = max(pixelSizePx, 1f)
+                    Spacer(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .graphicsLayer {
+                                renderEffect = SharedGlass.enlarged(size, cellPx)
+                                clip = true
+                            }
+                            .drawBehind {
+                                with(frost) {
+                                    record(IntSize(ceil(size.width).toInt(), ceil(size.height).toInt()), frostPx, isShared = false) {
+                                        drawBehindGlass()
+                                    }
+                                }
+                                // What lies on it needs not halve the same again
+                                frostBelow?.halved = frost.halved
+                                with(cells) {
+                                    draw(cachedEffect, cellPx) { shrink -> with(frost) { draw(shrink) } }
+                                }
+                            }
+                    )
+                } else {
+                    Spacer(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .graphicsLayer {
+                                renderEffect = cachedEffect
+                                clip = true
+                            }
+                            .drawBehind { drawBehindGlass() }
+                    )
+                }
+            }
         }
         if (accessibility.increaseContrast && !accessibility.reduceTransparency) {
             Spacer(modifier = Modifier.matchParentSize().drawBehind { drawPlate(fill = false) })
@@ -1049,11 +1076,52 @@ fun PixelLiquidGlassSurface(
  * compiled once. Drawing takes a copy of the uniforms: set all of them right before each use, and
  * use them from the main thread only.
  */
-private object SharedGlass {
+internal object SharedGlass {
+    /** Glass that refracts, alone and in groups, see [GlassGroup]. */
+    val surface by lazy(LazyThreadSafetyMode.NONE) { createPixelLiquidGlassShader() }
+    val resting by lazy(LazyThreadSafetyMode.NONE) { createRestingGlassShader() }
+    val placing by lazy(LazyThreadSafetyMode.NONE) { RuntimeShader(GLASS_PLACING_AGSL) }
+
+    /** The selector and the thumb of a slider: lifted over what is under them, and at rest. */
+    val lens by lazy(LazyThreadSafetyMode.NONE) { createPixelSegmentedLensShader() }
+    val restingLens by lazy(LazyThreadSafetyMode.NONE) { createRestingLensShader() }
+    val restingLensBrush by lazy(LazyThreadSafetyMode.NONE) { ShaderBrush(restingLens) }
+    val toggleGlow by lazy(LazyThreadSafetyMode.NONE) { hdrAwareShader(TOGGLE_GLOW_AGSL) }
+    val toggleGlowBrush by lazy(LazyThreadSafetyMode.NONE) { ShaderBrush(toggleGlow) }
+    val switch by lazy(LazyThreadSafetyMode.NONE) { hdrAwareShader(GLASS_SWITCH_AGSL) }
+    val switchBrush by lazy(LazyThreadSafetyMode.NONE) { ShaderBrush(switch) }
+    val menu by lazy(LazyThreadSafetyMode.NONE) { createGlassMenuShader() }
+    private val enlarging by lazy(LazyThreadSafetyMode.NONE) { RuntimeShader(GLASS_ENLARGING_AGSL) }
+
+    /** Enlarges a picture of one pixel to a cell to [size] px, without smoothing it. */
+    fun enlarged(size: Size, cellPx: Float): androidx.compose.ui.graphics.RenderEffect {
+        enlarging.setFloatUniform("uPixelSize", cellPx)
+        enlarging.setFloatUniform("uSize", size.width, size.height)
+        return RenderEffect.createRuntimeShaderEffect(enlarging, "uCells").asComposeRenderEffect()
+    }
+
     val cardOverlay by lazy(LazyThreadSafetyMode.NONE) { createCardGlassOverlayShader() }
     val cardOverlayBrush by lazy(LazyThreadSafetyMode.NONE) { ShaderBrush(cardOverlay) }
     val skyLight = LightThroughGlass()
     val textQuantize by lazy(LazyThreadSafetyMode.NONE) { createPixelTextQuantizeShader() }
+}
+
+/** How far in from its edge glass bends what is behind it. Low glass bends less of itself. */
+internal fun glassBevel(widthPx: Float, heightPx: Float, radiusPx: Float, density: Float): Float {
+    val bevel = radiusPx * 0.6f
+    return (if (heightPx / density < 44f) min(bevel, min(widthPx, heightPx) * 0.24f) else bevel).coerceAtLeast(1f)
+}
+
+/** Glass without transparency, or only the hard edge that Increase Contrast gives it. */
+internal fun DrawScope.drawGlassPlate(pixelSizePx: Float, cornerRadiusPx: Float, isDark: Boolean, tint: Color, fill: Boolean, edge: Boolean) {
+    SharedGlass.cardOverlay.setCardUniforms(
+        size, density, pixelSizePx, cornerRadiusPx, isDark,
+        tintAmount = 1f, specularBoost = 1f,
+        // A strong tint has a meaning, such as chosen or delete, and stays
+        tint = if (tint.alpha > 0.7f) tint.copy(alpha = 1f) else SOLID_GLASS_TINT,
+        top = 0f, fill = fill, edge = edge
+    )
+    drawRect(brush = SharedGlass.cardOverlayBrush)
 }
 
 /** Fill of glass that must not show what is behind it. */
@@ -1670,7 +1738,6 @@ fun PixelLiquidGlassSegmentedPill(
     val isStill = accessibility.reduceMotion
     val tintAmount = if (isSolid) 1f else backdrop?.tintAmount ?: 0.5f
     val trackTint = if (isSolid) SOLID_TRACK_TINT else SEGMENTED_TRACK_TINT
-    val lensShader = remember { createPixelSegmentedLensShader() }
 
     val currentSelected by rememberUpdatedState(selectedIndex)
     val currentOnSelect by rememberUpdatedState(onSelect)
@@ -1720,6 +1787,37 @@ fun PixelLiquidGlassSegmentedPill(
     val overhangPx = with(LocalDensity.current) {
         (ceil(LENS_OVERHANG.toPx() / pixelSizePx) * pixelSizePx).roundToInt()
     }
+
+    fun Density.lensLook(size: Size): LensLook? {
+        val trackW = size.width - 2f * overhangPx
+        val controlH = if (sky != null) size.height * 0.5f else size.height
+        val trackH = controlH - 2f * overhangPx
+        if (trackW <= 0f || trackH <= 0f) return null
+        val padPx = LENS_TRACK_INSET.toPx()
+        val segW = (trackW - 2f * padPx) / itemCount
+        val lift = lensLift.value
+        val lensX = (padPx + segW * lensFraction.value).coerceIn(0f, trackW - segW)
+        return LensLook(
+            trackCenter = Offset(size.width * 0.5f, controlH * 0.5f),
+            trackHalf = Size(trackW * 0.5f, trackH * 0.5f),
+            lensCenter = Offset(overhangPx + lensX + segW * 0.5f, controlH * 0.5f),
+            lensHalf = Size(
+                segW * 0.5f + LENS_LIFT_GROW_X.toPx() * lift,
+                trackH * 0.5f - padPx + LENS_LIFT_GROW_Y.toPx() * lift
+            ),
+            lift = lift,
+            pixelSizePx = pixelSizePx,
+            tintAmount = tintAmount,
+            trackTint = trackTint,
+            trackRim = 0.30f,
+            backdropDrop = if (sky != null) controlH else 0f,
+            touch = Offset(touch.x + overhangPx, touch.y + overhangPx),
+            press = glow.value,
+            shine = glow.value
+        )
+    }
+    // Over a backdrop of its own it always bends something
+    fun isAtRest() = sky == null && lensLift.value == 0f && glow.value == 0f
 
     Box(
         modifier = modifier
@@ -1824,45 +1922,10 @@ fun PixelLiquidGlassSegmentedPill(
                     layout(w, h) { placeable.place(-overhangPx, -overhangPx) }
                 }
                 .graphicsLayer {
-                    val trackW = size.width - 2f * overhangPx
-                    val controlH = if (sky != null) size.height * 0.5f else size.height
-                    val trackH = controlH - 2f * overhangPx
-                    if (trackW <= 0f || trackH <= 0f) return@graphicsLayer
-                    val padPx = LENS_TRACK_INSET.toPx()
-                    val segW = (trackW - 2f * padPx) / itemCount
-                    val lift = lensLift.value
-                    val lensX = (padPx + segW * lensFraction.value).coerceIn(0f, trackW - segW)
-
-                    lensShader.setFloatUniform("uTrackCenter", size.width * 0.5f, controlH * 0.5f)
-                    lensShader.setFloatUniform("uTrackHalf", trackW * 0.5f, trackH * 0.5f)
-                    lensShader.setFloatUniform(
-                        "uLensCenter",
-                        overhangPx + lensX + segW * 0.5f,
-                        controlH * 0.5f
-                    )
-                    lensShader.setFloatUniform(
-                        "uLensHalf",
-                        segW * 0.5f + LENS_LIFT_GROW_X.toPx() * lift,
-                        trackH * 0.5f - padPx + LENS_LIFT_GROW_Y.toPx() * lift
-                    )
-                    lensShader.setFloatUniform("uLift", lift.coerceIn(0f, 1f))
-                    lensShader.setFloatUniform("uDensity", density)
-                    lensShader.setFloatUniform("uPixelSize", pixelSizePx)
-                    lensShader.setFloatUniform("uIsDark", 1f)
-                    lensShader.setFloatUniform("uTintAmount", tintAmount)
-                    lensShader.setFloatUniform("uSpecularBoost", 0.30f)
-                    lensShader.setFloatUniform("uBackdropDrop", if (sky != null) controlH else 0f)
-                    lensShader.setFloatUniform("uTouchPos", touch.x + overhangPx, touch.y + overhangPx)
-                    lensShader.setFloatUniform("uPressProgress", glow.value)
-                    lensShader.setFloatUniform("uShine", glow.value)
-                    lensShader.setShinePeak(hdr, isLit = glow.value > 0f)
-                    lensShader.setFloatUniform("uBody", 0f)
-                    lensShader.setColorUniform("uCustomTint", trackTint)
-                    // RenderEffect snapshots the uniforms, so a new one is needed per lens move
-                    renderEffect = RenderEffect.createRuntimeShaderEffect(lensShader, "uIcons")
-                        .asComposeRenderEffect()
+                    renderEffect = if (isAtRest()) null else lensLook(size)?.effect(density, hdr, isLit = glow.value > 0f)
                     clip = true
                 }
+                .drawBehind { if (isAtRest()) lensLook(size)?.run { drawResting() } }
                 .drawBehind {
                     // On a page out of sight, not even the sky is drawn into this layer
                     if (sky == null || originInRoot == Offset.Unspecified) return@drawBehind
