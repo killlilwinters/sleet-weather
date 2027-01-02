@@ -28,12 +28,17 @@ internal class ClothesPull {
     private var leanZ = 0f
     private var isTurning = false
     private var nearFor = 0f
+    private var silentFor = 0f
 
     /** Whether it goes on changing, or would if it were asked. */
     val isBusy: Boolean get() = isTurning || joltX != 0f || joltY != 0f
 
-    fun advance(dt: Float, down: ScreenGravity.Down?, push: ScreenGravity.Push?) =
-        advance(dt, down?.x ?: 0f, down?.y ?: 1f, down?.z ?: 0f, push?.x ?: 0f, push?.y ?: 0f)
+    fun advance(dt: Float, down: ScreenGravity.Down?, push: ScreenGravity.Push?) {
+        // A sensor that has just been turned on says nothing for a moment. Nobody has put the phone upright for that
+        silentFor = if (down != null) 0f else silentFor + (if (dt > 0f) dt else SPEAKS_S / 2f)
+        if (down == null && silentFor < SPEAKS_S) advance(dt, leanX, leanY, leanZ, push?.x ?: 0f, push?.y ?: 0f)
+        else advance(dt, down?.x ?: 0f, down?.y ?: 1f, down?.z ?: 0f, push?.x ?: 0f, push?.y ?: 0f)
+    }
 
     fun advance(dt: Float, downX: Float, downY: Float, downZ: Float, pushX: Float, pushY: Float) {
         val away = abs(downX - leanX) + abs(downY - leanY) + abs(downZ - leanZ)
@@ -64,6 +69,9 @@ internal class ClothesPull {
         const val TREMBLES = 0.04f
         const val ARRIVES_S = 0.25f
         const val LEANS_S = 0.05f
+
+        /** Silent for longer, nobody knows how the phone is held. */
+        const val SPEAKS_S = 0.4f
 
         /** Seconds: shorter than any shake, longer than the steps of the sensor. */
         const val JOLTS_S = 0.02f

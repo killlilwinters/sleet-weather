@@ -20,9 +20,12 @@ internal class Glasses(private val shirt: Top3D) {
     private val under = IntArray(ROWS * 3) { shirt.front(it % 3 - 1, 1 + it / 3) }
 
     // The weight, m and m/s
-    private var x = 0f
-    private var y = 0f
-    private var z = 0f
+    var x = 0f
+        private set
+    var y = 0f
+        private set
+    var z = 0f
+        private set
     private var vx = 0f
     private var vy = 0f
     private var vz = 0f
@@ -36,7 +39,13 @@ internal class Glasses(private val shirt: Top3D) {
     private var slope = 0f
     private val turn = FloatArray(9)
 
-    val speed get() = sqrt(vx * vx + vy * vy + vz * vz)
+    /** How fast they get anywhere, m/s, as with [Cloth.liveliness]. */
+    var pace = 0f
+        private set
+    private var lookedFor = 0
+    private var markX = 0f
+    private var markY = 0f
+    private var markZ = 0f
 
     private fun look() {
         val c = cloth
@@ -144,11 +153,21 @@ internal class Glasses(private val shirt: Top3D) {
             vy -= (vy - c.vy[below]) * rubs
             vz -= (vz - c.vz[below]) * rubs
         }
-        val v = speed
+        val v = sqrt(vx * vx + vy * vy + vz * vz)
         if (v > Cloth.MOST_SPEED) {
             vx *= Cloth.MOST_SPEED / v
             vy *= Cloth.MOST_SPEED / v
             vz *= Cloth.MOST_SPEED / v
+        }
+        if (++lookedFor >= Cloth.LOOKS) {
+            lookedFor = 0
+            val dx = x - markX
+            val dy = y - markY
+            val dz = z - markZ
+            pace = sqrt(dx * dx + dy * dy + dz * dz) / (Cloth.LOOKS * Cloth.STEP_S)
+            markX = x
+            markY = y
+            markZ = z
         }
     }
 

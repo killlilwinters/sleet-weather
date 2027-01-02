@@ -141,7 +141,7 @@ class WardrobeOrderTest {
         assertTrue("Never turned up: $leastDown", leastDown > 0.2f)
         step(480, 0f, 1f, 0f)
         assertTrue("Straight down again: ${glasses.down()}", glasses.down() > 0.97f)
-        assertTrue("They come to rest with the shirt: ${glasses.speed}", glasses.speed < 0.3f)
+        assertTrue("They come to rest with the shirt: ${glasses.pace}", glasses.pace < 0.3f)
     }
 
     @Test

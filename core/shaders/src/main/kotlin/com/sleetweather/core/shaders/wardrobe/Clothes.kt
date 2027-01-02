@@ -15,7 +15,7 @@ class Clothes internal constructor(val outfit: Outfit, helpers: Int, space: Life
     constructor(outfit: Outfit, helpers: Int = 0) : this(outfit, helpers, LifeSpace())
 
     private val crew = if (helpers > 0) Crew(helpers) else null
-    private val room = Room(outfit, crew)
+    internal val room = Room(outfit, crew)
     private val canvas = LifeCanvas(crew, space)
     private var perDp = 1f
     private var height = 0f

@@ -45,6 +45,25 @@ class ClothesPullTest {
         assertFalse(pull.isBusy)
     }
 
+    /** A card that was covered has its sensor turned on again, and that says nothing at first. */
+    @Test
+    fun aSilentSensorHoldsThePhoneAsItWas() {
+        val pull = ClothesPull()
+        pull.hold(40f, 0.6f)
+        val x = pull.x
+        val y = pull.y
+        repeat(12) {
+            pull.advance(frame, null, null)
+            assertEquals("Nobody has put it upright", x, pull.x, 0f)
+            assertEquals(y, pull.y, 0f)
+        }
+        pull.hold(40f, 0.2f)
+        assertEquals(x, pull.x, 0.004f)
+        repeat(60) { pull.advance(frame, null, null) }
+        assertEquals("One that never speaks is taken as upright", 0f, pull.x, 0.004f)
+        assertEquals(1f, pull.y, 0.004f)
+    }
+
     @Test
     fun aPushLeavesTheClothesBehindAndPasses() {
         val pull = ClothesPull()
