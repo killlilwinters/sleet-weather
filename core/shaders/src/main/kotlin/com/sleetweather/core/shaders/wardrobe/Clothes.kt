@@ -12,7 +12,7 @@ fun interface ClothesBumped {
  */
 class Clothes(val outfit: Outfit, helpers: Int = 0) {
     private val crew = if (helpers > 0) Crew(helpers) else null
-    private val room = Room(outfit, crew)
+    internal val room = Room(outfit, crew)
     private val canvas = LifeCanvas(crew)
     private var perDp = 1f
     private var height = 0f

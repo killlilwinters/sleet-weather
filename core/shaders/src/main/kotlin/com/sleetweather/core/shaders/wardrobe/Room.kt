@@ -18,7 +18,8 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
     private val stiffs = ArrayList<Stiff>()
     private val pile = ArrayList<Piece>()
     private val shoes = ArrayList<Stiff>()
-    private var glasses: Glasses? = null
+    var glasses: Glasses? = null
+        private set
 
     /** What hangs in front of the other clothes. */
     private var worn: Top3D? = null
@@ -41,7 +42,8 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
     private var quietFor = 0f
 
     /** How long nobody has moved the phone or the card. */
-    private var aloneFor = 0f
+    private var alone = 0
+    private val aloneFor get() = alone * Cloth.STEP_S
     private var column = 0f
     private var width = 0f
     private var height = 0f
@@ -262,7 +264,7 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
     fun wake() {
         isAsleep = false
         quietFor = 0f
-        aloneFor = 0f
+        alone = 0
     }
 
     /** [x], [y] and [z] are what pulls, in g: to the right, down and to the viewer. */
@@ -275,12 +277,10 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
             if (folded < 1f) wake()
         }
         if (isAsleep) return
-        aloneFor += steps * Cloth.STEP_S
+        alone += steps
         val free = 1f - folded
-        val calm = CALM * ramp(CALMS_FROM_S, CALMS_TO_S, aloneFor)
         for (g in garments) {
             val c = g.cloth
-            c.calm = calm
             c.pullX = x * G * free
             c.pullY = y * G * free
             c.pullZ = z * G * free
@@ -288,7 +288,6 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         tumble.pullX = x * G
         tumble.pullY = y * G
         tumble.pullZ = z * G
-        tumble.calm = calm
         seconds += steps * Cloth.STEP_S
         // They hang behind each other and never touch, and shoes fall onto the clothes as they were: so each can go its way by itself
         this.steps = steps
@@ -296,9 +295,12 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         worn?.let { if (free > 0f) tumble.look(it.relief, it.cloth) }
         crew.each(garments.size + 1, movePart)
         var fast = 0f
-        for (i in garments.indices) fast = max(fast, garments[i].cloth.liveliness)
+        for (i in garments.indices) fast = max(fast, max(garments[i].cloth.liveliness, garments[i].cloth.fastest * (STILL / STILL_POINT)))
         // Folded it is where it should be, and only has to get there
-        val isQuiet = folded >= 1f || aloneFor > ENOUGH_S && tumble.fastest < (if (tumble.hangs || aloneFor > PATIENT_S) 3f else 1f) * STILL_THINGS || fast < STILL && tumble.fastest < STILL_THINGS && (glasses?.speed ?: 0f) < STILL_THINGS
+        val isStill = fast < STILL && tumble.fastest < STILL_THINGS && (glasses?.pace ?: 0f) < STILL_THINGS
+        // What is pressed against a wall may snap to and fro by a hair for ever. What still slides or sinks back is given its time
+        val isEnough = aloneFor > PATIENT_S || aloneFor > ENOUGH_S && tumble.hangs && fast < HARDLY * STILL
+        val isQuiet = folded >= 1f || isStill || isEnough && tumble.fastest < HARDLY * STILL_THINGS
         quietFor = if (isQuiet) quietFor + steps * Cloth.STEP_S else 0f
         if (quietFor > SLEEPS_S) {
             isAsleep = true
@@ -309,13 +311,26 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
     }
 
     private var steps = 0
+
+    /** By the time of each step, and not of each picture, or the speed of the phone would be seen in how it comes to rest. */
+    private fun aloneAt(step: Int) = (alone - steps + step + 1) * Cloth.STEP_S
+    private fun calmAt(step: Int) = Cloth.CALM * ramp(CALMS_FROM_S, CALMS_TO_S, aloneAt(step))
+
     private val movePart: (Int) -> Unit = { n ->
-        if (n == garments.size) repeat(steps) { tumble.step() }
+        if (n == garments.size) repeat(steps) {
+            tumble.calm = calmAt(it)
+            tumble.stands = aloneAt(it) > STANDS_FROM_S && (tumble.stands || tumble.isUp)
+            tumble.step()
+        }
         else if (folded >= 1f) {
             garments[n].put()
             if (n == 0) glasses?.put()
         } else repeat(steps) {
-            garments[n].cloth.step()
+            val c = garments[n].cloth
+            c.rests = ramp(RESTS_FROM_S, RESTS_TO_S, aloneAt(it))
+            c.calm = calmAt(it)
+            c.sticks = ramp(STICKS_FROM_S, STICKS_TO_S, aloneAt(it))
+            c.step()
             if (n == 0) glasses?.step(folded)
         }
     }
@@ -411,18 +426,32 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         private const val CORNER = 0.020f
 
         private const val STIRS = 0.004f
-        /** After this time under the same pull the last of a swing dies away. */
+        /** After this time under the same pull its clothes lie on each other as at rest, see [Cloth.rests]. */
+        private const val RESTS_FROM_S = 1f
+        private const val RESTS_TO_S = 2.5f
+
+        /** And then the last of a swing dies away. */
         private const val CALMS_FROM_S = 2f
         private const val CALMS_TO_S = 4f
-        private const val CALM = 12f
+
+        /** What is folded over has fallen open by then, and its threads hold on to each other, see [Cloth.sticks]. */
+        private const val STICKS_FROM_S = 3f
+        private const val STICKS_TO_S = 6f
+
+        /** By then shoes have fallen down and got up, and hold on to where they stand. */
+        private const val STANDS_FROM_S = 3f
 
         /** And then a last tremble is not worth another frame. */
         private const val ENOUGH_S = 5f
 
         /** What does not hang yet is given longer to sink back to where it does, unless it lies still. */
         private const val PATIENT_S = 9f
+        private const val HARDLY = 3f
         private const val STILL = 0.004f
-        private const val STILL_THINGS = 0.04f
+
+        /** And the same for its fastest point, or the end of a string would stop in the middle of a swing. */
+        private const val STILL_POINT = 0.02f
+        private const val STILL_THINGS = 0.02f
         private const val SLEEPS_S = 0.6f
     }
 }

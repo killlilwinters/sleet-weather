@@ -140,8 +140,18 @@ internal class Cloth(
     var pullY = 9.81f
     var pullZ = 0f
 
-    /** 1/s: more air for a cloth that is left alone, so that it comes to rest. */
+    /** 1/s: more air for a cloth that is left alone, so that it comes to rest, up to [CALM]. */
     var calm = 0f
+
+    /**
+     * From 0 while it is moved to 1 once it has been left alone. What keeps cloth apart as it swings is rough and gives
+     * it a little push in every step. Nobody sees that in a swing, but what should lie still would tremble for ever.
+     * So at rest nothing takes more than it gives.
+     */
+    var rests = 0f
+
+    /** From 0 to 1, later still: its threads hold on to each other. An end that is folded over has to fall open before. */
+    var sticks = 0f
 
     var hanger: Hanger? = null
 
@@ -214,6 +224,7 @@ internal class Cloth(
     private val wasX = FloatArray(count)
     private val wasY = FloatArray(count)
     private val wasZ = FloatArray(count)
+    private var lookedFor = 0
 
     fun step() {
         val goal = goal
@@ -225,20 +236,22 @@ internal class Cloth(
             rest()
             return
         }
-        System.arraycopy(x, 0, wasX, 0, count)
-        System.arraycopy(y, 0, wasY, 0, count)
-        System.arraycopy(z, 0, wasZ, 0, count)
         if (!isWeighed) weigh()
         turnPairs()
         turnRings()
         for (l in layers) {
             l.under.ask(this, l.over)
-            l.under.lay(this)
+            l.under.lay(this, rests)
         }
         crossing?.look(this)
         faceLegs()
         repeat(SUBSTEPS) { substep(SUB_S) }
-        // By how far it gets in all of the step: what only trembles in place stands still
+        if (++lookedFor >= LOOKS) look()
+    }
+
+    /** By how far it has got since it was looked at last: what only trembles in place stands still, however fast it does. */
+    private fun look() {
+        lookedFor = 0
         var most = 0f
         var sum = 0f
         for (i in 0 until count) {
@@ -246,8 +259,11 @@ internal class Cloth(
             sum += s
             if (s > most) most = s
         }
-        fastest = sqrt(most) / STEP_S
-        liveliness = sqrt(sum / count) / STEP_S
+        fastest = sqrt(most) / (LOOKS * STEP_S)
+        liveliness = sqrt(sum / count) / (LOOKS * STEP_S)
+        System.arraycopy(x, 0, wasX, 0, count)
+        System.arraycopy(y, 0, wasY, 0, count)
+        System.arraycopy(z, 0, wasZ, 0, count)
     }
 
     private fun substep(dt: Float) {
@@ -295,6 +311,7 @@ internal class Cloth(
         tie()
         if (isHeld) hanger?.push(this)
         fold()
+        if (sticks > 0f) stick(sticks * THREADS_RUB * dt * dt)
         wall()
         val per = 1f / dt
         for (i in 0 until all) {
@@ -329,7 +346,10 @@ internal class Cloth(
             val dz = zj - zi
             val d = sqrt(dx * dx + dy * dy + dz * dz)
             val off = d - length[k]
-            val s = off / (d * (if (off < 0f) pushed[k] else heavy[k]) + 1e-9f)
+            // Both are read before one is taken: nobody can foresee which, and a wrong guess of the processor costs more
+            val drawn = heavy[k]
+            val squeezed = pushed[k]
+            val s = off / (d * (if (off < 0f) squeezed else drawn) + 1e-9f)
             val wi = lightness[i] * s
             val wj = lightness[j] * s
             x[i] = xi + dx * wi
@@ -404,9 +424,26 @@ internal class Cloth(
             val nz = ax * by - ay * bx
             val n = sqrt(nx * nx + ny * ny + nz * nz)
             if (n < 1e-9f) continue
-            p.nx[k] = nx / n
-            p.ny[k] = ny / n
-            p.nz[k] = nz / n
+            if (rests == 0f) {
+                p.nx[k] = nx / n
+                p.ny[k] = ny / n
+                p.nz[k] = nz / n
+                continue
+            }
+            val tx = nx / n - p.nx[k]
+            val ty = ny / n - p.ny[k]
+            val tz = nz / n - p.nz[k]
+            val away = sqrt(tx * tx + ty * ty + tz * tz)
+            // What pushes along a way that trembles with the cloth keeps it trembling for ever. So at rest it hardly follows by less than this
+            val share = mixed(1f, max(TURNS_BY, 1f - TREMBLES / (away + 1e-9f)), rests)
+            val mx = p.nx[k] + tx * share
+            val my = p.ny[k] + ty * share
+            val mz = p.nz[k] + tz * share
+            val ml = sqrt(mx * mx + my * my + mz * mz)
+            if (ml < 1e-3f) continue
+            p.nx[k] = mx / ml
+            p.ny[k] = my / ml
+            p.nz[k] = mz / ml
         }
     }
 
@@ -519,6 +556,14 @@ internal class Cloth(
                 i = j
             }
             val s = off / (sum + g.gives[r] * perDt2)
+            var grows = 0f
+            if (rests > 0f) for (k in 0 until n) {
+                val p = node[from + k]
+                grows += outX[k] * (x[p] - qx[p]) + outY[k] * (y[p] - qy[p]) + outZ[k] * (z[p] - qz[p])
+            }
+            // Wadding is no spring: most of what it would throw back is lost between its hairs. What only holds its own has nothing to lose
+            val more = s * sum
+            val lost = (if (rests > 0f) mixed(1f, ((grows + more) / more).coerceIn(0f, 1f), rests) else 1f) * SWALLOWS
             for (k in 0 until n) {
                 val p = node[from + k]
                 val w = lightness[p] * s
@@ -528,15 +573,18 @@ internal class Cloth(
                 x[p] += ox
                 y[p] += oy
                 z[p] += oz
-                // Wadding is no spring: most of what pressed it is lost between its hairs
-                qx[p] += ox * SWALLOWS
-                qy[p] += oy * SWALLOWS
-                qz[p] += oz * SWALLOWS
+                qx[p] += ox * lost
+                qy[p] += oy * lost
+                qz[p] += oz * lost
             }
         }
     }
 
+    /** The most that two layers are moved apart in one small step, m. */
+    private val mostApart get() = mixed(MOST_PART, CARRIES, rests)
+
     private fun part() {
+        val most = mostApart
         val p = pairs
         val x = x; val y = y; val z = z
         val qx = qx; val qy = qy; val qz = qz
@@ -549,7 +597,9 @@ internal class Cloth(
             val nz = p.nz[k]
             val off = p.gap[k] - ((x[i] - x[j]) * nx + (y[i] - y[j]) * ny + (z[i] - z[j]) * nz)
             if (off <= 0f) continue
-            val s = min(off * PARTS, MOST_PART) / (lightness[i] + lightness[j] + 1e-9f)
+            // Once one is through the other it is brought back by more, the deeper the more
+            val through = off - p.gap[k]
+            val s = min(off * PARTS, if (through > 0f) min(MOST_PART, most + through * BRINGS_BACK) else most) / (lightness[i] + lightness[j] + 1e-9f)
             val wi = lightness[i] * s
             val wj = lightness[j] * s
             x[i] += nx * wi
@@ -558,16 +608,22 @@ internal class Cloth(
             x[j] -= nx * wj
             y[j] -= ny * wj
             z[j] -= nz * wj
-            qx[i] += nx * wi * LAID
-            qy[i] += ny * wi * LAID
-            qz[i] += nz * wi * LAID
-            qx[j] -= nx * wj * LAID
-            qy[j] -= ny * wj * LAID
-            qz[j] -= nz * wj * LAID
+            // It stops what goes on into the other side, and throws nothing out again
+            val apart = (x[i] - qx[i] - x[j] + qx[j]) * nx + (y[i] - qy[i] - y[j] + qy[j]) * ny + (z[i] - qz[i] - z[j] + qz[j]) * nz
+            // Two points that are held move nowhere
+            if (wi + wj == 0f) continue
+            val laid = mixed(LAID, (min(apart, wi + wj) / (wi + wj)).coerceAtLeast(0f), rests)
+            qx[i] += nx * wi * laid
+            qy[i] += ny * wi * laid
+            qz[i] += nz * wi * laid
+            qx[j] -= nx * wj * laid
+            qy[j] -= ny * wj * laid
+            qz[j] -= nz * wj * laid
         }
     }
 
     private fun tube() {
+        val most = mostApart
         val x = x; val y = y; val z = z
         val qx = qx; val qy = qy; val qz = qz
         val lightness = lightness
@@ -582,7 +638,7 @@ internal class Cloth(
             val gap = tubes.gap[k]
             if (d2 >= gap * gap) continue
             val d = sqrt(d2) + 1e-6f
-            val s = min((gap - d) * TUBES, MOST_PART) / (d * (lightness[i] + lightness[j]))
+            val s = min((gap - d) * TUBES, most) / (d * (lightness[i] + lightness[j]))
             val wi = lightness[i] * s
             val wj = lightness[j] * s
             x[i] -= dx * wi
@@ -591,20 +647,31 @@ internal class Cloth(
             x[j] += dx * wj
             y[j] += dy * wj
             z[j] += dz * wj
-            qx[i] -= dx * wi * LAID
-            qy[i] -= dy * wi * LAID
-            qz[i] -= dz * wi * LAID
-            qx[j] += dx * wj * LAID
-            qy[j] += dy * wj * LAID
-            qz[j] += dz * wj * LAID
+            val apart = ((x[j] - qx[j] - x[i] + qx[i]) * dx + (y[j] - qy[j] - y[i] + qy[i]) * dy + (z[j] - qz[j] - z[i] + qz[i]) * dz) / (d * d)
+            // Two points that are held move nowhere
+            if (wi + wj == 0f) continue
+            val laid = mixed(LAID, (min(apart, wi + wj) / (wi + wj)).coerceAtLeast(0f), rests)
+            qx[i] -= dx * wi * laid
+            qy[i] -= dy * wi * laid
+            qz[i] -= dz * wi * laid
+            qx[j] += dx * wj * laid
+            qy[j] += dy * wj * laid
+            qz[j] += dz * wj * laid
         }
     }
 
+    /** Keeps what lies on another cloth before it, and the other gives way by its share of the weight. */
     private fun cover(l: Layers) {
+        if (rests < 1f) coverRoughly(l, 1f - rests)
+        if (rests > 0f) coverFinely(l, rests)
+    }
+
+    /** For clothes that are swung about: straight to the viewer, and by the nearest of all that is around, so nothing gets into the other. */
+    private fun coverRoughly(l: Layers, strong: Float) {
         val gridX = l.under.gridX
         val gridY = l.under.gridY
-        val nears = l.under.near
-        val whos = l.under.who
+        val nears = l.under.rough.near
+        val whos = l.under.rough.who
         for (i in l.over) {
             val fx = x[i] - gridX
             val fy = y[i] - gridY
@@ -654,7 +721,7 @@ internal class Cloth(
             val off = sum / share + l.room - z[i]
             if (off <= 0f) continue
             // Each gives way by its share of the weight. They are laid there and not thrown, and stop each other
-            val by = min(off * COVERS, MOST_PART) / (lightness[i] + lightness[under] + 1e-9f)
+            val by = min(off * COVERS * strong, MOST_PART) / (lightness[i] + lightness[under] + 1e-9f)
             val up = by * lightness[i]
             val down = by * lightness[under]
             z[i] += up
@@ -666,6 +733,109 @@ internal class Cloth(
             y[i] -= (y[i] - qy[i]) * CLINGS
         }
     }
+
+    /**
+     * The same for clothes at rest: on the surface as it is, and along its slope, as anything lies that lies on
+     * something. Straight to the viewer a sleeve would be lifted for nothing and glide down again, round and round.
+     * It takes the speed into the cloth and gives none.
+     */
+    private fun coverFinely(l: Layers, strong: Float) {
+        val most = mostApart
+        val x = x; val y = y; val z = z
+        val qx = qx; val qy = qy; val qz = qz
+        val gridX = l.under.gridX
+        val gridY = l.under.gridY
+        val nears = l.under.fine.near
+        val whos = l.under.fine.who
+        for (i in l.over) {
+            val u = (x[i] - gridX) * Relief.PER_CELL + 0.5f
+            val v = (y[i] - gridY) * Relief.PER_CELL + 0.5f
+            if (u < 1f || v < 1f || u >= Relief.WIDE || v >= Relief.HIGH) continue
+            val c = u.toInt()
+            val r = v.toInt()
+            val s = u - c
+            val t = v - r
+            val at = (r - 1) * Relief.WIDE + c - 1
+            var a = nears[at]
+            var b = nears[at + 1]
+            var d = nears[at + Relief.WIDE]
+            var e = nears[at + Relief.WIDE + 1]
+            if (a == Relief.NOTHING || b == Relief.NOTHING || d == Relief.NOTHING || e == Relief.NOTHING) {
+                // Beyond its edge the surface falls away: whatever lies on it there slides off and is not held up by nothing
+                var sum = 0f
+                var all = 0
+                if (a != Relief.NOTHING) { sum += a; all++ }
+                if (b != Relief.NOTHING) { sum += b; all++ }
+                if (d != Relief.NOTHING) { sum += d; all++ }
+                if (e != Relief.NOTHING) { sum += e; all++ }
+                if (all == 0) continue
+                val deep = sum / all - ENDS_DEEP
+                if (a == Relief.NOTHING) a = deep
+                if (b == Relief.NOTHING) b = deep
+                if (d == Relief.NOTHING) d = deep
+                if (e == Relief.NOTHING) e = deep
+            }
+            val above = a + (b - a) * s
+            val below = d + (e - d) * s
+            var off = above + (below - above) * t + l.room - z[i]
+            var nx = -((b - a) * (1f - t) + (e - d) * t) * Relief.PER_CELL
+            var ny = -(below - above) * Relief.PER_CELL
+            val steep = nx * nx + ny * ny
+            if (steep > STEEPEST * STEEPEST) {
+                val less = STEEPEST / sqrt(steep)
+                nx *= less
+                ny *= less
+            }
+            val long = 1f + nx * nx + ny * ny
+            val wa = (1f - s) * (1f - t)
+            val wb = s * (1f - t)
+            val wd = (1f - s) * t
+            val we = s * t
+            val ia = whos[at]
+            val ib = whos[at + 1]
+            val id = whos[at + Relief.WIDE]
+            val ie = whos[at + Relief.WIDE + 1]
+            val under = l.under
+            // It has moved since it was written down
+            if (nears[at] != Relief.NOTHING) off += wa * ((x[ia] - under.wasX[ia]) * nx + (y[ia] - under.wasY[ia]) * ny + z[ia] - under.was[ia])
+            if (nears[at + 1] != Relief.NOTHING) off += wb * ((x[ib] - under.wasX[ib]) * nx + (y[ib] - under.wasY[ib]) * ny + z[ib] - under.was[ib])
+            if (nears[at + Relief.WIDE] != Relief.NOTHING) off += wd * ((x[id] - under.wasX[id]) * nx + (y[id] - under.wasY[id]) * ny + z[id] - under.was[id])
+            if (nears[at + Relief.WIDE + 1] != Relief.NOTHING) off += we * ((x[ie] - under.wasX[ie]) * nx + (y[ie] - under.wasY[ie]) * ny + z[ie] - under.was[ie])
+            if (off <= 0f) continue
+            val la = if (nears[at] == Relief.NOTHING) 0f else wa * lightness[ia]
+            val lb = if (nears[at + 1] == Relief.NOTHING) 0f else wb * lightness[ib]
+            val ld = if (nears[at + Relief.WIDE] == Relief.NOTHING) 0f else wd * lightness[id]
+            val le = if (nears[at + Relief.WIDE + 1] == Relief.NOTHING) 0f else we * lightness[ie]
+            val w = lightness[i]
+            val all = (w + la * wa + lb * wb + ld * wd + le * we) * long
+            val by = min(off * COVERS * strong, most) / all
+            // How fast the two part after that, of which nothing may come from here
+            var parts = (x[i] - qx[i]) * nx + (y[i] - qy[i]) * ny + z[i] - qz[i]
+            if (la > 0f) parts -= wa * ((x[ia] - qx[ia]) * nx + (y[ia] - qy[ia]) * ny + z[ia] - qz[ia])
+            if (lb > 0f) parts -= wb * ((x[ib] - qx[ib]) * nx + (y[ib] - qy[ib]) * ny + z[ib] - qz[ib])
+            if (ld > 0f) parts -= wd * ((x[id] - qx[id]) * nx + (y[id] - qy[id]) * ny + z[id] - qz[id])
+            if (le > 0f) parts -= we * ((x[ie] - qx[ie]) * nx + (y[ie] - qy[ie]) * ny + z[ie] - qz[ie])
+            val laid = min(by, by + parts / all)
+            lay(i, nx, ny, by * w, laid * w)
+            if (la > 0f) lay(ia, nx, ny, -by * la, -laid * la)
+            if (lb > 0f) lay(ib, nx, ny, -by * lb, -laid * lb)
+            if (ld > 0f) lay(id, nx, ny, -by * ld, -laid * ld)
+            if (le > 0f) lay(ie, nx, ny, -by * le, -laid * le)
+            // The cloth under it holds it back a little
+            x[i] -= (x[i] - qx[i]) * CLINGS
+            y[i] -= (y[i] - qy[i]) * CLINGS
+        }
+    }
+
+    private fun lay(i: Int, nx: Float, ny: Float, by: Float, laid: Float) {
+        x[i] += nx * by
+        y[i] += ny * by
+        z[i] += by
+        qx[i] += nx * laid
+        qy[i] += ny * laid
+        qz[i] += laid
+    }
+
 
     /** Moves a point by [by] to the viewer without giving it a speed. */
     fun lay(i: Int, by: Float) {
@@ -707,27 +877,46 @@ internal class Cloth(
         }
     }
 
+    /**
+     * In each row the innermost points of both legs keep their distance. At rest so does every other point that touches
+     * the other leg: with the innermost alone, two neighbors took turns at being it, and were pushed to and fro for ever.
+     */
     private fun partLegs() {
         val l = legs ?: return
         if (folding > 0f) return
         for (r in l.a.indices) {
             val i = l.a[r]
             val j = l.b[r]
-            val off = l.gap - ((x[j] - x[i]) * l.nx + (y[j] - y[i]) * l.ny + (z[j] - z[i]) * l.nz)
-            if (off <= 0f) continue
-            val s = min(off * TUBES, MOST_PART) / (lightness[i] + lightness[j])
-            push(i, -s * lightness[i], l)
-            push(j, s * lightness[j], l)
+            if (rests < 1f) part(l, i, j, 1f - rests)
+            if (rests == 0f || !part(l, i, j, rests)) continue
+            for (k in r * l.wide until (r + 1) * l.wide) {
+                if (l.left[k] != i) part(l, l.left[k], j, rests)
+                if (l.right[k] != j) part(l, i, l.right[k], rests)
+            }
         }
     }
 
-    private fun push(i: Int, by: Float, l: Legs) {
+    /** True if they touch. */
+    private fun part(l: Legs, i: Int, j: Int, strong: Float): Boolean {
+        val off = l.gap - ((x[j] - x[i]) * l.nx + (y[j] - y[i]) * l.ny + (z[j] - z[i]) * l.nz)
+        if (off <= 0f) return false
+        val s = min(off * TUBES, mostApart) / (lightness[i] + lightness[j]) * strong
+        val parts = (x[j] - qx[j] - x[i] + qx[i]) * l.nx + (y[j] - qy[j] - y[i] + qy[i]) * l.ny + (z[j] - qz[j] - z[i] + qz[i]) * l.nz
+        val by = s * (lightness[i] + lightness[j])
+        val laid = mixed(LAID, ((parts + by) / by).coerceIn(0f, 1f), rests)
+        push(i, -s * lightness[i], laid, l)
+        push(j, s * lightness[j], laid, l)
+        return true
+    }
+
+    /** Moves one leg along the way between both, [laid] of it without speed. */
+    private fun push(i: Int, by: Float, laid: Float, l: Legs) {
         x[i] += l.nx * by
         y[i] += l.ny * by
         z[i] += l.nz * by
-        qx[i] += l.nx * by * LAID
-        qy[i] += l.ny * by * LAID
-        qz[i] += l.nz * by * LAID
+        qx[i] += l.nx * by * laid
+        qy[i] += l.ny * by * laid
+        qz[i] += l.nz * by * laid
     }
 
     private fun tie() {
@@ -756,25 +945,32 @@ internal class Cloth(
         for (k in held.point.indices) hanger.tether(this, held.point[k], held.arm[k], held.along[k], held.slack[k])
     }
 
+    /**
+     * Keeps it between the walls. At rest they throw nothing back: what was laid out of another layer has no speed from
+     * that, but if it was laid into a wall, it would get one by being taken out of it again, and a sleeve would go to
+     * and fro there for ever.
+     */
     private fun wall() {
         val x = x; val y = y; val z = z
+        val qx = qx; val qy = qy; val qz = qz
+        val rests = rests
         val t = padding
         val grip = friction
         for (i in 0 until count) {
             var off = left + t - x[i]
-            if (off > 0f) { x[i] += off; rub(i, off * grip, 0) } else {
+            if (off > 0f) { x[i] += off; if (rests > 0f) qx[i] += max(0f, left + t - qx[i]) * rests; rub(i, off * grip, 0) } else {
                 off = x[i] - (right - t)
-                if (off > 0f) { x[i] -= off; rub(i, off * grip, 0) }
+                if (off > 0f) { x[i] -= off; if (rests > 0f) qx[i] -= max(0f, qx[i] - (right - t)) * rests; rub(i, off * grip, 0) }
             }
             off = back + t - z[i]
-            if (off > 0f) { z[i] += off; rub(i, off * grip, 2) } else {
+            if (off > 0f) { z[i] += off; if (rests > 0f) qz[i] += max(0f, back + t - qz[i]) * rests; rub(i, off * grip, 2) } else {
                 off = z[i] - (front - t)
-                if (off > 0f) { z[i] -= off; rub(i, off * grip, 2) }
+                if (off > 0f) { z[i] -= off; if (rests > 0f) qz[i] -= max(0f, qz[i] - (front - t)) * rests; rub(i, off * grip, 2) }
             }
             off = y[i] - (bottom - t)
-            if (off > 0f) { y[i] -= off; rub(i, off * grip, 1) } else {
+            if (off > 0f) { y[i] -= off; if (rests > 0f) qy[i] -= max(0f, qy[i] - (bottom - t)) * rests; rub(i, off * grip, 1) } else {
                 off = top + t - y[i]
-                if (off > 0f) { y[i] += off; rub(i, off * grip, 1) }
+                if (off > 0f) { y[i] += off; if (rests > 0f) qy[i] += max(0f, top + t - qy[i]) * rests; rub(i, off * grip, 1) }
             }
         }
         if (isHeld) hanger?.stoop(this)
@@ -815,16 +1011,32 @@ internal class Cloth(
     fun movedZ(i: Int) = z[i] - qz[i]
 
     val thick get() = thickness
+    val grip get() = friction
 
-    /** Friction inside the cloth: neighbors share their speed. It slows ripples and leaves the swing alone. */
+    /** The threads rub on each other: what is drawn by next to nothing stays where it is, and the rest gets as much less far. */
+    private fun stick(least: Float) {
+        for (i in 0 until all) {
+            val dx = x[i] - qx[i]
+            val dy = y[i] - qy[i]
+            val dz = z[i] - qz[i]
+            val d2 = dx * dx + dy * dy + dz * dz
+            val keeps = if (d2 <= least * least) 0f else 1f - least / sqrt(d2)
+            x[i] = qx[i] + dx * keeps
+            y[i] = qy[i] + dy * keeps
+            z[i] = qz[i] + dz * keeps
+        }
+    }
+
+    /** Friction inside the cloth: neighbors share their speed. It slows ripples and leaves the swing alone. At rest it is stronger, and ripples die at once. */
     private fun soothe() {
         val vx = vx; val vy = vy; val vz = vz
         val lightness = lightness
         val a = links.a
         val b = links.b
         val soothes = links.soothes
+        val more = mixed(1f, max(1f, SOOTHED / (2f * damping)), rests)
         for (k in a.indices) {
-            val s = soothes[k]
+            val s = soothes[k] * more
             if (s == 0f) continue
             val i = a[k]
             val j = b[k]
@@ -896,8 +1108,12 @@ internal class Cloth(
         const val SUBSTEPS = 4
         const val SUB_S = STEP_S / SUBSTEPS
 
+        /** Every so many steps it is asked how far it has got: a quarter of a second, in which no tremble gets anywhere. */
+        const val LOOKS = 30
+
         /** Less than a shoulder of the hanger is thick in one small step, so nothing jumps through it. */
         const val MOST_SPEED = 5f
+        const val CALM = 12f
         private const val AIR = 0.9f
 
         /** What a filling that is pressed gives up at first, and the shares of the way in one step: pressed within a tenth of a second, back within one. */
@@ -914,14 +1130,40 @@ internal class Cloth(
 
         /** Layers that are kept apart are laid where they belong and not thrown: this much of it gives no speed. */
         private const val LAID = 0.7f
+
+        /** At rest neighbors give up this much of the difference in their speeds, in one small step. */
+        private const val SOOTHED = 0.4f
+
+        /** In each step the way out of a layer follows what it lies on by this much. */
+        private const val TURNS_BY = 0.01f
+
+        /** And at once by all that is more than this, as the sine of an angle. */
+        private const val TREMBLES = 0.3f
         private const val FOLDS = 0.12f
         private const val LAYS_ITSELF = 0.85f
         private const val TUBES = 0.25f
         private const val COVERS = 0.3f
         private const val CLINGS = 0.03f
 
+        /**
+         * m/s², a quarter of its weight, as of wool on wool: threads rub on each other, and what pulls at them by less does not move them.
+         * Air only makes cloth slower and never stops it, real cloth is stopped by this.
+         */
+        private const val THREADS_RUB = 2.5f
+
+        /** Beyond its last thread what something lies on is so much deeper, m, and it never counts as steeper than this. */
+        private const val ENDS_DEEP = 0.04f
+        private const val STEEPEST = 1.5f
+
         /** What is on the wrong side comes back slowly and is not thrown out, m in one small step. */
         private const val MOST_PART = 0.0015f
+
+        /**
+         * The same at rest: a push of some three times the weight, which carries whatever lies there. What is squeezed
+         * so that it finds no room would be thrown about by more, for as long as it lies there.
+         */
+        private const val CARRIES = 0.00015f
+        private const val BRINGS_BACK = 0.2f
     }
 }
 
@@ -1034,11 +1276,30 @@ internal class Hanger(private val first: Int, val radius: Float, private val hal
             val nz = ez / d
             shift(c, i, tip, t, nx, ny, nz, most - d)
             val s = 1f - t
-            c.rubAlong(
-                i, most - d, nx, ny, nz,
+            if (c.rests < 1f) c.rubAlong(
+                i, (most - d) * (1f - c.rests), nx, ny, nz,
                 c.movedX(stem) * s + c.movedX(tip) * t, c.movedY(stem) * s + c.movedY(tip) * t, c.movedZ(stem) * s + c.movedZ(tip) * t
             )
+            if (c.rests > 0f) rub(c, i, tip, t, nx, ny, nz, (most - d) * c.rests)
         }
+    }
+
+    /**
+     * For a hanger at rest. Cloth and bar hold each other back along their surface, by no more than what presses them
+     * together allows. Where only the cloth is held back, a bar that rocks takes it along for nothing and rocks for ever.
+     */
+    private fun rub(c: Cloth, i: Int, tip: Int, t: Float, nx: Float, ny: Float, nz: Float, deep: Float) {
+        val s = 1f - t
+        var dx = c.movedX(i) - c.movedX(stem) * s - c.movedX(tip) * t
+        var dy = c.movedY(i) - c.movedY(stem) * s - c.movedY(tip) * t
+        var dz = c.movedZ(i) - c.movedZ(stem) * s - c.movedZ(tip) * t
+        val n = dx * nx + dy * ny + dz * nz
+        dx -= n * nx
+        dy -= n * ny
+        dz -= n * nz
+        val d = sqrt(dx * dx + dy * dy + dz * dz)
+        if (d < 1e-9f) return
+        shift(c, i, tip, t, dx / d, dy / d, dz / d, -min(d, deep * c.grip))
     }
 
     /** Moves a point and the bar at t apart by [by] along n, each by its share of the weight. */

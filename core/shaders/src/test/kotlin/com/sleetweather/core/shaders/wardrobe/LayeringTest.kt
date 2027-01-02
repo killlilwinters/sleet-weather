@@ -6,11 +6,14 @@ import org.junit.Test
 /**
  * No two things in the wardrobe fight for the same cells while the phone leans, swerves and is shaken. Before
  * their layers had real distances the ends of the scarf alone did so in 7265 cells of these 28 seconds.
+ *
+ * A hard shake never ends twice alike: a hand that is stronger by a hundredth gives three times as many cells for a
+ * leg, or none. So each limit is for the mean of some hands that are nearly the same.
  */
 class LayeringTest {
 
     private fun flickers(day: String, isPair: (Set<String>) -> Boolean) =
-        days.getValue(day).sumOf { seen -> seen.flickers.entries.sumOf { (pair, cells) -> if (isPair(pair.split(" | ").toSet())) cells else 0 } }
+        days.getValue(day).sumOf { seen -> seen.flickers.entries.sumOf { (pair, cells) -> if (isPair(pair.split(" | ").toSet())) cells else 0 } } / STRENGTHS.size
 
     @Test
     fun `the ends of a scarf lie over each other and not in each other`() {
@@ -50,7 +53,12 @@ class LayeringTest {
     }
 
     private companion object {
+        val STRENGTHS = listOf(0.99f, 1f, 1.01f)
+
         /** Worked out once for all of these tests. */
-        val days by lazy { Layering.DAYS.entries.toList().parallelStream().map { (day, outfit) -> day to Layering.of(outfit).values }.toList().toMap() }
+        val days by lazy {
+            val hands = STRENGTHS.flatMap { by -> Layering.HANDS.map { Layering.Companion.Hand("${it.name} $by", it.frames) { t, to -> it.at(t, to); to[0] *= by } } }
+            Layering.DAYS.entries.toList().parallelStream().map { (day, outfit) -> day to Layering.of(outfit, hands).values }.toList().toMap()
+        }
     }
 }
