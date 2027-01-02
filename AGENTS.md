@@ -548,6 +548,12 @@ A layer holds only the room the display had when its texture was made, and Andro
 The target is a smooth 60 fps on a Snapdragon 845, a 2018 phone, and more where the screen allows.
 
 - **Optimise without changing the look.** Never simplify the sky, clouds, glass or blur, or freeze refraction, to gain frames.
+- **Whatever the GPU can do, the GPU does.** This goes for every new graphic and every new feature that works anything out. A loop that does the same for thousands of things, none of which needs the result of another, belongs in a shader or in GPU compute: leaves, flakes, cells, light, blur.
+  - **The idea comes first, and nothing here may limit it.** Decide what the feature should be and look like as if speed were free. Never make an idea smaller, plainer or rarer because of what it may cost, and don't start from what is cheap to draw.
+  - **Then a hypothesis, before any code**, in a few lines: which loops can run in parallel, what stays on the processor and why, what is handed over in each frame and what stays in the GPU's memory, a sketch of the stages, and how it will be measured. Tell the maintainer with the plan. It is a guess, so correct it once a phone has been measured.
+  - **Few numbers go over, and no picture comes back.** Send what moves, not what follows from it. Waiting for the GPU or reading from it can cost more than the work itself, so never do that on the main thread or on the one that moves things.
+  - **Some work stays on the processor**: steps that each need the one before, small work, and what has to be known there. Say so in the hypothesis. The GPU also draws the sky and the glass in the same frame, so measure the whole page and not the new part alone.
+  - **The look is the measure.** A version in Kotlin, for previews and tests, shows what is right, and the GPU's is held against it on a phone. The wind tree is the example: painted by the processor it had 10 to 30 pictures a second on a Snapdragon 845, and by the GPU 60, with the same look.
 - Read fast-changing state in draw or layer lambdas, not in composition. Don't allocate per frame.
 - A frame loop that follows the finger reads the finger anew in every frame, and is never restarted by it (no `collectLatest` or effect keyed on the position). A new loop spends its first frame on setting its clock, so under a finger that moves in every frame nothing moves at all, although no frame is late (`GlassSwitchMotion.follow`).
 - Shaders run at virtual pixel resolution and are then enlarged with nearest-neighbour. Elements at rest must cost nothing.
