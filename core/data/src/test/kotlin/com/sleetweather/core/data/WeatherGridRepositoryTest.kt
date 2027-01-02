@@ -2,6 +2,8 @@ package com.sleetweather.core.data
 
 import com.sleetweather.core.model.GridVariable
 import com.sleetweather.core.model.SavedLocation
+import com.sleetweather.core.model.WeatherMapLayer
+import com.sleetweather.core.model.sampleTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -9,13 +11,11 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.ByteArrayOutputStream
-import java.io.DataInputStream
-import java.io.DataOutputStream
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -41,9 +41,10 @@ class WeatherGridRepositoryTest {
     private fun forecast(url: HttpUrl, emptyPoint: Int = -1, codes: List<Int>? = null): String {
         val count = url.queryParameter("latitude")!!.split(',').size
         val start = nowMs / 3_600_000L - 4
-        fun hours(v: String) = List(20) { v }.joinToString(",", "[", "]")
-        val times = List(20) { (start + it) * 3600 }.joinToString(",", "[", "]")
-        val weather = codes?.let { ",\"weather_code\":" + List(20) { h -> it[h % it.size] }.joinToString(",", "[", "]") }.orEmpty()
+        val steps = 4 + url.queryParameter("forecast_hours")!!.toInt()
+        fun hours(v: String) = List(steps) { v }.joinToString(",", "[", "]")
+        val times = List(steps) { (start + it) * 3600 }.joinToString(",", "[", "]")
+        val weather = codes?.let { ",\"weather_code\":" + List(steps) { h -> it[h % it.size] }.joinToString(",", "[", "]") }.orEmpty()
         val all = List(count) { i ->
             val t = if (i == emptyPoint) "null" else "$i"
             """{"latitude":1,"hourly":{"time":$times,"temperature_2m":${hours(t)},"precipitation":${hours("1.0")},""" +
@@ -195,6 +196,30 @@ class WeatherGridRepositoryTest {
         }
     }
 
+    /** The timeline goes twelve hours ahead, or one in the short span, and rain is read half a step later. */
+    @Test
+    fun theWholeTimelineHasRainAtEveryMinuteOfTheHour() = runBlocking {
+        val http = FakeHttp { forecast(it) }
+        val hour = nowMs / 3_600_000L * 3_600_000L
+        val rain = WeatherMapLayer.PRECIPITATION
+        for (minute in 0..59) {
+            nowMs = hour + minute * 60_000L + 59_000L
+            val repository = repository(http)
+            repository.refresh(GridSource.WEATHER, window, emptyList())
+            for ((source, past, ahead) in listOf(
+                Triple(GridSource.WEATHER, 4.0, 12.0), Triple(GridSource.PRECIPITATION_15MIN, 1 / 3.0, 1.0)
+            )) {
+                val grid = repository.cached(source, window)
+                for (offset in listOf(-past, ahead)) {
+                    val time = rain.sampleTime(nowMs / 1000.0 + offset * 3600, source.stepSec)
+                    assertNotNull("$source at $offset h, minute $minute", grid.timeAt(time))
+                }
+                if (source == GridSource.WEATHER) assertFalse(grid.hasGaps(GridVariable.PRECIPITATION_MM, grid.steps - 1))
+            }
+        }
+        assertEquals("one download is enough for the hour", 1, http.urls.size)
+    }
+
     /** Two places inside a native model and one that only the global model answers for. */
     @Test
     fun thunderIsWhatTheWeatherCodeSays() = runBlocking {
@@ -216,37 +241,20 @@ class WeatherGridRepositoryTest {
     }
 
     @Test
-    fun cachesFromBeforeThunderStillLoad() = runBlocking {
-        val http = FakeHttp { forecast(it, codes = listOf(95)) }
+    fun cachesOfAnotherVersionAreAskedForAgain() = runBlocking {
+        val http = FakeHttp { forecast(it) }
         repository(http).refresh(GridSource.WEATHER, window, emptyList())
-        // Rewritten the way the version before wrote them: one variable fewer for every point
-        val steps = GridSource.WEATHER.gridSteps + 2
-        val old = GridSource.WEATHER.variables.size - 1
         folder.root.listFiles()!!.forEach { file ->
-            val input = DataInputStream(file.inputStream().buffered())
-            assertEquals(GridSource.FILE_VERSION, input.readInt())
-            val count = input.readInt()
-            val bytes = ByteArrayOutputStream()
-            DataOutputStream(bytes).use { output ->
-                output.writeInt(GridSource.FILE_VERSION - 1)
-                output.writeInt(count)
-                repeat(count) {
-                    repeat(3) { output.writeLong(input.readLong()) }
-                    repeat(old * steps) { output.writeFloat(input.readFloat()) }
-                    repeat(steps) { input.readFloat() }
-                }
-            }
-            input.close()
-            file.writeBytes(bytes.toByteArray())
+            val bytes = file.readBytes()
+            // The last byte of the version, which comes first
+            bytes[3] = (GridSource.FILE_VERSION - 1).toByte()
+            file.writeBytes(bytes)
         }
-
         val restarted = repository(http)
+        assertFalse(restarted.cached(GridSource.WEATHER, window).covers)
         assertEquals(GridStatus.Complete, restarted.refresh(GridSource.WEATHER, window, emptyList()))
-        assertEquals("nothing is downloaded again", 1, http.urls.size)
-        val grid = restarted.cached(GridSource.WEATHER, window)
-        assertFalse(grid.hasGaps(GridVariable.WIND_V, 17))
-        assertEquals(1f, grid.slice(GridVariable.PRECIPITATION_MM, 3)!!.first(), 0f)
-        assertTrue(grid.slice(GridVariable.THUNDER, 3)!!.all { it.isNaN() })
+        assertEquals(2, http.urls.size)
+        assertFalse(restarted.cached(GridSource.WEATHER, window).hasGaps(GridVariable.WIND_V, 17))
     }
 
     private fun quarters(): String {

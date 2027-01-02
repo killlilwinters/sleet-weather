@@ -13,8 +13,15 @@ import com.sleetweather.core.model.snowFraction
 import com.sleetweather.core.model.thunderOf
 import com.sleetweather.core.model.windU
 import com.sleetweather.core.model.windV
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -53,9 +60,10 @@ enum class GridSource(
     internal val spareSteps: Int
 ) {
     /**
-     * Four hours back to twelve ahead, and what interpolation needs past either end. The weather
-     * code is there for its thunderstorms. Six variables are free: a point costs more than one call
-     * only beyond ten.
+     * Four hours back to twelve ahead, and what interpolation needs past either end: rain is read
+     * half an hour later, so late in an hour the end of the timeline lies in the fourteenth. Hours
+     * cost nothing. The weather code is there for its thunderstorms. Six variables are free: a
+     * point costs more than one call only beyond ten.
      */
     WEATHER(
         "https://api.open-meteo.com/v1/forecast",
@@ -64,7 +72,7 @@ enum class GridSource(
             GridVariable.TEMPERATURE_C, GridVariable.PRECIPITATION_MM, GridVariable.SNOW_FRACTION,
             GridVariable.WIND_U, GridVariable.WIND_V, GridVariable.THUNDER
         ),
-        stepSec = HOUR_SEC, pastSteps = 4, gridSteps = 18, spareSteps = 2
+        stepSec = HOUR_SEC, pastSteps = 4, gridSteps = 19, spareSteps = 2
     ),
     /** Another host, so air quality costs nothing until someone opens that layer. */
     AIR_QUALITY(
@@ -91,16 +99,9 @@ enum class GridSource(
     internal val steps: Int get() = gridSteps + spareSteps
     internal val stepMs: Long get() = stepSec * 1000L
 
-    /** What a cache file of [version] holds for every point, or null if it cannot be read. */
-    internal fun storedVariables(version: Int): List<GridVariable>? = when (version) {
-        FILE_VERSION -> variables
-        // Written before the map knew thunder: still good, and nothing flashes over it
-        FILE_VERSION - 1 -> variables - GridVariable.THUNDER
-        else -> null
-    }
-
     internal companion object {
-        const val FILE_VERSION = 3
+        /** Another one for every change of what is kept of a point. Older files are good for two hours at most. */
+        const val FILE_VERSION = 4
     }
 }
 
@@ -124,6 +125,28 @@ sealed interface GridStatus {
     data class Failed(val httpCode: Int) : GridStatus
 }
 
+/** What the map reads its forecast from. */
+interface MapForecasts {
+    /** What is known about [window] without the network. Unknown points are NaN. */
+    suspend fun cached(source: GridSource, window: GridWindow): WeatherGrid
+
+    suspend fun cachedPlaces(source: GridSource, places: List<SavedLocation>): Map<String, PointSeries>
+
+    /**
+     * Downloads whatever [window] and [places] still miss. What has been asked for comes in even if
+     * the caller leaves: it is paid for. But the caller can leave at once, and what is on its way is
+     * never asked for again, so a map that has moved on does not wait for where it was.
+     *
+     * [onPart] is called when some of it has come and more is still under way.
+     */
+    suspend fun refresh(
+        source: GridSource,
+        window: GridWindow?,
+        places: List<SavedLocation>,
+        onPart: suspend () -> Unit = {}
+    ): GridStatus
+}
+
 /**
  * Forecasts on the map lattice. Every lattice point is cached on its own, in memory and in
  * small files of 8 x 8 points, so panning only asks for points never seen before and switching
@@ -134,7 +157,7 @@ class WeatherGridRepository internal constructor(
     private val http: HttpText,
     private val network: () -> Long = PhoneNetwork::current,
     private val now: () -> Long
-) {
+) : MapForecasts {
     constructor(context: Context) : this(
         directory = File(context.applicationContext.cacheDir, "map_grid"),
         http = OkHttpText(),
@@ -143,7 +166,10 @@ class WeatherGridRepository internal constructor(
 
     private val points = GridSource.entries.associateWith { ConcurrentHashMap<Long, PointSeries>() }
     private val loadedFiles = ConcurrentHashMap.newKeySet<String>()
-    private val fetchLock = Mutex()
+    private val askLock = Mutex()
+    private val underWay = ConcurrentHashMap.newKeySet<Download>()
+    /** Downloads belong to it and not to who asked for them. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val fileLock = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
     private val recentPoints = ArrayDeque<Pair<Long, Int>>()
@@ -158,35 +184,83 @@ class WeatherGridRepository internal constructor(
     @Volatile var pointCount = 0
         private set
 
-    /** What is known about [window] without the network. Unknown points are NaN. */
-    suspend fun cached(source: GridSource, window: GridWindow): WeatherGrid = withContext(Dispatchers.IO) {
+    override suspend fun cached(source: GridSource, window: GridWindow): WeatherGrid = withContext(Dispatchers.IO) {
         window.files(source).forEach { loadFile(source, it) }
         assemble(source, window)
     }
 
-    suspend fun cachedPlaces(source: GridSource, places: List<SavedLocation>): Map<String, PointSeries> =
+    override suspend fun cachedPlaces(source: GridSource, places: List<SavedLocation>): Map<String, PointSeries> =
         withContext(Dispatchers.IO) {
             loadFile(source, placesFile(source))
             val store = points.getValue(source)
             places.mapNotNull { place -> store[placeKey(place)]?.let { place.id to it } }.toMap()
         }
 
-    /** Downloads whatever [window] and [places] still miss. Not cancelled half-way: it is paid for. */
-    suspend fun refresh(
+    override suspend fun refresh(
+        source: GridSource,
+        window: GridWindow?,
+        places: List<SavedLocation>,
+        onPart: suspend () -> Unit
+    ): GridStatus {
+        while (true) {
+            val (own, others) = ask(source, window, places)
+            awaitParts(listOfNotNull(own) + others, onPart)
+            val status = own?.result?.await() ?: GridStatus.Complete
+            // What another request failed to bring is asked for here, as nobody else may want it any more
+            if (status != GridStatus.Complete || others.all { it.result.await() == GridStatus.Complete }) return status
+        }
+    }
+
+    /** Sends for what is missing, and names the requests already under way that bring some of it. */
+    private suspend fun ask(
         source: GridSource,
         window: GridWindow?,
         places: List<SavedLocation>
-    ): GridStatus = withContext(NonCancellable + Dispatchers.IO) {
-        fetchLock.withLock {
+    ): Pair<Download?, List<Download>> = withContext(Dispatchers.IO) {
+        askLock.withLock {
             window?.files(source)?.forEach { loadFile(source, it) }
             loadFile(source, placesFile(source))
+            // First these and then the gaps: a request that ends in between has filled its own by then
+            val running = underWay.filter { it.source == source }
             val missing = missingPoints(source, window, places)
-            var status: GridStatus = GridStatus.Complete
-            for (batch in missing.chunked(MAX_POINTS_PER_REQUEST)) {
-                status = download(source, batch)
-                if (status != GridStatus.Complete) break
+            val others = running.filter { download -> missing.any { it.key in download.points } }
+            val own = missing.filter { point -> others.none { point.key in it.points } }
+            (if (own.isEmpty()) null else send(source, own)) to others
+        }
+    }
+
+    private fun send(source: GridSource, wanted: List<Wanted>): Download {
+        lateinit var download: Download
+        val result = scope.async(start = CoroutineStart.LAZY) {
+            try {
+                var status: GridStatus = GridStatus.Complete
+                for (batch in wanted.chunked(MAX_POINTS_PER_REQUEST)) {
+                    status = download(source, batch)
+                    if (status != GridStatus.Complete) break
+                }
+                status
+            } finally {
+                underWay.remove(download)
             }
-            status
+        }
+        download = Download(source, wanted.mapTo(HashSet()) { it.key }, result)
+        underWay.add(download)
+        result.start()
+        return download
+    }
+
+    /** In the order they come: a slow one must not hold back what another has brought. */
+    private suspend fun awaitParts(parts: List<Download>, onPart: suspend () -> Unit) = coroutineScope {
+        val ended = Channel<Download>(Channel.UNLIMITED)
+        parts.forEach { part ->
+            launch {
+                part.result.join()
+                ended.send(part)
+            }
+        }
+        for (left in parts.size - 1 downTo 0) {
+            val status = ended.receive().result.await()
+            if (left > 0 && status == GridStatus.Complete) onPart()
         }
     }
 
@@ -198,6 +272,9 @@ class WeatherGridRepository internal constructor(
             }
         }
     }
+
+    /** A request that has been sent, with the keys of its [points]. */
+    private class Download(val source: GridSource, val points: Set<Long>, val result: Deferred<GridStatus>)
 
     private class Wanted(val key: Long, val latitude: Double, val longitude: Double, val file: String)
 
@@ -357,16 +434,14 @@ class WeatherGridRepository internal constructor(
             val file = File(directory, name)
             if (file.exists()) runCatching {
                 DataInputStream(file.inputStream().buffered()).use { input ->
-                    val stored = source.storedVariables(input.readInt()) ?: return@use
-                    val rows = stored.map { source.variables.indexOf(it) }
+                    if (input.readInt() != GridSource.FILE_VERSION) return@use
                     val steps = source.steps
                     val store = points.getValue(source)
                     repeat(input.readInt()) {
                         val key = input.readLong()
                         val startStep = input.readLong()
                         val fetchedAt = input.readLong()
-                        val values = FloatArray(source.variables.size * steps) { Float.NaN }
-                        for (row in rows) for (k in 0 until steps) values[row * steps + k] = input.readFloat()
+                        val values = FloatArray(source.variables.size * steps) { input.readFloat() }
                         store.putIfAbsent(
                             key,
                             PointSeries(startStep, source.steps, fetchedAt, source.variables, values, source.stepSec)
