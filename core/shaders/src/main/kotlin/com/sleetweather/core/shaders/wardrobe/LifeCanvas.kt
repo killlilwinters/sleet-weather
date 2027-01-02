@@ -7,6 +7,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
+/** By what the corners of a mesh follow from far fewer numbers, so that a GPU can work them out by itself: a [Sheet], or a part of a [Solid]. */
+internal sealed interface MeshRule
+
 /** A surface of triangles. x runs to the right of the picture, y down it and z to the viewer, in meters. */
 internal class LifeMesh(vertices: Int, triangles: Int) {
     val x = FloatArray(vertices)
@@ -55,6 +58,9 @@ internal class LifeMesh(vertices: Int, triangles: Int) {
         ways[at + 2] = beforeX
         ways[at + 3] = beforeY
     }
+
+    /** Null if its corners are all that is known of where it is. */
+    var rule: MeshRule? = null
 
     /** What it belongs to, for whoever wants to know which thing is seen where: tests. */
     var name = ""
@@ -170,7 +176,8 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
         private set
     var rows = 0
         private set
-    private var fine = 1
+    var fine = 1
+        private set
     private var w = 0
     private var h = 0
     private var depth = FloatArray(0)
@@ -314,10 +321,18 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
 
     /** All that has been handed in for this picture, and whether it is seen from behind too: for tests. */
     fun forEachDrawn(look: (mesh: LifeMesh, isTwoSided: Boolean, yields: Float, insideYields: Float) -> Unit) {
-        for (n in 0 until handedIn) if (meshes[n] != null) look(meshes[n]!!, insides[n] != null || sames[n], yields[n], insideYields[n])
+        for (n in 0 until handedIn) meshes[n]?.let {
+            (it.rule as? Solid.Part)?.lay()
+            look(it, insides[n] != null || sames[n], yields[n], insideYields[n])
+        }
     }
 
-    private val placePart: (Int) -> Unit = { n -> meshes[n]?.let { place(it, lifts[n]) } }
+    private val placePart: (Int) -> Unit = { n ->
+        meshes[n]?.let {
+            (it.rule as? Solid.Part)?.lay()
+            place(it, lifts[n])
+        }
+    }
     private val placeFlatsPart: (Int) -> Unit = { part ->
         for (n in 0 until handedIn) flats[n]?.let { one ->
             val blocks = one.blockTop.size
@@ -1090,9 +1105,9 @@ internal class LifeCanvas(private val crew: Crew? = null, private val space: Lif
         const val LIGHT_Y = -0.56f
         const val LIGHT_Z = 0.69f
         private val HALF = sqrt(LIGHT_X * LIGHT_X + LIGHT_Y * LIGHT_Y + (LIGHT_Z + 1f) * (LIGHT_Z + 1f))
-        private val HALF_X = LIGHT_X / HALF
-        private val HALF_Y = LIGHT_Y / HALF
-        private val HALF_Z = (LIGHT_Z + 1f) / HALF
+        val HALF_X = LIGHT_X / HALF
+        val HALF_Y = LIGHT_Y / HALF
+        val HALF_Z = (LIGHT_Z + 1f) / HALF
         const val AMBIENT = 0.34f
         const val KEY = 0.72f
 

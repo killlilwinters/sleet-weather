@@ -113,54 +113,125 @@ internal class Solid(val forms: List<Form>, private val folded: Solid? = null) {
         }
     }
 
-    private val placed = forms.map { LifeMesh(it.mesh.x.size, it.mesh.triangles) }.onEachIndexed { i, m ->
-        forms[i].mesh.u.copyInto(m.u)
-        forms[i].mesh.v.copyInto(m.v)
-        forms[i].mesh.corner.copyInto(m.corner)
+    private val parts = List(forms.size) { Part(it) }
+
+    /** The other one of the two that fold into each other. */
+    private var partner = folded
+
+    init {
+        folded?.partner = this
     }
 
-    fun named(name: String): Solid = apply { for (m in placed) m.name = name; folded?.named(name) }
+    // How it stands now, and how much of the other one is in it
+    private val turned = FloatArray(9)
+    private var atX = 0f
+    private var atY = 0f
+    private var atZ = 0f
+    private var highest = -10f
+    private var share = 0f
 
-    /** [m] is a rotation, row by row. Nothing of it is drawn above [highest], m. */
-    fun turn(m: FloatArray, px: Float, py: Float, pz: Float, highest: Float = -10f) {
-        // Nearer to the other one it is that one which is drawn, with what is painted on it
-        if (folded != null && foldedBy > 0.5f) folded.put(this, 1f - foldedBy, m, px, py, pz, highest)
-        else put(folded, foldedBy, m, px, py, pz, highest)
-    }
+    /** One of its [forms] where it stands now. */
+    inner class Part(val k: Int) : MeshRule {
+        val mesh = LifeMesh(forms[k].mesh.x.size, forms[k].mesh.triangles)
+        private var isLaid = false
 
-    /** [share] of the way to [other]. */
-    private fun put(other: Solid?, share: Float, m: FloatArray, px: Float, py: Float, pz: Float, highest: Float) {
-        for (k in forms.indices) {
-            val a = forms[k].mesh
-            val c = if (share > 0f) other?.forms?.get(k)?.mesh else null
-            val b = placed[k]
-            for (i in a.x.indices) {
-                var x = a.x[i]
-                var y = a.y[i]
-                var z = a.z[i]
-                var nx = a.nx[i]
-                var ny = a.ny[i]
-                var nz = a.nz[i]
-                if (c != null) {
-                    x = mixed(x, c.x[i], share)
-                    y = mixed(y, c.y[i], share)
-                    z = mixed(z, c.z[i], share)
-                    nx = mixed(nx, c.nx[i], share)
-                    ny = mixed(ny, c.ny[i], share)
-                    nz = mixed(nz, c.nz[i], share)
-                }
-                b.x[i] = m[0] * x + m[1] * y + m[2] * z + px
-                b.y[i] = max(highest, m[3] * x + m[4] * y + m[5] * z + py)
-                b.z[i] = m[6] * x + m[7] * y + m[8] * z + pz
-                b.nx[i] = m[0] * nx + m[1] * ny + m[2] * nz
-                b.ny[i] = m[3] * nx + m[4] * ny + m[5] * nz
-                b.nz[i] = m[6] * nx + m[7] * ny + m[8] * nz
-            }
+        init {
+            forms[k].mesh.u.copyInto(mesh.u)
+            forms[k].mesh.v.copyInto(mesh.v)
+            forms[k].mesh.corner.copyInto(mesh.corner)
+            mesh.rule = this
+        }
+
+        fun isOld() {
+            isLaid = false
+        }
+
+        /** As it was made, and the other one that it may fold into. */
+        val made: LifeMesh get() = forms[k].mesh
+        val other: LifeMesh? get() = partner?.forms?.get(k)?.mesh
+
+        /** Its [solid]'s other self has the same part, which is drawn in place of this one. */
+        val twin: Part? get() = partner?.parts?.get(k)
+        val solid get() = this@Solid
+
+        /** Works its corners out, unless that has been done. */
+        fun lay() {
+            if (isLaid) return
+            isLaid = true
+            put(made, if (share > 0f) other else null, mesh)
         }
     }
 
-    fun draw(on: LifeCanvas, lift: Float = 0f) {
+    fun named(name: String): Solid = apply { for (part in parts) part.mesh.name = name; folded?.named(name) }
+
+    /** [m] is a rotation, row by row. Nothing of it is drawn above [highest], m. Only noted: whoever draws it puts its corners there. */
+    fun turn(m: FloatArray, px: Float, py: Float, pz: Float, highest: Float = -10f) {
+        // Nearer to the other one it is that one which is drawn, with what is painted on it
+        if (folded != null && foldedBy > 0.5f) folded.note(1f - foldedBy, m, px, py, pz, highest)
+        else note(if (folded == null) 0f else foldedBy, m, px, py, pz, highest)
+    }
+
+    /** [share] of the way to the other one. */
+    private fun note(share: Float, m: FloatArray, px: Float, py: Float, pz: Float, highest: Float) {
+        this.share = share
+        m.copyInto(turned)
+        atX = px
+        atY = py
+        atZ = pz
+        this.highest = highest
+        for (part in parts) part.isOld()
+    }
+
+    /** The same as [POSE] numbers from [at] on: its rotation with its place beside each row, what it is not drawn above and how much of the other one is in it. */
+    fun tell(to: FloatArray, at: Int) {
+        for (r in 0..2) turned.copyInto(to, at + r * 4, r * 3, r * 3 + 3)
+        to[at + 3] = atX
+        to[at + 7] = atY
+        to[at + 11] = atZ
+        to[at + 12] = highest
+        to[at + 13] = share
+    }
+
+    /** Where its middle is now, and how far it reaches around that at most, m. */
+    fun middle(to: (x: Float, y: Float, z: Float, around: Float) -> Unit) = to(atX, atY, atZ, reach)
+
+    /** From where it turns about to its furthest corner, in either form. */
+    private val reach by lazy { max(reachOf(this), partner?.let { reachOf(it) } ?: 0f) }
+
+    private fun reachOf(solid: Solid) = solid.forms.maxOf { form -> form.mesh.run { x.indices.maxOf { sqrt(x[it] * x[it] + y[it] * y[it] + z[it] * z[it]) } } }
+
+    private fun put(a: LifeMesh, c: LifeMesh?, b: LifeMesh) {
+        val m = turned
+        for (i in a.x.indices) {
+            var x = a.x[i]
+            var y = a.y[i]
+            var z = a.z[i]
+            var nx = a.nx[i]
+            var ny = a.ny[i]
+            var nz = a.nz[i]
+            if (c != null) {
+                x = mixed(x, c.x[i], share)
+                y = mixed(y, c.y[i], share)
+                z = mixed(z, c.z[i], share)
+                nx = mixed(nx, c.nx[i], share)
+                ny = mixed(ny, c.ny[i], share)
+                nz = mixed(nz, c.nz[i], share)
+            }
+            b.x[i] = m[0] * x + m[1] * y + m[2] * z + atX
+            b.y[i] = max(highest, m[3] * x + m[4] * y + m[5] * z + atY)
+            b.z[i] = m[6] * x + m[7] * y + m[8] * z + atZ
+            b.nx[i] = m[0] * nx + m[1] * ny + m[2] * nz
+            b.ny[i] = m[3] * nx + m[4] * ny + m[5] * nz
+            b.nz[i] = m[6] * nx + m[7] * ny + m[8] * nz
+        }
+    }
+
+    fun draw(on: LifeTarget, lift: Float = 0f) {
         if (folded != null && foldedBy > 0.5f) return folded.draw(on, lift)
-        for (k in forms.indices) on.draw(placed[k], forms[k].art, forms[k].inside, lift)
+        for (k in forms.indices) on.draw(parts[k].mesh, forms[k].art, forms[k].inside, lift)
+    }
+
+    companion object {
+        const val POSE = 16
     }
 }

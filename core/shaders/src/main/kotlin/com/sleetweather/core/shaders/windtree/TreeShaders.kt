@@ -1,5 +1,10 @@
 package com.sleetweather.core.shaders.windtree
 
+import com.sleetweather.core.shaders.gpu.CellShaders
+import com.sleetweather.core.shaders.gpu.CellShaders.BOX
+import com.sleetweather.core.shaders.gpu.CellShaders.GRAIN
+import com.sleetweather.core.shaders.gpu.CellShaders.HEAD
+import com.sleetweather.core.shaders.gpu.CellShaders.PACK_ARGB
 import com.sleetweather.core.shaders.wardrobe.Dye
 import com.sleetweather.core.shaders.wardrobe.LifeCanvas
 import com.sleetweather.core.shaders.wardrobe.Smear
@@ -13,15 +18,6 @@ import com.sleetweather.core.shaders.wardrobe.Smear
  * Kotlin. What lands in a cell from elsewhere is added up in whole numbers, so the order makes no difference.
  */
 internal object TreeShaders {
-    private const val HEAD = """#version 310 es
-precision highp float;
-precision highp int;
-precision highp sampler2D;
-precision highp usampler2D;
-precision highp image2D;
-precision highp uimage2D;
-"""
-
     /** Where the depth buffer has a place that is so near, in meters of the canvas. 0 of the buffer is nothing at all, which is the glass. */
     private const val DEPTH = """
 const float DEEPEST = 0.25;
@@ -36,11 +32,6 @@ float near(ivec2 p) {
     return d > 0.0 ? d * 1.25 - 0.25 : 0.0;
 }
 """
-    private const val GRAIN = """
-uniform sampler2D uGrains;
-float grainAt(ivec2 p) { return texelFetch(uGrains, p & 7, 0).r; }
-"""
-
     /** The parts of the light on a sample, its dye, how much of the lamp it gets and how much it covers, and the way it has come, in cells. */
     private fun outputs(hasWays: Boolean) = """
 layout(location = 0) out vec4 oLight;
@@ -443,12 +434,6 @@ void main() {
 }
 """
 
-    /** Around it there is nothing, and no shade either. */
-    private const val BOX = """
-uniform ivec4 uBox;
-bool isOutside(ivec2 p) { return any(lessThan(p, uBox.xy)) || any(greaterThanEqual(p, uBox.zw)); }
-"""
-
     /** The mean depth around each sample, near and wide, along its row. Down the columns [cells] does it itself, as only few samples ask. */
     const val ROWS = HEAD + READ_DEPTH + BOX + """
 layout(local_size_x = 8, local_size_y = 8) in;
@@ -470,11 +455,6 @@ void main() {
 }
 """
 
-    private const val PACK_ARGB = """
-uint argb(float a, vec3 rgb) { return uint(a) << 24 | uint(rgb.r) << 16 | uint(rgb.g) << 8 | uint(rgb.b); }
-vec3 rgbOf(uint c) { return vec3(float(c >> 16 & 255u), float(c >> 8 & 255u), float(c & 255u)); }
-"""
-
     /** How long a way of two stretches is, in cells. */
     private const val LONG = """
 float whole(vec4 way) { return max(abs(way.x), abs(way.y)) + max(abs(way.z), abs(way.w)); }
@@ -494,43 +474,12 @@ uniform float uLongest;
 """ else ""}
 uniform sampler2D uLight;
 uniform sampler2D uKind;
-uniform usampler2D uMeans;
-uniform ivec2 uRadius;
 uniform sampler2D uDyes;
-uniform ivec2 uShift[7];
-uniform vec2 uStep[7];  // how much higher something has to be to throw a shade from there, and how soft that is
 uniform vec3 uRoom;
 uniform vec3 uShade;
-ivec2 thrower;
-float litAt(ivec2 p, float z) {
-    float lit = 1.0;
-    thrower = ivec2(-1);
-    for (int k = 0; k < 7; k++) {
-        ivec2 q = p + uShift[k];
-        if (q.x < 0 || q.y < 0) break;
-        float over = near(q) - z - uStep[k].x;
-        if (over > 0.0) {
-            float soft = 1.0 - over * uStep[k].y;
-            if (soft < lit) {
-                lit = soft;
-                thrower = q;
-                if (lit <= 0.0) { lit = 0.0; break; }
-            }
-        }
-    }
-    return lit;
-}
+""" + CellShaders.LIT_AT + CellShaders.meanAt("0.5") + """
 float lightAt(ivec2 p, float z, float lit, vec4 kind) {
-    vec2 mean = vec2(0.0);
-    vec2 per = 1.0 / vec2(textureSize(uMeans, 0));
-    for (int k = -uRadius.y; k <= uRadius.y; k += 2) {
-        uvec2 m = textureGather(uMeans, vec2(p + ivec2(1, k + 1)) * per).wx;
-        vec2 row = unpackUnorm2x16(m.x);
-        mean += vec2(abs(k) <= uRadius.x ? row.x : 0.0, row.y);
-        row = k < uRadius.y ? unpackUnorm2x16(m.y) : vec2(0.0);
-        mean += vec2(abs(k + 1) <= uRadius.x ? row.x : 0.0, row.y);
-    }
-    mean *= 0.5 / vec2(2 * uRadius + 1);
+    vec2 mean = meanAt(p);
     float open = (1.0 - clamp((mean.x - z) * ${LifeCanvas.CREASES}, 0.0, 0.65)) * (1.0 - clamp((mean.y - z) * ${LifeCanvas.LAYERS}, 0.0, 0.6));
     vec4 parts = texelFetch(uLight, p, 0);
     lit *= kind.y;
@@ -1049,15 +998,9 @@ void main() {
 }
 """
 
-    /** Hands the cells to the screen: a window has its first row below. */
-    const val SHOW_VERTEX = HEAD + """
-void main() { gl_Position = vec4(vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0), 0.0, 1.0); }
-"""
-
-    /** With [seesThrough] what the tree lets through follows below it, in two pictures of the same size. */
-    fun show(seesThrough: Boolean) = HEAD + PACK_ARGB + """
+    /** The tree, and below it what it lets through, in two pictures of the same size. */
+    const val SHOW_THROUGH = HEAD + PACK_ARGB + """
 uniform usampler2D uKept;
-${if (seesThrough) """
 uniform sampler2D uOne;
 uniform sampler2D uTwo;
 uniform sampler2D uSparkles;
@@ -1065,13 +1008,11 @@ uniform ivec2 uFrom;
 uniform ivec2 uTo;
 uniform ivec2 uBoxFrom; // outside of it is nothing but glass
 uniform ivec2 uBoxTo;
-""" else ""}
 layout(location = 0) out vec4 oColor;
 void main() {
     ivec2 p = ivec2(gl_FragCoord.xy);
     int rows = textureSize(uKept, 0).y;
-    p.y = ${if (seesThrough) "rows * ${ThroughCrown.PICTURES}" else "rows"} - 1 - p.y;
-${if (seesThrough) """
+    p.y = rows * ${ThroughCrown.PICTURES} - 1 - p.y;
     ivec2 there = ivec2(p.x, p.y % rows);
     if (p.y >= rows && (any(lessThan(there, uBoxFrom)) || any(greaterThanEqual(there, uBoxTo)))) {
         oColor = vec4(0.0, 0.0, p.y < rows * 2 ? 1.0 : 0.0, 1.0);
@@ -1086,10 +1027,7 @@ ${if (seesThrough) """
         oColor = vec4(texelFetch(uOne, ivec2(p.x, p.y - rows), 0).rgb, 1.0);
         return;
     }
-""" else ""}
-    uint c = texelFetch(uKept, p, 0).r;
-    float a = float(c >> 24);
-    oColor = vec4(floor(rgbOf(c) * a / 255.0 + 0.5), a) / 255.0;
+    oColor = ${CellShaders.SHOWN};
 }
 """
 }

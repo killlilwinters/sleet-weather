@@ -41,11 +41,12 @@ import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.sleetweather.core.model.WeatherSceneState
+import com.sleetweather.core.shaders.gpu.PictureWindow
+import com.sleetweather.core.shaders.gpu.SharedWorkshop
 import com.sleetweather.core.shaders.wardrobe.Crew
 import com.sleetweather.core.shaders.wardrobe.LifeSpace
 import com.sleetweather.core.shaders.wardrobe.RoomLight
 import com.sleetweather.core.shaders.windtree.Foliage
-import com.sleetweather.core.shaders.windtree.Gl
 import com.sleetweather.core.shaders.windtree.Glints
 import com.sleetweather.core.shaders.windtree.GpuTreePainter
 import com.sleetweather.core.shaders.windtree.Backlight
@@ -245,7 +246,7 @@ internal class TreeHost(private val frame: GlassCardFrame?) {
     private var clock = 0L
     private var frameAt = 0L
     private var orderedAt = 0L
-    private val pace = TreePace()
+    private val pace = PicturePace()
     private val maker = TreeMaker()
 
     /** The last order and the one before it. With the GPU the next one may be given while the last is still worked at, so a picture that takes a little longer costs none. */
@@ -545,7 +546,7 @@ internal class TreePicture(val image: ImageBitmap, val bitmap: Bitmap, glints: I
     var glintLevel = FloatArray(glints)
 
     /** Of one that the GPU paints: where it is from, and which one of those. */
-    var window: TreeWindow? = null
+    var window: PictureWindow? = null
     var number = 0
 
     fun copyOf() = TreePicture(image, bitmap, 0).also {
@@ -564,7 +565,7 @@ internal class TreeMaker {
     private var tree: LivingTree? = null
     private var painter: TreePainter? = null
     private var gpuPainter: GpuTreePainter? = null
-    private var window: TreeWindow? = null
+    private var window: PictureWindow? = null
     private var shop: TreeWorkshop? = null
 
     /** The GPU paints it, and not the processor. */
@@ -753,11 +754,11 @@ internal class TreeMaker {
         val light = checkNotNull(order.light)
         val cell = order.cellPx
         val rows = if (order.seesThrough) side * ThroughCrown.PICTURES else side
-        if (window?.side != side || window?.rows != rows) {
+        if (window?.columns != side || window?.rows != rows) {
             window?.close()
             window = null
         }
-        val window = window ?: checkNotNull(TreeWindow.open(shop.gl, side, rows)).also { window = it }
+        val window = window ?: checkNotNull(PictureWindow.open(shop.gl, "tree", side, rows)).also { window = it }
         if (!window.hasRoom()) {
             if (words != null) isLaidOut = false
             return false
@@ -931,14 +932,13 @@ half4 main(float2 p) {
 /** The one thread all trees are worked out on, started with the first of them. Beside that of the clothes, so that both can live on one page. */
 internal object TreeThread {
     private val handler: Handler by lazy {
-        Handler(HandlerThread("tree", Process.THREAD_PRIORITY_DEFAULT).apply { start() }.looper)
+        Handler(HandlerThread("tree", Process.THREAD_PRIORITY_DISPLAY).apply { start() }.looper)
     }
 
     /** Where all trees are painted without a GPU, one after the other. Only for this thread, as all that follows. */
     val space = LifeSpace()
-    private var workshop: TreeWorkshop? = null
+    private val shared = SharedWorkshop("tree", ::TreeWorkshop)
     private var users = 0
-    private var failures = 0
 
     fun open() {
         users++
@@ -950,31 +950,14 @@ internal object TreeThread {
         space.close()
         if (--users > 0) return
         users = 0
-        dropWorkshop(hasFailed = false)
+        shared.drop(hasFailed = false)
     }
 
     /** What the GPU paints with, or null where it cannot, or has failed too often. Made with the first tree. */
-    fun workshop(): TreeWorkshop? {
-        workshop?.let { return it }
-        if (failures >= MOST_FAILURES) return null
-        workshop = try {
-            Gl.open()?.let { TreeWorkshop(it) }
-        } catch (e: IllegalStateException) {
-            Log.w("Sleet", "No GPU for the tree", e)
-            null
-        }
-        if (workshop == null) failures = MOST_FAILURES
-        return workshop
-    }
+    fun workshop(): TreeWorkshop? = shared.get()
 
-    /** All trees have to begin anew. In the background Android may take the GPU away, so that is no reason to give up at once. */
-    fun dropWorkshop(hasFailed: Boolean = true) {
-        if (hasFailed) failures++
-        workshop?.close()
-        workshop = null
-    }
-
-    private const val MOST_FAILURES = 3
+    /** All trees have to begin anew. */
+    fun dropWorkshop() = shared.drop()
 
     fun post(work: Runnable) {
         handler.post(work)

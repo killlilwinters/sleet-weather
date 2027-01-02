@@ -13,8 +13,8 @@ android {
 
     defaultConfig {
         minSdk = 33
-        // Not a test suite: holds the wind tree of the GPU against Kotlin's, see TreeOnGpuCheck
-        testInstrumentationRunner = "com.sleetweather.core.shaders.TreeOnGpuCheck"
+        // Not a test suite: holds the wind tree and the clothes of the GPU against Kotlin's
+        testInstrumentationRunner = "com.sleetweather.core.shaders.OnGpuCheck"
     }
 
     buildFeatures {

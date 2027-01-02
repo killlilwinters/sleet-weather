@@ -1,6 +1,15 @@
 package com.sleetweather.core.shaders.windtree
 
 import android.opengl.GLES31
+import com.sleetweather.core.shaders.gpu.CellShaders
+import com.sleetweather.core.shaders.gpu.GlProgram
+import com.sleetweather.core.shaders.gpu.Workshop
+import com.sleetweather.core.shaders.gpu.over
+import com.sleetweather.core.shaders.gpu.overCells
+import com.sleetweather.core.shaders.gpu.readAndWrite
+import com.sleetweather.core.shaders.gpu.settle
+import com.sleetweather.core.shaders.gpu.tell
+import com.sleetweather.core.shaders.gpu.write
 import com.sleetweather.core.shaders.wardrobe.Art
 import com.sleetweather.core.shaders.wardrobe.Dye
 import com.sleetweather.core.shaders.wardrobe.LifeCanvas
@@ -31,8 +40,8 @@ internal class GpuTreePainter(grown: GrownTree, private val shop: TreeWorkshop) 
     private val meadow = grown.meadow
     private val flurry = FlurryPainter(tree)
     private val meshes = Meshes()
-    private val leaves = TreeWorkshop.buffer()
-    private val stands = TreeWorkshop.texture()
+    private val leaves = Workshop.buffer()
+    private val stands = Workshop.texture()
     private val corners = HashMap<LifeMesh, Int>()
     private val row = FloatArray(twigs.count * 4)
     private var edition = 0
@@ -498,7 +507,7 @@ internal class GpuTreePainter(grown: GrownTree, private val shop: TreeWorkshop) 
 
     private fun cornersOf(mesh: LifeMesh): Int = corners.getOrPut(mesh) {
         val all = shop.room(mesh.corner.size).asIntBuffer().put(mesh.corner).apply { flip() }
-        TreeWorkshop.buffer().also {
+        Workshop.buffer().also {
             GLES31.glBindBuffer(GLES31.GL_ELEMENT_ARRAY_BUFFER, it)
             GLES31.glBufferData(GLES31.GL_ELEMENT_ARRAY_BUFFER, mesh.corner.size * 4, all, GLES31.GL_STATIC_DRAW)
         }
@@ -750,7 +759,7 @@ internal class GpuTreePainter(grown: GrownTree, private val shop: TreeWorkshop) 
         }
     }
 
-    private fun showing(seesThrough: Boolean) = shop.program("show $seesThrough") { GlProgram.drawing(TreeShaders.SHOW_VERTEX, TreeShaders.show(seesThrough)) }
+    private fun showing(seesThrough: Boolean) = shop.program("show $seesThrough") { GlProgram.drawing(CellShaders.SHOW_VERTEX, if (seesThrough) TreeShaders.SHOW_THROUGH else CellShaders.SHOW) }
 
     /** What of the last picture is brighter than white, into [glints], and the color of each into [colors]. Waits for the GPU, so only for a display that can show it. */
     fun readGlints(colors: IntArray) {
@@ -768,29 +777,6 @@ internal class GpuTreePainter(grown: GrownTree, private val shop: TreeWorkshop) 
         GLES31.glUnmapBuffer(GLES31.GL_SHADER_STORAGE_BUFFER)
         for (n in 0 until glints.count) colors[n] = found.getValue(glints.cell[n])
     }
-
-    private fun write(unit: Int, texture: Int, format: Int) = GLES31.glBindImageTexture(unit, texture, 0, false, 0, GLES31.GL_WRITE_ONLY, format)
-
-    private fun readAndWrite(texture: Int) = GLES31.glBindImageTexture(0, texture, 0, false, 0, GLES31.GL_READ_WRITE, GLES31.GL_R32UI)
-
-    private fun overCells(columns: Int, rows: Int) {
-        GLES31.glDispatchCompute((columns + 7) / 8, (rows + 7) / 8, 1)
-        settle()
-    }
-
-    /** Left, top, right and bottom of the cells that are worked at. */
-    private fun GlProgram.tell(cells: IntArray) {
-        pair("uFrom", cells[0], cells[1])
-        pair("uTo", cells[2], cells[3])
-    }
-
-    private fun GlProgram.over(cells: IntArray) {
-        tell(cells)
-        overCells(cells[2] - cells[0], cells[3] - cells[1])
-    }
-
-    /** What has been written so far can be read from now on. */
-    private fun settle() = GLES31.glMemoryBarrier(GLES31.GL_TEXTURE_FETCH_BARRIER_BIT or GLES31.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT or GLES31.GL_SHADER_STORAGE_BARRIER_BIT)
 
     fun close() {
         if (!shop.gl.isOpen) return

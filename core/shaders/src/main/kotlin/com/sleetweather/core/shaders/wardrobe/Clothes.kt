@@ -81,14 +81,28 @@ class Clothes internal constructor(val outfit: Outfit, helpers: Int, space: Life
     }
 
     fun paint(light: RoomLight, out: IntArray) {
+        see(canvas::begin)
+        room.follow()
+        room.draw(canvas)
+        canvas.finish(LifeLight(light.red, light.green, light.blue, light.key), out)
+    }
+
+    /** The same picture from the GPU, into the upper left corner of a window of [wide] x [high] cells. False if it cannot. */
+    internal fun paint(light: RoomLight, painter: GpuClothesPainter, wide: Int, high: Int): Boolean {
+        painter.size(canvas.columns, canvas.rows, canvas.fine)
+        see(painter::begin)
+        room.followForGpu()
+        room.draw(painter)
+        return painter.finish(LifeLight(light.red, light.green, light.blue, light.key), wide, high)
+    }
+
+    /** From where all of it is seen. */
+    private inline fun see(begin: (cellsPerMeter: Float, originColumn: Float, originRow: Float, pitch: Float, floor: Float) -> Unit) {
         val folded = room.folded
         val near = near()
         val perM = perDp / perDpM
         // From further away about the middle of the pile
-        canvas.begin(perM * near, column / 2f * (1f - near) * perM, pileY * (1f - near) * perM + topDp * perDp, Room.pitchOf(folded), if (folded < 1f) Room.floorOf(height) else 1e6f)
-        room.follow()
-        room.draw(canvas)
-        canvas.finish(LifeLight(light.red, light.green, light.blue, light.key), out)
+        begin(perM * near, column / 2f * (1f - near) * perM, pileY * (1f - near) * perM + topDp * perDp, Room.pitchOf(folded), if (folded < 1f) Room.floorOf(height) else 1e6f)
     }
 
     fun close() {

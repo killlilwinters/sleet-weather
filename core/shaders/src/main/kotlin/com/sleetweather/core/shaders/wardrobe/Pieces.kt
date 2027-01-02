@@ -23,6 +23,19 @@ internal abstract class Piece {
     abstract fun fold(folded: Float)
 }
 
+/** What lays all that is drawn of a garment over its points, in jobs that can be done at the same time. */
+internal class Follows(
+    /** Those of its sheets, which a GPU does by itself. */
+    val sheets: List<() -> Unit>,
+    /** And those of its hanger and its collar. */
+    val rest: List<() -> Unit>
+) {
+    fun all() {
+        for (job in sheets) job()
+        for (job in rest) job()
+    }
+}
+
 /** A garment of cloth. While it is folded the same cloth is drawn into its form, so it can be picked up at any moment. */
 internal class Garment(
     val cloth: Cloth,
@@ -36,8 +49,8 @@ internal class Garment(
     /** Where the middle of it is once it is folded. */
     private val middle: Float,
     private val back: Float,
-    val follows: List<() -> Unit>,
-    val draw: (LifeCanvas, Float) -> Unit
+    val follows: Follows,
+    val draw: (LifeTarget, Float) -> Unit
 ) : Piece() {
     /** From the hook to where the pattern has its 0, 0. */
     private val dropX = -cloth.x[hook]

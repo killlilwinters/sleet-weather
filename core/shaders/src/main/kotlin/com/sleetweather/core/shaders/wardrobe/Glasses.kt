@@ -202,7 +202,7 @@ internal class Glasses(private val shirt: Top3D) {
         solid.turn(m, c.x[hook], c.y[hook], c.z[hook])
     }
 
-    fun draw(on: LifeCanvas) = solid.draw(on)
+    fun draw(on: LifeTarget) = solid.draw(on)
 
     /** How far down the cloth they point, 1 for straight down it: for tests. */
     fun down(): Float {

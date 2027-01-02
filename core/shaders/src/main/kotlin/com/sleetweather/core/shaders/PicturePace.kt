@@ -1,13 +1,13 @@
 package com.sleetweather.core.shaders
 
 /**
- * How many frames of the screen there are from one picture of the tree to the next. A tree painted by the processor goes by
- * how long that takes, as the clothes do ([ClothesPace]). One painted by the GPU has one for every frame, and only what
+ * How many frames of the screen there are from one picture of the tree or the clothes to the next. What the processor paints
+ * goes by how long that takes ([ClothesPace]). One painted by the GPU has one for every frame, and only what
  * comes late says that it is too much: how long the work took does not, since a phone with little to do is slow on purpose.
  * If most of them are late for a while, and not only as the phone wakes up, there is one for every other frame. Every one is
  * tried again later, and each time that was in vain the next try is twice as far away.
  */
-internal class TreePace {
+internal class PicturePace {
     private val work = ClothesPace()
     private var late = 0f
     private var slowUntil = 0L

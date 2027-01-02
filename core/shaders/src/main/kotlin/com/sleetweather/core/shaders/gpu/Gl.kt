@@ -1,4 +1,4 @@
-package com.sleetweather.core.shaders.windtree
+package com.sleetweather.core.shaders.gpu
 
 import android.opengl.EGL14
 import android.opengl.EGLConfig
@@ -108,7 +108,7 @@ internal class GlProgram private constructor(private val id: Int) {
                 GLES31.glGetShaderiv(shader, GLES31.GL_COMPILE_STATUS, state, 0)
                 if (state[0] == 0) {
                     val why = GLES31.glGetShaderInfoLog(shader)
-                    Log.w("Sleet", "No program for the tree: $why")
+                    Log.w("Sleet", "The GPU cannot make a program: $why")
                     error("$why")
                 }
                 GLES31.glAttachShader(program, shader)
@@ -118,7 +118,7 @@ internal class GlProgram private constructor(private val id: Int) {
             GLES31.glGetProgramiv(program, GLES31.GL_LINK_STATUS, state, 0)
             if (state[0] == 0) {
                 val why = GLES31.glGetProgramInfoLog(program)
-                Log.w("Sleet", "No program for the tree: $why")
+                Log.w("Sleet", "The GPU cannot make a program: $why")
                 error("$why")
             }
             return program

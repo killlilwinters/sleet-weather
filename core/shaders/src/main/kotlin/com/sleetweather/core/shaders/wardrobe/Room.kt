@@ -23,6 +23,7 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
 
     /** What hangs in front of the other clothes. */
     private var worn: Top3D? = null
+    private val sheets = ArrayList<() -> Unit>()
     private val follows = ArrayList<() -> Unit>()
     val tumble: Tumble
     private var rod: Solid? = null
@@ -82,7 +83,10 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
         tumble.back = SHOES_BACK
         tumble.front = DEEP
         tumble.beforeClothes = FRONT
-        for (g in garments) follows += g.follows
+        for (g in garments) {
+            sheets += g.follows.sheets
+            follows += g.follows.rest
+        }
         for (s in stiffs) follows += s.body::follow
         glasses?.let { follows += it::follow }
     }
@@ -338,13 +342,18 @@ internal class Room(val outfit: Outfit, private val crew: Crew? = null) {
     /** The speed of all the clothes and of the fastest other thing, m/s: for tests. */
     fun liveliness(): Pair<List<Float>, Float> = garments.map { it.cloth.liveliness } to tumble.fastest
 
-    private val followPart: (Int) -> Unit = { follows[it]() }
+    private val followPart: (Int) -> Unit = { if (it < sheets.size) sheets[it]() else follows[it - sheets.size]() }
 
     /** Lays what is drawn over what is moved. */
-    fun follow() = crew.each(follows.size, followPart)
+    fun follow() = crew.each(sheets.size + follows.size, followPart)
+
+    /** The same for a GPU, which lays the sheets itself: so little is left that nobody has to help. */
+    fun followForGpu() {
+        for (i in follows.indices) follows[i]()
+    }
 
     /** Hands in all of it. Nothing may change until the picture is finished. */
-    fun draw(on: LifeCanvas) {
+    fun draw(on: LifeTarget) {
         // The pole and the hangers come out of the grid of the picture as the clothes rise to them
         val there = 1f - ramp(0.30f, 0.70f, folded)
         on.share = there

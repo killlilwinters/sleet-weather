@@ -130,7 +130,7 @@ internal class WaterMaker(private val seed: Int) {
 /** The one thread all water is worked out on, started with the first of it. */
 internal object WaterThread {
     private val handler: Handler by lazy {
-        Handler(HandlerThread("water", Process.THREAD_PRIORITY_DEFAULT).apply { start() }.looper)
+        Handler(HandlerThread("water", Process.THREAD_PRIORITY_DISPLAY).apply { start() }.looper)
     }
 
     fun post(work: Runnable) {

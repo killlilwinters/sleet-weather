@@ -33,7 +33,11 @@ internal class Crew(private val helpers: Int) {
                 if (isClosed) break
                 help()
             }
-        }, "clothes-$i").apply { isDaemon = true }.start()
+        }, "clothes-$i").apply {
+            isDaemon = true
+            // Whoever asks waits for them, so they are as urgent as that thread: [android.os.Process.THREAD_PRIORITY_DISPLAY]
+            priority = 7
+        }.start()
     }
 
     /** [parts] of them, each asked for by its number. */

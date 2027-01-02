@@ -201,7 +201,7 @@ internal class Trim(private val front: Panel, private val back: Panel, private v
         }
     }
 
-    fun draw(on: LifeCanvas) = on.draw(mesh, art, inside, isSame = insideArt != null)
+    fun draw(on: LifeTarget) = on.draw(mesh, art, inside, isSame = insideArt != null)
 
     companion object {
         private const val LONG = 0.1f

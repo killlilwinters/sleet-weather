@@ -5,6 +5,7 @@ import android.os.Debug
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
+import android.util.Log
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
@@ -36,10 +37,16 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import com.sleetweather.core.shaders.gpu.PictureWindow
+import com.sleetweather.core.shaders.gpu.SharedWorkshop
 import com.sleetweather.core.shaders.wardrobe.Clothes
+import com.sleetweather.core.shaders.wardrobe.ClothesWorkshop
+import com.sleetweather.core.shaders.wardrobe.GpuClothesPainter
 import com.sleetweather.core.shaders.wardrobe.LifeSpace
 import com.sleetweather.core.shaders.wardrobe.Outfit
 import com.sleetweather.core.shaders.wardrobe.RoomLight
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -161,16 +168,21 @@ internal class ClothesView(private val frame: GlassCardFrame?) {
     private var clock = 0L
     private var frameAt = 0L
     private var orderedAt = 0L
-    private val pace = ClothesPace()
+    private val pace = PicturePace()
     private val maker = ClothesMaker()
-    private val order = ClothesOrder()
 
-    @Volatile
-    private var isBusy = false
-    private val work = Runnable {
-        maker.make(order)
-        isBusy = false
+    /** The last order and the one before it. With the GPU the next one may be given while the last is still worked at, so a picture that takes a little longer costs none. */
+    private val orders = Array(2) { ClothesOrder() }
+    private val works = Array(2) { i ->
+        Runnable { maker.make(orders[i]) { asked.decrementAndGet() } }
     }
+    private var last = 0
+    private val order get() = orders[last]
+    private val asked = AtomicInteger()
+    private val isBusy get() = asked.get() > 0
+
+    /** When each of the pictures that the GPU has been asked for should be seen, ns. */
+    private val dues = ArrayDeque<Long>()
 
     fun place(coordinates: LayoutCoordinates) {
         window = coordinates.findRootCoordinates().size
@@ -222,15 +234,13 @@ internal class ClothesView(private val frame: GlassCardFrame?) {
     private suspend fun move(gravity: ScreenGravity) {
         gravity.listen(this, true)
         gravity.listenToPush(this, true)
-        clock = 0L
-        frameAt = 0L
+        restart()
         try {
             while (true) {
-                if (maker.isAsleep && !pull.isBusy && !isBusy && maker.made == null && order.isLike(this)) {
+                if (maker.isAsleep && !pull.isBusy && !isBusy && !maker.isAwaited && !maker.hasMissed && maker.made.isEmpty() && order.isLike(this)) {
                     // Everything hangs still: now and then somebody looks whether the phone is held as before
                     delay(LOOKS_MS)
-                    clock = 0L
-                    frameAt = 0L
+                    restart()
                     val nanos = System.nanoTime()
                     pull.advance(0f, gravity.read(nanos), gravity.readPush(nanos))
                     if (!pull.isBusy) continue
@@ -243,16 +253,26 @@ internal class ClothesView(private val frame: GlassCardFrame?) {
         }
     }
 
+    private fun restart() {
+        clock = 0L
+        frameAt = 0L
+        dues.clear()
+    }
+
     private fun frame(nanos: Long, gravity: ScreenGravity) {
         val dt = if (frameAt == 0L) 0f else ((nanos - frameAt) / 1e9f).coerceIn(0f, LONGEST_FRAME_S)
         frameAt = nanos
-        pace.frame(dt * 1000f)
+        pace.frame(nanos, dt * 1000f)
+        pace.isOnGpu = maker.isOnGpu
         pull.advance(dt, gravity.read(nanos), gravity.readPush(nanos))
-        if (picture == null || (maker.made?.dueAt ?: 0L) <= nanos) take()
+        takeDue(nanos)
         val bump = maker.takeBump()
         if (gate.allows(nanos / 1_000_000L, bump)) onBump(bump)
         // A phone that is too slow for every frame shows every other one, and the clothes keep their speed
-        if (isBusy) return
+        if (asked.get() >= if (maker.isOnGpu && !maker.isAtNew) orders.size else 1) {
+            late(maker.isOnGpu)
+            return
+        }
         if (maker.isTimed) pace.worked(maker.steps, maker.motionMs, maker.paintMs)
         maker.isTimed = false
         val lasts = ((pace.each - 0.5f) * pace.frameMs * 1e6f).toLong()
@@ -262,43 +282,69 @@ internal class ClothesView(private val frame: GlassCardFrame?) {
         clock += (steps * STEP_NS).roundToLong()
         if (steps <= 0 && picture != null) return
         // It is shown when the next one is begun, also if it is done sooner, so that all of them last as long
-        order.dueAt = nanos + lasts
-        if (ask(steps.coerceIn(0, MOST_STEPS), FIRST_STEPS)) orderedAt = nanos
+        val dueAt = nanos + if (maker.isOnGpu) ((maxOf(pace.each, GPU_FRAMES) - 0.5f) * pace.frameMs * 1e6f).toLong() else lasts
+        if (!ask(steps.coerceIn(0, MOST_STEPS), FIRST_STEPS, dueAt = dueAt)) return
+        orderedAt = nanos
+        if (maker.isOnGpu) dues.addLast(dueAt)
+    }
+
+    /** New clothes take their time once, which says nothing of the next pictures. */
+    private fun late(isLate: Boolean) {
+        if (isLate && !maker.isAtNew) pace.due(isInTime = false)
     }
 
     private suspend fun standStill(steps: Int) {
         awaitDone()
-        take()
+        takeAll()
         if (isUpToDate && order.isLike(this) && (if (isStill) isAtRest else maker.isOpen || maker.isAsleep)) return
-        order.stillFor = steps
-        order.isFresh = isStill && !isAtRest
-        if (!ask(0, steps)) return
+        if (!ask(0, steps, stillFor = steps, isFresh = isStill && !isAtRest)) return
         awaitDone()
-        take()
+        takeAll()
         isAtRest = isStill
     }
 
     private suspend fun awaitDone() {
-        while (isBusy) delay(POLL_MS)
+        while (isBusy || maker.isAwaited) delay(POLL_MS)
     }
 
-    private fun ask(steps: Int, first: Int): Boolean {
+    private fun ask(steps: Int, first: Int, stillFor: Int = 0, isFresh: Boolean = false, dueAt: Long = 0L): Boolean {
+        val order = orders[1 - last]
         if (!order.takes(this)) return false
+        last = 1 - last
         order.steps = steps
         order.first = first
-        if (steps > 0) order.isFresh = false
+        order.stillFor = stillFor
+        order.isFresh = isFresh
+        order.dueAt = dueAt
         order.isStill = isStill
         order.pullX = pull.x
         order.pullY = pull.y
         order.pullZ = pull.z
-        isBusy = true
-        ClothesThread.post(work)
+        // Said at once: the thread may have much to do before it gets to this one
+        if (!maker.isOpen || order.outfit != orders[1 - last].outfit || order.cellPx != orders[1 - last].cellPx) maker.isAtNew = true
+        asked.incrementAndGet()
+        ClothesThread.post(works[last])
         return true
     }
 
+    /** Takes the picture that should be seen in this frame, or the first there is. */
+    private fun takeDue(nanos: Long) {
+        while (true) {
+            val next = maker.made.peek()
+            if (picture != null && maker.isOnGpu && dues.isNotEmpty() && dues.first() <= nanos) if (next != null) pace.due(isInTime = true) else late(true)
+            if (next == null || (picture != null && next.dueAt > nanos)) return
+            take()
+        }
+    }
+
+    private fun takeAll() {
+        while (maker.made.isNotEmpty()) take()
+    }
+
     private fun take() {
-        val made = maker.made ?: return
-        maker.made = null
+        val made = maker.made.poll() ?: return
+        made.window?.taken = made.number
+        while (dues.isNotEmpty() && dues.first() <= made.dueAt) dues.removeFirst()
         picture = made
     }
 
@@ -344,8 +390,11 @@ internal class ClothesView(private val frame: GlassCardFrame?) {
         const val STEP_NS = Clothes.STEP_S.toDouble() * 1e9
         const val LONGEST_FRAME_S = 0.05f
 
-        /** More time than this is not made up for after a frame that was late. */
-        const val MOST_STEPS = 6
+        /** More time than this is not made up for after a frame that was late: a tenth of a second, the slowest pace there is. */
+        const val MOST_STEPS = 12
+
+        /** A GPU gets two frames for a picture, as for the tree ([TreeHost]). */
+        const val GPU_FRAMES = 2
 
         /** How long new clothes hang unseen: the worst of their swing is over then. */
         const val FIRST_STEPS = 240
@@ -385,20 +434,30 @@ internal class ClothesOrder {
     var pullZ = 0f
 }
 
-/** A picture with one pixel for a cell, in the upper left corner of [image]. */
-internal class ClothesPicture(val image: ImageBitmap, val bitmap: Bitmap) {
-    var outfit: Outfit? = null
-    var card = Size.Zero
-    var columns = 0
-    var rows = 0
-    var cellPx = 1f
-    var arrowDp = Float.NaN
-    var folded = 0f
-    var dueAt = 0L
-
-    fun copyOf() = ClothesPicture(image, bitmap).also {
-        it.outfit = outfit; it.card = card; it.columns = columns; it.rows = rows; it.cellPx = cellPx; it.arrowDp = arrowDp; it.folded = folded; it.dueAt = dueAt
+/** A picture with one pixel for a cell, in the upper left corner of [image]. Another object each time, by which the screen sees that it is a new one. */
+internal class ClothesPicture(val image: ImageBitmap, val bitmap: Bitmap, about: About) {
+    /** What it shows, in a card of which size, of how many cells and how large they are, and when it should be seen, ns. */
+    class About(clothes: Clothes, order: ClothesOrder, val columns: Int, val rows: Int) {
+        val outfit = clothes.outfit
+        val arrowDp = clothes.arrowDp
+        val folded = clothes.folded
+        val card = order.card
+        val cellPx = order.cellPx
+        val dueAt = order.dueAt
     }
+
+    val outfit = about.outfit
+    val card = about.card
+    val columns = about.columns
+    val rows = about.rows
+    val cellPx = about.cellPx
+    val arrowDp = about.arrowDp
+    val folded = about.folded
+    val dueAt = about.dueAt
+
+    /** Of one that the GPU paints: where it is from, and which one of those. */
+    var window: PictureWindow? = null
+    var number = 0
 }
 
 /** Moves and paints the clothes of one card, on [ClothesThread]. */
@@ -408,20 +467,41 @@ internal class ClothesMaker {
     private var card = Size.Zero
     private var cellPx = 0f
 
+    private var painter: GpuClothesPainter? = null
+    private var window: PictureWindow? = null
+    private var shop: ClothesWorkshop? = null
+
+    /** The GPU paints them, and not the processor. */
+    @Volatile
+    var isOnGpu = false
+        private set
+
     // One is on the screen, the one before may still be read by the renderer, and one is being made. A page that only
     // waits beside the current one has a single one
-    private val pictures = arrayOfNulls<ClothesPicture>(PICTURES)
+    private val bitmaps = arrayOfNulls<Bitmap>(PICTURES)
     private var next = 0
 
     /** It has clothes that can move on, and not only pictures of them. */
     @Volatile
     var isOpen = false
         private set
-    private var isHeard = false
 
-    /** The last picture, until somebody takes it. */
+    /** The last pictures, until somebody takes them: one from the processor, and up to three from the GPU. */
+    val made = ConcurrentLinkedQueue<ClothesPicture>()
+    private val awaited = AtomicInteger()
+
+    /** The GPU is still at one or more. */
+    val isAwaited: Boolean get() = awaited.get() > 0
+
+    /** New clothes are hung up, or are painted for the first time at this size. Until that is done nothing else is asked for, and nothing is late. */
     @Volatile
-    var made: ClothesPicture? = null
+    var isAtNew = false
+
+
+    /** The last picture had to be left out, as the screen and the GPU still had all there are. */
+    @Volatile
+    var hasMissed = false
+        private set
 
     @Volatile
     var isAsleep = false
@@ -442,36 +522,75 @@ internal class ClothesMaker {
     /** The hardest bump since it was last asked for. */
     fun takeBump(): Float = bump.also { if (it > 0f) bump = 0f }
 
-    fun make(order: ClothesOrder) {
-        val outfit = order.outfit ?: return
-        val began = System.nanoTime()
-        val beganWork = Debug.threadCpuTimeNanos()
-        var clothes = clothes
-        val isNew = clothes?.outfit != outfit || order.isFresh
-        if (clothes == null || isNew) {
-            clothes?.close()
-            if (!isOpen) ClothesThread.space.open()
-            isOpen = true
-            clothes = Clothes(outfit, HELPERS, ClothesThread.space).also { this.clothes = it }
-            clothes.onBump { push, _ -> if (isHeard) bump = maxOf(bump, BumpGate.strengthOf(push)) }
+    /** How often it has been closed, so that clothes that were still hung up for it then are not taken. */
+    private var closed = 0
+    private var isHanging = false
+    private val later = ArrayList<() -> Unit>()
+
+    /** [done] comes once there is a picture, or there will be none. */
+    fun make(order: ClothesOrder, done: () -> Unit) {
+        val outfit = order.outfit
+        if (outfit == null) return done()
+        if (isHanging) {
+            // For clothes that somebody has closed since
+            later += { make(order, done) }
+            return
         }
-        val density = order.density
-        clothes.shape(order.column / density, order.card.width / density, order.card.height / density)
+        val began = System.nanoTime()
+        val clothes = clothes
+        if (clothes != null && clothes.outfit == outfit && !order.isFresh) {
+            isAtNew = cellPx != order.cellPx
+            makeIt(order, clothes, isNew = false, began)
+            isAtNew = false
+            return done()
+        }
+        isAtNew = true
+        isHanging = true
+        if (!isOpen) ClothesThread.open()
+        isOpen = true
+        val round = closed
+        ClothesNursery.post {
+            val hung = Clothes(outfit, HELPERS, ClothesThread.space)
+            hung.shape(order)
+            hung.settle(if (order.isStill) order.stillFor else order.first)
+            ClothesThread.post {
+                isHanging = false
+                if (round == closed) {
+                    this.clothes?.close()
+                    this.clothes = hung
+                    painter?.close()
+                    painter = null
+                    hung.onBump { push, _ -> bump = maxOf(bump, BumpGate.strengthOf(push)) }
+                    makeIt(order, hung, isNew = true, began)
+                } else hung.close()
+                isAtNew = later.isNotEmpty()
+                done()
+                later.toList().also { later.clear() }.forEach { it() }
+            }
+        }
+    }
+
+    private fun Clothes.shape(order: ClothesOrder) = shape(order.column / order.density, order.card.width / order.density, order.card.height / order.density)
+
+    private fun makeIt(order: ClothesOrder, clothes: Clothes, isNew: Boolean, began: Long) {
+        val beganWork = Debug.threadCpuTimeNanos()
         // Before they settle: a swing that ends unseen has to be painted too
-        val wasAsleep = clothes.isAsleep
-        isHeard = false
-        if (isNew) clothes.settle(if (order.isStill) order.stillFor else order.first) else if (order.isStill) clothes.settle(order.stillFor)
-        isHeard = !order.isStill
+        val wasAsleep = clothes.isAsleep && !isNew
+        if (!isNew) clothes.shape(order)
+        if (order.isStill && !isNew) {
+            clothes.settle(order.stillFor)
+            bump = 0f
+        }
         if (order.steps > 0) clothes.advance(order.steps, order.pullX, order.pullY, order.pullZ)
         val moved = System.nanoTime()
         val movedWork = Debug.threadCpuTimeNanos()
         isAsleep = clothes.isAsleep
         ClothesTimes.isAsleep = isAsleep
-        if (!isNew && wasAsleep && clothes.isAsleep && light == order.light && card == order.card && cellPx == order.cellPx) return
+        if (!hasMissed && wasAsleep && clothes.isAsleep && light == order.light && card == order.card && cellPx == order.cellPx) return
         light = order.light
         card = order.card
         cellPx = order.cellPx
-        made = paint(clothes, order)
+        hasMissed = !paint(clothes, order)
         if (isNew || order.steps == 0) return
         val done = System.nanoTime()
         steps = order.steps
@@ -488,41 +607,93 @@ internal class ClothesMaker {
         }
     }
 
-    private fun paint(clothes: Clothes, order: ClothesOrder): ClothesPicture {
+    /** With the GPU, and if there is none for that, or it fails, without. False if this one has to be left out. */
+    private fun paint(clothes: Clothes, order: ClothesOrder): Boolean {
         val cell = order.cellPx
         val columns = ceil(order.card.width / cell).toInt()
         val rows = ceil(order.card.height / cell).toInt()
         // Coarse cells are looked at more often, or cloth would be made of steps and not of folds
         clothes.picture(columns, rows, order.density / cell, if (cell < 4f) 1 else if (cell < 7f) 2 else 3)
+        // For the largest card at once: two columns and the gap, and what a finger pulls it beyond that
+        val most = ceil((2 * order.column + ROOM_DP * order.density) / cell).toInt()
+        val wide = maxOf(most, columns)
+        val high = maxOf(most, rows)
+        val shop = ClothesThread.workshop()
+        if (shop !== this.shop) {
+            dropPainter()
+            this.shop = shop
+        }
+        isOnGpu = shop != null
+        if (shop == null) {
+            made += paintByHand(clothes, order, columns, rows, wide, high)
+            return true
+        }
+        return try {
+            paintOnGpu(clothes, shop, order, columns, rows, wide, high)
+        } catch (e: IllegalStateException) {
+            Log.w("Sleet", "The clothes are painted without the GPU for now", e)
+            dropPainter()
+            ClothesThread.dropWorkshop()
+            this.shop = null
+            paint(clothes, order)
+        }
+    }
+
+    private fun paintOnGpu(clothes: Clothes, shop: ClothesWorkshop, order: ClothesOrder, columns: Int, rows: Int, wide: Int, high: Int): Boolean {
+        if (window?.columns != wide || window?.rows != high) {
+            window?.close()
+            window = null
+        }
+        val window = window ?: checkNotNull(PictureWindow.open(shop.gl, "clothes", wide, high)).also { window = it }
+        if (!window.hasRoom()) return false
+        check(shop.gl.goTo(window.window))
+        val painter = painter ?: GpuClothesPainter(shop).also { painter = it }
+        check(clothes.paint(checkNotNull(order.light), painter, wide, high))
+        // The order is filled anew before the GPU is done
+        val about = ClothesPicture.About(clothes, order, columns, rows)
+        awaited.incrementAndGet()
+        val isShown = window.show { bitmap, number ->
+            if (bitmap != null) made += ClothesPicture(bitmap.asImageBitmap(), bitmap, about).also {
+                it.window = window
+                it.number = number
+            }
+            awaited.decrementAndGet()
+        }
+        if (!isShown) awaited.decrementAndGet()
+        check(isShown)
+        return true
+    }
+
+    private fun paintByHand(clothes: Clothes, order: ClothesOrder, columns: Int, rows: Int, wide: Int, high: Int): ClothesPicture {
         val cells = ClothesThread.space.cells(columns * rows)
         clothes.paint(checkNotNull(order.light), cells)
-        var picture = pictures[next]
-        if (picture == null || picture.bitmap.width < columns || picture.bitmap.height < rows) {
-            // For the largest card at once: two columns and the gap, and what a finger pulls it beyond that
-            val most = ceil((2 * order.column + ROOM_DP * order.density) / cell).toInt()
-            val bitmap = Bitmap.createBitmap(maxOf(most, columns), maxOf(most, rows), Bitmap.Config.ARGB_8888)
-            picture = ClothesPicture(bitmap.asImageBitmap(), bitmap)
-            pictures[next] = picture
-        }
-        next = (next + 1) % pictures.size
-        picture.bitmap.setPixels(cells, 0, columns, 0, 0, columns, rows)
-        // Another object each time, by which the screen sees that it is a new one
-        return picture.copyOf().also {
-            it.outfit = clothes.outfit
-            it.card = order.card
-            it.columns = columns
-            it.rows = rows
-            it.cellPx = cell
-            it.arrowDp = clothes.arrowDp
-            it.folded = clothes.folded
-            it.dueAt = order.dueAt
+        val bitmap = bitmaps[next]?.takeIf { it.width >= columns && it.height >= rows } ?: Bitmap.createBitmap(wide, high, Bitmap.Config.ARGB_8888).also { bitmaps[next] = it }
+        next = (next + 1) % bitmaps.size
+        bitmap.setPixels(cells, 0, columns, 0, 0, columns, rows)
+        return ClothesPicture(bitmap.asImageBitmap(), bitmap, ClothesPicture.About(clothes, order, columns, rows))
+    }
+
+    private fun dropPainter() {
+        painter?.close()
+        painter = null
+        // It went with its GPU, if that is gone
+        if (shop?.gl?.isOpen == false) {
+            window?.close()
+            window = null
         }
     }
 
     fun close() {
+        closed++
         clothes?.close()
         clothes = null
-        if (isOpen) ClothesThread.space.close()
+        if (isOpen) {
+            dropPainter()
+            window?.close()
+            window = null
+            shop = null
+            ClothesThread.close()
+        }
         isOpen = false
     }
 
@@ -539,11 +710,45 @@ internal class ClothesMaker {
 /** The one thread all clothes are worked out on, started with the first of them. */
 internal object ClothesThread {
     private val handler: Handler by lazy {
-        Handler(HandlerThread("clothes", Process.THREAD_PRIORITY_DEFAULT).apply { start() }.looper)
+        // Before all that nobody sees as it happens, and after the page itself
+        Handler(HandlerThread("clothes", Process.THREAD_PRIORITY_DISPLAY).apply { start() }.looper)
     }
 
-    /** Where all of them are painted, one after the other. Only for this thread. */
+    /** Where all of them are painted without a GPU, one after the other. Only for this thread, as all that follows. */
     val space = LifeSpace()
+    private val shared = SharedWorkshop("clothes", ::ClothesWorkshop)
+    private var users = 0
+
+    fun open() {
+        users++
+        space.open()
+    }
+
+    /** With the last clothes all of it goes. */
+    fun close() {
+        space.close()
+        if (--users > 0) return
+        users = 0
+        shared.drop(hasFailed = false)
+    }
+
+    /** What the GPU paints with, or null where it cannot, or has failed too often. Made with the first clothes. */
+    fun workshop(): ClothesWorkshop? = shared.get()
+
+    /** All clothes have to begin anew. */
+    fun dropWorkshop() = shared.drop()
+
+    fun post(work: Runnable) {
+        handler.post(work)
+    }
+}
+
+/**
+ * Where new clothes are sewn and hang until the worst of their swing is over, which takes a phone most of a second: on the
+ * thread that moves them, those on the screen would stand still meanwhile, as the page beside gets its own.
+ */
+private object ClothesNursery {
+    private val handler: Handler by lazy { Handler(HandlerThread("clothes nursery", Process.THREAD_PRIORITY_DEFAULT).apply { start() }.looper) }
 
     fun post(work: Runnable) {
         handler.post(work)

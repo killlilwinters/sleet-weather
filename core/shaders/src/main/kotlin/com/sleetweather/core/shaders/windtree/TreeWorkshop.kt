@@ -2,22 +2,18 @@ package com.sleetweather.core.shaders.windtree
 
 import android.opengl.GLES31
 import android.opengl.GLES32
-import com.sleetweather.core.shaders.bayer8
+import com.sleetweather.core.shaders.gpu.Gl
+import com.sleetweather.core.shaders.gpu.Workshop
 import com.sleetweather.core.shaders.wardrobe.Art
 import com.sleetweather.core.shaders.wardrobe.Dye
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.nio.FloatBuffer
 
 /**
  * What all trees that are painted by the GPU share: its programs, the dyes and the patterns, and the textures in which a
  * picture is made. So there is one of each, however many pages are kept ready. Only for the thread that has [gl].
  */
-internal class TreeWorkshop(val gl: Gl) : AutoCloseable {
-    private val programs = HashMap<String, GlProgram>()
-    private val dyes = ArrayList<Dye>()
+internal class TreeWorkshop(gl: Gl) : Workshop(gl) {
     private val arts = HashMap<Art, Int>()
-    val grains: Int
     val colors: Int
 
     /** The vertices of this picture, and what flies in it. */
@@ -104,9 +100,6 @@ internal class TreeWorkshop(val gl: Gl) : AutoCloseable {
     fun roomFor(step: Long, now: Long, used: List<Moment>): Moment = moments[steps.roomFor(step, now) { moments[it] in used }]
 
     init {
-        val all = FloatArray(64) { bayer8(it and 7, it shr 3) }
-        grains = texture()
-        GLES31.glTexImage2D(GLES31.GL_TEXTURE_2D, 0, GLES31.GL_R32F, 8, 8, 0, GLES31.GL_RED, GLES31.GL_FLOAT, floats(all))
         // Row 0 has which dye each color of a leaf is. Then a row for each dye: its tones, and beside the first ones how light
         // creeps around it and its sheen, and behind them what a leaf of it takes of the red, green and blue
         for (dye in Foliage.COLORS) numberOf(dye)
@@ -128,17 +121,6 @@ internal class TreeWorkshop(val gl: Gl) : AutoCloseable {
         GLES31.glBindBuffer(GLES31.GL_SHADER_STORAGE_BUFFER, glints)
         GLES31.glBufferData(GLES31.GL_SHADER_STORAGE_BUFFER, GLINT_BYTES, null, GLES31.GL_DYNAMIC_READ)
     }
-
-    /** From 1 on, as 0 is nothing. */
-    private fun numberOf(dye: Dye): Int {
-        val at = dyes.indexOf(dye)
-        if (at >= 0) return at + 1
-        dyes += dye
-        return dyes.size
-    }
-
-    /** Programs are made when they are first needed, and stay. */
-    fun program(name: String, make: () -> GlProgram): GlProgram = programs.getOrPut(name, make)
 
     /** Whether single pictures of several can be left as they are while a program draws. */
     private val hasMasks = IntArray(2).also {
@@ -219,8 +201,6 @@ internal class TreeWorkshop(val gl: Gl) : AutoCloseable {
         textures[5] = one
     }
 
-    fun store(format: Int, w: Int, h: Int) = texture().also { GLES31.glTexStorage2D(GLES31.GL_TEXTURE_2D, 1, format, w, h) }
-
     private fun drop() {
         GLES31.glDeleteTextures(TEXTURES, textures, 0)
         textures.fill(0)
@@ -239,17 +219,6 @@ internal class TreeWorkshop(val gl: Gl) : AutoCloseable {
         GLES31.glBufferData(GLES31.GL_ARRAY_BUFFER, laidBytes, null, GLES31.GL_DYNAMIC_COPY)
     }
 
-    private var bytes = ByteBuffer.allocateDirect(0)
-
-    /** Room for [count] numbers that go to the GPU at once: one for all, as each is handed over before the next one is filled. */
-    fun room(count: Int): ByteBuffer {
-        if (bytes.capacity() < count * 4) bytes = ByteBuffer.allocateDirect(count * 5).order(ByteOrder.nativeOrder())
-        bytes.clear()
-        return bytes
-    }
-
-    override fun close() = gl.close()
-
     companion object {
         private const val TEXTURES = 9
         private const val SEEN = 5
@@ -259,22 +228,5 @@ internal class TreeWorkshop(val gl: Gl) : AutoCloseable {
 
         /** So many glints are looked at, of which the brightest are kept: 256 of three numbers each, and how many there are. */
         const val GLINT_BYTES = (256 * TreeShaders.GLINT_NUMBERS + 1) * 4
-
-        fun texture(): Int {
-            val id = IntArray(1)
-            GLES31.glGenTextures(1, id, 0)
-            GLES31.glBindTexture(GLES31.GL_TEXTURE_2D, id[0])
-            for (side in listOf(GLES31.GL_TEXTURE_MIN_FILTER, GLES31.GL_TEXTURE_MAG_FILTER)) GLES31.glTexParameteri(GLES31.GL_TEXTURE_2D, side, GLES31.GL_NEAREST)
-            for (side in listOf(GLES31.GL_TEXTURE_WRAP_S, GLES31.GL_TEXTURE_WRAP_T)) GLES31.glTexParameteri(GLES31.GL_TEXTURE_2D, side, GLES31.GL_CLAMP_TO_EDGE)
-            return id[0]
-        }
-
-        fun buffer(): Int {
-            val id = IntArray(1)
-            GLES31.glGenBuffers(1, id, 0)
-            return id[0]
-        }
-
-        fun floats(all: FloatArray): FloatBuffer = ByteBuffer.allocateDirect(all.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().put(all).apply { rewind() }
     }
 }

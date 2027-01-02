@@ -229,18 +229,13 @@ internal class Top3D(val cut: TopCut, look: TopLook, finer: Int, val hasScarf: B
     /** Hangs it on a peg. */
     fun hang(x: Float, y: Float, z: Float) = cloth.carry(x - cloth.x[hanger.hook], y - cloth.y[hanger.hook], z - cloth.z[hanger.hook])
 
-    /** What lays all that is drawn over the points, in jobs that can be done at the same time. */
-    val follows: List<() -> Unit> by lazy {
-        Sheet.follow(sheets, cloth) + trims.map { { it.follow(cloth, hanger) } } + { form.follow(cloth) }
-    }
+    val follows: Follows by lazy { Follows(Sheet.follow(sheets, cloth), trims.map { { it.follow(cloth, hanger) } } + { form.follow(cloth) }) }
 
-    fun follow() {
-        for (job in follows) job()
-    }
+    fun follow() = follows.all()
 
-    fun drawHanger(on: LifeCanvas) = form.draw(on)
+    fun drawHanger(on: LifeTarget) = form.draw(on)
 
-    fun draw(on: LifeCanvas, withHanger: Boolean = true) {
+    fun draw(on: LifeTarget, withHanger: Boolean = true) {
         if (withHanger) drawHanger(on)
         for (sheet in sheets) sheet.draw(on)
         for (trim in trims) trim.draw(on)

@@ -61,7 +61,7 @@ internal class HangerForm(private val hanger: Hanger, halfWidth: Float, drop: Fl
         }, isInsideOut = true) { _, _, _ -> this.dye = dye }
     }
 
-    fun draw(on: LifeCanvas) = solid.draw(on)
+    fun draw(on: LifeTarget) = solid.draw(on)
 
     fun follow(c: Cloth) {
         val h = hanger

@@ -1,17 +1,17 @@
 package com.sleetweather.core.shaders
 
-import android.app.Activity
-import android.app.Instrumentation
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Paint
 import android.opengl.GLES31
 import android.os.Bundle
+import com.sleetweather.core.shaders.gpu.Gl
+import com.sleetweather.core.shaders.gpu.PictureWindow
 import com.sleetweather.core.shaders.wardrobe.Crew
 import com.sleetweather.core.shaders.wardrobe.RoomLight
 import com.sleetweather.core.shaders.windtree.BackLightSource
 import com.sleetweather.core.shaders.windtree.Backlight
 import com.sleetweather.core.shaders.windtree.Foliage
-import com.sleetweather.core.shaders.windtree.Gl
 import com.sleetweather.core.shaders.windtree.Glints
 import com.sleetweather.core.shaders.windtree.GpuTreePainter
 import com.sleetweather.core.shaders.windtree.GrownTree
@@ -35,27 +35,20 @@ import kotlin.math.roundToInt
  * GPU. The shaders repeat the Kotlin code, and no test on a computer can run them, so run this after any change to either:
  *
  *     ./gradlew :core:shaders:installDebugAndroidTest
- *     adb shell am instrument -w com.sleetweather.core.shaders.test/com.sleetweather.core.shaders.TreeOnGpuCheck
+ *     adb shell am instrument -w -e what tree com.sleetweather.core.shaders.test/com.sleetweather.core.shaders.OnGpuCheck
  *
  * It says how many cells differ, by how much, and whether that is more than is known to be harmless. `-e only leaf,snow`
  * and `-e pxs 5,2` take some of it, `-e films 60` goes on for so many pictures, and `-e save true` leaves all pictures in the
  * files of the test app. Each picture has a sum: after a change that should be for speed alone they are the same as before.
  * `-e times 60` measures in place of that what so many pictures cost the GPU, without and with a light behind the tree.
  */
-class TreeOnGpuCheck : Instrumentation() {
+internal class TreeOnGpuCheck(private val context: Context, private val arguments: Bundle, private val say: (String) -> Unit) {
     private class Scene(val name: String, val day: Int, val wind: Float, val snow: SnowFall = SnowFall.NONE, val light: RoomLight = RoomLight(1f, 1f, 1f, 1f), val low: Float = 0f)
 
-    private lateinit var arguments: Bundle
     private var isGood = true
 
-    override fun onCreate(arguments: Bundle?) {
-        super.onCreate(arguments)
-        this.arguments = arguments ?: Bundle()
-        start()
-    }
-
-    override fun onStart() {
-        super.onStart()
+    /** True if nothing differs more than it should. */
+    fun run(): Boolean {
         val only = arguments.getString("only")?.split(",")
         val pxs = arguments.getString("pxs")?.split(",")?.map { it.toFloat() } ?: listOf(2f, 3f, 5f, 8f)
         val films = arguments.getString("films")?.toInt() ?: 1
@@ -72,7 +65,7 @@ class TreeOnGpuCheck : Instrumentation() {
             shop.close()
             say(if (isGood) "\nAll as it should be" else "\nMORE DIFFERS THAN SHOULD")
         }
-        finish(if (isGood) Activity.RESULT_OK else Activity.RESULT_CANCELED, Bundle())
+        return isGood
     }
 
     private fun measure(gl: Gl, shop: TreeWorkshop, scene: Scene, px: Float, times: Int) {
@@ -83,7 +76,7 @@ class TreeOnGpuCheck : Instrumentation() {
         val view = VIEW.inWind(tree.wind, cellDp)
         val radius = DISC_DP / cellDp
         for (sees in listOf(false, true)) {
-            val window = checkNotNull(TreeWindow.open(gl, side, if (sees) side * ThroughCrown.PICTURES else side))
+            val window = checkNotNull(PictureWindow.open(gl, "tree", side, if (sees) side * ThroughCrown.PICTURES else side))
             gl.goTo(window.window)
             val gpu = GpuTreePainter(GrownTree(tree), shop)
             gpu.isShutterOpen = TreePainter.isBlurred(px)
@@ -133,7 +126,7 @@ class TreeOnGpuCheck : Instrumentation() {
         tree.settle(4f)
         val words = IntArray(WORDS.size) { (WORDS[it] / cellDp).roundToInt() }
         val view = VIEW.inWind(tree.wind, cellDp)
-        val window = checkNotNull(TreeWindow.open(gl, side, side * ThroughCrown.PICTURES))
+        val window = checkNotNull(PictureWindow.open(gl, "tree", side, side * ThroughCrown.PICTURES))
         gl.goTo(window.window)
         val gpu = GpuTreePainter(GrownTree(tree), shop)
         val cpu = TreePainter(tree, crew)
@@ -214,7 +207,7 @@ class TreeOnGpuCheck : Instrumentation() {
 
     private fun Bitmap.save(to: File) = to.outputStream().use { compress(Bitmap.CompressFormat.PNG, 100, it) }
 
-    private fun awaitPicture(window: TreeWindow): Bitmap {
+    private fun awaitPicture(window: PictureWindow): Bitmap {
         val done = CountDownLatch(1)
         var got: Bitmap? = null
         check(window.show { bitmap, number ->
@@ -243,8 +236,6 @@ class TreeOnGpuCheck : Instrumentation() {
         if (!isFine) isGood = false
         say("%s: of %d cells %.2f%% differ, %.2f%% by more than %d, sum %08x%s".format(name, any, 100f * differ / max(any, 1), farShare, FAR, a.contentHashCode(), if (isFine) "" else "  <- TOO MANY"))
     }
-
-    private fun say(line: String) = sendStatus(0, Bundle().apply { putString(REPORT_KEY_STREAMRESULT, line + "\n") })
 
     private companion object {
         val SCENES = listOf(

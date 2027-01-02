@@ -4,8 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class TreePaceTest {
-    private val pace = TreePace().apply { isOnGpu = true }
+class PicturePaceTest {
+    private val pace = PicturePace().apply { isOnGpu = true }
     private var now = 0L
 
     /** Frames of a screen with 60 a second, in each of which a picture is due that is late with this [share]. */
